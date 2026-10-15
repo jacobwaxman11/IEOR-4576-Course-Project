@@ -1,0 +1,6 @@
+delactiontype,n_delistings,n_daily_row_on_delisting_dt,n_both_rets,n_dlyret_equals_delret,n_dlyret_null_or_zero,n_after_daily_cutoff
+MER,14941,14941,14929,433,3308,70
+GDR,11114,11114,7921,1191,2487,28
+GLI,3050,3050,2929,15,486,93
+GEX,1119,1119,1112,40,343,4
+LOS,3,3,0,0,0,0

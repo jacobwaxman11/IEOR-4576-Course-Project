@@ -1,0 +1,99 @@
+name,nullable,type,comment
+permno,True,INTEGER,PERMNO
+secinfostartdt,True,DATE,Security Information Start Date
+secinfoenddt,True,DATE,Security Information End Date
+securitybegdt,True,DATE,Begin Date of Stock Data
+securityenddt,True,DATE,End Date of Stock Data
+securityhdrflg,True,VARCHAR(1),Security Header Flag
+hdrcusip,True,VARCHAR(8),Header CUSIP -8 Characters
+hdrcusip9,True,VARCHAR(9),Header CUSIP -9 Characters
+cusip,True,VARCHAR(8),CUSIP
+cusip9,True,VARCHAR(9),CUSIP9
+primaryexch,True,VARCHAR(1),Primary Exchange
+conditionaltype,True,VARCHAR(3),Conditional Type
+exchangetier,True,VARCHAR(3),Exchange Tier
+tradingstatusflg,True,VARCHAR(1),Trading Status Flag
+securitynm,True,VARCHAR(60),Security Name
+shareclass,True,VARCHAR(1),Share Class
+usincflg,True,VARCHAR(1),US Incorporation Flag
+issuertype,True,VARCHAR(4),Issuer Type
+securitytype,True,VARCHAR(4),Security Type
+securitysubtype,True,VARCHAR(3),Security Sub-Type
+sharetype,True,VARCHAR(3),Share Type
+securityactiveflg,True,VARCHAR(1),Security Active Flag
+delactiontype,True,VARCHAR(5),Delisting Corporate Action Type
+delstatustype,True,VARCHAR(4),Delisting Completion Status Type
+delreasontype,True,VARCHAR(5),Delisting Reason Type
+delpaymenttype,True,VARCHAR(4),Delisting Payment Summary Type
+ticker,True,VARCHAR(5),Ticker
+tradingsymbol,True,VARCHAR(7),Trading Symbol
+permco,True,INTEGER,PERMCO
+siccd,True,INTEGER,Sic Code
+naics,True,VARCHAR(6),NAICS Code
+icbindustry,True,VARCHAR(7),ICB Industry Code
+uesindustry,True,VARCHAR(10),UES Industry Code
+nasdcompno,True,INTEGER,Nasdaq Company Number
+nasdissuno,True,INTEGER,Nasdaq Issue Number
+issuernm,True,VARCHAR(50),Issuer Name
+yyyymmdd,True,INTEGER,YYYYMMDD - Daily Calendar Period Key
+dlycaldt,True,DATE,Daily Calendar Date
+dlydelflg,True,VARCHAR(1),Daily Delisting Flag
+dlyprc,True,"NUMERIC(13, 6)",Daily Price
+dlyprcflg,True,VARCHAR(2),Daily Price Flag
+dlycap,True,"NUMERIC(13, 2)",Daily Capitalization
+dlycapflg,True,VARCHAR(2),Daily Capitalization Flag
+dlyprevprc,True,"NUMERIC(13, 6)",Daily Previous Price
+dlyprevprcflg,True,VARCHAR(2),Daily Previous Price Flag
+dlyprevdt,True,DATE,Daily Previous Price Date
+dlyprevcap,True,"NUMERIC(13, 2)",Daily Previous Capitalization
+dlyprevcapflg,True,VARCHAR(2),Daily Previous Capitalization Flag
+dlyret,True,"NUMERIC(10, 6)",Daily Total Return
+dlyretx,True,"NUMERIC(10, 6)",Daily Price Return
+dlyreti,True,"NUMERIC(10, 6)",Daily Income Return
+dlyretmissflg,True,VARCHAR(2),Daily Return Missing Flag
+dlyretdurflg,True,VARCHAR(2),Daily Return Duration Flag
+dlyorddivamt,True,"NUMERIC(13, 6)",Daily Ordinary Dividend Amount
+dlynonorddivamt,True,"NUMERIC(13, 6)",Daily Non-Ordinary Dividend Amount
+dlyfacprc,True,"NUMERIC(10, 6)",Daily Factor To Adjust Price
+dlydistretflg,True,VARCHAR(2),Daily Distribution Return Impact Flag
+dlyvol,True,"NUMERIC(14, 0)",Daily Volume
+dlyclose,True,"NUMERIC(13, 6)",Daily Close
+dlylow,True,"NUMERIC(13, 6)",Daily Low
+dlyhigh,True,"NUMERIC(13, 6)",Daily High
+dlybid,True,"NUMERIC(13, 6)",Daily Bid
+dlyask,True,"NUMERIC(13, 6)",Daily Ask
+dlyopen,True,"NUMERIC(13, 6)",Daily Open
+dlynumtrd,True,INTEGER,Daily Number Of Trades
+dlymmcnt,True,SMALLINT,Daily Market Maker Count
+dlyprcvol,True,"NUMERIC(14, 1)",Daily Price Volume
+shrstartdt,True,DATE,Share Information Start Date
+shrenddt,True,DATE,Share Information End Date
+shrout,True,INTEGER,Shares Outstanding
+shrsource,True,VARCHAR(3),Share Change Source Type
+shrfactype,True,VARCHAR(2),Share Factor Type
+shradrflg,True,VARCHAR(1),Share Adr Flag
+dlycumfacpr,True,"NUMERIC(17, 12)",Daily Cumulative Factor to Adjust Price
+dlycumfacshr,True,"NUMERIC(17, 12)",Daily Cumulative Factor to Adjust Shares
+disexdt,True,DATE,Ex-Distribution Date
+disseqnbr,True,SMALLINT,Distribution Sequence Number
+disordinaryflg,True,VARCHAR(1),Distribution Ordinary Dividend Flag
+distype,True,VARCHAR(4),Distribution Type
+disfreqtype,True,VARCHAR(3),Distribution Frequency Type
+dispaymenttype,True,VARCHAR(4),Distribution Payment Method Type
+disdetailtype,True,VARCHAR(8),Distribution Detail Type
+distaxtype,True,VARCHAR(3),Distribution Tax Status Type
+disorigcurtype,True,VARCHAR(3),Distribution Original Currency Type
+disdivamt,True,"NUMERIC(13, 6)",Dividend Amount
+disfacpr,True,"NUMERIC(10, 6)",Factor To Adjust Price
+disfacshr,True,"NUMERIC(10, 6)",Factor To Adjust Shares
+disdeclaredt,True,DATE,Declaration Date
+disrecorddt,True,DATE,Record Date
+dispaydt,True,DATE,Payment Date
+dispermno,True,INTEGER,PERMNO of the Security Received
+dispermco,True,INTEGER,PERMCO of the Issuer Providing Payment
+disamountsourcetype,True,VARCHAR(3),Amount Source Type
+vwretd,True,"NUMERIC(10, 6)",Value-weighted return including dividends
+vwretx,True,"NUMERIC(10, 6)",Value-weighted return excluding dividends
+ewretd,True,"NUMERIC(10, 6)",Equal-weighted return including dividends
+ewretx,True,"NUMERIC(10, 6)",Equal-weighted return excluding dividends
+sprtrn,True,"NUMERIC(10, 6)",Return on the S&P 500 Index

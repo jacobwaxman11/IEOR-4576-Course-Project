@@ -1,0 +1,8 @@
+export,query_id,manifest,server,difference,status
+daily stocks,B1a,"rows=102464776, permnos=40427, 1961-01-03..2026-03-31","rows=101,811,035, permnos=40036, 1961-01-03..2025-12-31","rows 101,811,035 vs 102,464,776; permnos 40,036 vs 40,427; last_date 2025-12-31 vs 2026-03-31",WARN
+monthly stocks,B1b,"rows=5003530, permnos=41016, 1961-01-31..2026-06-30","rows=4,934,109, permnos=40014, 1961-01-31..2025-12-31","rows 4,934,109 vs 5,003,530; permnos 40,014 vs 41,016; last_date 2025-12-31 vs 2026-06-30",WARN
+delisting,B1c,"rows=29727, permnos=None, 1961-01-20..2026-06-29","rows=29,727, permnos=29727, 1961-01-20..2026-06-29",none,PASS
+distributions,B1d,"rows=1023403, permnos=None, 1961-01-03..2026-06-30","rows=1,023,403, permnos=32398, 1961-01-03..2026-06-30",none,PASS
+daily indexes,B1e,"rows=16481, permnos=None, 1961-01-03..2026-06-30","rows=16,481, permnos=None, 1961-01-03..2026-06-30",none,PASS
+monthly indexes,B1f,"rows=786, permnos=None, 1961-01-31..2026-06-30","rows=786, permnos=None, 1961-01-31..2026-06-30",none,PASS
+dfscx monthly,B1g,"rows=535, permnos=None, 1981-12-31..2026-06-30","rows=535, permnos=None, 1981-12-31..2026-06-30",none,PASS

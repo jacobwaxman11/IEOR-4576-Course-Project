@@ -1,0 +1,3 @@
+library,error_type,error
+sbbi,SchemaNotFoundError,The sbbi library is not found.
+ibbotson,SchemaNotFoundError,The ibbotson library is not found.

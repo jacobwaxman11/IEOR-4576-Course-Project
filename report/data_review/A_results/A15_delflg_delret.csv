@@ -1,0 +1,6 @@
+delactiontype,n_delistings,n_no_delflg_row,n_dlyret_nn,n_delret_nn,n_dlyret_equals_delret,n_delflg_row_on_delisting_dt,n_delflg_row_before,n_delflg_row_after,median_date_diff_days
+MER,16754,2,16741,16743,16741,0,0,16752,1.0
+GDR,11119,0,7932,7932,7932,0,0,11119,1.0
+GLI,3247,11,3115,3126,3115,0,0,3236,1.0
+GEX,1216,0,1211,1211,1211,0,0,1216,1.0
+LOS,3,0,0,0,0,0,0,3,4.0

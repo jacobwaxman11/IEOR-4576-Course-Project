@@ -1,0 +1,49 @@
+library,table,exists,n_columns,limit1,describe_stdout
+taqm_2020,complete_nbbo_2020,True,13,ok,"Approximately 64665607454 rows in taqm_2020.complete_nbbo_2020.
+"
+taqm_2020,ctm_2020,True,20,ok,"Approximately 14862857505 rows in taqm_2020.ctm_2020.
+"
+taqm_2020,cqm_2020,True,29,ok,"Approximately 322801791744 rows in taqm_2020.cqm_2020.
+"
+taqm_2020,mastm_2020,True,40,ok,"Approximately 2288158 rows in taqm_2020.mastm_2020.
+"
+taqm_2021,complete_nbbo_2021,True,13,ok,"Approximately 68938383820 rows in taqm_2021.complete_nbbo_2021.
+"
+taqm_2021,ctm_2021,True,20,ok,"Approximately 17356266112 rows in taqm_2021.ctm_2021.
+"
+taqm_2021,cqm_2021,True,29,ok,"Approximately 428938901802 rows in taqm_2021.cqm_2021.
+"
+taqm_2021,mastm_2021,True,40,ok,"Approximately 2719616 rows in taqm_2021.mastm_2021.
+"
+taqm_2022,complete_nbbo_2022,True,13,ok,"Approximately 100561718766 rows in taqm_2022.complete_nbbo_2022.
+"
+taqm_2022,ctm_2022,True,20,ok,"Approximately 19571719877 rows in taqm_2022.ctm_2022.
+"
+taqm_2022,cqm_2022,True,29,ok,"Approximately 569847585173 rows in taqm_2022.cqm_2022.
+"
+taqm_2022,mastm_2022,True,40,ok,"Approximately 3044321 rows in taqm_2022.mastm_2022.
+"
+taqm_2023,complete_nbbo_2023,True,13,ok,"Approximately 67688819272 rows in taqm_2023.complete_nbbo_2023.
+"
+taqm_2023,ctm_2023,True,20,ok,"Approximately 17816449457 rows in taqm_2023.ctm_2023.
+"
+taqm_2023,cqm_2023,True,29,ok,"Approximately 407658995632 rows in taqm_2023.cqm_2023.
+"
+taqm_2023,mastm_2023,True,40,ok,"Approximately 2864764 rows in taqm_2023.mastm_2023.
+"
+taqm_2024,complete_nbbo_2024,True,13,ok,"Approximately 64206109688 rows in taqm_2024.complete_nbbo_2024.
+"
+taqm_2024,ctm_2024,True,20,ok,"Approximately 19644724012 rows in taqm_2024.ctm_2024.
+"
+taqm_2024,cqm_2024,True,29,ok,"Approximately 399376490136 rows in taqm_2024.cqm_2024.
+"
+taqm_2024,mastm_2024,True,40,ok,"Approximately 2801306 rows in taqm_2024.mastm_2024.
+"
+taqm_2025,complete_nbbo_2025,True,13,ok,"Approximately 77673560401 rows in taqm_2025.complete_nbbo_2025.
+"
+taqm_2025,ctm_2025,True,20,ok,"Approximately 27202586860 rows in taqm_2025.ctm_2025.
+"
+taqm_2025,cqm_2025,True,29,ok,"Approximately 469594962341 rows in taqm_2025.cqm_2025.
+"
+taqm_2025,mastm_2025,True,40,ok,"Approximately 2898341 rows in taqm_2025.mastm_2025.
+"
