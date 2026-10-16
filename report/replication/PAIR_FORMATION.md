@@ -178,9 +178,9 @@ unknown codes were treated.
 
 The formation universe (which stocks are eligible), the trading engine and
 the return aggregation are not in this PR. Their review, done after this PR
-was opened, found two misunderstandings in the coordinator's spec
-(`INTERFACES.md`) that affect the downstream tables but none of the code
-here:
+was opened, found three problems (two misunderstandings in the coordinator's spec
+`INTERFACES.md`, one panel-build bug) that affect the downstream tables but
+none of the code here:
 
 1. **One-day wait.** Panel B and Table 3 delay both the opening and the
    closing trade by one day (2006 §3.3, PDF p. 18; 1999 NBER version, Table V
@@ -191,6 +191,10 @@ here:
    The paper divides payoffs by the **number** of pairs selected (committed)
    or open (fully invested) (§2.3, PDF p. 14). Being corrected in a separate
    PR.
+3. **Delisting returns.** CIZ dates each delisting row after the last trade
+   with exchange code `X`; the panel build kept only N/A/Q rows, so no
+   delisting return was ever applied. This biased returns upward, most in
+   weak pairs and small stocks. Fixed in the build; separate PR.
 
 Table 3 results are therefore not reported here. With either return reading,
 the less-similar pairs (every sector's "all" portfolio, and Transportation,
