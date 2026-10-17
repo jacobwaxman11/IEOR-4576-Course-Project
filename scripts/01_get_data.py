@@ -1,6 +1,6 @@
 """Download every input the replication and extensions need.
 
-    .venv/bin/python scripts/01_get_data.py            # everything, resumable
+    .venv/bin/python scripts/01_get_data.py         (everything, resumable)
     .venv/bin/python scripts/01_get_data.py --only daily_stocks --years 1961-1965
 
 WRDS tables come through one connection (one Duo push) via
@@ -30,6 +30,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -52,7 +53,6 @@ PUBLIC_DIR = DATA_RAW / "public"
 MANIFEST = WRDS_API_DIR / "manifest.json"
 MANIFEST_COPY = ROOT / "data" / "metadata" / "wrds_api_manifest.json"
 
-# Daily panel: identifiers, classification, prices/returns, liquidity, adjustment.
 DAILY_COLUMNS = [
     "permno",
     "permco",
@@ -184,8 +184,6 @@ def wrds_tables(start: str) -> dict[str, tuple[str, str, tuple[str, str]]]:
             "mthcaldt",
             ("crsp_q_stock", "wrds_monthlyindexret_query"),
         ),
-        # Table 4 inputs: S&P 500 total return (vwretd), Treasury/bond returns,
-        # size deciles (pre-1982 small-stock stand-in), DFSCX fund 008296.
         "sp500_monthly": (
             f"SELECT * FROM crsp.msp500 WHERE caldt >= '{start}'",
             "caldt",
@@ -238,7 +236,7 @@ class Downloader:
     def __init__(self, timeout: str):
         print("Connecting to WRDS; approve the Duo push on your phone...", flush=True)
         self.db = wrds_connection(statement_timeout=timeout)
-        self.raw = self.db.connection.connection  # DBAPI (psycopg2) connection
+        self.raw = self.db.connection.connection
         self._types: dict[tuple[str, str], dict[str, pa.DataType]] = {}
         print("Connected.", flush=True)
 
@@ -250,14 +248,22 @@ class Downloader:
         return self._types[key]
 
     def copy_to_parquet(self, sql: str, out: Path, schema_src: tuple[str, str]) -> pa.Table:
-        """Stream ``sql`` with server-side COPY into a typed Parquet file."""
+        """Stream ``sql`` with server-side COPY into a typed Parquet file.
+
+        The file appears at ``out`` only once it is complete: it is written to
+        ``<out>.partial``, its row count is read back and checked, and then it is
+        renamed into place. An interrupted run leaves no file at ``out`` (so a
+        resumed run downloads it again) and no temporary CSV behind.
+        """
         types = self.types(*schema_src)
-        with tempfile.NamedTemporaryFile(suffix=".csv", dir=out.parent, delete=False) as tmp:
-            tmp_path = Path(tmp.name)
-            with self.raw.cursor() as cur:
-                cur.copy_expert(f"COPY ({sql}) TO STDOUT WITH CSV HEADER", tmp)
+        partial = out.with_name(out.name + ".partial")
+        fd, tmp_name = tempfile.mkstemp(suffix=".csv", dir=out.parent)
+        tmp_path = Path(tmp_name)
         try:
-            header = tmp_path.open().readline().strip().split(",")
+            with os.fdopen(fd, "w") as tmp, self.raw.cursor() as cur:
+                cur.copy_expert(f"COPY ({sql}) TO STDOUT WITH CSV HEADER", tmp)
+            with tmp_path.open() as fh:
+                header = fh.readline().strip().split(",")
             table = pacsv.read_csv(
                 tmp_path,
                 convert_options=pacsv.ConvertOptions(
@@ -265,9 +271,14 @@ class Downloader:
                     strings_can_be_null=True,
                 ),
             )
-            pq.write_table(table, out, compression="zstd")
+            pq.write_table(table, partial, compression="zstd")
+            written = pq.ParquetFile(partial).metadata.num_rows
+            if written != table.num_rows:
+                raise RuntimeError(f"{partial}: wrote {written} rows, expected {table.num_rows}")
+            os.replace(partial, out)
         finally:
             tmp_path.unlink(missing_ok=True)
+            partial.unlink(missing_ok=True)
         return table
 
     def close(self):
