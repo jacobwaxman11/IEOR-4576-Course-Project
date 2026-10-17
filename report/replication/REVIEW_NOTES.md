@@ -216,3 +216,22 @@ exactly and every other one contains a removed trade; Panel B, stock, pair and s
 are unchanged. A full run (474 cohorts, Tables 1-3, Figure 1, check) takes 1 min 45 s on 15
 workers, against more than 30 minutes before.
 
+### 13a. Second review round (2026-10-17)
+
+- **Trade-log capacity (PR #3, critical).** The numba kernel sized the log at
+  `n * (T // 2 + 1)` trades, but a pair can close and reopen on the same day, so one pair can log
+  up to `T - 1` trades. Reproduced: 12 days logged 8 of 10 trades; longer runs could write past
+  the array. Fixed with `n * T` slots (a hard ceiling) and a 126-day test of a pair that flips
+  every day. Production cohorts used at most 3.4% of the old capacity, and the rebuild leaves every
+  table cell unchanged by this fix.
+- **Payoffs from the engine (PR #4 note, and the old zero-account item).** `portfolio_daily`
+  rebuilt payoffs as `r * w_prev`, which loses a pair's payoff whenever its account is zero
+  (non-finite return) and, for inputs with holes, the day after a missing return. The engine
+  now returns `pair_payoffs` and `portfolio_daily` sums them. Only the "all" portfolio moves,
+  in 5-7 months (largest 0.08 percentage points); its mean changes by under 0.02% relative and
+  the replication check is unchanged.
+- **Figure 1 indicator (PR #4).** Kept as is, with the rule moved into
+  `position_indicator` and tested: a position held from the close of the open day to the close
+  of the close day is drawn up over exactly [open day, close day]; also marking the close day
+  would keep it up one day too long under `step(where="post")`.
+
