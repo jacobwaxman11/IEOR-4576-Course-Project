@@ -44,7 +44,6 @@ def ssd_matrix(prices: pd.DataFrame) -> np.ndarray:
     gram = A.T @ A
     sq = np.einsum("ij,ij->j", A, A)
     D = sq[:, None] + sq[None, :] - 2.0 * gram
-    # guard against -1e-12-style rounding negatives
     np.maximum(D, 0.0, out=D)
     np.fill_diagonal(D, np.inf)
     return D
@@ -75,7 +74,7 @@ def select_pairs(prices: pd.DataFrame) -> pd.DataFrame:
 
     D = ssd_matrix(prices)
     P = np.asarray(prices, dtype=np.float64)
-    nearest = np.argmin(D, axis=1)  # diagonal is +inf, so j != i always
+    nearest = np.argmin(D, axis=1)
 
     seen: set[tuple[int, int]] = set()
     rows = []

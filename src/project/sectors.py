@@ -75,7 +75,6 @@ def earliest_known_sic(panel_dir: Path = PANEL_DIR) -> pd.Series:
         parts.append(year.groupby("permno", sort=False).first())
     if not parts:
         return pd.Series(dtype="int64", name="siccd")
-    # Files are read in date order, so the first nonzero row per permno wins.
     first = pd.concat(parts).groupby(level=0, sort=True)["siccd"].first()
     return first.astype("int64")
 

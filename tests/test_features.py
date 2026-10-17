@@ -19,16 +19,11 @@ from project.features import (
 DATES = pd.date_range("2020-01-01", periods=8, freq="B")
 
 
-# ------------------------------------------------------- normalized_prices
-
-
 def test_normalized_prices_rebases_and_fills_nan():
     rets = pd.DataFrame(
         {1: [0.10, 0.0, np.nan], 2: [0.0, -0.5, 0.10]}, index=DATES[:3]
     )
     P = normalized_prices(rets)
-    # Row 0 is the rebasing day: P_0 = 1 and its own return is dropped
-    # (P_t = prod_{s=1..t}(1+r_s)); NaN return -> price unchanged.
     expected = pd.DataFrame(
         {1: [1.0, 1.0, 1.0], 2: [1.0, 0.5, 0.55]}, index=DATES[:3]
     )
@@ -36,13 +31,9 @@ def test_normalized_prices_rebases_and_fills_nan():
 
 
 def test_normalized_prices_first_row_return_is_not_applied():
-    # The first day of the window only rebases; its return must not compound.
     rets = pd.DataFrame({1: [0.5, 1.0, 0.0], 2: [0.0, 0.0, 0.0]}, index=DATES[:3])
     P = normalized_prices(rets)
     assert np.allclose(P[1].to_numpy(), [1.0, 2.0, 2.0])
-
-
-# -------------------------------------------------------------- ssd_matrix
 
 
 def test_ssd_matches_brute_force():
@@ -77,9 +68,6 @@ def test_ssd_4000x252_under_5_seconds():
     assert elapsed < 5.0, f"ssd_matrix took {elapsed:.2f}s"
 
 
-# ------------------------------------------------------------ select_pairs
-
-
 def test_select_pairs_three_stocks_two_far_one_close():
     P = pd.DataFrame(
         {
@@ -90,13 +78,12 @@ def test_select_pairs_three_stocks_two_far_one_close():
         index=DATES[:4],
     )
     pairs = select_pairs(P)
-    assert len(pairs) == 2  # {1,2} and 3's nearest {1,3}; no duplicates
+    assert len(pairs) == 2
     assert list(pairs["rank"]) == [1, 2]
     assert (pairs["permno_1"] < pairs["permno_2"]).all()
     top = pairs.iloc[0]
     assert (top["permno_1"], top["permno_2"]) == (1, 2)
     assert top["distance"] == pytest.approx(0.0 + 1e-8 + 4e-8 + 1e-8)
-    # sigma = std(P1 - P2, ddof=0) over the formation window
     spread = P[1].to_numpy() - P[2].to_numpy()
     assert top["sigma"] == pytest.approx(np.std(spread, ddof=0))
     second = pairs.iloc[1]
@@ -104,7 +91,6 @@ def test_select_pairs_three_stocks_two_far_one_close():
 
 
 def test_select_pairs_symmetric_distance_from_either_side():
-    # Stock 3's nearest is 1 (D_31 < D_32); the {1,3} pair must appear once.
     P = pd.DataFrame(
         {
             1: [1.0, 1.0, 1.0, 1.0],
@@ -119,11 +105,7 @@ def test_select_pairs_symmetric_distance_from_either_side():
     assert got == {(1, 2), (1, 3)}
 
 
-# ------------------------------------------------- select_pairs_within_groups
-
-
 def test_within_groups_never_crosses_groups():
-    # Unrestricted, 1 and 3 are nearest; restricted, 1 must pair inside "A".
     P = pd.DataFrame(
         {
             1: [1.00, 1.01, 1.02, 1.03],
@@ -139,7 +121,6 @@ def test_within_groups_never_crosses_groups():
     pairs = select_pairs_within_groups(P, groups)
     got = {(g, int(a), int(b)) for g, a, b in zip(pairs["group"], pairs["permno_1"], pairs["permno_2"])}
     assert got == {("A", 1, 2), ("B", 3, 4)}
-    # ranks restart at 1 in each group; sigma is the within-pair spread std
     assert list(pairs["rank"]) == [1, 1]
     spread = P[3].to_numpy() - P[4].to_numpy()
     assert pairs.loc[pairs["group"] == "B", "sigma"].iloc[0] == pytest.approx(np.std(spread))
@@ -150,7 +131,7 @@ def test_within_groups_singleton_group_and_unlabelled_stock_are_dropped():
         {1: [1.0, 1.1, 1.2], 2: [1.0, 1.1, 1.21], 3: [1.0, 0.9, 0.8], 4: [1.0, 1.0, 1.0]},
         index=DATES[:3],
     )
-    groups = pd.Series({1: "A", 2: "A", 3: "B"})  # 3 alone in B, 4 unlabelled
+    groups = pd.Series({1: "A", 2: "A", 3: "B"})
     pairs = select_pairs_within_groups(P, groups)
     assert len(pairs) == 1
     assert (pairs.iloc[0]["permno_1"], pairs.iloc[0]["permno_2"], pairs.iloc[0]["group"]) == (1, 2, "A")

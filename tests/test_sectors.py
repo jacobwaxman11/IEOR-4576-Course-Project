@@ -13,14 +13,14 @@ class TestSectorOf:
     @pytest.mark.parametrize(
         "sic,expected",
         [
-            (0, "Industrials"),  # unknown
+            (0, "Industrials"),
             (3999, "Industrials"),
             (4000, "Transportation"),
             (4512, "Transportation"),
             (4799, "Transportation"),
-            (4800, "Industrials"),  # 48xx but not telephone
+            (4800, "Industrials"),
             (4809, "Industrials"),
-            (4810, "Utilities"),  # telephone
+            (4810, "Utilities"),
             (4813, "Utilities"),
             (4819, "Utilities"),
             (4820, "Industrials"),
@@ -47,7 +47,7 @@ class TestResolveSic:
 
     def test_fallbacks_apply_in_order_and_skip_unknowns(self):
         dated = pd.Series({1: 0, 2: 0, 3: np.nan, 4: 0})
-        own_history = pd.Series({1: 6022, 2: 0})  # 2's history is unknown too
+        own_history = pd.Series({1: 6022, 2: 0})
         header = pd.Series({1: 3711, 2: 4512, 3: 4911})
         out = resolve_sic(dated, own_history, header)
         assert out.to_dict() == {1: 6022, 2: 4512, 3: 4911, 4: 0}
@@ -61,7 +61,7 @@ class TestResolveSic:
         dated = pd.Series({1: 0, 2: 4813, 3: 0})
         out = sectors_for(dated, pd.Series({1: 6799}))
         assert out.to_dict() == {
-            1: "Financials",  # resolved from the fallback
+            1: "Financials",
             2: "Utilities",
-            3: "Industrials",  # still unknown -> Industrials
+            3: "Industrials",
         }
