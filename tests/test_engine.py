@@ -277,3 +277,25 @@ def test_crossing_on_the_last_day_is_labelled_converged():
     tr = res.trades.iloc[0]
     assert (tr["close_date"], tr["reason"]) == (D8, "converged")
     assert (tr["open_day"], tr["close_day"]) == (5, 7)
+
+
+@pytest.mark.parametrize("T", [8, 12, 40, 126])
+def test_trade_log_holds_a_pair_that_closes_and_reopens_every_day(T):
+    idx = pd.bdate_range("2020-01-01", periods=T)
+    p2 = np.array([1.0] + [1.06 if i % 2 else 0.94 for i in range(1, T)])
+    rets = pd.DataFrame({1: np.zeros(T), 2: np.r_[0.0, p2[1:] / p2[:-1] - 1]}, index=idx)
+    res = simulate_cohort(one_pair(), rets, pd.DataFrame(False, index=idx, columns=[1, 2]), wait=0)
+    assert len(res.trades) == T - 2
+    assert list(res.trades["open_day"]) == list(range(1, T - 1))
+    assert list(res.trades["close_day"]) == list(range(2, T))
+
+
+def test_pair_payoffs_rebuild_returns_and_trade_payoffs():
+    P2 = np.array([1.0, 1.0, 1.0, 1.03, 1.03, 1.03, 1.00, 1.00])
+    rets = rets_from_prices(np.column_stack([np.ones(8), P2]))
+    res = simulate_cohort(one_pair(), rets, terminal_frame(), wait=0)
+    pay = res.pair_payoffs[1].to_numpy()
+    account = 1.0 + np.cumsum(pay)
+    w_prev = np.r_[1.0, account[:-1]]
+    np.testing.assert_allclose(res.pair_returns[1].to_numpy(), pay / w_prev, rtol=0, atol=1e-15)
+    assert pay.sum() == pytest.approx(res.trades["payoff"].sum())

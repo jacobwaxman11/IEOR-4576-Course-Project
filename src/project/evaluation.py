@@ -141,13 +141,31 @@ CAPITAL_CHOICES = (
 MASK_CAPITALS = frozenset({"employed", "employed_openday", "employed_account"})
 
 
+def _payoffs_and_accounts(result, sel: list, T: int) -> tuple[np.ndarray, np.ndarray]:
+    """Daily payoffs pi_p,t and start-of-day accounts w_p,t-1 (days x ``sel``)."""
+    if not sel:
+        return np.zeros((T, 0)), np.ones((T, 0))
+    pay = getattr(result, "pair_payoffs", None)
+    if pay is not None and set(sel) <= set(pay.columns):
+        payoff = pay[sel].to_numpy(dtype=float)
+        w_prev = np.ones_like(payoff)
+        w_prev[1:] = 1.0 + np.cumsum(payoff, axis=0)[:-1]
+        return payoff, w_prev
+    r = np.nan_to_num(result.pair_returns[sel].to_numpy(dtype=float), nan=0.0)
+    w_prev = np.ones_like(r)
+    w_prev[1:] = np.cumprod(1.0 + r, axis=0)[:-1]
+    return w_prev * r, w_prev
+
+
 def portfolio_daily(result, ranks, capital: str) -> pd.Series:
     """Daily portfolio excess return, GGR (2006) §2.3 (PDF p. 14).
 
     Each trade holds $1 long and $1 short, bought and held (eqs. 2-3 weight the
-    legs inside the trade), so a pair's daily payoff is
-    ``pi_p,t = r_p,t * w_p,t-1`` with ``w_p,t-1 = prod_{s<=t-1}(1 + r_p,s)``
-    (exact for ``simulate_cohort`` output, where ``r_p,t = pi_p,t / w_p,t-1``).
+    legs inside the trade). The daily payoffs ``pi_p,t`` are taken from
+    ``result.pair_payoffs`` (``simulate_cohort`` output); without them they are
+    rebuilt as ``pi_p,t = r_p,t * w_p,t-1`` with
+    ``w_p,t-1 = prod_{s<=t-1}(1 + r_p,s)``, a missing return counting as no
+    change so the account carries over.
 
     Parameters
     ----------
@@ -191,13 +209,7 @@ def portfolio_daily(result, ranks, capital: str) -> pd.Series:
     index = pr.index
     sel = _resolve_ranks(pr, ranks)
     nan = pd.Series(np.nan, index=index)
-    r = pr[sel].to_numpy(dtype=float) if sel else np.zeros((len(index), 0))
-    missing = np.isnan(r)
-    growth = np.cumprod(np.where(missing, 1.0, 1.0 + r), axis=0)
-    growth[missing] = np.nan
-    w_prev = np.ones_like(r)
-    w_prev[1:] = growth[:-1]
-    payoff = w_prev * r
+    payoff, w_prev = _payoffs_and_accounts(result, sel, len(index))
     num = np.nansum(payoff, axis=1)
     mask = _open_mask(result, index, sel) if capital in MASK_CAPITALS else None
 
