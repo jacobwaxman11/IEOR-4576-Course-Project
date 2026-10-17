@@ -97,30 +97,37 @@ def _resolve_ranks(pair_returns: pd.DataFrame, ranks) -> list:
     return [c for c in wanted if c in set(cols)]
 
 
-def _open_mask(result, index: pd.DatetimeIndex, ranks: list) -> pd.DataFrame:
-    """Days (open, close] on which each rank's position accrues.
+def _trade_days(trades: pd.DataFrame, index: pd.DatetimeIndex) -> tuple[np.ndarray, np.ndarray]:
+    """Open and close positions of each trade in ``index`` (-1 when not found).
+
+    Uses the engine's ``open_day`` / ``close_day`` columns when present, else maps
+    the dates; both give the same positions for engine output.
+    """
+    if {"open_day", "close_day"} <= set(trades.columns):
+        return (trades["open_day"].to_numpy(np.int64), trades["close_day"].to_numpy(np.int64))
+    index = pd.DatetimeIndex(index)
+    lo = index.get_indexer(pd.DatetimeIndex(trades["open_date"]))
+    hi = index.get_indexer(pd.DatetimeIndex(trades["close_date"]))
+    return lo.astype(np.int64), hi.astype(np.int64)
+
+
+def _open_mask(result, index: pd.DatetimeIndex, ranks: list) -> np.ndarray:
+    """Bool array (days x ranks): days (open, close] on which each position accrues.
 
     The pair opens at the close of the open date, so it earns nothing that
     day; it accrues through the close date (exit at the close).
     """
-    arr = np.zeros((len(index), len(ranks)), dtype=bool)
-    col_of = {c: j for j, c in enumerate(ranks)}
+    T, J = len(index), len(ranks)
     trades = getattr(result, "trades", None)
-    if trades is not None and len(trades):
-        tsel = trades[trades["rank"].isin(ranks)] if ranks else trades
-        pos = pd.Series(np.arange(len(index), dtype=float), index=index)
-        for row in tsel.itertuples(index=False):
-            j = col_of.get(row.rank)
-            if j is None or pd.isna(row.open_date) or pd.isna(row.close_date):
-                continue
-            lo = pos.reindex([pd.Timestamp(row.open_date)]).to_numpy()[0]
-            hi = pos.reindex([pd.Timestamp(row.close_date)]).to_numpy()[0]
-            if np.isnan(lo) or np.isnan(hi):
-                continue
-            lo, hi = int(lo) + 1, int(hi)
-            if hi >= lo:
-                arr[lo : hi + 1, j] = True
-    return pd.DataFrame(arr, index=index, columns=ranks)
+    if trades is None or len(trades) == 0 or J == 0:
+        return np.zeros((T, J), dtype=bool)
+    col = pd.Index(ranks).get_indexer(trades["rank"].to_numpy())
+    lo, hi = _trade_days(trades, index)
+    ok = (col >= 0) & (lo >= 0) & (hi >= 0) & (hi >= lo + 1)
+    edges = np.zeros((T + 1, J), dtype=np.int64)
+    np.add.at(edges, (lo[ok] + 1, col[ok]), 1)
+    np.add.at(edges, (hi[ok] + 1, col[ok]), -1)
+    return np.cumsum(edges[:T], axis=0) > 0
 
 
 CAPITAL_CHOICES = (
@@ -131,6 +138,7 @@ CAPITAL_CHOICES = (
     "committed_account",
     "employed_account",
 )
+MASK_CAPITALS = frozenset({"employed", "employed_openday", "employed_account"})
 
 
 def portfolio_daily(result, ranks, capital: str) -> pd.Series:
@@ -145,8 +153,8 @@ def portfolio_daily(result, ranks, capital: str) -> pd.Series:
     ----------
     result : CohortResult-like
         Must expose ``pair_returns`` (dates x rank) and ``opened`` (rank ->
-        bool); ``employed`` variants also read ``trades`` (rank, open_date,
-        close_date) to know which pairs hold a position each day.
+        bool); the choices in ``MASK_CAPITALS`` also read ``trades`` (rank and
+        open/close days or dates) to know which pairs hold a position each day.
     ranks : list or None
         Pair ranks in the portfolio; ``None`` selects every column.
     capital : one of ``CAPITAL_CHOICES``
@@ -158,9 +166,10 @@ def portfolio_daily(result, ranks, capital: str) -> pd.Series:
         - "employed" (fully invested): ``sum_p pi_p,t / n_bar``, ``n_bar`` = the
           average number of pairs holding a position per day over the cohort's
           trading period (one constant per cohort; NaN if no pair ever opens).
-          The paper's own fully-invested/committed ratios (1.61-1.81 in Table 1)
-          equal N / n_bar, the inverse share of pair-days open; neither the share
-          of pairs that ever open (~0.97) nor a day-by-day count fits.
+          This is our inference, not the paper's wording: the paper's own
+          fully-invested/committed ratios (1.61-1.81 in Table 1) equal
+          N / n_bar, the inverse share of pair-days open; neither the share of
+          pairs that ever open (~0.97) nor a day-by-day count fits.
         - "employed_openday": ``sum_p pi_p,t / n_t`` with ``n_t`` the pairs open
           on day t. Superseded: dividing by small early-period counts and
           compounding adds a convexity premium (E[1/n] > 1/E[n]) that inflated
@@ -179,32 +188,36 @@ def portfolio_daily(result, ranks, capital: str) -> pd.Series:
     if capital not in CAPITAL_CHOICES:
         raise ValueError(f"capital must be one of {CAPITAL_CHOICES}, got {capital!r}")
     pr = result.pair_returns
+    index = pr.index
     sel = _resolve_ranks(pr, ranks)
-    r = pr[sel]
-    w_prev = (1.0 + r).cumprod().shift(1)
-    if len(w_prev):
-        w_prev.iloc[0] = 1.0
+    nan = pd.Series(np.nan, index=index)
+    r = pr[sel].to_numpy(dtype=float) if sel else np.zeros((len(index), 0))
+    missing = np.isnan(r)
+    growth = np.cumprod(np.where(missing, 1.0, 1.0 + r), axis=0)
+    growth[missing] = np.nan
+    w_prev = np.ones_like(r)
+    w_prev[1:] = growth[:-1]
     payoff = w_prev * r
-    if capital in ("employed", "employed_openday", "employed_account"):
-        mask = _open_mask(result, pr.index, sel)
-    num = payoff.sum(axis=1)
+    num = np.nansum(payoff, axis=1)
+    mask = _open_mask(result, index, sel) if capital in MASK_CAPITALS else None
+
     if capital == "committed":
-        return num / len(sel) if sel else pd.Series(np.nan, index=pr.index)
+        return pd.Series(num / len(sel), index=index) if sel else nan
     if capital == "employed":
-        avg_n = mask.sum(axis=1).mean()
-        if not avg_n > 0:
-            return pd.Series(np.nan, index=pr.index)
-        return num / avg_n
+        avg_n = mask.sum(axis=1).mean() if len(index) else np.nan
+        return pd.Series(num / avg_n, index=index) if avg_n > 0 else nan
     if capital == "employed_openday":
-        n_open = mask.sum(axis=1)
-        return num / n_open.where(n_open > 0)
+        n_open = mask.sum(axis=1).astype(float)
+        n_open[n_open == 0] = np.nan
+        return pd.Series(num / n_open, index=index)
     if capital == "employed_literal":
         n_opened = sum(bool(result.opened.get(c, False)) for c in sel)
-        return num / n_opened if n_opened else pd.Series(np.nan, index=pr.index)
+        return pd.Series(num / n_opened, index=index) if n_opened else nan
     if capital == "committed_account":
-        return num / w_prev.sum(axis=1)
-    den = (w_prev * mask).sum(axis=1)
-    return num / den.where(den != 0)
+        return pd.Series(num / np.nansum(w_prev, axis=1), index=index)
+    den = np.nansum(w_prev * mask, axis=1)
+    den[den == 0] = np.nan
+    return pd.Series(num / den, index=index)
 
 
 def cohort_monthly(daily: pd.Series) -> pd.Series:
@@ -435,56 +448,52 @@ def trading_stats(results: dict, ranks) -> pd.Series:
     * ``std_time_open_months`` (0.45): the across-cohort (ddof=1) standard
       deviation of the per-cohort average total time open.
     """
-    trigger: list[float] = []
-    n_opened: list[float] = []
-    rt_avg: list[float] = []
-    time_avg: list[float] = []
-    for _key in sorted(results, key=str):
-        payload = results[_key]
-        res = payload["result"]
-        sigma = pd.Series(payload["sigma"], dtype=float)
-        sel = _resolve_ranks(res.pair_returns, ranks)
-        trigger.append(float((2.0 * sigma.reindex(sel)).mean()))
-        opened = [c for c in sel if bool(res.opened.get(c, False))]
-        n_opened.append(float(len(opened)))
-        trades = res.trades
-        if trades is None or len(trades) == 0:
-            tsel = trades if trades is not None else pd.DataFrame(columns=["rank"])
-        else:
-            tsel = trades[trades["rank"].isin(sel)]
-        counts = tsel.groupby("rank").size()
-        rt_avg.append(float(counts.reindex(opened).mean()) if opened else 0.0)
-        dates = pd.DatetimeIndex(res.pair_returns.index)
-        pos = pd.Series(np.arange(len(dates), dtype=float), index=dates)
-        if len(tsel) and {"open_date", "close_date"} <= set(tsel.columns):
-            tt = tsel.dropna(subset=["open_date", "close_date"])
-        else:
-            tt = tsel.iloc[0:0]
-        if len(tt) and opened:
-            days = (
-                pos.reindex(pd.DatetimeIndex(tt["close_date"])).to_numpy()
-                - pos.reindex(pd.DatetimeIndex(tt["open_date"])).to_numpy()
-            )
-            tt = tt.assign(_days=pd.Series(days, index=tt.index))
-            total = tt.groupby("rank")["_days"].sum().reindex(opened)
-            time_avg.append(float(total.mean()) / TRADING_DAYS_PER_MONTH)
-        else:
-            time_avg.append(0.0)
-    if not trigger:
-        return pd.Series(np.nan, index=TRADING_ROWS, dtype=float)
+    components = [
+        trading_components(results[key]["result"], results[key]["sigma"], ranks)
+        for key in sorted(results, key=str)
+    ]
+    return trading_stats_from_components(components)
 
-    def _xs_std(values: list[float]) -> float:
-        arr = np.asarray(values, dtype=float)
-        return float(np.std(arr, ddof=1)) if arr.size > 1 else np.nan
+
+def trading_components(result, sigma, ranks) -> dict[str, float]:
+    """One cohort's inputs to ``trading_stats``: mean trigger, pairs opened,
+    mean round trips per opened pair and mean total days open / 21."""
+    sel = _resolve_ranks(result.pair_returns, ranks)
+    trigger = float((2.0 * pd.Series(sigma, dtype=float).reindex(sel)).mean())
+    opened = [c for c in sel if bool(result.opened.get(c, False))]
+    out = {"trigger": trigger, "n_opened": float(len(opened)), "round_trips": 0.0,
+           "time_open": 0.0}
+    trades = result.trades
+    if not opened or trades is None or len(trades) == 0:
+        return out
+    tsel = trades[trades["rank"].isin(sel)]
+    counts = tsel.groupby("rank").size().reindex(opened)
+    out["round_trips"] = float(counts.mean())
+    lo, hi = _trade_days(tsel, pd.DatetimeIndex(result.pair_returns.index))
+    ok = (lo >= 0) & (hi >= 0)
+    days = pd.Series((hi - lo)[ok].astype(float)).groupby(tsel["rank"].to_numpy()[ok]).sum()
+    if len(days):
+        out["time_open"] = float(days.reindex(opened).mean()) / TRADING_DAYS_PER_MONTH
+    return out
+
+
+def trading_stats_from_components(components: list[dict[str, float]]) -> pd.Series:
+    """Table 2 Panel A rows from per-cohort ``trading_components``."""
+    if not components:
+        return pd.Series(np.nan, index=TRADING_ROWS, dtype=float)
+    frame = pd.DataFrame(components)
+
+    def _xs_std(values: pd.Series) -> float:
+        return float(values.std(ddof=1)) if len(values) > 1 else np.nan
 
     return pd.Series(
         {
-            "avg_price_deviation_trigger": float(np.mean(trigger)),
-            "avg_pairs_traded_per_period": float(np.mean(n_opened)),
-            "avg_round_trips_per_pair": float(np.mean(rt_avg)),
-            "std_round_trips_per_pair": _xs_std(rt_avg),
-            "avg_time_open_months": float(np.mean(time_avg)),
-            "std_time_open_months": _xs_std(time_avg),
+            "avg_price_deviation_trigger": float(frame["trigger"].mean()),
+            "avg_pairs_traded_per_period": float(frame["n_opened"].mean()),
+            "avg_round_trips_per_pair": float(frame["round_trips"].mean()),
+            "std_round_trips_per_pair": _xs_std(frame["round_trips"]),
+            "avg_time_open_months": float(frame["time_open"].mean()),
+            "std_time_open_months": _xs_std(frame["time_open"]),
         },
         dtype=float,
     )

@@ -1,28 +1,23 @@
 """Replication driver for Gatev, Goetzmann and Rouwenhorst (2006).
 
 Loops over monthly cohorts (12-month formation, 6-month trading, first trading
-month 1963-07, last cohort 2002-12), simulates the 2-sigma pairs rule with
-``wait`` in {0, 1}, aggregates overlapping cohorts to the strategy monthly
-return, and writes Table 1, Table 2 Panels A and B, a universe summary and a
-comparison against the paper's numbers.
+month 1963-07, last cohort 2002-12). Each cohort job loads its data once, forms
+unrestricted and within-sector pairs, simulates the 2-sigma rule (wait 0 and 1)
+and caches its monthly returns, Table 2 inputs, Panel B composition and sector
+counts. The tables are then aggregated from those small cohort summaries.
 
 Usage:
-    .venv/bin/python scripts/03_replicate.py [--start 1963-07] [--end 2002-12]
-        [--wait 0,1] [--workers N] [--limit-cohorts K] [--force]
-        [--universe vol_common] [--aggregate-only] [--composition]
+    .venv/bin/python scripts/03_replicate.py [--steps tables,table3,figure1,check]
+        [--start 1963-07] [--end 2002-12] [--wait 0,1] [--workers N]
+        [--limit-cohorts K] [--force] [--universe vol_common]
+        [--normalization continued|rebased] [--aggregate-only]
 
-Every run is tied to a ``--universe`` variant (stage 2): cohorts are cached
-under data/processed/replication/{NAME}/cohorts/ and tables written to
-results/replication/{NAME}/tables/.  ``--aggregate-only`` regenerates the
-tables from an existing cache and errors if any cohort is missing; the
-archived stage-1 run is reachable with ``--universe price_common
---aggregate-only``.  ``--composition`` adds Table 2 Panel B, computed from the
-cached pairs.parquet files plus the (stage-2) panel.
-
-Per-cohort artifacts are cached (git-ignored), so reruns are incremental:
-pass --force to rebuild.  The trading period is loaded from the full panel
-regardless of the formation share filter, so a share-type change inside the
-trading period does not cut a stock off early.
+Cohorts are cached under data/processed/replication/{NAME}/cohorts/, stamped
+with their trading normalization and cache format in cache_meta.json. Outputs
+go to results/replication/tables/ and results/replication/figures/ for the
+primary universe and to a {NAME} subfolder for other variants. Reruns are
+incremental; --force rebuilds every cohort; --aggregate-only only reads a
+complete, matching cache.
 """
 
 from __future__ import annotations
@@ -30,11 +25,11 @@ from __future__ import annotations
 import argparse
 import calendar
 import json
-from concurrent.futures import ProcessPoolExecutor
+import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -47,7 +42,8 @@ from project.evaluation import (
     overlap_average,
     portfolio_daily,
     summary_stats,
-    trading_stats,
+    trading_components,
+    trading_stats_from_components,
 )
 from project.features import normalized_prices, select_pairs, select_pairs_within_groups
 from project.models import simulate_cohort
@@ -258,20 +254,52 @@ def figures_dir(universe: str) -> Path:
     return base if universe == PRIMARY_UNIVERSE else base / universe
 
 
-def check_cache_normalization(universe: str, continued: bool, rebuild: bool) -> None:
-    """Stamp the cohort cache with its trading normalization and refuse to mix them."""
+CACHE_FORMAT = 2
+T1_CAPITALS = ("committed", "employed", "employed_literal")
+
+
+def read_cache_meta(universe: str) -> dict | None:
     meta = cohort_dir(universe) / "cache_meta.json"
-    want = "continued" if continued else "rebased"
-    if meta.exists() and not rebuild:
-        have = json.loads(meta.read_text())["normalization"]
-        if have != want:
-            raise SystemExit(
-                f"{universe} cache was built with {have} normalization; "
-                f"pass --normalization {have} or --force"
-            )
-        return
-    meta.parent.mkdir(parents=True, exist_ok=True)
-    meta.write_text(json.dumps({"normalization": want}) + "\n")
+    return json.loads(meta.read_text()) if meta.exists() else None
+
+
+def _expected_meta(continued: bool) -> dict:
+    return {"normalization": "continued" if continued else "rebased", "format": CACHE_FORMAT}
+
+
+def verify_cache(universe: str, continued: bool) -> None:
+    """Refuse to read a cache that is unstamped, of an older format or built
+    under the other trading normalization. Reading never writes the stamp."""
+    meta = read_cache_meta(universe)
+    want = _expected_meta(continued)
+    if meta is None:
+        raise SystemExit(
+            f"{universe} cache has no cache_meta.json; rebuild it with --force"
+        )
+    if meta.get("format") != CACHE_FORMAT:
+        raise SystemExit(
+            f"{universe} cache has format {meta.get('format')}, expected {CACHE_FORMAT}; "
+            "rebuild it with --force"
+        )
+    if meta.get("normalization") != want["normalization"]:
+        raise SystemExit(
+            f"{universe} cache was built with {meta.get('normalization')} normalization; "
+            f"pass --normalization {meta.get('normalization')} or rebuild with --force"
+        )
+
+
+def stamp_cache(universe: str, continued: bool, force: bool) -> None:
+    """Stamp the cache before building into it; refuse to mix builds unless forced."""
+    meta = read_cache_meta(universe)
+    want = _expected_meta(continued)
+    if meta is not None and meta != want and not force:
+        raise SystemExit(
+            f"{universe} cache is stamped {meta}; this run would build {want}. "
+            "Rebuild it with --force"
+        )
+    path = cohort_dir(universe) / "cache_meta.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(want) + "\n")
 
 
 def shift_month(year: int, month: int, k: int) -> tuple[int, int]:
@@ -308,227 +336,221 @@ class Job:
     continued: bool = True
 
 
-def build_cohort(job: Job) -> tuple[int, int]:
-    """Build one cohort: formation universe, pair selection, trading simulation.
+def init_worker(fallbacks: tuple[pd.Series, ...]) -> None:
+    """Process-pool initializer: the SIC fallbacks used for sector labels."""
+    global _SIC_FALLBACKS
+    _SIC_FALLBACKS = fallbacks
 
-    Writes pairs.parquet plus per-wait pair_returns/trades/opened parquet files
-    under cohort_dir(job.universe)/YYYY-MM/ and returns the cohort's (year, month).
+
+def _monthly_rows(table: str, sector: str, wait: int, pname: str, capital: str,
+                  monthly: pd.Series) -> list[dict]:
+    return [
+        {"table": table, "sector": sector, "wait": wait, "portfolio": pname,
+         "capital": capital, "month_end": ts, "ret": float(v)}
+        for ts, v in monthly.items()
+    ]
+
+
+def build_cohort(job: Job) -> tuple[int, int]:
+    """Build one cohort and cache everything the tables need.
+
+    Loads the formation and trading data once, forms unrestricted and
+    within-sector pairs, simulates them and writes under
+    ``cohort_dir(universe)/YYYY-MM/``: ``pairs.parquet``, per wait
+    ``w{wait}_trades.parquet`` and ``w{wait}_opened.parquet``, ``monthly.parquet``
+    (each cohort's monthly returns for Tables 1 and 3) and ``summary.json``
+    (Table 2 inputs, Panel B, universe and sector counts), written last.
+    The trading period is loaded from the full panel regardless of the
+    formation share filter, so a share-type change inside the trading period
+    does not cut a stock off early.
     """
     form_start = month_start(*shift_month(job.year, job.month, -12))
     form_end = month_end(*shift_month(job.year, job.month, -1))
     universe = formation_universe(form_start, form_end, universe=job.universe)
-
     form = load_daily(form_start, form_end, ["permno", "date", "ret"])
     form["date"] = pd.to_datetime(form["date"])
     form = form[form["permno"].isin(set(universe))]
-    returns_wide = form.pivot(index="date", columns="permno", values="ret").sort_index()
-    prices = normalized_prices(returns_wide)
+    prices = normalized_prices(form.pivot(index="date", columns="permno", values="ret").sort_index())
+    del form
     pairs = select_pairs(prices)
-    levels = prices.iloc[-1] if job.continued else None
-    del returns_wide, prices, form
 
-    trade_start_month = month_start(job.year, job.month)
-    last_trade_month = shift_month(job.year, job.month, 5)
-    trade_end_limit = min(
-        month_end(*last_trade_month), month_end(job.end[0], job.end[1])
-    )
-    cal = trading_calendar(trade_start_month, trade_end_limit)
+    form_cal = trading_calendar(form_start, form_end)
+    if len(form_cal) == 0:
+        raise ValueError(f"No formation days for cohort {job.year}-{job.month:02d}")
+    end_day = form_cal[-1].date()
+    row = load_daily(end_day, end_day, ["permno", "cap", "exch", "common", "siccd"])
+    row = row.set_index("permno")
+    labels = sectors_for(row["siccd"].reindex(universe).fillna(0), *_SIC_FALLBACKS)
+    sector_pairs = select_pairs_within_groups(prices, labels)
+    levels = prices.iloc[-1] if job.continued else None
+    del prices
+
+    trade_end = min(month_end(*shift_month(job.year, job.month, 5)), month_end(*job.end))
+    cal = trading_calendar(month_start(job.year, job.month), trade_end)
     if len(cal) == 0:
         raise ValueError(f"No trading days for cohort {job.year}-{job.month:02d}")
-    trade_start, trade_end = cal[0].date(), cal[-1].date()
-
-    pair_permnos = sorted(set(pairs["permno_1"]) | set(pairs["permno_2"]))
-    trd = load_daily(trade_start, trade_end, ["permno", "date", "ret", "terminal"])
+    permnos = sorted(
+        set(pairs["permno_1"]) | set(pairs["permno_2"])
+        | set(sector_pairs["permno_1"]) | set(sector_pairs["permno_2"])
+    )
+    trd = load_daily(cal[0].date(), cal[-1].date(), ["permno", "date", "ret", "terminal"])
     trd["date"] = pd.to_datetime(trd["date"])
-    trd = trd[trd["permno"].isin(pair_permnos)]
-    trade_returns = trd.pivot(index="date", columns="permno", values="ret")
-    terminal = trd.pivot(index="date", columns="permno", values="terminal")
-    trade_returns = trade_returns.reindex(index=cal, columns=pair_permnos)
-    terminal = terminal.reindex(index=cal, columns=pair_permnos)
-    terminal = terminal.eq(True)
+    trd = trd[trd["permno"].isin(permnos)]
+    rets = trd.pivot(index="date", columns="permno", values="ret").reindex(index=cal, columns=permnos)
+    term = (
+        trd.pivot(index="date", columns="permno", values="terminal")
+        .reindex(index=cal, columns=permnos)
+        .eq(True)
+    )
     del trd
 
     coh_dir = cohort_dir(job.universe) / f"{job.year:04d}-{job.month:02d}"
     coh_dir.mkdir(parents=True, exist_ok=True)
+    (coh_dir / "summary.json").unlink(missing_ok=True)
     pairs.to_parquet(coh_dir / "pairs.parquet")
+    sigma = pairs.set_index("rank")["sigma"]
+    rows: list[dict] = []
+    summary: dict = {
+        "waits": list(job.waits),
+        "stocks": int(pd.concat([pairs["permno_1"], pairs["permno_2"]]).nunique()),
+        "pairs": len(pairs),
+        "trading": {},
+        "composition": {},
+        "sector_counts": {s: int(labels.eq(s).sum()) for s in SECTORS},
+    }
     for wait in job.waits:
-        result = simulate_cohort(pairs, trade_returns, terminal, wait=wait, start_levels=levels)
-        result.pair_returns.to_parquet(coh_dir / f"w{wait}_pair_returns.parquet")
+        result = simulate_cohort(pairs, rets, term, wait=wait, start_levels=levels)
         result.trades.to_parquet(coh_dir / f"w{wait}_trades.parquet")
         result.opened.rename("opened").to_frame().to_parquet(coh_dir / f"w{wait}_opened.parquet")
-        del result
+        for pname, ranks in PORTFOLIOS.items():
+            for capital in T1_CAPITALS:
+                monthly = cohort_monthly(portfolio_daily(result, ranks, capital))
+                rows += _monthly_rows("t1", "", wait, pname, capital, monthly)
+            if wait == 1:
+                summary["trading"][pname] = trading_components(result, sigma, ranks)
+        if wait == 1:
+            summary["opened_w1"] = int(result.opened.sum())
+
+    caps = row["cap"].astype(float)
+    info = {
+        "pairs": pairs,
+        "caps": caps,
+        "nyse_caps": caps[row["exch"].eq("N") & row["common"].eq(True)],
+        "all_caps": caps,
+        "siccd": row["siccd"],
+        "sectors": labels,
+    }
+    for pname, ranks in PORTFOLIOS.items():
+        summary["composition"][pname] = composition_stats(info, ranks).to_dict()
+
+    for sector in SECTORS:
+        sp = sector_pairs[sector_pairs["group"] == sector].drop(columns="group")
+        summary["sector_counts"][f"pairs_{sector}"] = len(sp)
+        if sp.empty:
+            continue
+        result = simulate_cohort(sp, rets, term, wait=1, start_levels=levels)
+        for pname, ranks in TABLE3_PORTFOLIOS.items():
+            if ranks is not None and len(sp) < max(ranks):
+                continue
+            for capital in TABLE3_CAPITALS:
+                monthly = cohort_monthly(portfolio_daily(result, ranks, capital))
+                rows += _monthly_rows("t3", sector, 1, pname, capital, monthly)
+
+    pd.DataFrame(rows, columns=["table", "sector", "wait", "portfolio", "capital",
+                                "month_end", "ret"]).to_parquet(coh_dir / "monthly.parquet")
+    (coh_dir / "summary.json").write_text(json.dumps(summary, default=float) + "\n")
     return job.year, job.month
 
 
 def cohort_cache_complete(year: int, month: int, waits: tuple[int, ...], universe: str) -> bool:
-    coh_dir = cohort_dir(universe) / f"{year:04d}-{month:02d}"
-    if not (coh_dir / "pairs.parquet").exists():
+    path = cohort_dir(universe) / f"{year:04d}-{month:02d}" / "summary.json"
+    if not path.exists():
         return False
-    return all(
-        (coh_dir / f"w{w}_pair_returns.parquet").exists()
-        and (coh_dir / f"w{w}_trades.parquet").exists()
-        and (coh_dir / f"w{w}_opened.parquet").exists()
-        for w in waits
-    )
+    return set(waits) <= set(json.loads(path.read_text()).get("waits", []))
 
 
-class _LightPairReturns:
-    """Duck-typed ``pair_returns`` carrying only ``.index`` and ``.columns``.
-
-    trading_stats reads the trading calendar (index) and the available ranks
-    (columns); dropping the values keeps per-cohort memory negligible.
-    """
-
-    def __init__(self, index: pd.Index, columns: pd.Index):
-        self.index = index
-        self.columns = columns
-
-
-@dataclass
-class _LightResult:
-    """Duck-typed CohortResult for trading_stats (no pair-return values)."""
-
-    pair_returns: _LightPairReturns
-    opened: pd.Series
-    trades: pd.DataFrame
+def load_summaries(cohorts: list[tuple[int, int]], universe: str) -> tuple[pd.DataFrame, list[dict]]:
+    """All cached monthly rows (with a ``cohort`` column) and the per-cohort summaries."""
+    frames, summaries = [], []
+    for year, month in cohorts:
+        coh = cohort_dir(universe) / f"{year:04d}-{month:02d}"
+        frame = pd.read_parquet(coh / "monthly.parquet")
+        frame["cohort"] = pd.Timestamp(year, month, 1) + pd.offsets.MonthEnd(0)
+        frames.append(frame)
+        summaries.append(json.loads((coh / "summary.json").read_text()))
+    return pd.concat(frames, ignore_index=True), summaries
 
 
-def load_cohort_result(universe: str, year: int, month: int, wait: int, index_only: bool = False):
-    """Rebuild a CohortResult-like object from the cohort cache."""
-    coh_dir = cohort_dir(universe) / f"{year:04d}-{month:02d}"
-    pr = pd.read_parquet(coh_dir / f"w{wait}_pair_returns.parquet")
-    if index_only:
-        pr = _LightPairReturns(pr.index, pr.columns)
-    opened = pd.read_parquet(coh_dir / f"w{wait}_opened.parquet")["opened"]
-    trades = pd.read_parquet(coh_dir / f"w{wait}_trades.parquet")
-    return SimpleNamespace(pair_returns=pr, opened=opened, trades=trades)
-
-
-CAPITALS = ("committed", "employed", "employed_literal")
+def _strategy_series(frame: pd.DataFrame, end_ts: pd.Timestamp) -> pd.Series:
+    """Overlap-average one key's cohort monthly returns to the strategy series."""
+    months = {
+        cohort: pd.Series(g["ret"].to_numpy(), index=pd.DatetimeIndex(g["month_end"]))
+        for cohort, g in frame.groupby("cohort", sort=True)
+    }
+    strat = overlap_average(months)
+    return strat[strat.index <= end_ts]
 
 
 def aggregate(
-    cohorts: list[tuple[int, int]], waits: tuple[int, ...], end: tuple[int, int],
-    universe: str,
-) -> tuple[dict, dict]:
-    """Aggregate cached cohorts to strategy monthly series and trading stats.
+    monthly: pd.DataFrame, summaries: list[dict], waits: tuple[int, ...], end: tuple[int, int],
+) -> tuple[dict, dict, dict, pd.Series]:
+    """Tables 1 and 2 from cached cohort summaries.
 
-    Returns (monthly, trading) where monthly[wait][portfolio][capital] is the
-    strategy's monthly return Series and trading[portfolio] is the Table 2
-    Panel A Series (wait=1).
+    Returns (strategy, trading, composition, universe): ``strategy[wait][portfolio]
+    [capital]`` is the strategy's monthly return Series, ``trading[portfolio]``
+    the Table 2 Panel A Series (wait 1), ``composition[portfolio]`` the Panel B
+    Series and ``universe`` the stocks / pairs / pairs-opened means.
     """
     end_ts = pd.Timestamp(month_end(*end))
-    monthly: dict[int, dict[str, dict[str, dict[pd.Timestamp, pd.Series]]]] = {
-        w: {p: {c: {} for c in CAPITALS} for p in PORTFOLIOS} for w in waits
-    }
-    for year, month in cohorts:
-        for wait in waits:
-            for pname, ranks in PORTFOLIOS.items():
-                result = load_cohort_result(universe, year, month, wait)
-                for capital in CAPITALS:
-                    daily = portfolio_daily(result, ranks, capital)
-                    monthly[wait][pname][capital][
-                        pd.Timestamp(year, month, 1) + pd.offsets.MonthEnd(0)
-                    ] = cohort_monthly(daily)
-                del result
-
-    strategy: dict[int, dict[str, dict[str, pd.Series]]] = {
-        w: {p: {} for p in PORTFOLIOS} for w in waits
-    }
-    for wait in waits:
-        for pname in PORTFOLIOS:
-            for capital in CAPITALS:
-                strat = overlap_average(monthly[wait][pname][capital])
-                strategy[wait][pname][capital] = strat[strat.index <= end_ts]
-
-    trading: dict[str, pd.Series] = {}
-    if 1 in waits:
-        payloads: dict[tuple[int, int], dict] = {}
-        for year, month in cohorts:
-            sigma = pd.read_parquet(
-                cohort_dir(universe) / f"{year:04d}-{month:02d}" / "pairs.parquet"
-            ).set_index("rank")["sigma"]
-            result = load_cohort_result(universe, year, month, 1, index_only=True)
-            payloads[(year, month)] = {"result": result, "sigma": sigma}
-        for pname, ranks in PORTFOLIOS.items():
-            trading[pname] = trading_stats(payloads, ranks)
-    return strategy, trading
-
-
-def composition_averages(
-    cohorts: list[tuple[int, int]], universe: str
-) -> dict[str, pd.Series]:
-    """Table 2 Panel B: cross-cohort mean of composition_stats per portfolio.
-
-    Reads each cohort's cached pairs.parquet and the panel's market caps and
-    SIC codes on the last trading day of the formation window.  Independent of
-    ``wait``.  Primary size rows use NYSE common-stock breakpoints; the
-    ``_allpanel`` rows use breakpoints from every panel row on that date.
-    Sector weights use the PR #1 labels (dated SIC, else the stock's earliest
-    known SIC, else the CIZ header SIC), as in Table 3.
-    """
-    per_portfolio: dict[str, dict[pd.Timestamp, pd.Series]] = {p: {} for p in PORTFOLIOS}
-    fallbacks = (earliest_known_sic(), header_sic())
-    for year, month in cohorts:
-        pairs = pd.read_parquet(cohort_dir(universe) / f"{year:04d}-{month:02d}" / "pairs.parquet")
-        form_start = month_start(*shift_month(year, month, -12))
-        form_end = month_end(*shift_month(year, month, -1))
-        cal = trading_calendar(form_start, form_end)
-        if len(cal) == 0:
-            raise ValueError(f"No formation days for cohort {year}-{month:02d}")
-        end_date = cal[-1].date()
-        row = load_daily(end_date, end_date, ["permno", "cap", "exch", "common", "siccd"])
-        if "cap" not in row.columns or row["cap"].isna().all():
-            raise SystemExit(
-                "composition needs the stage-2 panel with a 'cap' column "
-                "(worker F's rewrite); it is not available yet"
-            )
-        row = row.set_index("permno")
-        caps = row["cap"].astype(float)
-        info = {
-            "pairs": pairs,
-            "caps": caps,
-            "nyse_caps": caps[row["exch"].eq("N") & row["common"].eq(True)],
-            "all_caps": caps,
-            "siccd": row["siccd"],
-            "sectors": sectors_for(row["siccd"].fillna(0), *fallbacks),
+    t1 = monthly[monthly["table"] == "t1"]
+    groups = dict(tuple(t1.groupby(["wait", "portfolio", "capital"], sort=False)))
+    empty = pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+    strategy = {
+        w: {
+            p: {
+                c: _strategy_series(groups[(w, p, c)], end_ts) if (w, p, c) in groups else empty
+                for c in T1_CAPITALS
+            }
+            for p in PORTFOLIOS
         }
-        stamp = pd.Timestamp(year, month, 1)
-        for pname, ranks in PORTFOLIOS.items():
-            per_portfolio[pname][stamp] = composition_stats(info, ranks)
-    return {
-        pname: pd.DataFrame(per_rank).mean(axis=1) for pname, per_rank in per_portfolio.items()
+        for w in waits
     }
-
-
-def universe_summary(
-    cohorts: list[tuple[int, int]], universe: str, waits: tuple[int, ...]
-) -> pd.Series:
-    """Universe/pair-count summary: stocks and pairs per cohort, pairs opened.
-
-    Under the GGR pairing rule every eligible stock appears in (at least) its
-    own pair, so the unique permnos across pairs.parquet are exactly the
-    cohort's formation universe.  ``mean_pairs_opened_wait1`` is the mean
-    number of pairs that open at least once under wait=1 (the paper's Table 2
-    Panel A "all" count, 1944.22); NaN when wait=1 was not simulated.
-    """
-    stocks, npairs, opened_w1 = [], [], []
-    for year, month in cohorts:
-        pairs = pd.read_parquet(cohort_dir(universe) / f"{year:04d}-{month:02d}" / "pairs.parquet")
-        stocks.append(int(pd.concat([pairs["permno_1"], pairs["permno_2"]]).nunique()))
-        npairs.append(len(pairs))
-        if 1 in waits:
-            op = pd.read_parquet(
-                cohort_dir(universe) / f"{year:04d}-{month:02d}" / "w1_opened.parquet"
-            )
-            opened_w1.append(int(op["opened"].sum()))
-    return pd.Series(
+    trading = {}
+    if 1 in waits:
+        trading = {
+            p: trading_stats_from_components([s["trading"][p] for s in summaries])
+            for p in PORTFOLIOS
+        }
+    composition = {
+        p: pd.DataFrame([s["composition"][p] for s in summaries]).mean() for p in PORTFOLIOS
+    }
+    universe = pd.Series(
         {
-            "mean_stocks_per_cohort": float(np.mean(stocks)) if stocks else np.nan,
-            "mean_pairs_per_cohort": float(np.mean(npairs)) if npairs else np.nan,
-            "mean_pairs_opened_wait1": float(np.mean(opened_w1)) if opened_w1 else np.nan,
+            "mean_stocks_per_cohort": float(np.mean([s["stocks"] for s in summaries])),
+            "mean_pairs_per_cohort": float(np.mean([s["pairs"] for s in summaries])),
+            "mean_pairs_opened_wait1": (
+                float(np.mean([s["opened_w1"] for s in summaries])) if 1 in waits else np.nan
+            ),
         }
     )
+    return strategy, trading, composition, universe
+
+
+def table3_from_cache(
+    monthly: pd.DataFrame, summaries: list[dict], end: tuple[int, int],
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Table 3 statistics (one row per sector, portfolio and capital) and sector counts."""
+    end_ts = pd.Timestamp(month_end(*end))
+    t3 = monthly[monthly["table"] == "t3"]
+    rows = []
+    for (sector, pname, capital), frame in t3.groupby(["sector", "portfolio", "capital"]):
+        strat = _strategy_series(frame, end_ts)
+        stats = summary_stats(strat)
+        stats["n_months"] = int(strat.notna().sum())
+        stats["n_cohorts"] = int(frame["cohort"].nunique())
+        rows.append({"sector": sector, "portfolio": pname, "capital": capital, **stats.to_dict()})
+    counts = pd.DataFrame([s["sector_counts"] for s in summaries]).fillna(0)
+    return pd.DataFrame(rows), counts
 
 
 def write_outputs(
@@ -545,7 +567,7 @@ def write_outputs(
     frames = []
     for wait in waits:
         for pname in PORTFOLIOS:
-            for capital in CAPITALS:
+            for capital in T1_CAPITALS:
                 s = strategy[wait][pname][capital]
                 frames.append(
                     pd.DataFrame(
@@ -698,92 +720,6 @@ def write_comparison(
     (out_dir / "table1_vs_paper.md").write_text("\n".join(lines))
 
 
-def _init_sector_worker(fallbacks: tuple[pd.Series, ...]) -> None:
-    global _SIC_FALLBACKS
-    _SIC_FALLBACKS = fallbacks
-
-
-def table3_cohort(job: Job) -> dict:
-    """Table 3 for one cohort: pairs formed within each sector, traded with wait 1.
-
-    Sector labels: dated SIC on the formation-end day, else the stock's earliest
-    known SIC, else the CIZ header SIC (``project.sectors.sectors_for``).
-    """
-    form_start = month_start(*shift_month(job.year, job.month, -12))
-    form_end = month_end(*shift_month(job.year, job.month, -1))
-    universe = formation_universe(form_start, form_end, universe=job.universe)
-    form = load_daily(form_start, form_end, ["permno", "date", "ret"])
-    form = form[form["permno"].isin(set(universe))]
-    prices = normalized_prices(form.pivot(index="date", columns="permno", values="ret").sort_index())
-    end_day = trading_calendar(form_start, form_end)[-1].date()
-    dated = load_daily(end_day, end_day, ["permno", "siccd"]).set_index("permno")["siccd"]
-    groups = sectors_for(dated.reindex(universe).fillna(0), *_SIC_FALLBACKS)
-    pairs = select_pairs_within_groups(prices, groups)
-    levels = prices.iloc[-1] if job.continued else None
-    del form, prices
-
-    trade_end = min(month_end(*shift_month(job.year, job.month, 5)), month_end(*job.end))
-    cal = trading_calendar(month_start(job.year, job.month), trade_end)
-    permnos = sorted(set(pairs["permno_1"]) | set(pairs["permno_2"]))
-    trd = load_daily(cal[0].date(), cal[-1].date(), ["permno", "date", "ret", "terminal"])
-    trd["date"] = pd.to_datetime(trd["date"])
-    trd = trd[trd["permno"].isin(permnos)]
-    rets = trd.pivot(index="date", columns="permno", values="ret").reindex(index=cal, columns=permnos)
-    term = (
-        trd.pivot(index="date", columns="permno", values="terminal")
-        .reindex(index=cal, columns=permnos)
-        .eq(True)
-    )
-
-    out = {"cohort": (job.year, job.month), "counts": groups.value_counts().to_dict(), "monthly": {}}
-    for sector in SECTORS:
-        sector_pairs = pairs[pairs["group"] == sector].drop(columns="group")
-        out["counts"][f"pairs_{sector}"] = len(sector_pairs)
-        if sector_pairs.empty:
-            continue
-        result = simulate_cohort(sector_pairs, rets, term, wait=1, start_levels=levels)
-        for pname, ranks in TABLE3_PORTFOLIOS.items():
-            if ranks is not None and len(sector_pairs) < max(ranks):
-                continue
-            cols = list(result.pair_returns.columns) if ranks is None else list(ranks)
-            for capital in TABLE3_CAPITALS:
-                daily = portfolio_daily(result, cols, capital)
-                out["monthly"][(sector, pname, capital)] = cohort_monthly(daily)
-    return out
-
-
-def run_table3(
-    cohorts: list[tuple[int, int]], end: tuple[int, int], universe: str, continued: bool,
-    workers: int,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Table 3 statistics (one row per sector, portfolio and capital) and sector counts."""
-    jobs = [Job(y, m, end, (1,), universe, continued) for y, m in cohorts]
-    fallbacks = (earliest_known_sic(), header_sic())
-    if workers > 1:
-        with ProcessPoolExecutor(workers, initializer=_init_sector_worker,
-                                 initargs=(fallbacks,)) as pool:
-            results = list(pool.map(table3_cohort, jobs))
-    else:
-        _init_sector_worker(fallbacks)
-        results = [table3_cohort(job) for job in jobs]
-
-    end_ts = pd.Timestamp(month_end(*end))
-    rows = []
-    for key in sorted({k for r in results for k in r["monthly"]}):
-        months = {
-            pd.Timestamp(*r["cohort"], 1) + pd.offsets.MonthEnd(0): r["monthly"][key]
-            for r in results if key in r["monthly"]
-        }
-        strat = overlap_average(months)
-        strat = strat[strat.index <= end_ts]
-        stats = summary_stats(strat)
-        stats["n_months"] = int(strat.notna().sum())
-        stats["n_cohorts"] = len(months)
-        rows.append({"sector": key[0], "portfolio": key[1], "capital": key[2], **stats.to_dict()})
-    counts = pd.DataFrame([r["counts"] for r in results]).fillna(0)
-    return pd.DataFrame(rows), counts
-
-
 def write_table3(table: pd.DataFrame, counts: pd.DataFrame, out_dir: Path) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     table.to_csv(out_dir / "table3.csv", index=False)
@@ -791,7 +727,12 @@ def write_table3(table: pd.DataFrame, counts: pd.DataFrame, out_dir: Path) -> No
 
 
 def figure1(universe: str, out_dir: Path) -> dict:
-    """GGR Figure 1 from the cached wait-0 cohort: Kennecott vs Uniroyal, Aug 1963 - Jan 1964."""
+    """GGR Figure 1 from the cached wait-0 cohort: Kennecott vs Uniroyal, Aug 1963 - Jan 1964.
+
+    Trades are reported as 1-based (open day, close day). The position opens at
+    the close of the open day and closes at the close of the close day, so the
+    indicator is up from the open day to the close day.
+    """
     year, month = FIGURE1["cohort"]
     a, b = FIGURE1["permnos"]
     coh = cohort_dir(universe) / f"{year:04d}-{month:02d}"
@@ -801,7 +742,7 @@ def figure1(universe: str, out_dir: Path) -> dict:
         raise SystemExit(f"Figure 1 pair {a}/{b} is not formed in the {universe} {year}-{month:02d} cohort")
     rank = int(hit["rank"].iloc[0])
     trades = pd.read_parquet(coh / "w0_trades.parquet")
-    trades = trades[trades["rank"] == rank].sort_values("open_date")
+    trades = trades[trades["rank"] == rank].sort_values("open_day")
 
     form_start = month_start(*shift_month(year, month, -12))
     form_end = month_end(*shift_month(year, month, -1))
@@ -812,12 +753,10 @@ def figure1(universe: str, out_dir: Path) -> dict:
     form_prices = normalized_prices(rets.loc[: pd.Timestamp(form_end), [a, b]])
     path = (1.0 + rets.reindex(cal)[[a, b]].fillna(0.0)).cumprod() * form_prices.iloc[-1]
 
-    day = {d: i + 1 for i, d in enumerate(cal)}
-    spans = [(day[pd.Timestamp(o)], day[pd.Timestamp(c)]) for o, c in
-             zip(trades["open_date"], trades["close_date"])]
+    spans = [(int(o) + 1, int(c) + 1) for o, c in zip(trades["open_day"], trades["close_day"])]
     is_open = pd.Series(False, index=cal)
     for o, c in spans:
-        is_open.iloc[o:c] = True
+        is_open.iloc[o - 1 : c - 1] = True
     png = plot_pair_trading_period(
         path, is_open, FIGURE1["labels"], out_dir / "figure1.png",
         f"Figure 1 replication: pair rank {rank}, {len(spans)} trades, "
@@ -863,6 +802,12 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path
         f"# Replication check: GGR (2006) Figure 1 and Tables 1-3 ({universe})",
         "",
         "Cells show ours / paper. ✓ within 10% of the paper, ~ within 25%, ✗ further.",
+        "",
+        "Conventions that are our reading of the paper, not its words: fully invested",
+        "returns divide each cohort's daily payoffs by n̄, the average number of pairs",
+        "holding a position per day (inferred from the paper's own committed/fully-invested",
+        "ratios of 1.61-1.81, which equal N / n̄); trading prices continue the formation",
+        "normalization (GGR Figure 1); a no-trade day is a day with recorded zero volume.",
         "",
     ]
     summary = []
@@ -949,10 +894,41 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path
         lines += [_tally_line(tally), ""]
         summary.append("Table 3: " + _tally_line(tally))
 
-    lines[4:4] = ["## Summary", ""] + [f"- {s}" for s in summary] + [""]
+    lines[10:10] = ["## Summary", ""] + [f"- {s}" for s in summary] + [""]
     path = out_dir / "replication_check.md"
     path.write_text("\n".join(lines))
     return path
+
+
+def run_jobs(jobs: list[Job], workers: int) -> None:
+    """Build cohorts, in a process pool when ``workers > 1``.
+
+    The numba kernel is compiled once in the parent first, so forked workers
+    reuse it instead of each compiling their own copy.
+    """
+    fallbacks = (earliest_known_sic(), header_sic())
+    init_worker(fallbacks)
+    warm = pd.DataFrame({"rank": [1], "permno_1": [1], "permno_2": [2], "distance": [0.0],
+                         "sigma": [1.0]})
+    idx = pd.date_range("2000-01-03", periods=3, freq="B")
+    simulate_cohort(warm, pd.DataFrame(0.0, index=idx, columns=[1, 2]),
+                    pd.DataFrame(False, index=idx, columns=[1, 2]))
+    started = time.perf_counter()
+    if workers > 1:
+        with ProcessPoolExecutor(max_workers=workers, initializer=init_worker,
+                                 initargs=(fallbacks,)) as pool:
+            futures = [pool.submit(build_cohort, job) for job in jobs]
+            for done, future in enumerate(as_completed(futures), 1):
+                future.result()
+                if done % 25 == 0 or done == len(jobs):
+                    print(f"  built {done}/{len(jobs)} cohorts "
+                          f"({time.perf_counter() - started:.0f}s)", flush=True)
+    else:
+        for i, job in enumerate(jobs, 1):
+            build_cohort(job)
+            if i % 10 == 0 or i == len(jobs):
+                print(f"  built {i}/{len(jobs)} cohorts "
+                      f"({time.perf_counter() - started:.0f}s)", flush=True)
 
 
 def parse_month(text: str) -> tuple[int, int]:
@@ -1001,8 +977,9 @@ def main() -> None:
     out_dir = tables_dir(args.universe)
     fig_dir = figures_dir(args.universe)
 
-    if "tables" in steps:
+    if "tables" in steps or "table3" in steps:
         if args.aggregate_only:
+            verify_cache(args.universe, continued)
             missing = [
                 (y, m) for y, m in cohorts
                 if not cohort_cache_complete(y, m, waits, args.universe)
@@ -1015,40 +992,30 @@ def main() -> None:
                 )
             jobs = []
         else:
+            stamp_cache(args.universe, continued, args.force)
             jobs = [
                 Job(y, m, end, waits, args.universe, continued)
                 for y, m in cohorts
                 if args.force or not cohort_cache_complete(y, m, waits, args.universe)
             ]
-        check_cache_normalization(args.universe, continued, rebuild=args.force)
         print(
             f"universe={args.universe}: {len(cohorts)} cohorts, {len(jobs)} to build, "
-            f"waits={waits}, workers={args.workers}"
+            f"waits={waits}, workers={args.workers}",
+            flush=True,
         )
         if jobs:
-            if args.workers > 1:
-                with ProcessPoolExecutor(max_workers=args.workers) as pool:
-                    for i, _ in enumerate(pool.map(build_cohort, jobs), 1):
-                        if i % 25 == 0 or i == len(jobs):
-                            print(f"  built {i}/{len(jobs)} cohorts", flush=True)
-            else:
-                for i, job in enumerate(jobs, 1):
-                    build_cohort(job)
-                    if i % 10 == 0 or i == len(jobs):
-                        print(f"  built {i}/{len(jobs)} cohorts", flush=True)
-        strategy, trading = aggregate(cohorts, waits, end, args.universe)
-        composition = composition_averages(cohorts, args.universe)
-        uni_summary = universe_summary(cohorts, args.universe, waits)
-        write_outputs(strategy, trading, waits, len(cohorts), out_dir, composition, uni_summary)
-        print(f"Tables 1 and 2 written to {out_dir}")
-
-    if "table3" in steps:
-        table, counts = run_table3(cohorts, end, args.universe, continued, args.workers)
-        write_table3(table, counts, out_dir)
-        print(f"Table 3 written to {out_dir}")
+            run_jobs(jobs, args.workers)
+        monthly, summaries = load_summaries(cohorts, args.universe)
+        if "tables" in steps:
+            strategy, trading, composition, uni_summary = aggregate(monthly, summaries, waits, end)
+            write_outputs(strategy, trading, waits, len(cohorts), out_dir, composition, uni_summary)
+            print(f"Tables 1 and 2 written to {out_dir}", flush=True)
+        if "table3" in steps:
+            write_table3(*table3_from_cache(monthly, summaries, end), out_dir)
+            print(f"Table 3 written to {out_dir}", flush=True)
 
     if "figure1" in steps:
-        check_cache_normalization(args.universe, continued, rebuild=False)
+        verify_cache(args.universe, continued)
         info = figure1(args.universe, fig_dir)
         print(f"Figure 1: rank {info['rank']}, trades {info['trades']}, saved {info['png']}")
 

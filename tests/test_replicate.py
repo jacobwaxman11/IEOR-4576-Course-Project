@@ -5,6 +5,7 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -21,16 +22,96 @@ def test_primary_universe_writes_to_repo_result_folders():
     assert rep.tables_dir("vol_ns") == ROOT / "results" / "replication" / "tables" / "vol_ns"
 
 
-def test_cache_stamp_refuses_mixed_normalizations(tmp_path, monkeypatch):
+def test_cache_stamp_and_verify(tmp_path, monkeypatch):
     monkeypatch.setattr(rep, "cohort_dir", lambda universe: tmp_path / universe / "cohorts")
-    rep.check_cache_normalization("u", continued=True, rebuild=False)
     meta = tmp_path / "u" / "cohorts" / "cache_meta.json"
-    assert json.loads(meta.read_text()) == {"normalization": "continued"}
-    rep.check_cache_normalization("u", continued=True, rebuild=False)
+    with pytest.raises(SystemExit, match="no cache_meta.json"):
+        rep.verify_cache("u", continued=True)
+    assert not meta.exists()
+    rep.stamp_cache("u", continued=True, force=False)
+    assert json.loads(meta.read_text()) == {"normalization": "continued", "format": rep.CACHE_FORMAT}
+    rep.verify_cache("u", continued=True)
     with pytest.raises(SystemExit, match="continued normalization"):
-        rep.check_cache_normalization("u", continued=False, rebuild=False)
-    rep.check_cache_normalization("u", continued=False, rebuild=True)
-    assert json.loads(meta.read_text()) == {"normalization": "rebased"}
+        rep.verify_cache("u", continued=False)
+    with pytest.raises(SystemExit, match="--force"):
+        rep.stamp_cache("u", continued=False, force=False)
+    rep.stamp_cache("u", continued=False, force=True)
+    rep.verify_cache("u", continued=False)
+
+
+def test_verify_refuses_an_old_format_cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(rep, "cohort_dir", lambda universe: tmp_path / universe / "cohorts")
+    meta = tmp_path / "u" / "cohorts" / "cache_meta.json"
+    meta.parent.mkdir(parents=True)
+    meta.write_text(json.dumps({"normalization": "continued"}))
+    with pytest.raises(SystemExit, match="format None"):
+        rep.verify_cache("u", continued=True)
+    assert json.loads(meta.read_text()) == {"normalization": "continued"}
+
+
+def _synthetic_panel() -> pd.DataFrame:
+    rng = np.random.default_rng(7)
+    dates = pd.bdate_range("2019-07-01", "2020-12-31")
+    common = rng.normal(0, 0.01, len(dates))
+    rows = []
+    sics = {1: 4911, 2: 4911, 3: 6020, 4: 6020, 5: 3711, 6: 3711}
+    for permno, sic in sics.items():
+        noise = rng.normal(0, 0.004 if permno in (1, 2) else 0.012, len(dates))
+        ret = common + noise
+        rows.append(pd.DataFrame({
+            "permno": permno, "date": dates, "ret": ret, "terminal": False,
+            "cap": 100.0 * permno, "exch": "N", "common": True, "siccd": sic,
+        }))
+    return pd.concat(rows, ignore_index=True)
+
+
+def test_cohort_job_caches_everything_the_tables_need(tmp_path, monkeypatch):
+    panel = _synthetic_panel()
+    dates = pd.DatetimeIndex(sorted(panel["date"].unique()))
+
+    def load_daily(start, end, columns=None):
+        sel = panel[(panel["date"] >= pd.Timestamp(start)) & (panel["date"] <= pd.Timestamp(end))]
+        return sel[list(columns)].reset_index(drop=True)
+
+    monkeypatch.setattr(rep, "cohort_dir", lambda universe: tmp_path / universe / "cohorts")
+    monkeypatch.setattr(rep, "load_daily", load_daily)
+    monkeypatch.setattr(rep, "trading_calendar", lambda s, e: dates[(dates >= pd.Timestamp(s))
+                                                                   & (dates <= pd.Timestamp(e))])
+    monkeypatch.setattr(rep, "formation_universe", lambda s, e, universe: [1, 2, 3, 4, 5, 6])
+    rep.init_worker((pd.Series(dtype="int64"), pd.Series(dtype="int64")))
+
+    job = rep.Job(2020, 7, (2020, 12), (0, 1), "u", True)
+    assert rep.build_cohort(job) == (2020, 7)
+    assert rep.cohort_cache_complete(2020, 7, (0, 1), "u")
+    monthly, summaries = rep.load_summaries([(2020, 7)], "u")
+    summary = summaries[0]
+    pairs = pd.read_parquet(tmp_path / "u" / "cohorts" / "2020-07" / "pairs.parquet")
+    assert summary["stocks"] == 6 and summary["pairs"] == len(pairs) >= 3
+    assert summary["sector_counts"]["Utilities"] == 2
+    assert summary["sector_counts"]["pairs_Financials"] == 1
+    legs = np.r_[pairs["permno_1"].to_numpy(), pairs["permno_2"].to_numpy()]
+    utility_share = float(np.isin(legs, [1, 2]).mean())
+    assert summary["composition"]["all"]["weight_utilities"] == pytest.approx(utility_share)
+    assert set(summary["trading"]) == set(rep.PORTFOLIOS)
+
+    t1 = monthly[monthly["table"] == "t1"]
+    assert set(t1["wait"]) == {0, 1} and set(t1["capital"]) == set(rep.T1_CAPITALS)
+    assert len(t1[(t1.wait == 1) & (t1.portfolio == "all") & (t1.capital == "committed")]) == 6
+    t3 = monthly[monthly["table"] == "t3"]
+    assert set(t3["sector"]) == {"Utilities", "Financials", "Industrials"}
+    assert set(t3["portfolio"]) == {"all"}
+
+    strategy, trading, composition, universe = rep.aggregate(monthly, summaries, (0, 1), (2020, 12))
+    assert len(strategy[1]["all"]["employed"]) == 6
+    assert strategy[1]["101-120"]["committed"].empty
+    assert universe["mean_pairs_per_cohort"] == len(pairs)
+    assert composition["all"]["weight_utilities"] == pytest.approx(utility_share)
+    assert trading["all"]["avg_pairs_traded_per_period"] == summary["trading"]["all"]["n_opened"]
+    table3, counts = rep.table3_from_cache(monthly, summaries, (2020, 12))
+    assert set(table3["sector"]) == {"Utilities", "Financials", "Industrials"}
+    assert counts["Utilities"].item() == 2
+    trades = pd.read_parquet(tmp_path / "u" / "cohorts" / "2020-07" / "w0_trades.parquet")
+    assert {"open_day", "close_day"} <= set(trades.columns)
 
 
 @pytest.mark.parametrize(
