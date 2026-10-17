@@ -255,6 +255,14 @@ One script produces every replication output; `--steps` picks a subset of
   first and refuses to build into a cache stamped differently unless `--force`; reading
   (`--aggregate-only`, `figure1`) only verifies and never writes the stamp.
 - **Engine and evaluation are array code.** `simulate_cohort` runs its day loop in a numba
-  kernel (`error_model="numpy"`, so a zero account gives inf/NaN as before) and logs
-  `open_day` / `close_day`; `portfolio_daily` and `trading_components` are numpy. A full
+  kernel and returns `pair_payoffs` (the daily dollar payoff of each pair) next to
+  `pair_returns`, plus `open_day` / `close_day` in the trade log. The trade log has `n * T`
+  slots: a pair closes at most once a day, even when it closes and reopens on the same day.
+  `portfolio_daily` sums `pair_payoffs` directly, so a zero or negative account no longer
+  drops a pair's payoff; for inputs without payoffs it rebuilds them from returns, a missing
+  return counting as no change. `portfolio_daily` and `trading_components` are numpy.
+- **Figure 1 indicator** (`project.plotting.position_indicator`): a trade (open day, close day)
+  is held from the close of the open day to the close of the close day, so days
+  `open_day .. close_day - 1` are marked and `step(where="post")` draws the line up from the
+  open day to the close day. A full
   rebuild of 474 cohorts takes under two minutes on 15 workers (about 1 GB each).

@@ -48,7 +48,7 @@ from project.evaluation import (
 from project.features import normalized_prices, select_pairs, select_pairs_within_groups
 from project.models import simulate_cohort
 from project.paths import ROOT
-from project.plotting import plot_pair_trading_period
+from project.plotting import plot_pair_trading_period, position_indicator
 from project.sectors import SECTORS, earliest_known_sic, header_sic, sectors_for
 
 PAPER_TABLE1: dict[str, dict[str, dict[str, float]]] = {
@@ -754,9 +754,7 @@ def figure1(universe: str, out_dir: Path) -> dict:
     path = (1.0 + rets.reindex(cal)[[a, b]].fillna(0.0)).cumprod() * form_prices.iloc[-1]
 
     spans = [(int(o) + 1, int(c) + 1) for o, c in zip(trades["open_day"], trades["close_day"])]
-    is_open = pd.Series(False, index=cal)
-    for o, c in spans:
-        is_open.iloc[o - 1 : c - 1] = True
+    is_open = pd.Series(position_indicator(len(cal), spans), index=cal)
     png = plot_pair_trading_period(
         path, is_open, FIGURE1["labels"], out_dir / "figure1.png",
         f"Figure 1 replication: pair rank {rank}, {len(spans)} trades, "

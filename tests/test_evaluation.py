@@ -10,6 +10,7 @@ import pytest
 import statsmodels.api as sm
 
 from project.evaluation import (
+    CAPITAL_CHOICES,
     cohort_monthly,
     overlap_average,
     portfolio_daily,
@@ -395,3 +396,31 @@ class TestCompositionStats:
         assert np.isclose(stats["share_mixed_decile_pairs"], 0.0)
         assert np.isclose(stats["avg_decile_diff_mixed_pairs"], 0.0)
         assert np.isclose(stats["avg_decile_diff_all_pairs"], 0.0)
+
+
+def test_missing_return_keeps_the_next_days_payoff():
+    from types import SimpleNamespace
+
+    idx = pd.bdate_range("2020-01-01", periods=4)
+    pr = pd.DataFrame({1: [0.0, np.nan, 0.10, 0.0]}, index=idx)
+    res = SimpleNamespace(pair_returns=pr, opened=pd.Series({1: True}),
+                          trades=pd.DataFrame(columns=["rank", "open_date", "close_date"]))
+    daily = portfolio_daily(res, None, "committed")
+    np.testing.assert_allclose(daily.to_numpy(), [0.0, 0.0, 0.10, 0.0])
+
+
+def test_engine_payoffs_match_the_return_rebuild():
+    from project.models import simulate_cohort
+
+    rng = np.random.default_rng(3)
+    idx = pd.bdate_range("2020-01-01", periods=60)
+    rets = pd.DataFrame(rng.normal(0, 0.02, (60, 6)), index=idx, columns=range(1, 7))
+    pairs = pd.DataFrame({"rank": [1, 2, 3], "permno_1": [1, 3, 5], "permno_2": [2, 4, 6],
+                          "distance": 0.0, "sigma": 0.02})
+    res = simulate_cohort(pairs, rets, pd.DataFrame(False, index=idx, columns=rets.columns))
+    assert len(res.trades)
+    rebuilt = type(res)(pair_returns=res.pair_returns, opened=res.opened, trades=res.trades)
+    for capital in CAPITAL_CHOICES:
+        a = portfolio_daily(res, None, capital).to_numpy()
+        b = portfolio_daily(rebuilt, None, capital).to_numpy()
+        np.testing.assert_allclose(a, b, rtol=1e-12, atol=1e-15, equal_nan=True)

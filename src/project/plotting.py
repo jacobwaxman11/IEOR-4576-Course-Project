@@ -8,6 +8,21 @@ import numpy as np
 import pandas as pd
 
 
+def position_indicator(n_days: int, spans: list[tuple[int, int]]) -> np.ndarray:
+    """Bool per trading day (1-based days ``1..n_days``) for the open-position line.
+
+    A trade ``(open_day, close_day)`` opens at the close of ``open_day`` and
+    closes at the close of ``close_day``, so it is held over [open_day,
+    close_day]. Entry ``d - 1`` is True for ``open_day <= d < close_day``: drawn
+    with ``step(where="post")`` the line is up from ``open_day`` to
+    ``close_day`` and earns the returns of days ``open_day + 1 .. close_day``.
+    """
+    held = np.zeros(n_days, dtype=bool)
+    for open_day, close_day in spans:
+        held[open_day - 1 : close_day - 1] = True
+    return held
+
+
 def plot_pair_trading_period(
     prices: pd.DataFrame,
     is_open: pd.Series,
@@ -16,7 +31,8 @@ def plot_pair_trading_period(
     title: str,
 ) -> Path:
     """GGR Figure 1 layout: two normalized price paths over the trading period
-    and a dotted indicator that steps up while the position is open."""
+    and a dotted indicator that steps up while the position is open
+    (``is_open`` from ``position_indicator``)."""
     import matplotlib
 
     matplotlib.use("Agg")
