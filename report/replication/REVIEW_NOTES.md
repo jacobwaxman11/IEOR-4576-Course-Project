@@ -187,3 +187,32 @@ No public replication reproduces Table 3 or reports sector stock counts. Rubesam
 Zhu (2024) restricts pairs to SIC groups of its own; S&P 500 replications use current GICS
 sectors. The tightest pairs (top 5 and top 20) are the cells most sensitive to which stocks are
 in the universe, in every replication we found.
+
+## 13. PR review fixes, rebuild and speed-up (2026-10-17)
+
+Review comments on PRs #1-#4 were checked and all taken:
+
+| PR | finding | fix | changes results? |
+|---|---|---|---|
+| #1 | `ssd_matrix` on an empty window returned zeros (self-pairs) | raises `ValueError` | no (never hit) |
+| #1 | `earliest_known_sic` relied on file row order | explicit date sort | no |
+| #2 | delisting (`X`) rows not pinned end to end | build-and-load round-trip test | no |
+| #3 | **positions opened after a stock's last row, on frozen prices** | signals and pending opens need both legs alive | **yes** |
+| #3 | delayed convergence on the last day labelled `end` | labelled `converged` | no (no table reads it) |
+| #4 | cache stamped during `--aggregate-only` | reading verifies only; building stamps | no |
+| #4 | Figure 1 indicator one day late | indicator from open day to close day | plot only |
+| #4 | n̄ convention only in a docstring | stated in the check report | no |
+| #4 | capital mask chosen by a hand-kept tuple | `MASK_CAPITALS`, computed once | no |
+
+The frozen-price trades were 0.9% of all trades (2,500 of 287,024 in 90 cohort-wait checks).
+After the rebuild, Table 1 cells within 10% of the paper go from 29 to 30 and Table 3 from 37 to
+39; Table 2 is unchanged. Top-5 means rise 2-3% (toward the paper); pairs opened per cohort
+under wait 1 fall from 1,917.8 to 1,902.1 (paper 1,944.2). No mean moves more than 3.5%.
+
+Verification of the rewrite: the numba engine reproduces every old trade bit for bit except
+the removed ones and the relabels; the vectorized `portfolio_daily` matches the old one within
+4e-17 on 1,920 cohort series; the new cohort job reproduces 330 of 480 sampled monthly series
+exactly and every other one contains a removed trade; Panel B, stock, pair and sector counts
+are unchanged. A full run (474 cohorts, Tables 1-3, Figure 1, check) takes 1 min 45 s on 15
+workers, against more than 30 minutes before.
+
