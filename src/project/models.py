@@ -38,14 +38,18 @@ _CONVERGED, _END, _DELISTED = 0, 1, 2
 class CohortResult:
     """Outputs of :func:`simulate_cohort`.
 
-    ``pair_returns``: dates x rank, r_p,t (0 when closed). ``opened``: rank ->
-    bool, opened at least once. ``trades``: trade log with ``TRADE_COLUMNS``;
-    ``open_day`` / ``close_day`` are 0-based positions in the trading calendar.
+    ``pair_returns``: dates x rank, r_p,t = pi_p,t / w_p,t-1 (0 when closed).
+    ``pair_payoffs``: dates x rank, the dollar payoff pi_p,t of the $1 long /
+    $1 short position (0 when closed); the pair's capital account is
+    w_p,t = 1 + sum_{s<=t} pi_p,s. ``opened``: rank -> bool, opened at least
+    once. ``trades``: trade log with ``TRADE_COLUMNS``; ``open_day`` /
+    ``close_day`` are 0-based positions in the trading calendar.
     """
 
     pair_returns: pd.DataFrame
     opened: pd.Series
     trades: pd.DataFrame
+    pair_payoffs: pd.DataFrame | None = None
 
 
 def _empty_result(dates: pd.Index) -> CohortResult:
@@ -53,6 +57,7 @@ def _empty_result(dates: pd.Index) -> CohortResult:
         pair_returns=pd.DataFrame(index=dates, columns=[], dtype=float),
         opened=pd.Series(dtype=bool),
         trades=pd.DataFrame(columns=TRADE_COLUMNS),
+        pair_payoffs=pd.DataFrame(index=dates, columns=[], dtype=float),
     )
 
 
@@ -60,13 +65,15 @@ def _empty_result(dates: pd.Index) -> CohortResult:
 def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait):
     """Day loop of the trading rule; see ``simulate_cohort`` for the conventions.
 
-    Returns ``pair_ret`` (T x n), ``opened`` (n) and the trade log as parallel
-    arrays: pair index, open day, close day, reason code, long column, short
-    column, payoff.
+    Returns ``pair_ret`` and ``pair_pay`` (T x n), ``opened`` (n) and the trade
+    log as parallel arrays: pair index, open day, close day, reason code, long
+    column, short column, payoff. A pair closes at most once per day (it can
+    close and reopen on the same day), so ``n * T`` log slots always suffice.
     """
     T = P.shape[0]
     n = col1.shape[0]
     pair_ret = np.zeros((T, n))
+    pair_pay = np.zeros((T, n))
     opened = np.zeros(n, dtype=np.bool_)
     is_open = np.zeros(n, dtype=np.bool_)
     pending = np.zeros(n, dtype=np.bool_)
@@ -81,7 +88,7 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait):
     short_col = np.zeros(n, dtype=np.int64)
     open_day = np.zeros(n, dtype=np.int64)
 
-    cap = n * (T // 2 + 1) + 1
+    cap = n * T + 1
     tr_pair = np.empty(cap, dtype=np.int64)
     tr_open = np.empty(cap, dtype=np.int64)
     tr_close = np.empty(cap, dtype=np.int64)
@@ -99,6 +106,7 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait):
                 new_s = S[k] * (1.0 + R[t, short_col[k]])
                 pi = (new_l - L[k]) - (new_s - S[k])
                 pair_ret[t, k] = pi / w[k]
+                pair_pay[t, k] = pi
                 w[k] += pi
                 L[k] = new_l
                 S[k] = new_s
@@ -175,7 +183,7 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait):
                     pending[k] = True
                     pending_sign[k] = sign
 
-    return (pair_ret, opened, tr_pair[:m], tr_open[:m], tr_close[:m], tr_reason[:m],
+    return (pair_ret, pair_pay, opened, tr_pair[:m], tr_open[:m], tr_close[:m], tr_reason[:m],
             tr_long[:m], tr_short[:m], tr_payoff[:m])
 
 
@@ -262,7 +270,7 @@ def simulate_cohort(
     sigma = pairs["sigma"].to_numpy(float)
     ranks = pairs["rank"].to_numpy()
 
-    (pair_ret, opened, k, o, c, reason, lc, sc, payoff) = _simulate_kernel(
+    (pair_ret, pair_pay, opened, k, o, c, reason, lc, sc, payoff) = _simulate_kernel(
         np.ascontiguousarray(P, dtype=np.float64),
         np.ascontiguousarray(R, dtype=np.float64),
         np.ascontiguousarray(term),
@@ -292,4 +300,5 @@ def simulate_cohort(
         pair_returns=pd.DataFrame(pair_ret, index=dates, columns=rank_index),
         opened=pd.Series(opened, index=rank_index, name="opened"),
         trades=trades,
+        pair_payoffs=pd.DataFrame(pair_pay, index=dates, columns=rank_index),
     )
