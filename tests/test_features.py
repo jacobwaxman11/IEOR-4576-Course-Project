@@ -142,3 +142,14 @@ def test_within_groups_empty():
     pairs = select_pairs_within_groups(P, pd.Series({1: "A"}))
     assert pairs.empty
     assert {"rank", "permno_1", "permno_2", "distance", "sigma", "group"} <= set(pairs.columns)
+
+
+def test_ssd_matrix_rejects_an_empty_window():
+    with pytest.raises(ValueError, match="no rows"):
+        ssd_matrix(pd.DataFrame(columns=[1, 2], dtype=float))
+    with pytest.raises(ValueError, match="no rows"):
+        select_pairs(pd.DataFrame(columns=[1, 2], dtype=float))
+
+
+def test_ssd_matrix_without_stocks_is_empty():
+    assert ssd_matrix(pd.DataFrame(index=[0, 1])).shape == (0, 0)

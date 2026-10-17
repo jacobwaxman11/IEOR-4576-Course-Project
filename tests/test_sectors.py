@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from project.sectors import resolve_sic, sector_of, sectors_for
+from project.sectors import earliest_known_sic, resolve_sic, sector_of, sectors_for
 
 
 class TestSectorOf:
@@ -65,3 +65,23 @@ class TestResolveSic:
             2: "Utilities",
             3: "Industrials",
         }
+
+
+def test_earliest_known_sic_uses_dates_not_row_order(tmp_path):
+    pd.DataFrame({
+        "permno": [7, 7, 7, 8],
+        "date": pd.to_datetime(["1990-06-01", "1990-01-02", "1990-03-01", "1990-02-01"]),
+        "siccd": [4911, 6020, 0, 0],
+    }).to_parquet(tmp_path / "1990.parquet")
+    pd.DataFrame({
+        "permno": [7, 8],
+        "date": pd.to_datetime(["1989-12-01", "1991-01-02"]),
+        "siccd": [0, 4512],
+    }).to_parquet(tmp_path / "1991.parquet")
+    pd.DataFrame({
+        "permno": [8],
+        "date": pd.to_datetime(["1989-05-01"]),
+        "siccd": [3711],
+    }).to_parquet(tmp_path / "1989.parquet")
+    out = earliest_known_sic(tmp_path)
+    assert out.to_dict() == {7: 6020, 8: 3711}

@@ -1,17 +1,19 @@
 """Cohort trading simulation for the GGR (2006) replication.
 
 Implements the trading rules of INTERFACES.md / paper §2.2: entry at a 2-sigma
-divergence of trading-normalized prices, the wait 0/1 timing, exit at the next
+divergence of normalized prices, the wait 0/1 timing, exit at the next
 crossing, end-of-period and delisting/last-row forced closes, re-opening after
 convergence, and buy-and-hold leg accounting with per-pair capital accounts.
 
-Pure numpy/pandas; a single loop over days vectorized across pairs.
+The day loop runs in a numba kernel over plain arrays; ``simulate_cohort``
+prepares the arrays and wraps the results in pandas objects.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numba
 import numpy as np
 import pandas as pd
 
@@ -25,12 +27,21 @@ TRADE_COLUMNS = [
     "long_permno",
     "short_permno",
     "payoff",
+    "open_day",
+    "close_day",
 ]
+REASONS = np.array(["converged", "end", "delisted"], dtype=object)
+_CONVERGED, _END, _DELISTED = 0, 1, 2
 
 
 @dataclass
 class CohortResult:
-    """Outputs of :func:`simulate_cohort`."""
+    """Outputs of :func:`simulate_cohort`.
+
+    ``pair_returns``: dates x rank, r_p,t (0 when closed). ``opened``: rank ->
+    bool, opened at least once. ``trades``: trade log with ``TRADE_COLUMNS``;
+    ``open_day`` / ``close_day`` are 0-based positions in the trading calendar.
+    """
 
     pair_returns: pd.DataFrame
     opened: pd.Series
@@ -43,6 +54,137 @@ def _empty_result(dates: pd.Index) -> CohortResult:
         opened=pd.Series(dtype=bool),
         trades=pd.DataFrame(columns=TRADE_COLUMNS),
     )
+
+
+@numba.njit(cache=True, error_model="numpy")
+def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait):
+    """Day loop of the trading rule; see ``simulate_cohort`` for the conventions.
+
+    Returns ``pair_ret`` (T x n), ``opened`` (n) and the trade log as parallel
+    arrays: pair index, open day, close day, reason code, long column, short
+    column, payoff.
+    """
+    T = P.shape[0]
+    n = col1.shape[0]
+    pair_ret = np.zeros((T, n))
+    opened = np.zeros(n, dtype=np.bool_)
+    is_open = np.zeros(n, dtype=np.bool_)
+    pending = np.zeros(n, dtype=np.bool_)
+    pending_sign = np.zeros(n, dtype=np.int64)
+    exit_pending = np.zeros(n, dtype=np.bool_)
+    locked = np.zeros(n, dtype=np.bool_)
+    L = np.ones(n)
+    S = np.ones(n)
+    w = np.ones(n)
+    s0 = np.zeros(n, dtype=np.int64)
+    long_col = np.zeros(n, dtype=np.int64)
+    short_col = np.zeros(n, dtype=np.int64)
+    open_day = np.zeros(n, dtype=np.int64)
+
+    cap = n * (T // 2 + 1) + 1
+    tr_pair = np.empty(cap, dtype=np.int64)
+    tr_open = np.empty(cap, dtype=np.int64)
+    tr_close = np.empty(cap, dtype=np.int64)
+    tr_reason = np.empty(cap, dtype=np.int64)
+    tr_long = np.empty(cap, dtype=np.int64)
+    tr_short = np.empty(cap, dtype=np.int64)
+    tr_payoff = np.empty(cap)
+    m = 0
+
+    for t in range(T):
+        last_day = t == T - 1
+        for k in range(n):
+            if is_open[k]:
+                new_l = L[k] * (1.0 + R[t, long_col[k]])
+                new_s = S[k] * (1.0 + R[t, short_col[k]])
+                pi = (new_l - L[k]) - (new_s - S[k])
+                pair_ret[t, k] = pi / w[k]
+                w[k] += pi
+                L[k] = new_l
+                S[k] = new_s
+
+        for k in range(n):
+            a, b = col1[k], col2[k]
+            spread = P[t, a] - P[t, b]
+            sign = 1 if spread > 0.0 else (-1 if spread < 0.0 else 0)
+            term_t = term[t, a] or term[t, b]
+            lastrow_t = last_valid[a] == t or last_valid[b] == t
+            alive = last_valid[a] >= t and last_valid[b] >= t
+
+            if is_open[k]:
+                crossing = sign != s0[k]
+                converge = exit_pending[k] if wait == 1 else crossing
+                if converge or term_t or lastrow_t or last_day:
+                    if term_t:
+                        reason = _DELISTED
+                    elif converge:
+                        reason = _CONVERGED
+                    else:
+                        reason = _END
+                    tr_pair[m] = k
+                    tr_open[m] = open_day[k]
+                    tr_close[m] = t
+                    tr_reason[m] = reason
+                    tr_long[m] = long_col[k]
+                    tr_short[m] = short_col[k]
+                    tr_payoff[m] = L[k] - S[k]
+                    m += 1
+                    is_open[k] = False
+                    exit_pending[k] = False
+                    if term_t or lastrow_t or last_day:
+                        locked[k] = True
+                elif wait == 1 and crossing:
+                    exit_pending[k] = True
+
+            if wait == 1 and pending[k] and not locked[k]:
+                pending[k] = False
+                if sign == pending_sign[k] and alive and not term_t and not lastrow_t:
+                    is_open[k] = True
+                    opened[k] = True
+                    L[k] = 1.0
+                    S[k] = 1.0
+                    s0[k] = pending_sign[k]
+                    open_day[k] = t
+                    if sign < 0:
+                        long_col[k], short_col[k] = a, b
+                    else:
+                        long_col[k], short_col[k] = b, a
+
+            if (
+                not is_open[k]
+                and not locked[k]
+                and not pending[k]
+                and alive
+                and not term_t
+                and not lastrow_t
+                and abs(spread) > 2.0 * sigma[k]
+            ):
+                if wait == 0:
+                    if t + 1 <= T - 1:
+                        is_open[k] = True
+                        opened[k] = True
+                        L[k] = 1.0
+                        S[k] = 1.0
+                        s0[k] = sign
+                        open_day[k] = t
+                        if sign < 0:
+                            long_col[k], short_col[k] = a, b
+                        else:
+                            long_col[k], short_col[k] = b, a
+                elif t + 2 <= T - 1:
+                    pending[k] = True
+                    pending_sign[k] = sign
+
+    return (pair_ret, opened, tr_pair[:m], tr_open[:m], tr_close[:m], tr_reason[:m],
+            tr_long[:m], tr_short[:m], tr_payoff[:m])
+
+
+def _last_valid_rows(valid: np.ndarray) -> np.ndarray:
+    """Per column, the last row index where ``valid`` is True, or -1."""
+    T = valid.shape[0]
+    any_valid = valid.any(axis=0)
+    last = T - 1 - np.argmax(valid[::-1], axis=0)
+    return np.where(any_valid, last, -1).astype(np.int64)
 
 
 def simulate_cohort(
@@ -68,8 +210,11 @@ def simulate_cohort(
         day) and closes at the close of the crossing day; 1 opens at the close
         of the following day (returns accrue two days after the signal),
         skipping signals whose prices cross on that intervening day, and
-        closes at the close of the day after the crossing. Forced exits
-        (delisting, last available row, end of period) are never delayed.
+        closes at the close of the day after the crossing. A wait-1 signal on
+        the second-to-last day is dropped, since it could only open on the last
+        day with nothing to accrue. Forced exits (delisting, a stock's last
+        available row, end of period) are never delayed, and a pair closed by
+        one cannot reopen.
     start_levels:
         Optional per-permno normalized price level at the close of the last
         formation day (e.g. the last row of the formation ``normalized_prices``).
@@ -80,6 +225,13 @@ def simulate_cohort(
         normalized prices cross. GGR's Figure 1 shows this convention (both
         stocks start the trading period near 1.10). When None (default),
         prices are rebased to 1 at the close of the first trading day.
+
+    A pair can only signal, or execute a pending wait-1 open, while both
+    stocks still have data: after a stock's last available row its price is
+    frozen and no new position is taken. Trade reasons: ``delisted`` (a
+    terminal row), ``converged`` (the prices crossed, including a delayed
+    wait-1 convergence executed on the last day) and ``end`` (a stock's last
+    row or the end of the period).
     """
     if wait not in (0, 1):
         raise ValueError(f"wait must be 0 or 1, got {wait}")
@@ -91,18 +243,10 @@ def simulate_cohort(
         np.concatenate([pairs["permno_1"].to_numpy(), pairs["permno_2"].to_numpy()])
     )
     rets = trade_returns.reindex(columns=permnos).astype(float)
-    term = (
-        terminal.reindex(columns=permnos).fillna(False).astype(bool).to_numpy()
-    )
-    R = rets.fillna(0.0).to_numpy()
-    T, N = R.shape
-
-    valid = (~rets.isna()).to_numpy() | term
-    last_valid = np.full(N, -1, dtype=int)
-    for j in range(N):
-        idx = np.flatnonzero(valid[:, j])
-        if len(idx):
-            last_valid[j] = idx[-1]
+    raw = rets.to_numpy()
+    term = terminal.reindex(columns=permnos).fillna(False).astype(bool).to_numpy()
+    R = np.nan_to_num(raw, nan=0.0)
+    last_valid = _last_valid_rows(~np.isnan(raw) | term)
 
     if start_levels is None:
         P = normalized_prices(rets).to_numpy()
@@ -111,127 +255,41 @@ def simulate_cohort(
         if levels.isna().any():
             missing = list(levels.index[levels.isna()][:5])
             raise ValueError(f"start_levels missing for permnos {missing}")
-        P = (1.0 + rets.fillna(0.0)).cumprod().to_numpy() * levels.to_numpy()
+        P = np.cumprod(1.0 + R, axis=0) * levels.to_numpy()
 
-    col_of = {int(p): j for j, p in enumerate(permnos)}
-    col1 = np.array([col_of[int(p)] for p in pairs["permno_1"]])
-    col2 = np.array([col_of[int(p)] for p in pairs["permno_2"]])
+    col1 = np.searchsorted(permnos, pairs["permno_1"].to_numpy()).astype(np.int64)
+    col2 = np.searchsorted(permnos, pairs["permno_2"].to_numpy()).astype(np.int64)
     sigma = pairs["sigma"].to_numpy(float)
     ranks = pairs["rank"].to_numpy()
-    n = len(pairs)
 
-    open_ = np.zeros(n, dtype=bool)
-    pending = np.zeros(n, dtype=bool)
-    pending_sign = np.zeros(n, dtype=int)
-    exit_pending = np.zeros(n, dtype=bool)
-    locked = np.zeros(n, dtype=bool)
-    opened_ever = np.zeros(n, dtype=bool)
-    L = np.ones(n)
-    S = np.ones(n)
-    w = np.ones(n)
-    s0 = np.zeros(n, dtype=int)
-    long_col = np.zeros(n, dtype=int)
-    short_col = np.zeros(n, dtype=int)
-    open_idx = np.zeros(n, dtype=int)
-
-    pair_ret = np.zeros((T, n))
-    trades: list[dict] = []
-
-    for t in range(T):
-        is_last_day = t == T - 1
-        spread = P[t, col1] - P[t, col2]
-        spread_sign = np.sign(spread).astype(int)
-        term_t = term[t, col1] | term[t, col2]
-        lastrow_t = (last_valid[col1] == t) | (last_valid[col2] == t)
-
-        om = np.flatnonzero(open_)
-        if om.size:
-            r_l = R[t, long_col[om]]
-            r_s = R[t, short_col[om]]
-            new_l = L[om] * (1.0 + r_l)
-            new_s = S[om] * (1.0 + r_s)
-            pi = (new_l - L[om]) - (new_s - S[om])
-            pair_ret[t, om] = pi / w[om]
-            w[om] += pi
-            L[om] = new_l
-            S[om] = new_s
-
-        crossing = open_ & (spread_sign != s0)
-        if wait == 1:
-            converge = open_ & exit_pending
-        else:
-            converge = crossing
-        exit_mask = open_ & (converge | term_t | lastrow_t | is_last_day)
-        if wait == 1:
-            exit_pending |= crossing & ~exit_mask
-        reason = np.where(
-            term_t,
-            "delisted",
-            np.where(lastrow_t | is_last_day, "end", "converged"),
-        )
-        for k in np.flatnonzero(exit_mask):
-            trades.append(
-                {
-                    "rank": int(ranks[k]),
-                    "open_date": dates[open_idx[k]],
-                    "close_date": dates[t],
-                    "reason": str(reason[k]),
-                    "long_permno": int(permnos[long_col[k]]),
-                    "short_permno": int(permnos[short_col[k]]),
-                    "payoff": float(L[k] - S[k]),
-                }
-            )
-            open_[k] = False
-            exit_pending[k] = False
-            if reason[k] != "converged":
-                locked[k] = True
-
-        if wait == 1:
-            pm = np.flatnonzero(pending & ~locked)
-            for k in pm:
-                pending[k] = False
-                if spread_sign[k] == pending_sign[k] and not term_t[k] and not lastrow_t[k]:
-                    open_[k] = True
-                    opened_ever[k] = True
-                    L[k] = S[k] = 1.0
-                    s0[k] = pending_sign[k]
-                    open_idx[k] = t
-                    if spread_sign[k] < 0:
-                        long_col[k], short_col[k] = col1[k], col2[k]
-                    else:
-                        long_col[k], short_col[k] = col2[k], col1[k]
-
-        dead = (last_valid[col1] == -1) | (last_valid[col2] == -1)
-        sig = (
-            ~open_
-            & ~locked
-            & ~pending
-            & ~dead
-            & ~term_t
-            & ~lastrow_t
-            & (np.abs(spread) > 2.0 * sigma)
-        )
-        if wait == 0:
-            for k in np.flatnonzero(sig):
-                if t + 1 <= T - 1:
-                    open_[k] = True
-                    opened_ever[k] = True
-                    L[k] = S[k] = 1.0
-                    s0[k] = spread_sign[k]
-                    open_idx[k] = t
-                    if spread_sign[k] < 0:
-                        long_col[k], short_col[k] = col1[k], col2[k]
-                    else:
-                        long_col[k], short_col[k] = col2[k], col1[k]
-        else:
-            for k in np.flatnonzero(sig):
-                if t + 2 <= T - 1:
-                    pending[k] = True
-                    pending_sign[k] = spread_sign[k]
-
-    pair_returns = pd.DataFrame(
-        pair_ret, index=dates, columns=pd.Index(ranks, name="rank")
+    (pair_ret, opened, k, o, c, reason, lc, sc, payoff) = _simulate_kernel(
+        np.ascontiguousarray(P, dtype=np.float64),
+        np.ascontiguousarray(R, dtype=np.float64),
+        np.ascontiguousarray(term),
+        last_valid,
+        col1,
+        col2,
+        sigma,
+        int(wait),
     )
-    opened = pd.Series(opened_ever, index=pd.Index(ranks, name="rank"), name="opened")
-    trades_df = pd.DataFrame(trades, columns=TRADE_COLUMNS)
-    return CohortResult(pair_returns=pair_returns, opened=opened, trades=trades_df)
+
+    rank_index = pd.Index(ranks, name="rank")
+    trades = pd.DataFrame(
+        {
+            "rank": ranks[k].astype(np.int64),
+            "open_date": dates[o],
+            "close_date": dates[c],
+            "reason": REASONS[reason],
+            "long_permno": permnos[lc].astype(np.int64),
+            "short_permno": permnos[sc].astype(np.int64),
+            "payoff": payoff,
+            "open_day": o,
+            "close_day": c,
+        },
+        columns=TRADE_COLUMNS,
+    )
+    return CohortResult(
+        pair_returns=pd.DataFrame(pair_ret, index=dates, columns=rank_index),
+        opened=pd.Series(opened, index=rank_index, name="opened"),
+        trades=trades,
+    )

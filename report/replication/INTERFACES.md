@@ -235,13 +235,26 @@ One script produces every replication output; `--steps` picks a subset of
 | `figure1` | `results/replication/figures/figure1.png`, `figure1.json` |
 | `check` | `results/replication/tables/replication_check.md` |
 
-- Table 3 pairs are formed within each sector with `select_pairs_within_groups`; labels come
-  from `project.sectors.sectors_for` (dated SIC on the formation-end day, else the stock's
-  earliest known SIC, else the CIZ header SIC). Table 2 Panel B sector weights use the same
+- **One job per cohort** (`build_cohort`, run by `run_jobs` in a process pool, `--workers N`):
+  formation and trading data are loaded once; the job forms unrestricted pairs and
+  within-sector pairs (`select_pairs_within_groups`), simulates them and caches
+  `pairs.parquet`, `w{wait}_trades.parquet`, `w{wait}_opened.parquet`, `monthly.parquet` (each
+  cohort's monthly returns for Tables 1 and 3) and `summary.json` (Table 2 Panel A components,
+  Panel B composition, stock / pair / sector counts), written last. Aggregation reads only these
+  small files.
+- Sector labels come from `project.sectors.sectors_for` (dated SIC on the formation-end day,
+  else the stock's earliest known SIC, else the CIZ header SIC); Table 2 Panel B uses the same
   labels.
 - Figure 1 reads the cached wait-0 trades of the 1963-08 cohort for Kennecott (12706) and
-  Uniroyal (14912) and plots their continued-normalization prices.
-- The check compares Figure 1 (rank, trade days within ±3, start levels within 2% of 1.10)
-  and every cell of Tables 1, 2 and 3 with the paper: ✓ within 10%, ~ within 25%, ✗ further.
-- The cohort cache records its trading normalization in `cache_meta.json`; the driver refuses
-  to aggregate a cache built under the other normalization unless `--force` rebuilds it.
+  Uniroyal (14912); the indicator is up from the opening day to the closing day.
+- The check compares Figure 1 (rank, trade days within ±3, formation-end levels within 2% of
+  1.10) and every cell of Tables 1, 2 and 3 with the paper: ✓ within 10%, ~ within 25%, ✗
+  further. It states the conventions that are our reading of the paper (n̄, continued
+  normalization, the zero-volume no-trade rule).
+- **Cache stamp** `cache_meta.json` = `{"normalization", "format": 2}`. Building stamps the cache
+  first and refuses to build into a cache stamped differently unless `--force`; reading
+  (`--aggregate-only`, `figure1`) only verifies and never writes the stamp.
+- **Engine and evaluation are array code.** `simulate_cohort` runs its day loop in a numba
+  kernel (`error_model="numpy"`, so a zero account gives inf/NaN as before) and logs
+  `open_day` / `close_day`; `portfolio_daily` and `trading_components` are numpy. A full
+  rebuild of 474 cohorts takes under two minutes on 15 workers (about 1 GB each).
