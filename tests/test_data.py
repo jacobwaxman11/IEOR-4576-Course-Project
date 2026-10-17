@@ -93,7 +93,7 @@ def test_flag_definitions() -> None:
     assert out.loc[4, "prc_ok"]
     assert not out.loc[5, "prc_ok"] and not out.loc[6, "prc_ok"]
     assert out.loc[7, "prc_ok"]
-    assert out.loc[4, "tr"] is False or not out.loc[4, "tr"]
+    assert not out.loc[4, "tr"]
     assert not out.loc[5, "tr"] and not out.loc[6, "tr"] and not out.loc[7, "tr"]
     assert out.loc[1, "tr"] and out.loc[2, "tr"] and out.loc[3, "tr"]
     assert out["cap"].dtype == "float64" and out.loc[1, "cap"] == 50000.0
@@ -355,3 +355,36 @@ def test_build_daily_panel_writes_processed(tmp_path, monkeypatch) -> None:
 
     pdata.build_daily_panel(range(2001, 2002))
     pdata.build_daily_panel(range(2001, 2002), force=True)
+
+
+def test_offexchange_delisting_row_survives_build_and_load(tmp_path, monkeypatch) -> None:
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    raw = _raw_frame(
+        [
+            {"permno": 1, "dlycaldt": dt.date(2001, 1, 2), "dlyret": 0.01},
+            {"permno": 1, "dlycaldt": dt.date(2001, 1, 3), "primaryexch": "X",
+             "dlydelflg": "Y", "dlyret": -0.40, "dlyprcflg": "DP", "dlyvol": None},
+            {"permno": 2, "dlycaldt": dt.date(2001, 1, 2)},
+            {"permno": 2, "dlycaldt": dt.date(2001, 1, 3)},
+        ]
+    )
+    table = pa.Table.from_pandas(raw[RAW_COLS], preserve_index=False)
+    date_idx = table.schema.get_field_index("dlycaldt")
+    table = table.set_column(
+        date_idx, pa.field("dlycaldt", pa.date32()), table.column("dlycaldt").cast(pa.date32())
+    )
+    pq.write_table(table, raw_dir / "2001.parquet")
+    monkeypatch.setattr(pdata, "RAW_DAILY_DIR", raw_dir)
+    monkeypatch.setattr(pdata, "PROCESSED_DIR", tmp_path / "processed")
+    _write_index_file(tmp_path / "index.parquet", [dt.date(2001, 1, 2), dt.date(2001, 1, 3)])
+    monkeypatch.setattr(pdata, "DAILY_INDEX_FILE", tmp_path / "index.parquet")
+
+    pdata.build_daily_panel(range(2001, 2002))
+    panel = pdata.load_daily("2001-01-02", "2001-01-03")
+    row = panel[(panel.permno == 1) & (panel.date == pd.Timestamp("2001-01-03"))]
+    assert len(row) == 1
+    assert row["exch"].item() == "X" and bool(row["terminal"].item())
+    assert row["ret"].item() == pytest.approx(-0.40)
+    for name in VARIANTS:
+        assert list(pdata.formation_universe("2001-01-02", "2001-01-03", universe=name)) == [2]

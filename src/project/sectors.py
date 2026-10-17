@@ -71,11 +71,12 @@ def earliest_known_sic(panel_dir: Path = PANEL_DIR) -> pd.Series:
     parts = []
     for path in sorted(Path(panel_dir).glob("*.parquet")):
         year = pd.read_parquet(path, columns=["permno", "date", "siccd"])
-        year = year[year["siccd"] != 0]
+        year = year[year["siccd"] != 0].sort_values(["permno", "date"], kind="stable")
         parts.append(year.groupby("permno", sort=False).first())
     if not parts:
         return pd.Series(dtype="int64", name="siccd")
-    first = pd.concat(parts).groupby(level=0, sort=True)["siccd"].first()
+    known = pd.concat(parts).reset_index().sort_values(["permno", "date"], kind="stable")
+    first = known.groupby("permno", sort=True)["siccd"].first()
     return first.astype("int64")
 
 

@@ -34,13 +34,15 @@ def ssd_matrix(prices: pd.DataFrame) -> np.ndarray:
     ``D_ij = sum_t (P_it - P_jt)^2``, computed float64 via
     ``(a - b)^2 = a^2 + b^2 - 2ab``. The diagonal is set to +inf so a stock
     is never its own nearest neighbour. Shape is (n_stocks, n_stocks) in the
-    column order of ``prices``.
+    column order of ``prices``. An empty window (no rows) raises ``ValueError``.
     """
     A = np.asarray(prices, dtype=np.float64)
     if A.ndim != 2:
         raise ValueError(f"prices must be 2-D (dates x stocks), got {A.ndim}-D")
-    if A.shape[0] == 0 or A.shape[1] == 0:
-        return np.zeros((A.shape[1], A.shape[1]))
+    if A.shape[1] == 0:
+        return np.empty((0, 0))
+    if A.shape[0] == 0:
+        raise ValueError("prices has no rows: the formation window is empty")
     gram = A.T @ A
     sq = np.einsum("ij,ij->j", A, A)
     D = sq[:, None] + sq[None, :] - 2.0 * gram
