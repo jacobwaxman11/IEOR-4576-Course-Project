@@ -2,7 +2,7 @@
   "daily_indexes": {
     "bytes": 1309044,
     "columns": 15,
-    "downloaded_at": "2026-10-15T21:26:49+00:00",
+    "downloaded_at": "2026-10-16T21:23:20+00:00",
     "file": "data/raw/wrds_api/daily_indexes.parquet",
     "first_date": "1961-01-03",
     "last_date": "2026-06-30",
@@ -13,7 +13,7 @@
   "daily_stocks/1961": {
     "bytes": 7881592,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:26:53+00:00",
+    "downloaded_at": "2026-10-16T21:23:23+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1961.parquet",
     "first_date": "1961-01-03",
     "last_date": "1961-12-29",
@@ -24,7 +24,7 @@
   "daily_stocks/1962": {
     "bytes": 11786660,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:26:56+00:00",
+    "downloaded_at": "2026-10-16T21:23:28+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1962.parquet",
     "first_date": "1962-01-02",
     "last_date": "1962-12-31",
@@ -35,7 +35,7 @@
   "daily_stocks/1963": {
     "bytes": 14511344,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:27:00+00:00",
+    "downloaded_at": "2026-10-16T21:23:33+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1963.parquet",
     "first_date": "1963-01-02",
     "last_date": "1963-12-31",
@@ -46,7 +46,7 @@
   "daily_stocks/1964": {
     "bytes": 15148135,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:27:05+00:00",
+    "downloaded_at": "2026-10-16T21:23:39+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1964.parquet",
     "first_date": "1964-01-02",
     "last_date": "1964-12-31",
@@ -57,7 +57,7 @@
   "daily_stocks/1965": {
     "bytes": 15583446,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:27:09+00:00",
+    "downloaded_at": "2026-10-16T21:23:45+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1965.parquet",
     "first_date": "1965-01-04",
     "last_date": "1965-12-31",
@@ -68,7 +68,7 @@
   "daily_stocks/1966": {
     "bytes": 16300732,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:27:14+00:00",
+    "downloaded_at": "2026-10-16T21:23:52+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1966.parquet",
     "first_date": "1966-01-03",
     "last_date": "1966-12-30",
@@ -79,7 +79,7 @@
   "daily_stocks/1967": {
     "bytes": 16356009,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:27:18+00:00",
+    "downloaded_at": "2026-10-16T21:23:58+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1967.parquet",
     "first_date": "1967-01-03",
     "last_date": "1967-12-29",
@@ -90,7 +90,7 @@
   "daily_stocks/1968": {
     "bytes": 15270881,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:27:22+00:00",
+    "downloaded_at": "2026-10-16T21:24:03+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1968.parquet",
     "first_date": "1968-01-02",
     "last_date": "1968-12-31",
@@ -101,7 +101,7 @@
   "daily_stocks/1969": {
     "bytes": 17552639,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:27:26+00:00",
+    "downloaded_at": "2026-10-16T21:24:08+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1969.parquet",
     "first_date": "1969-01-02",
     "last_date": "1969-12-31",
@@ -112,7 +112,7 @@
   "daily_stocks/1970": {
     "bytes": 18463857,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:27:31+00:00",
+    "downloaded_at": "2026-10-16T21:24:15+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1970.parquet",
     "first_date": "1970-01-02",
     "last_date": "1970-12-31",
@@ -123,7 +123,7 @@
   "daily_stocks/1971": {
     "bytes": 19279582,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:27:36+00:00",
+    "downloaded_at": "2026-10-16T21:24:21+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1971.parquet",
     "first_date": "1971-01-04",
     "last_date": "1971-12-31",
@@ -134,7 +134,7 @@
   "daily_stocks/1972": {
     "bytes": 22050500,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:27:42+00:00",
+    "downloaded_at": "2026-10-16T21:24:29+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1972.parquet",
     "first_date": "1972-01-03",
     "last_date": "1972-12-29",
@@ -145,7 +145,7 @@
   "daily_stocks/1973": {
     "bytes": 41895137,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:27:55+00:00",
+    "downloaded_at": "2026-10-16T21:24:46+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1973.parquet",
     "first_date": "1973-01-02",
     "last_date": "1973-12-31",
@@ -156,7 +156,7 @@
   "daily_stocks/1974": {
     "bytes": 39664552,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:28:08+00:00",
+    "downloaded_at": "2026-10-16T21:25:03+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1974.parquet",
     "first_date": "1974-01-02",
     "last_date": "1974-12-31",
@@ -167,7 +167,7 @@
   "daily_stocks/1975": {
     "bytes": 39072551,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:28:22+00:00",
+    "downloaded_at": "2026-10-16T21:25:21+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1975.parquet",
     "first_date": "1975-01-02",
     "last_date": "1975-12-31",
@@ -178,7 +178,7 @@
   "daily_stocks/1976": {
     "bytes": 38678041,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:28:34+00:00",
+    "downloaded_at": "2026-10-16T21:25:39+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1976.parquet",
     "first_date": "1976-01-02",
     "last_date": "1976-12-31",
@@ -189,7 +189,7 @@
   "daily_stocks/1977": {
     "bytes": 38307152,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:28:47+00:00",
+    "downloaded_at": "2026-10-16T21:25:57+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1977.parquet",
     "first_date": "1977-01-03",
     "last_date": "1977-12-30",
@@ -200,7 +200,7 @@
   "daily_stocks/1978": {
     "bytes": 38455682,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:29:00+00:00",
+    "downloaded_at": "2026-10-16T21:26:14+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1978.parquet",
     "first_date": "1978-01-03",
     "last_date": "1978-12-29",
@@ -211,7 +211,7 @@
   "daily_stocks/1979": {
     "bytes": 38070924,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:29:12+00:00",
+    "downloaded_at": "2026-10-16T21:26:29+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1979.parquet",
     "first_date": "1979-01-02",
     "last_date": "1979-12-31",
@@ -222,7 +222,7 @@
   "daily_stocks/1980": {
     "bytes": 39099126,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:29:25+00:00",
+    "downloaded_at": "2026-10-16T21:26:44+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1980.parquet",
     "first_date": "1980-01-02",
     "last_date": "1980-12-31",
@@ -233,7 +233,7 @@
   "daily_stocks/1981": {
     "bytes": 41596602,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:29:40+00:00",
+    "downloaded_at": "2026-10-16T21:27:00+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1981.parquet",
     "first_date": "1981-01-02",
     "last_date": "1981-12-31",
@@ -244,7 +244,7 @@
   "daily_stocks/1982": {
     "bytes": 42339937,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:29:54+00:00",
+    "downloaded_at": "2026-10-16T21:27:17+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1982.parquet",
     "first_date": "1982-01-04",
     "last_date": "1982-12-31",
@@ -255,7 +255,7 @@
   "daily_stocks/1983": {
     "bytes": 48030101,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:30:09+00:00",
+    "downloaded_at": "2026-10-16T21:27:33+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1983.parquet",
     "first_date": "1983-01-03",
     "last_date": "1983-12-30",
@@ -266,7 +266,7 @@
   "daily_stocks/1984": {
     "bytes": 51691069,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:30:25+00:00",
+    "downloaded_at": "2026-10-16T21:27:50+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1984.parquet",
     "first_date": "1984-01-03",
     "last_date": "1984-12-31",
@@ -277,7 +277,7 @@
   "daily_stocks/1985": {
     "bytes": 53517128,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:30:41+00:00",
+    "downloaded_at": "2026-10-16T21:28:08+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1985.parquet",
     "first_date": "1985-01-02",
     "last_date": "1985-12-31",
@@ -288,7 +288,7 @@
   "daily_stocks/1986": {
     "bytes": 56427042,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:30:58+00:00",
+    "downloaded_at": "2026-10-16T21:28:27+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1986.parquet",
     "first_date": "1986-01-02",
     "last_date": "1986-12-31",
@@ -299,7 +299,7 @@
   "daily_stocks/1987": {
     "bytes": 60192610,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:31:16+00:00",
+    "downloaded_at": "2026-10-16T21:28:47+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1987.parquet",
     "first_date": "1987-01-02",
     "last_date": "1987-12-31",
@@ -310,7 +310,7 @@
   "daily_stocks/1988": {
     "bytes": 59560636,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:31:34+00:00",
+    "downloaded_at": "2026-10-16T21:29:07+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1988.parquet",
     "first_date": "1988-01-04",
     "last_date": "1988-12-30",
@@ -321,7 +321,7 @@
   "daily_stocks/1989": {
     "bytes": 58436531,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:31:52+00:00",
+    "downloaded_at": "2026-10-16T21:29:26+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1989.parquet",
     "first_date": "1989-01-03",
     "last_date": "1989-12-29",
@@ -332,7 +332,7 @@
   "daily_stocks/1990": {
     "bytes": 57383788,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:32:09+00:00",
+    "downloaded_at": "2026-10-16T21:29:45+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1990.parquet",
     "first_date": "1990-01-02",
     "last_date": "1990-12-31",
@@ -343,7 +343,7 @@
   "daily_stocks/1991": {
     "bytes": 57337909,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:32:27+00:00",
+    "downloaded_at": "2026-10-16T21:30:04+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1991.parquet",
     "first_date": "1991-01-02",
     "last_date": "1991-12-31",
@@ -354,7 +354,7 @@
   "daily_stocks/1992": {
     "bytes": 61452134,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:32:45+00:00",
+    "downloaded_at": "2026-10-16T21:30:23+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1992.parquet",
     "first_date": "1992-01-02",
     "last_date": "1992-12-31",
@@ -365,7 +365,7 @@
   "daily_stocks/1993": {
     "bytes": 69474782,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:33:05+00:00",
+    "downloaded_at": "2026-10-16T21:30:44+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1993.parquet",
     "first_date": "1993-01-04",
     "last_date": "1993-12-31",
@@ -376,7 +376,7 @@
   "daily_stocks/1994": {
     "bytes": 77218150,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:33:26+00:00",
+    "downloaded_at": "2026-10-16T21:31:07+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1994.parquet",
     "first_date": "1994-01-03",
     "last_date": "1994-12-30",
@@ -387,7 +387,7 @@
   "daily_stocks/1995": {
     "bytes": 81199416,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:33:49+00:00",
+    "downloaded_at": "2026-10-16T21:31:31+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1995.parquet",
     "first_date": "1995-01-03",
     "last_date": "1995-12-29",
@@ -398,7 +398,7 @@
   "daily_stocks/1996": {
     "bytes": 87679370,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:34:12+00:00",
+    "downloaded_at": "2026-10-16T21:31:57+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1996.parquet",
     "first_date": "1996-01-02",
     "last_date": "1996-12-31",
@@ -409,7 +409,7 @@
   "daily_stocks/1997": {
     "bytes": 93362658,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:34:37+00:00",
+    "downloaded_at": "2026-10-16T21:32:24+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1997.parquet",
     "first_date": "1997-01-02",
     "last_date": "1997-12-31",
@@ -420,7 +420,7 @@
   "daily_stocks/1998": {
     "bytes": 94042021,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:35:00+00:00",
+    "downloaded_at": "2026-10-16T21:32:51+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1998.parquet",
     "first_date": "1998-01-02",
     "last_date": "1998-12-31",
@@ -431,7 +431,7 @@
   "daily_stocks/1999": {
     "bytes": 90572395,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:35:23+00:00",
+    "downloaded_at": "2026-10-16T21:33:14+00:00",
     "file": "data/raw/wrds_api/daily_stocks/1999.parquet",
     "first_date": "1999-01-04",
     "last_date": "1999-12-31",
@@ -442,7 +442,7 @@
   "daily_stocks/2000": {
     "bytes": 91136092,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:35:44+00:00",
+    "downloaded_at": "2026-10-16T21:33:37+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2000.parquet",
     "first_date": "2000-01-03",
     "last_date": "2000-12-29",
@@ -453,7 +453,7 @@
   "daily_stocks/2001": {
     "bytes": 88084188,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:36:04+00:00",
+    "downloaded_at": "2026-10-16T21:33:59+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2001.parquet",
     "first_date": "2001-01-02",
     "last_date": "2001-12-31",
@@ -464,7 +464,7 @@
   "daily_stocks/2002": {
     "bytes": 84513736,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:36:23+00:00",
+    "downloaded_at": "2026-10-16T21:34:20+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2002.parquet",
     "first_date": "2002-01-02",
     "last_date": "2002-12-31",
@@ -475,7 +475,7 @@
   "daily_stocks/2003": {
     "bytes": 79580591,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:36:40+00:00",
+    "downloaded_at": "2026-10-16T21:34:40+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2003.parquet",
     "first_date": "2003-01-02",
     "last_date": "2003-12-31",
@@ -486,7 +486,7 @@
   "daily_stocks/2004": {
     "bytes": 80076132,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:36:58+00:00",
+    "downloaded_at": "2026-10-16T21:34:59+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2004.parquet",
     "first_date": "2004-01-02",
     "last_date": "2004-12-31",
@@ -497,7 +497,7 @@
   "daily_stocks/2005": {
     "bytes": 81281142,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:37:16+00:00",
+    "downloaded_at": "2026-10-16T21:35:19+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2005.parquet",
     "first_date": "2005-01-03",
     "last_date": "2005-12-30",
@@ -508,7 +508,7 @@
   "daily_stocks/2006": {
     "bytes": 82558299,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:37:34+00:00",
+    "downloaded_at": "2026-10-16T21:35:38+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2006.parquet",
     "first_date": "2006-01-03",
     "last_date": "2006-12-29",
@@ -519,7 +519,7 @@
   "daily_stocks/2007": {
     "bytes": 85301642,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:37:53+00:00",
+    "downloaded_at": "2026-10-16T21:35:58+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2007.parquet",
     "first_date": "2007-01-03",
     "last_date": "2007-12-31",
@@ -530,7 +530,7 @@
   "daily_stocks/2008": {
     "bytes": 91267833,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:38:12+00:00",
+    "downloaded_at": "2026-10-16T21:36:17+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2008.parquet",
     "first_date": "2008-01-02",
     "last_date": "2008-12-31",
@@ -541,7 +541,7 @@
   "daily_stocks/2009": {
     "bytes": 87324940,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:38:30+00:00",
+    "downloaded_at": "2026-10-16T21:36:36+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2009.parquet",
     "first_date": "2009-01-02",
     "last_date": "2009-12-31",
@@ -552,7 +552,7 @@
   "daily_stocks/2010": {
     "bytes": 83294092,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:38:48+00:00",
+    "downloaded_at": "2026-10-16T21:36:54+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2010.parquet",
     "first_date": "2010-01-04",
     "last_date": "2010-12-31",
@@ -563,7 +563,7 @@
   "daily_stocks/2011": {
     "bytes": 85100597,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:39:05+00:00",
+    "downloaded_at": "2026-10-16T21:37:13+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2011.parquet",
     "first_date": "2011-01-03",
     "last_date": "2011-12-30",
@@ -574,7 +574,7 @@
   "daily_stocks/2012": {
     "bytes": 84719958,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:39:22+00:00",
+    "downloaded_at": "2026-10-16T21:37:32+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2012.parquet",
     "first_date": "2012-01-03",
     "last_date": "2012-12-31",
@@ -585,7 +585,7 @@
   "daily_stocks/2013": {
     "bytes": 85830301,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:39:38+00:00",
+    "downloaded_at": "2026-10-16T21:37:51+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2013.parquet",
     "first_date": "2013-01-02",
     "last_date": "2013-12-31",
@@ -596,7 +596,7 @@
   "daily_stocks/2014": {
     "bytes": 90427258,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:39:55+00:00",
+    "downloaded_at": "2026-10-16T21:38:11+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2014.parquet",
     "first_date": "2014-01-02",
     "last_date": "2014-12-31",
@@ -607,7 +607,7 @@
   "daily_stocks/2015": {
     "bytes": 93625220,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:40:14+00:00",
+    "downloaded_at": "2026-10-16T21:38:31+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2015.parquet",
     "first_date": "2015-01-02",
     "last_date": "2015-12-31",
@@ -618,7 +618,7 @@
   "daily_stocks/2016": {
     "bytes": 94661337,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:40:32+00:00",
+    "downloaded_at": "2026-10-16T21:38:50+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2016.parquet",
     "first_date": "2016-01-04",
     "last_date": "2016-12-30",
@@ -629,7 +629,7 @@
   "daily_stocks/2017": {
     "bytes": 94215632,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:40:50+00:00",
+    "downloaded_at": "2026-10-16T21:39:10+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2017.parquet",
     "first_date": "2017-01-03",
     "last_date": "2017-12-29",
@@ -640,7 +640,7 @@
   "daily_stocks/2018": {
     "bytes": 98207506,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:41:09+00:00",
+    "downloaded_at": "2026-10-16T21:39:30+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2018.parquet",
     "first_date": "2018-01-02",
     "last_date": "2018-12-31",
@@ -651,7 +651,7 @@
   "daily_stocks/2019": {
     "bytes": 102991987,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:41:29+00:00",
+    "downloaded_at": "2026-10-16T21:39:50+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2019.parquet",
     "first_date": "2019-01-02",
     "last_date": "2019-12-31",
@@ -662,7 +662,7 @@
   "daily_stocks/2020": {
     "bytes": 113425114,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:41:49+00:00",
+    "downloaded_at": "2026-10-16T21:40:12+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2020.parquet",
     "first_date": "2020-01-02",
     "last_date": "2020-12-31",
@@ -673,7 +673,7 @@
   "daily_stocks/2021": {
     "bytes": 122591555,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:42:12+00:00",
+    "downloaded_at": "2026-10-16T21:40:36+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2021.parquet",
     "first_date": "2021-01-04",
     "last_date": "2021-12-31",
@@ -684,7 +684,7 @@
   "daily_stocks/2022": {
     "bytes": 136445321,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:42:38+00:00",
+    "downloaded_at": "2026-10-16T21:41:02+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2022.parquet",
     "first_date": "2022-01-03",
     "last_date": "2022-12-30",
@@ -695,7 +695,7 @@
   "daily_stocks/2023": {
     "bytes": 130802383,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:43:04+00:00",
+    "downloaded_at": "2026-10-16T21:41:27+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2023.parquet",
     "first_date": "2023-01-03",
     "last_date": "2023-12-29",
@@ -706,7 +706,7 @@
   "daily_stocks/2024": {
     "bytes": 133700327,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:43:29+00:00",
+    "downloaded_at": "2026-10-16T21:41:54+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2024.parquet",
     "first_date": "2024-01-02",
     "last_date": "2024-12-31",
@@ -717,7 +717,7 @@
   "daily_stocks/2025": {
     "bytes": 145230359,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:43:55+00:00",
+    "downloaded_at": "2026-10-16T21:42:21+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2025.parquet",
     "first_date": "2025-01-02",
     "last_date": "2025-12-31",
@@ -728,7 +728,7 @@
   "daily_stocks/2026": {
     "bytes": 76961543,
     "columns": 38,
-    "downloaded_at": "2026-10-15T21:44:09+00:00",
+    "downloaded_at": "2026-10-16T21:42:34+00:00",
     "file": "data/raw/wrds_api/daily_stocks/2026.parquet",
     "first_date": "2026-01-02",
     "last_date": "2026-06-30",
@@ -739,7 +739,7 @@
   "delisting": {
     "bytes": 832229,
     "columns": 19,
-    "downloaded_at": "2026-10-15T21:26:46+00:00",
+    "downloaded_at": "2026-10-16T21:23:19+00:00",
     "file": "data/raw/wrds_api/delisting.parquet",
     "first_date": "1961-01-20",
     "last_date": "2026-06-29",
@@ -921,7 +921,7 @@
   "security_info_header": {
     "bytes": 3224110,
     "columns": 36,
-    "downloaded_at": "2026-10-15T21:26:48+00:00",
+    "downloaded_at": "2026-10-16T21:23:19+00:00",
     "file": "data/raw/wrds_api/security_info_header.parquet",
     "first_date": "1926-02-24",
     "last_date": "2026-06-30",
