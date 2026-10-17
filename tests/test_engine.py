@@ -69,7 +69,7 @@ def test_wait1_opens_one_day_later():
     tr = res.trades.iloc[0]
     assert tr["open_date"] == D5
     assert tr["close_date"] == D8
-    assert tr["reason"] == "end"
+    assert tr["reason"] == "converged"
     assert (tr["long_permno"], tr["short_permno"]) == (1, 2)
     assert tr["payoff"] == pytest.approx(1.0 - 1.0 / 1.03)
 
@@ -249,3 +249,31 @@ def test_start_levels_missing_permno_raises():
     rets = pd.DataFrame(0.0, index=DATES, columns=[1, 2])
     with pytest.raises(ValueError, match="start_levels missing"):
         simulate_cohort(one_pair(), rets, terminal_frame(), start_levels=pd.Series({1: 1.0}))
+
+
+@pytest.mark.parametrize("wait", [0, 1])
+def test_no_position_after_a_stocks_last_row(wait):
+    rets = pd.DataFrame({1: [0.0] * 8, 2: [0.0, 0.05] + [np.nan] * 6}, index=DATES)
+    res = simulate_cohort(one_pair(), rets, terminal_frame(), wait=wait)
+    assert res.trades.empty
+    assert not bool(res.opened.loc[1])
+    assert res.pair_returns[1].abs().sum() == 0.0
+
+
+def test_wait1_pending_open_on_a_legs_last_row_is_dropped():
+    rets = pd.DataFrame({1: [0.0] * 8, 2: [0.0, 0.0, 0.05, 0.0] + [np.nan] * 4}, index=DATES)
+    res = simulate_cohort(one_pair(), rets, terminal_frame(), wait=1)
+    assert res.trades.empty
+    res0 = simulate_cohort(one_pair(), rets, terminal_frame(), wait=0)
+    assert list(res0.trades["reason"]) == ["end"]
+    assert (res0.trades["open_day"].item(), res0.trades["close_day"].item()) == (2, 3)
+
+
+def test_crossing_on_the_last_day_is_labelled_converged():
+    P2 = np.array([1.0, 1.0, 1.0, 1.0, 1.0, 1.03, 1.03, 0.99])
+    rets = rets_from_prices(np.column_stack([np.ones(8), P2]))
+    res = simulate_cohort(one_pair(), rets, terminal_frame(), wait=0)
+    assert len(res.trades) == 1
+    tr = res.trades.iloc[0]
+    assert (tr["close_date"], tr["reason"]) == (D8, "converged")
+    assert (tr["open_day"], tr["close_day"]) == (5, 7)
