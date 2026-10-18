@@ -319,7 +319,7 @@ def _info_cohort1() -> dict:
     return {
         "pairs": _pairs([(1, 1, 2), (2, 3, 4), (3, 5, 6)]),
         "caps": pd.Series({1: 100.0, 2: 90.0, 3: 80.0, 4: 20.0, 5: 10.0, 6: 5.0}),
-        "nyse_caps": _NYSE,
+        "breakpoint_caps": _NYSE,
         "all_caps": _ALLPANEL,
         "siccd": _SICCD,
     }
@@ -329,7 +329,7 @@ def _info_cohort2() -> dict:
     return {
         "pairs": _pairs([(1, 1, 3), (2, 5, 6), (3, 7, 8)]),
         "caps": pd.Series({1: 100.0, 3: 80.0, 5: 10.0, 6: 5.0, 7: np.nan, 8: 50.0}),
-        "nyse_caps": _NYSE,
+        "breakpoint_caps": _NYSE,
         "all_caps": _ALLPANEL,
         "siccd": _SICCD,
     }
