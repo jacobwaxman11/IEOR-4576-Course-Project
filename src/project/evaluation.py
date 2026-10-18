@@ -271,24 +271,25 @@ def overlap_average(cohort_months: dict[pd.Timestamp, pd.Series]) -> pd.Series:
     )
 
 
-def size_deciles(caps: pd.Series, nyse_caps: pd.Series) -> pd.Series:
+def size_deciles(caps: pd.Series, breakpoint_caps: pd.Series) -> pd.Series:
     """CRSP-style size deciles, 1 = largest.
 
-    The breakpoints are the 10th..90th percentiles of ``nyse_caps`` (the NYSE
-    stocks, per the CRSP convention), so NYSE names are split roughly evenly
-    and other exchanges are classified against them.  A cap at or above the
-    90th NYSE percentile is decile 1; a cap below the 10th percentile is
-    decile 10.  A cap exactly on a breakpoint falls in the larger-cap decile.
-    NaN caps (and NaN when ``nyse_caps`` is empty) map to NaN deciles.
+    The breakpoints are the 10th..90th percentiles of ``breakpoint_caps`` (the
+    CRSP breakpoint set: NYSE and AMEX common securities, per the paper's "CRSP
+    breakpoints"), so those names are split roughly evenly and other exchanges
+    are classified against them.  A cap at or above the 90th percentile is
+    decile 1; a cap below the 10th percentile is decile 10.  A cap exactly on a
+    breakpoint falls in the larger-cap decile.
+    NaN caps (and NaN when ``breakpoint_caps`` is empty) map to NaN deciles.
     Non-positive caps are dropped from the breakpoints (CRSP market cap is
     positive when present); they still receive a decile if finite.
     """
     caps = pd.Series(caps, dtype=float)
-    nyse = pd.Series(nyse_caps, dtype=float).to_numpy(dtype=float)
-    nyse = nyse[np.isfinite(nyse) & (nyse > 0)]
-    if nyse.size == 0:
+    brk = pd.Series(breakpoint_caps, dtype=float).to_numpy(dtype=float)
+    brk = brk[np.isfinite(brk) & (brk > 0)]
+    if brk.size == 0:
         return pd.Series(np.nan, index=caps.index, dtype=float)
-    breaks = np.percentile(nyse, [90, 80, 70, 60, 50, 40, 30, 20, 10])
+    breaks = np.percentile(brk, [90, 80, 70, 60, 50, 40, 30, 20, 10])
     arr = caps.to_numpy(dtype=float)
     dec = np.full(arr.shape, np.nan)
     valid = np.isfinite(arr)
@@ -309,9 +310,11 @@ def composition_stats(pairs_info: dict, ranks) -> pd.Series:
         ``permno_2`` (``permno_1 < permno_2``), as cached per cohort.
         ``"caps"``: Series indexed by permno with the CRSP market cap on the
         last trading day of the formation window, for the pair's stocks.
-        ``"nyse_caps"``: caps of the NYSE common stocks on that date (primary
-        breakpoint set); ``"all_caps"``: caps of every panel row on that date
-        (all-panel breakpoint sensitivity).  ``"siccd"``: Series indexed by
+        ``"breakpoint_caps"``: caps of the CRSP breakpoint set on that date (NYSE
+        and AMEX common securities, per the paper's "CRSP breakpoints"; other
+        exchanges such as NASDAQ are classified against them); ``"all_caps"``:
+        caps of every panel row on that date (all-panel breakpoint
+        sensitivity).  ``"siccd"``: Series indexed by
         permno with the SIC code of the formation-end row (0 = unknown).
         ``"sectors"`` (optional): Series indexed by permno with resolved sector
         labels (``project.sectors.sectors_for``); used instead of ``"siccd"``.
@@ -343,7 +346,7 @@ def composition_stats(pairs_info: dict, ranks) -> pd.Series:
             dec.reindex(p2).to_numpy(dtype=float),
         )
 
-    for row, brk in (("", "nyse_caps"), ("_allpanel", "all_caps")):
+    for row, brk in (("", "breakpoint_caps"), ("_allpanel", "all_caps")):
         d1, d2 = _deciles(pd.Series(pairs_info[brk], dtype=float))
         both = np.concatenate([d1, d2])
         both = both[np.isfinite(both)]

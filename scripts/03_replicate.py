@@ -447,7 +447,7 @@ def build_cohort(job: Job) -> tuple[int, int]:
     info = {
         "pairs": pairs,
         "caps": caps,
-        "nyse_caps": caps[row["exch"].eq("N") & row["common"].eq(True)],
+        "breakpoint_caps": caps[row["exch"].isin(("N", "A")) & row["common"].eq(True)],
         "all_caps": caps,
         "siccd": row["siccd"],
         "sectors": labels,
@@ -695,7 +695,8 @@ def write_comparison(
         lines += [
             "## Table 2 Panel B (composition; wait-independent)",
             "",
-            "Size deciles use NYSE breakpoints (exch == 'N' and common share type)",
+            "Size deciles use CRSP breakpoints (NYSE + AMEX common securities, per",
+            "the paper's 'using CRSP breakpoints')",
             "on the last trading day of the formation window, 1 = largest. The",
             "`_allpanel` rows (table2_panelB.csv only) use breakpoints from every",
             "panel row on that date. The paper's 'average decile difference for",

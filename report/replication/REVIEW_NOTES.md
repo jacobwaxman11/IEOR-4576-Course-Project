@@ -235,3 +235,20 @@ workers, against more than 30 minutes before.
   of the close day is drawn up over exactly [open day, close day]; also marking the close day
   would keep it up one day too long under `step(where="post")`.
 
+
+### 13c. Third review round (2026-10-18)
+
+- **Breakpoint set settled: CRSP = NYSE + AMEX common.** The reviewer
+  measured both readings on the 20-cohort sample (N+A any share 89.0 vs
+  N+A common 88.5) and preferred the common-share filter, which also keeps
+  `composition_stats`'s inputs honest; adopted in PR #7 with the key renamed
+  to `breakpoint_caps`. Full-sample Panel B after the rebuild:
+  avg_size_decile top20 3.11 (paper 2.71), all 4.65 (4.57);
+  weight_top3 top20 0.694 (0.74). The weighted full-sample score moves
+  137.5 -> 145.0 of 291 cells. The paper only says "using CRSP
+  breakpoints"; NYSE + AMEX common is our interpretation, chosen because
+  it fits Panel B best.
+- **The conformance threshold is the shipped sample score (88.5)**, so the
+  paper-conformance test is a regression guard: the weighted score must not
+  fall below the shipped sample score, and the assertion lists any cell
+  that is outside the 25% band.
