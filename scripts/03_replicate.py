@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import calendar
 import json
+import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -239,17 +240,26 @@ PRIMARY_UNIVERSE = "vol_common"
 STEPS = ("tables", "table3", "figure1", "check")
 _SIC_FALLBACKS: tuple[pd.Series, ...] = ()
 
+CACHE_ROOT_OVERRIDE: Path | None = None
+OUT_ROOT_OVERRIDE: Path | None = None
+
 
 def cohort_dir(universe: str) -> Path:
+    if CACHE_ROOT_OVERRIDE is not None:
+        return CACHE_ROOT_OVERRIDE / "cohorts"
     return ROOT / "data" / "processed" / "replication" / universe / "cohorts"
 
 
 def tables_dir(universe: str) -> Path:
+    if OUT_ROOT_OVERRIDE is not None:
+        return OUT_ROOT_OVERRIDE / "tables"
     base = ROOT / "results" / "replication" / "tables"
     return base if universe == PRIMARY_UNIVERSE else base / universe
 
 
 def figures_dir(universe: str) -> Path:
+    if OUT_ROOT_OVERRIDE is not None:
+        return OUT_ROOT_OVERRIDE / "figures"
     base = ROOT / "results" / "replication" / "figures"
     return base if universe == PRIMARY_UNIVERSE else base / universe
 
@@ -334,6 +344,7 @@ class Job:
     waits: tuple[int, ...]
     universe: str
     continued: bool = True
+    cohorts_root: str | None = None
 
 
 def init_worker(fallbacks: tuple[pd.Series, ...]) -> None:
@@ -404,7 +415,8 @@ def build_cohort(job: Job) -> tuple[int, int]:
     )
     del trd
 
-    coh_dir = cohort_dir(job.universe) / f"{job.year:04d}-{job.month:02d}"
+    base = Path(job.cohorts_root) if job.cohorts_root else cohort_dir(job.universe)
+    coh_dir = base / f"{job.year:04d}-{job.month:02d}"
     coh_dir.mkdir(parents=True, exist_ok=True)
     (coh_dir / "summary.json").unlink(missing_ok=True)
     pairs.to_parquet(coh_dir / "pairs.parquet")
@@ -904,7 +916,13 @@ def run_jobs(jobs: list[Job], workers: int) -> None:
     The numba kernel is compiled once in the parent first, so forked workers
     reuse it instead of each compiling their own copy.
     """
-    fallbacks = (earliest_known_sic(), header_sic())
+    try:
+        header = header_sic()
+    except (FileNotFoundError, OSError) as err:
+        print(f"warning: security-header SIC fallback unavailable ({err}); "
+              "sector labels may shift", file=sys.stderr)
+        header = pd.Series(dtype="float64", name="siccd")
+    fallbacks = (earliest_known_sic(), header)
     init_worker(fallbacks)
     warm = pd.DataFrame({"rank": [1], "permno_1": [1], "permno_2": [2], "distance": [0.0],
                          "sigma": [1.0]})
@@ -959,6 +977,18 @@ def main() -> None:
         "--steps", default=",".join(STEPS),
         help=f"comma-separated subset of {','.join(STEPS)}",
     )
+    parser.add_argument(
+        "--stride", type=int, default=1,
+        help="build/aggregate every Nth cohort (deterministic samples for benchmarks)",
+    )
+    parser.add_argument(
+        "--cache-root", default=None,
+        help="redirect the cohort cache (and its stamp) to this directory",
+    )
+    parser.add_argument(
+        "--out-root", default=None,
+        help="redirect tables/figures output to this directory",
+    )
     args = parser.parse_args()
 
     steps = [x.strip() for x in args.steps.split(",") if x.strip()]
@@ -969,7 +999,17 @@ def main() -> None:
     end = parse_month(args.end)
     waits = tuple(int(w) for w in args.wait.split(","))
     continued = args.normalization == "continued"
+    global CACHE_ROOT_OVERRIDE, OUT_ROOT_OVERRIDE
+    cohorts_root = None
+    if args.cache_root:
+        CACHE_ROOT_OVERRIDE = Path(args.cache_root).resolve()
+        cohorts_root = str(CACHE_ROOT_OVERRIDE / "cohorts")
+    if args.out_root:
+        OUT_ROOT_OVERRIDE = Path(args.out_root).resolve()
+    args.cohorts_root = cohorts_root
     cohorts = cohort_months(start, end)
+    if args.stride > 1:
+        cohorts = cohorts[:: args.stride]
     if args.limit_cohorts is not None:
         cohorts = cohorts[: args.limit_cohorts]
     out_dir = tables_dir(args.universe)
@@ -992,7 +1032,7 @@ def main() -> None:
         else:
             stamp_cache(args.universe, continued, args.force)
             jobs = [
-                Job(y, m, end, waits, args.universe, continued)
+                Job(y, m, end, waits, args.universe, continued, args.cohorts_root)
                 for y, m in cohorts
                 if args.force or not cohort_cache_complete(y, m, waits, args.universe)
             ]
