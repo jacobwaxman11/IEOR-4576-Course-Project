@@ -193,6 +193,7 @@ def _variant_panel(tmp_path, monkeypatch) -> None:
       400 closed-end fund FUND/CEF/NS -> vol_ns only
       500 sharetype SB throughout   -> eligible nowhere
       600 zero-volume day (else TR) -> price_common only
+      800 clean but zero return every day -> eligible nowhere
     """
     rows = []
     for d in DATES:
@@ -211,6 +212,7 @@ def _variant_panel(tmp_path, monkeypatch) -> None:
         rows.append({"permno": 500, "dlycaldt": d, "dlyret": 0.004, "sharetype": "SB"})
         rows.append({"permno": 600, "dlycaldt": d, "dlyret": 0.003,
                      "dlyvol": 0.0 if d == DATES[1] else 600.0})
+        rows.append({"permno": 800, "dlycaldt": d, "dlyret": 0.0})
 
     _write_processed_files(tmp_path / "processed", {2000: pdata._clean_year(_raw_frame(rows))})
     _write_index_file(tmp_path / "index.parquet", DATES)
@@ -365,7 +367,7 @@ def test_offexchange_delisting_row_survives_build_and_load(tmp_path, monkeypatch
             {"permno": 1, "dlycaldt": dt.date(2001, 1, 2), "dlyret": 0.01},
             {"permno": 1, "dlycaldt": dt.date(2001, 1, 3), "primaryexch": "X",
              "dlydelflg": "Y", "dlyret": -0.40, "dlyprcflg": "DP", "dlyvol": None},
-            {"permno": 2, "dlycaldt": dt.date(2001, 1, 2)},
+            {"permno": 2, "dlycaldt": dt.date(2001, 1, 2), "dlyret": 0.01},
             {"permno": 2, "dlycaldt": dt.date(2001, 1, 3)},
         ]
     )

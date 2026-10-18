@@ -252,3 +252,52 @@ workers, against more than 30 minutes before.
   paper-conformance test is a regression guard: the weighted score must not
   fall below the shipped sample score, and the assertion lists any cell
   that is outside the 25% band.
+
+## 14. Frozen prices and the employed-capital denominator (2026-10-18)
+
+Two changes, each tested against alternatives on the full 474-cohort sample. Score = weighted
+cells of the replication check (✓ = 1, ~ = ½; 291 cells); "means" = the 8 Table 1 and 15
+Table 3 means measured in the paper's own standard errors (Table 1 `nw_se`, Table 3 mean / t).
+
+| run | score | T1 | T2A | T2B | T3 | T1 means within 2 SE (RMS z) | T3 means within 2 SE (RMS z) |
+|---|---|---|---|---|---|---|---|
+| main after #7/#8 | 145.0 | 30/25/33 | 13/8/3 | 24/5/11 | 39/40/60 | 7/8 (1.57) | 13/15 (1.50) |
+| + frozen-price exclusion | 160.0 | 43/25/20 | 13/8/3 | 24/5/11 | 40/42/57 | 7/8 (1.23) | 13/15 (1.52) |
+| + daily open count (shipped) | **161.5** | 47/22/19 | 13/8/3 | 24/5/11 | 37/46/56 | **8/8 (0.70)** | **14/15 (1.20)** |
+
+- **Frozen prices.** The worst top-5 months (1974-04, 1978-08, 1979-03, 1980-10, 1981-01) were
+  rank-1 pairs of two pre-1983 Nasdaq stocks whose quote did not change on 98-100% of formation
+  days (CRSP has no Nasdaq volume before Nov 1982, so `vol_common` keeps them). A constant
+  normalized price pairs at distance zero. `formation_universe` now also drops a stock whose
+  return is zero on every formation day: about one stock per cohort, all counts unchanged
+  (2,013 pairs per cohort, Financials 352). Top-5 Table 1 moves from 1.19% / std 2.99% /
+  min -20.3% to 1.39% / 2.49% / -14.5% (paper 1.31% / 2.28% / -10.6%).
+- **Thresholds instead (not adopted).** Dropping stocks whose quote is unchanged on more than a
+  share of quote-only days scores 138.0 (75%), 147.5 (85%), 156.0 (90%), 158.0 (95%),
+  163.0 (98%), 161.0 (99%). Strict rules (any unchanged quote: 139.0; `volpos_common`: 139.0;
+  `price_common`: 140.0) cut pairs from 2,013 to about 1,600 per cohort and Financials from 352
+  to 229-235 against the paper's 371 (the 50% threshold: 264), so GGR kept most of these
+  stocks. The 95-99% band only adds a tuned parameter, and 95% puts the
+  top-5 mean 2.7 SE above the paper.
+- **Employed capital = pairs open that day.** With the alive-gate and delisting fixes in, the
+  daily count reproduces the paper's fully-invested/committed ratios in every cell (ours
+  1.71/1.70/1.55/1.84 no wait, 1.71/1.70/1.54/1.88 one-day wait; paper 1.67/1.78/1.59/1.80 and
+  1.61/1.72/1.58/1.81). The period-average n̄ gives "all" 1.57, the reason the "all" mean sat at
+  0.85% (now 0.99%, paper 1.10%). A per-calendar-month count overshoots top 5 (ratio 2.2).
+- **Daily-rebalanced legs (not adopted).** Re-marking each pair to a $1/$1 position every day
+  (r_long − r_short compounded) fixes the "all" std in the dot-com months (2.16% -> 1.55%,
+  paper 1.67%) but lowers every mean and flattens the right tail ("all" kurtosis 25.5 -> 11.6,
+  paper 25.2): score 149.0. Buy-and-hold legs stay.
+- **Still open.**
+  - "All" pairs, Dec 1999 to Mar 2000: -8.4%, -18.7%, +15.4% months. Short legs that rose up to
+    27x, spread over 321 stocks; 1963-1998 alone matches the paper (std 1.62% vs 1.67%, min
+    -3.25% vs -2.72%), and our 1999-2002 top-20 matches the paper's hold-out (std 3.6% vs 3.8%
+    a year). GGR's all-pairs series has no such losses.
+  - Table 2 trigger: our top pairs are tighter (top-5 2σ 0.033 vs 0.048). Measuring the spread
+    around zero adds only 5%; the deviation on the signal day fits top 5/20 but overshoots
+    101-120 and "all", and the paper defines the row as an average of two standard deviations.
+    Dual-class pairs (e.g. permnos 17778/83443, 34 cohorts) are 5.5% of top-5 pairs and do not
+    explain it.
+- **Conformance guard.** The 20-cohort sample (every 24th cohort, so no cohorts overlap) moves
+  88.5 -> 86.0 while the full sample moves 145.0 -> 161.5; the threshold is reset to the new
+  shipped sample score. The sample is a weak proxy for the overlap-averaged tables.

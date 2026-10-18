@@ -264,7 +264,7 @@ def figures_dir(universe: str) -> Path:
     return base if universe == PRIMARY_UNIVERSE else base / universe
 
 
-CACHE_FORMAT = 2
+CACHE_FORMAT = 3
 T1_CAPITALS = ("committed", "employed", "employed_literal")
 
 
@@ -815,12 +815,14 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path
         "Cells show ours / paper. ✓ within 10% of the paper, ~ within 25%, ✗ further.",
         "",
         "Conventions that are our reading of the paper, not its words: fully invested",
-        "returns divide each cohort's daily payoffs by n̄, the average number of pairs",
-        "holding a position per day (inferred from the paper's own committed/fully-invested",
-        "ratios of 1.61-1.81, which equal N / n̄); trading prices continue the formation",
-        "normalization (GGR Figure 1); a no-trade day is a day with recorded zero volume.",
+        "returns divide each day's payoffs by the number of pairs holding a position that",
+        "day (this reproduces the paper's own fully-invested/committed ratios of 1.58-1.81);",
+        "trading prices continue the formation normalization (GGR Figure 1); a no-trade day",
+        "is a day with recorded zero volume, and a stock whose price never moves in the",
+        "formation window is excluded.",
         "",
     ]
+    header_len = len(lines)
     summary = []
 
     fig_file = fig_dir / "figure1.json"
@@ -905,7 +907,7 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path
         lines += [_tally_line(tally), ""]
         summary.append("Table 3: " + _tally_line(tally))
 
-    lines[10:10] = ["## Summary", ""] + [f"- {s}" for s in summary] + [""]
+    lines[header_len:header_len] = ["## Summary", ""] + [f"- {s}" for s in summary] + [""]
     path = out_dir / "replication_check.md"
     path.write_text("\n".join(lines))
     return path

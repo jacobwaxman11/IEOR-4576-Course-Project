@@ -12,18 +12,13 @@ Conventions (see ``report/replication/INTERFACES.md``):
   exactly as ``pi_p,t = r_p,t * w_p,t-1``.
 * Portfolio daily return: the sum of the pairs' dollar payoffs divided by a
   pair COUNT (paper §2.3, PDF p. 14): every selected pair ("committed"), or
-  the pairs holding a position ("employed", the paper's fully-invested
-  return). The paper's own Table 1 pins down the employed denominator: its
-  fully-invested/committed ratio (1.78 top-20, 1.80 "all") equals
-  N_selected / (average number of pairs holding a position per day), with no
-  covariance term. Dividing each day's payoffs by that day's open count and
-  compounding instead inflates "all" by the E[1/n] > 1/E[n] Jensen convexity
-  of the wildly varying daily open count (measured corr(sum pi, 1/n_t) ~ 0),
-  which reproduced the old 2x "all" gap. So "employed" divides by the
-  portfolio's PERIOD-AVERAGE open count (a constant), reproducing the paper's
-  ratios and levels ("all" 1.03-1.12% vs paper 1.10% in all four
-  universe x wait cells). The superseded readings survive as
-  "employed_openday", "employed_literal", "committed_account" and
+  the pairs holding a position that day ("employed", the paper's
+  fully-invested return on actual employed capital). With the engine fixes
+  (alive gate, delisting rows) this daily count reproduces the paper's own
+  fully-invested/committed ratios in every Table 1 cell (ours 1.54-1.88 vs
+  paper 1.58-1.81, "all" 1.84 vs 1.80); dividing by the period-average count
+  instead gives "all" 1.57. The other readings survive as "employed_nbar"
+  (period-average count), "employed_literal", "committed_account" and
   "employed_account" for comparison.
 * "Fully invested" in Table 1 is the employed-capital measure; "average excess
   return on committed capital" is the committed-capital mean.
@@ -133,12 +128,12 @@ def _open_mask(result, index: pd.DatetimeIndex, ranks: list) -> np.ndarray:
 CAPITAL_CHOICES = (
     "committed",
     "employed",
-    "employed_openday",
+    "employed_nbar",
     "employed_literal",
     "committed_account",
     "employed_account",
 )
-MASK_CAPITALS = frozenset({"employed", "employed_openday", "employed_account"})
+MASK_CAPITALS = frozenset({"employed", "employed_nbar", "employed_account"})
 
 
 def _payoffs_and_accounts(result, sel: list, T: int) -> tuple[np.ndarray, np.ndarray]:
@@ -181,17 +176,16 @@ def portfolio_daily(result, ranks, capital: str) -> pd.Series:
         pairs that open" (fully invested):
 
         - "committed": ``sum_p pi_p,t / N`` over the N selected pairs.
-        - "employed" (fully invested): ``sum_p pi_p,t / n_bar``, ``n_bar`` = the
-          average number of pairs holding a position per day over the cohort's
-          trading period (one constant per cohort; NaN if no pair ever opens).
-          This is our inference, not the paper's wording: the paper's own
-          fully-invested/committed ratios (1.61-1.81 in Table 1) equal
-          N / n_bar, the inverse share of pair-days open; neither the share of
-          pairs that ever open (~0.97) nor a day-by-day count fits.
-        - "employed_openday": ``sum_p pi_p,t / n_t`` with ``n_t`` the pairs open
-          on day t. Superseded: dividing by small early-period counts and
-          compounding adds a convexity premium (E[1/n] > 1/E[n]) that inflated
-          the "all" portfolio about 1.8x. Kept for comparison.
+        - "employed" (fully invested): ``sum_p pi_p,t / n_t`` with ``n_t`` the
+          pairs holding a position on day t (NaN on a day with none, which
+          ``cohort_monthly`` skips). It reproduces the paper's own
+          fully-invested/committed ratios (1.58-1.81 in Table 1) in every
+          portfolio and wait.
+        - "employed_nbar": ``sum_p pi_p,t / n_bar``, ``n_bar`` = the average
+          number of pairs holding a position per day over the cohort's trading
+          period (one constant per cohort; NaN if no pair ever opens). The
+          convention until 2026-10-18; its "all" ratio is 1.57 vs the paper's
+          1.80. Kept for comparison.
         - "employed_literal": ``sum_p pi_p,t / n`` with ``n`` = pairs that open
           at least once in the period (the text read literally).
         - "committed_account", "employed_account": the superseded reading,
@@ -216,12 +210,12 @@ def portfolio_daily(result, ranks, capital: str) -> pd.Series:
     if capital == "committed":
         return pd.Series(num / len(sel), index=index) if sel else nan
     if capital == "employed":
-        avg_n = mask.sum(axis=1).mean() if len(index) else np.nan
-        return pd.Series(num / avg_n, index=index) if avg_n > 0 else nan
-    if capital == "employed_openday":
         n_open = mask.sum(axis=1).astype(float)
         n_open[n_open == 0] = np.nan
         return pd.Series(num / n_open, index=index)
+    if capital == "employed_nbar":
+        avg_n = mask.sum(axis=1).mean() if len(index) else np.nan
+        return pd.Series(num / avg_n, index=index) if avg_n > 0 else nan
     if capital == "employed_literal":
         n_opened = sum(bool(result.opened.get(c, False)) for c in sel)
         return pd.Series(num / n_opened, index=index) if n_opened else nan
