@@ -552,3 +552,36 @@ RFS side most, because the RFS sample adds 1989-2002, where we are too high.
   20,774 top-20 no-wait trades close on a delisting, so the paper's footnote-4 sensitivity
   (every delisted long at -100%, including mergers) is driven by the merged names, not by the
   missing returns.
+
+### Time-profile checks against Tables 5, 8 and Figures 2-3 (2026-10-20)
+
+Diagnostics for the Table 1 gap, not extra targets. All use the shipped (vw_base) one-day-wait fully
+invested series.
+
+- *Table 5 (monthly, one-day wait).* Our 1% quantile and minimum match for the top 5 (−4.28% vs
+  −4.32%; min −15.2% vs −12.6%) and the minimum for the top 20 (−8.13% in April 1974 vs −8.22%;
+  Figure 2 draws the paper's minimum in 1974 too). The top-20 1% (−2.97% vs −1.94%) and the "all"
+  tail do not: "all" minimum −12.3% vs −2.95%, 1% −2.84% vs −1.99%.
+- *Serial correlation and co-movement.* Top 20 serial correlation 0.28 (paper 0.24); 101-120 0.05
+  (0.19); "all" 0.07 (0.12). Correlation of the top-20 and 101-120 series: 0.35 full sample, 0.41
+  pre-1989, 0.06 post-1988 (paper 0.48 / 0.51 / 0.18). Post-1988 the paper's looser portfolios still
+  share a common component and ours do not.
+- *Where "all" loses (Table 1 shape rows).* Skew 1.28 vs 3.42, kurtosis 16.1 vs 25.3, min −12.6% vs
+  −2.7%, std 1.99% vs 1.67% (no wait). Every row is the dot-com window: December 1999 −5.8%,
+  February 2000 −12.3%, September 2000 −4.3%, March 2000 +11.1%, January 2001 +12.5%.
+- *February 2000 is the data, not a bug.* Cohort 1999-09 closes 5,420 trades that month; the 2,532
+  that run to the end of the window average −65% of a $1 pair (mean +29% for the 2,638 that
+  converged). 97% of the loss is on Nasdaq short legs (SIC 73, 28, 36, 35, 38), ranks 1,000-3,300
+  (loosely matched pairs). The worst short is permno 79006: +135% on 16 Feb 2000 alone, +12.5x
+  over the window. Booking payoffs on the close date (realized, committed x 1.8) still gives
+  February 2000 −7.7% (min −7.7%, max +8.0%), so the mark-to-market convention is not the cause.
+- *Figure 3 (digitized, ±0.15 pp/month).* Cumulative top-20 fully invested: paper 24.1 at 1989, 40.0
+  at 2002; ours 23.8 and 45.3. The totals agree, the years do not: 1989-93 paper 0.25 vs ours
+  0.63 %/month, 1994-98 0.42 vs 0.26. Pre-1989 the yearly profile differs by 0.75 rmse (1980 and
+  1982: ours 0.9 and −1.2 vs 2.1 and 0.6). The >95% stale-quote variant cuts that rmse to 0.60 and
+  lifts the profile correlation 0.54 → 0.71; nothing we tried moves post-1988 (0.31-0.37, near the
+  digitization noise). So the stale-quote question is a pre-1989 matter and the post-1988 gap is in
+  the looser portfolios (top 5, 101-120, "all"), which no figure shows.
+- *Figure 2.* The paper's maximum (about +13.5%, about nine months after the April 1974 minimum,
+  i.e. January 1975) is +5.0% in our top-20 series (our maximum 7.6%, January 1974). This is the
+  Table 1 top-20 "max" cell (paper 13.3% no wait; ours 9.8%).
