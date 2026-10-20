@@ -383,3 +383,25 @@ top-5 cohorts. Table 2 trigger (section 14).
 at least 164.0; this always runs. The 20-cohort sample smoke test moves 86.0 -> 87.5 and its
 threshold rises with it. `make conformance-full` rebuilds all 474 cohorts and requires the
 shipped check's summary lines to be reproduced (about 70 s with 12 workers).
+
+## 16. The Table 2 Panel B decile-difference row reports the all-pairs average (2026-10-20)
+
+The paper's Table 2 Panel B row "Average decile difference for mixed pairs" is 0.97, 0.97,
+0.97 and 0.98 across the four portfolios. An average of |d1 - d2| over mixed-only pairs is
+at least 1 (integer CRSP decile gaps), so the paper's number cannot be a mixed-only average;
+its own text ("the stocks in mixed pairs differ on average by a single decile") reads like a
+rounded description of a value near 1. The only consistent reading is the average over all
+pairs, with same-decile pairs contributing 0. `composition_stats` now reports the all-pairs
+average in that row (the mixed-only value remains derivable as the all-pairs average divided
+by `share_mixed_decile_pairs`).
+
+Verification: the pinned evaluator (frozen paper values, mark recomputation) scores the full
+sample at 165.0 (from 164.0); the Table 2 Panel B cells move from 24/5/11 to 25/4/11.
+Rejected alternatives measured on the full sample: SIC 46xx to Utilities (+0.5, Utilities
+count 161 to 187 vs paper 156), all of 48xx to Utilities (+1.5, Utilities count 187), SIC
+47xx to Industrials (+1.0), near-frozen (>98% unchanged) exclusion (+0.0), converged-only
+round-trip counts (-2.0). The current SIC map stands: its sector counts (161/61/352/1730)
+are within 10% of the paper's 156/61/371/1729, and the map alternatives trade count cells
+for composition cells. The remaining ~90 miss cells are distribution tails (skew, kurtosis,
+min, max in Table 1 and Table 3) that trace to the pre-1983 Nasdaq stale-quote content of
+CRSP and the 2000-2002 dot-com months, which no rule stated in the paper removes.

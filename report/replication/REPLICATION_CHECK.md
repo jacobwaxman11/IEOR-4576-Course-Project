@@ -16,7 +16,7 @@ excluded.
 - Figure 1: reproduced
 - Table 1: Cells: 88; ✓ 48 (within 10%), ~ 17 (within 25%), ✗ 23.
 - Table 2 Panel A: Cells: 24; ✓ 13 (within 10%), ~ 8 (within 25%), ✗ 3.
-- Table 2 Panel B: Cells: 40; ✓ 24 (within 10%), ~ 5 (within 25%), ✗ 11.
+- Table 2 Panel B: Cells: 40; ✓ 24 (within 10%), ~ 7 (within 25%), ✗ 9.
 - Table 3: Cells: 139; ✓ 45 (within 10%), ~ 38 (within 25%), ✗ 56.
 
 ## Figure 1 (Kennecott vs Uniroyal, trading Aug 1963 - Jan 1964, no wait)
@@ -84,14 +84,14 @@ Cells: 24; ✓ 13 (within 10%), ~ 8 (within 25%), ✗ 3.
 | weight_top3_deciles | 0.683 / 0.78 ~ | 0.698 / 0.74 ✓ | 0.634 / 0.58 ✓ | 0.405 / 0.4 ✓ |
 | weight_top5_deciles | 0.839 / 0.91 ✓ | 0.875 / 0.91 ✓ | 0.835 / 0.79 ✓ | 0.624 / 0.62 ✓ |
 | share_mixed_decile_pairs | 0.659 / 0.66 ✓ | 0.678 / 0.69 ✓ | 0.73 / 0.75 ✓ | 0.811 / 0.82 ✓ |
-| avg_decile_diff_mixed_pairs | 1.67 / 0.97 ✗ | 1.74 / 0.97 ✗ | 2.16 / 0.97 ✗ | 2.64 / 0.98 ✗ |
+| avg_decile_diff_mixed_pairs | 1.11 / 0.97 ~ | 1.19 / 0.97 ~ | 1.6 / 0.97 ✗ | 2.14 / 0.98 ✗ |
 | weight_utilities | 0.587 / 0.72 ~ | 0.686 / 0.71 ✓ | 0.311 / 0.32 ✓ | 0.0903 / 0.08 ~ |
 | weight_transportation | 0.0131 / 0.02 ✗ | 0.0117 / 0.02 ✗ | 0.0187 / 0.02 ✓ | 0.0297 / 0.03 ✓ |
 | weight_financials | 0.168 / 0.11 ✗ | 0.154 / 0.13 ~ | 0.26 / 0.26 ✓ | 0.15 / 0.16 ✓ |
 | weight_industrials | 0.232 / 0.15 ✗ | 0.148 / 0.14 ✓ | 0.41 / 0.4 ✓ | 0.73 / 0.73 ✓ |
 | share_mixed_sector_pairs | 0.142 / 0.2 ✗ | 0.139 / 0.22 ✗ | 0.399 / 0.44 ✓ | 0.308 / 0.33 ✓ |
 
-Cells: 40; ✓ 24 (within 10%), ~ 5 (within 25%), ✗ 11.
+Cells: 40; ✓ 24 (within 10%), ~ 7 (within 25%), ✗ 9.
 
 ## Table 3 stocks per cohort
 
