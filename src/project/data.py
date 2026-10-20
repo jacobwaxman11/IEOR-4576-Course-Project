@@ -321,7 +321,8 @@ def formation_universe(start, end, universe: str = "vol_common") -> pd.Index:
     panel = load_daily(start, end, columns)
     flags = universe_flags(panel, universe)
     counts = panel.loc[flags].groupby("permno").size()
-    moved = panel["ret"].fillna(0.0).ne(0.0).groupby(panel["permno"]).any()
+    rows = panel.loc[flags]
+    moved = rows["ret"].fillna(0.0).ne(0.0).groupby(rows["permno"]).any()
     full = counts[counts == n_days].index
     keep = full[moved.reindex(full, fill_value=False).to_numpy()]
     return pd.Index(keep.sort_values(), name="permno")

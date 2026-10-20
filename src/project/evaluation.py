@@ -162,6 +162,8 @@ def _vw_legs(result, sel: list, index: pd.Index) -> tuple[np.ndarray, np.ndarray
     Eq. (2): r_P,t = sum_i w_i,t r_i,t / sum_i w_i,t over the long (short)
     positions of the portfolio, w_i,t the position's value since it opened.
     Returns (excess, n_open) per day; excess is NaN on a day with no position.
+    A position counts as open while either leg has value, and a book whose
+    value has fallen to zero contributes no return.
     """
     T = len(index)
     if not sel:
@@ -172,10 +174,12 @@ def _vw_legs(result, sel: list, index: pd.Index) -> tuple[np.ndarray, np.ndarray
     lv = result.long_values[sel].to_numpy(dtype=float)
     sp = result.short_payoffs[sel].to_numpy(dtype=float).sum(axis=1)
     sv = result.short_values[sel].to_numpy(dtype=float)
-    n_open = (lv > 0).sum(axis=1).astype(float)
+    n_open = ((lv > 0) | (sv > 0)).sum(axis=1).astype(float)
     lv, sv = lv.sum(axis=1), sv.sum(axis=1)
     with np.errstate(invalid="ignore", divide="ignore"):
-        excess = np.where(n_open > 0, lp / lv - sp / sv, np.nan)
+        long_ret = np.where(lv > 0, lp / lv, 0.0)
+        short_ret = np.where(sv > 0, sp / sv, 0.0)
+    excess = np.where(n_open > 0, long_ret - short_ret, np.nan)
     return excess, n_open
 
 

@@ -479,3 +479,12 @@ def test_engine_legs_sum_to_pair_payoffs():
     on = held[1].to_numpy()
     expected = (res.long_payoffs[1] / res.long_values[1] - res.short_payoffs[1] / res.short_values[1])[on]
     np.testing.assert_allclose(single[on], expected)
+
+
+def test_value_weighted_books_survive_a_worthless_long_leg():
+    idx = pd.bdate_range("2020-01-06", periods=2)
+    res = _legs_stub([[0.0, 0.0], [0.0, 0.0]], [[1.0, 0.0], [0.0, 0.0]],
+                     [[0.0, 0.0], [0.1, 0.0]], [[1.0, 0.0], [1.0, 0.0]], idx)
+    employed = portfolio_daily(res, [1, 2], "employed")
+    assert np.isclose(employed.iloc[1], -0.1)
+    assert np.isclose(portfolio_daily(res, [1, 2], "committed").iloc[1], -0.05)

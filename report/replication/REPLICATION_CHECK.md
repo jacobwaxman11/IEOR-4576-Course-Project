@@ -6,9 +6,10 @@ Conventions that are our reading of the paper, not its words: fully invested
 returns are eq. (2) across the portfolio, the value-weighted return of the long
 positions minus that of the short positions, and committed returns scale it by
 the share of selected pairs holding a position (this reproduces the paper's own
-fully-invested/committed ratios of 1.58-1.81); trading prices continue the formation normalization (GGR Figure 1); a no-trade day
-is a day with recorded zero volume, and a stock whose price never moves in the
-formation window is excluded.
+fully-invested/committed ratios of 1.58-1.81); trading prices continue the
+formation normalization (GGR Figure 1); a no-trade day is a day with recorded
+zero volume, and a stock whose price never moves in the formation window is
+excluded.
 
 ## Summary
 
