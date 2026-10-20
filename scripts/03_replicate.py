@@ -11,7 +11,7 @@ Usage:
         [--start 1963-07] [--end 2002-12] [--wait 0,1] [--workers N]
         [--limit-cohorts K] [--force] [--universe vol_common]
         [--normalization continued|rebased] [--aggregate-only]
-        [--same-issuer allow|exclude] [--max-stale-share SHARE]
+        [--same-issuer exclude|allow] [--max-stale-share SHARE|none]
 
 Cohorts are cached under data/processed/replication/{NAME}/cohorts/, stamped
 with their trading normalization, cache format and formation options in
@@ -849,8 +849,13 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path
         "the share of selected pairs holding a position (this reproduces the paper's own",
         "fully-invested/committed ratios of 1.58-1.81); trading prices continue the",
         "formation normalization (GGR Figure 1); a no-trade day is a day with recorded",
-        "zero volume, and a stock whose price never moves in the formation window is",
-        "excluded.",
+        "zero volume, a stock whose price never moves in the formation window is",
+        "excluded, and so is a stock with no recorded volume and an unchanged price on",
+        "more than 95% of the formation days (near-frozen quotes); a stock is never",
+        "matched with another security of its own issuer (same CRSP permco, e.g. two",
+        "share classes). The paper states none of these three exclusions beyond",
+        "screening out stocks with a no-trade day; REVIEW_NOTES section 18 gives the",
+        "evidence and the score without them (165.0).",
         "",
     ]
     header_len = len(lines)
@@ -988,6 +993,10 @@ def _share(text: str) -> float:
     return value
 
 
+def _stale_share(text: str) -> float | None:
+    return None if text.lower() == "none" else _share(text)
+
+
 def parse_month(text: str) -> tuple[int, int]:
     y, m = text.split("-")
     return int(y), int(m)
@@ -1011,13 +1020,13 @@ def main() -> None:
              "Figure 1) or are rebased to 1 on the first trading day",
     )
     parser.add_argument(
-        "--same-issuer", choices=("allow", "exclude"), default="allow",
-        help="exclude pairs of two securities of one issuer (same CRSP permco)",
+        "--same-issuer", choices=("allow", "exclude"), default="exclude",
+        help="exclude pairs of two securities of one issuer (same CRSP permco); default exclude",
     )
     parser.add_argument(
-        "--max-stale-share", type=_share, default=None,
+        "--max-stale-share", type=_stale_share, default=0.95,
         help="drop stocks with no recorded volume and an unchanged price on more than "
-             "this share of the formation days (default: no limit)",
+             "this share of the formation days; 'none' keeps them (default 0.95)",
     )
     parser.add_argument(
         "--aggregate-only", action="store_true",
