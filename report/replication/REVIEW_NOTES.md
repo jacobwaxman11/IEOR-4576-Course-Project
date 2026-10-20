@@ -585,3 +585,33 @@ invested series.
 - *Figure 2.* The paper's maximum (about +13.5%, about nine months after the April 1974 minimum,
   i.e. January 1975) is +5.0% in our top-20 series (our maximum 7.6%, January 1974). This is the
   Table 1 top-20 "max" cell (paper 13.3% no wait; ours 9.8%).
+
+### Same-issuer pairs plus stale quotes: the first joint gain (2026-10-20)
+
+Aligning the small portfolios first (top 5, top 20, 101-120) turned up one structural cause. 21% of
+the top-5 pair slots are two share classes of one issuer (same PERMCO): 0% in the 1960s, 13% in the
+1970s, 43% in the 1990s and 80% in 2000-02 (Berkshire A/B, Paramount, Raytheon, Comcast), with
+spreads of 0.005-0.011 against 0.018 for other pairs. Together with the near-frozen Nasdaq quotes
+this explains the too-tight top pairs. Neither does it alone.
+
+| run (all unshipped) | RFS score | 1999 Table I + II | top-5 trigger (paper 0.0476) | top-5 utilities (0.72) | top-5 / top-20 mean post-1988 (0.217 / 0.375) |
+|---|---|---|---|---|---|
+| baseline (shipped) | 164.0 | 33.5 + 22.5 | 0.033 | 0.587 | 0.443 / 0.412 |
+| no same-PERMCO pairs | 163.0 | 29.5 + 23.5 | 0.037 | 0.690 | 0.299 / 0.429 |
+| stale > 95% | 158.5 | 46.5 + 22.5 | n/a | n/a | n/a |
+| **both** | **169.0** | **46.5 + 23.5** | **0.039** | **0.777** | **0.299 / 0.429** |
+
+Both together: pre-1989 mean / std (Table 8: paper) top 5 1.01 / 2.31 (1.03 / 2.26), top 20 1.26 /
+1.64 (1.18 / 1.69), 101-120 0.94 / 1.52 (1.05 / 1.53), all 1.00 / 1.53 (0.99 / 1.65); post-1988 top 20
+0.43 / 0.99 (0.375 / 0.987). Table 5 top-20 quantiles (ours / paper): 1% −2.35 / −1.94, 5% −0.99 /
+−1.00, 10% −0.58 / −0.58, 25% +0.01 / +0.05, P(<0) 0.25 / 0.23, serial 0.25 / 0.24. Table 2 Panel B top
+5 / top 20: size decile 2.65 / 2.74 (2.54 / 2.71), top-3 weight 0.77 / 0.74 (0.78 / 0.74). RFS cells
+✓/~/✗: Table 1 50/16/22, Table 2A 14/9/1, Table 2B 27/2/11, Table 3 41/47/51.
+
+Still off: 101-120 post-1988 (0.59 / 1.37 vs 0.327 / 1.12), "all" post-1988 (0.40 / 2.33 vs 0.212 /
+1.30), top-5 post-1988 std (1.45 vs 1.66), the Table 2 trigger (top 5 0.039 vs 0.048, top 20 0.045
+vs 0.053). The 1989-2002 101-120 pairs are ordinary loose pairs (1% related names, 32% utilities).
+
+Not shipped: neither rule is in the paper (the 1999 draft and the RFS both say only that stocks
+with a no-trade day are screened out), so both stay sensitivities until the paper's words support
+them. Diff: scratchpad `exp/nsf_s95.diff` (env `NOSAMEFIRM=1 STALE_MAX=0.95`).
