@@ -1,19 +1,29 @@
 """Paper-conformance regression guard: do the published tables still match?
 
-Regenerates Tables 1-3 on a fixed sample of cohorts (every 24th month of
-1963-07 .. 2002-12 -> 20 cohorts, deterministic, ~15 s) and scores every
-comparison cell against the paper's published numbers, frozen below from the
-RFS 2006 tables. The check is computed here, independently of the driver's own
-report writer, so a report edit cannot move it. The threshold is the shipped
-sample score: the weighted score must not fall below it, and the assertion
-lists the cells that are outside the 25% band. Skipped when the CRSP daily
-panel is absent (fresh checkouts); run `make build-data` first to produce it.
+Three guards:
+
+1. The shipped full-sample check (report/replication/REPLICATION_CHECK.md, all
+   474 cohorts) must score at least the full-sample threshold. Text only, so
+   it always runs.
+2. A smoke test regenerates Tables 1-3 on a fixed sample of cohorts (every
+   24th month of 1963-07 .. 2002-12 -> 20 cohorts, deterministic, ~15 s) and
+   scores every comparison cell against the paper's published numbers, frozen
+   below from the RFS 2006 tables, independently of the driver's own report
+   writer. Its threshold is the shipped sample score. The sample is a poor
+   proxy for the full result (it can move the other way), so it only catches
+   breakage.
+3. With REPLICATION_FULL=1 (`make conformance-full`, a few minutes) the full
+   sample is rebuilt and must reproduce the shipped check's summary lines.
+
+2 and 3 are skipped when the CRSP daily panel is absent (fresh checkouts); run
+`make build-data` first to produce it.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -117,3 +127,60 @@ def test_tables_match_the_paper() -> None:
         f"{threshold} (full {cells['full']}, half {cells['half']}, miss {cells['miss']}); "
         f"cells outside 25% of the paper: {', '.join(d['cell'] for d in cells['failing'])}"
     )
+
+
+MARK_POINTS = {"✓": 1.0, "~": 0.5, "✗": 0.0}
+SHIPPED_CHECK = ROOT / SPEC["full_sample"]["check"]
+
+
+def _check_score(text: str) -> float:
+    points = 0.0
+    for line in text.splitlines():
+        if line.startswith("|") and " / " in line:
+            for cell in line.strip("|").split("|"):
+                match = re.search(r" / .*\s(✓|~|✗)\s*$", cell)
+                if match:
+                    points += MARK_POINTS[match.group(1)]
+    return points
+
+
+def _summary_lines(text: str) -> list[str]:
+    return [line for line in text.splitlines() if re.match(r"- (Figure 1|Table \d)", line)]
+
+
+def test_shipped_full_sample_check_meets_its_threshold() -> None:
+    threshold = float(SPEC["full_sample"]["threshold"])
+    score = _check_score(SHIPPED_CHECK.read_text(encoding="utf-8"))
+    assert score >= threshold, (
+        f"{SHIPPED_CHECK.relative_to(ROOT)} scores {score} < full-sample threshold {threshold}"
+    )
+
+
+@pytest.mark.conformance_full
+@pytest.mark.skipif(os.environ.get("REPLICATION_FULL") != "1",
+                    reason="full-sample rebuild takes minutes; set REPLICATION_FULL=1")
+@pytest.mark.skipif(not (PANEL_PRESENT and CALENDAR_PRESENT),
+                    reason="requires the CRSP daily panel and the trading-calendar "
+                           "extract (make build-data)")
+def test_full_sample_rebuild_reproduces_the_shipped_check() -> None:
+    out = SCRATCH / "full_out"
+    cache = SCRATCH / "full_cache"
+    venv_python = ROOT / ".venv" / "bin" / "python"
+    python = str(venv_python if venv_python.exists() else Path(sys.executable))
+    workers = os.environ.get("REPLICATION_WORKERS", "4")
+    cmd = [
+        python, str(ROOT / "scripts" / "03_replicate.py"),
+        "--universe", "vol_common", "--start", "1963-07", "--end", "2002-12",
+        "--wait", "0,1", "--workers", workers, "--force",
+        "--cache-root", str(cache), "--out-root", str(out),
+    ]
+    env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+    shutil.rmtree(cache, ignore_errors=True)
+    shutil.rmtree(out, ignore_errors=True)
+    built = subprocess.run(cmd, check=False, cwd=ROOT, env=env, capture_output=True, text=True)
+    assert built.returncode == 0, f"full rebuild failed: {built.stderr[-2000:]}"
+
+    rebuilt = (out / "tables" / "replication_check.md").read_text(encoding="utf-8")
+    shipped = SHIPPED_CHECK.read_text(encoding="utf-8")
+    assert _check_score(rebuilt) >= float(SPEC["full_sample"]["threshold"])
+    assert _summary_lines(rebuilt) == _summary_lines(shipped)

@@ -10,16 +10,17 @@ Conventions (see ``report/replication/INTERFACES.md``):
 * ``simulate_cohort`` reports ``r_p,t = pi_p,t / w_p,t-1`` with
   ``w_p,t-1 = prod_{s<=t-1}(1 + r_p,s)``, so the dollar payoff is recovered
   exactly as ``pi_p,t = r_p,t * w_p,t-1``.
-* Portfolio daily return: the sum of the pairs' dollar payoffs divided by a
-  pair COUNT (paper §2.3, PDF p. 14): every selected pair ("committed"), or
-  the pairs holding a position that day ("employed", the paper's
-  fully-invested return on actual employed capital). With the engine fixes
-  (alive gate, delisting rows) this daily count reproduces the paper's own
-  fully-invested/committed ratios in every Table 1 cell (ours 1.54-1.88 vs
-  paper 1.58-1.81, "all" 1.84 vs 1.80); dividing by the period-average count
-  instead gives "all" 1.57. The other readings survive as "employed_nbar"
-  (period-average count), "employed_literal", "committed_account" and
-  "employed_account" for comparison.
+* Portfolio daily return ("employed", the paper's fully-invested return on
+  actual employed capital): eq. (2) applied across the portfolio, the
+  value-weighted return of all long positions minus that of all short
+  positions, each weighted by its value since the trade opened (paper §2.3,
+  PDF p. 14). "committed" scales it by the share of selected pairs holding a
+  position that day. Both reproduce the paper's own fully-invested/committed
+  ratios (ours 1.53-1.83 vs paper 1.58-1.81, "all" 1.80 and 1.83 vs 1.80 and
+  1.81). The count-based readings survive for comparison: "employed_count"
+  and "committed_count" (payoffs over the pairs open that day or over all
+  selected pairs), "employed_nbar" (period-average count),
+  "employed_literal", "committed_account" and "employed_account".
 * "Fully invested" in Table 1 is the employed-capital measure; "average excess
   return on committed capital" is the committed-capital mean.
 """
@@ -128,12 +129,15 @@ def _open_mask(result, index: pd.DatetimeIndex, ranks: list) -> np.ndarray:
 CAPITAL_CHOICES = (
     "committed",
     "employed",
+    "committed_count",
+    "employed_count",
     "employed_nbar",
     "employed_literal",
     "committed_account",
     "employed_account",
 )
-MASK_CAPITALS = frozenset({"employed", "employed_nbar", "employed_account"})
+VW_CAPITALS = frozenset({"employed", "committed"})
+MASK_CAPITALS = frozenset({"employed_count", "employed_nbar", "employed_account"})
 
 
 def _payoffs_and_accounts(result, sel: list, T: int) -> tuple[np.ndarray, np.ndarray]:
@@ -150,6 +154,29 @@ def _payoffs_and_accounts(result, sel: list, T: int) -> tuple[np.ndarray, np.nda
     w_prev = np.ones_like(r)
     w_prev[1:] = np.cumprod(1.0 + r, axis=0)[:-1]
     return w_prev * r, w_prev
+
+
+def _vw_legs(result, sel: list, index: pd.Index) -> tuple[np.ndarray, np.ndarray]:
+    """Value-weighted long-book minus short-book daily return, and the open count.
+
+    Eq. (2): r_P,t = sum_i w_i,t r_i,t / sum_i w_i,t over the long (short)
+    positions of the portfolio, w_i,t the position's value since it opened.
+    Returns (excess, n_open) per day; excess is NaN on a day with no position.
+    """
+    T = len(index)
+    if not sel:
+        return np.full(T, np.nan), np.zeros(T)
+    if getattr(result, "long_values", None) is None:
+        raise ValueError("value-weighted capital needs the engine's per-leg payoffs and values")
+    lp = result.long_payoffs[sel].to_numpy(dtype=float).sum(axis=1)
+    lv = result.long_values[sel].to_numpy(dtype=float)
+    sp = result.short_payoffs[sel].to_numpy(dtype=float).sum(axis=1)
+    sv = result.short_values[sel].to_numpy(dtype=float)
+    n_open = (lv > 0).sum(axis=1).astype(float)
+    lv, sv = lv.sum(axis=1), sv.sum(axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        excess = np.where(n_open > 0, lp / lv - sp / sv, np.nan)
+    return excess, n_open
 
 
 def portfolio_daily(result, ranks, capital: str) -> pd.Series:
@@ -175,12 +202,19 @@ def portfolio_daily(result, ranks, capital: str) -> pd.Series:
         are selected" (committed) and "divides the payoffs by the number of
         pairs that open" (fully invested):
 
-        - "committed": ``sum_p pi_p,t / N`` over the N selected pairs.
-        - "employed" (fully invested): ``sum_p pi_p,t / n_t`` with ``n_t`` the
-          pairs holding a position on day t (NaN on a day with none, which
-          ``cohort_monthly`` skips). It reproduces the paper's own
-          fully-invested/committed ratios (1.58-1.81 in Table 1) in every
-          portfolio and wait.
+        - "employed" (fully invested): eq. (2) read across the portfolio, the
+          value-weighted daily return of the long book minus that of the short
+          book, each position weighted by its value since it opened
+          (``sum dL / sum L_{t-1} - sum dS / sum S_{t-1}`` over open positions;
+          NaN on a day with none, which ``cohort_monthly`` skips).
+        - "committed": "employed" scaled by ``n_t / N``, ``n_t`` the pairs
+          holding a position on day t and N the pairs selected (0 on a day
+          with none). The two reproduce the paper's fully-invested/committed
+          ratios (ours 1.53-1.83 vs paper 1.58-1.81) and are the conventions
+          since 2026-10-19.
+        - "committed_count": ``sum_p pi_p,t / N`` over the N selected pairs.
+        - "employed_count": ``sum_p pi_p,t / n_t`` (NaN on a day with no
+          position), the convention of 2026-10-18.
         - "employed_nbar": ``sum_p pi_p,t / n_bar``, ``n_bar`` = the average
           number of pairs holding a position per day over the cohort's trading
           period (one constant per cohort; NaN if no pair ever opens). The
@@ -203,13 +237,18 @@ def portfolio_daily(result, ranks, capital: str) -> pd.Series:
     index = pr.index
     sel = _resolve_ranks(pr, ranks)
     nan = pd.Series(np.nan, index=index)
+    if capital in VW_CAPITALS:
+        excess, n_open = _vw_legs(result, sel, index)
+        if capital == "committed":
+            excess = np.nan_to_num(excess) * n_open / len(sel) if sel else excess
+        return pd.Series(excess, index=index)
     payoff, w_prev = _payoffs_and_accounts(result, sel, len(index))
     num = np.nansum(payoff, axis=1)
     mask = _open_mask(result, index, sel) if capital in MASK_CAPITALS else None
 
-    if capital == "committed":
+    if capital == "committed_count":
         return pd.Series(num / len(sel), index=index) if sel else nan
-    if capital == "employed":
+    if capital == "employed_count":
         n_open = mask.sum(axis=1).astype(float)
         n_open[n_open == 0] = np.nan
         return pd.Series(num / n_open, index=index)
