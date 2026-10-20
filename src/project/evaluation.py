@@ -397,9 +397,7 @@ def composition_stats(pairs_info: dict, ranks) -> pd.Series:
                 diff = np.abs(d1 - d2)
                 mixed = d1[ok] != d2[ok]
                 out["share_mixed_decile_pairs"] = float(mixed.mean())
-                out["avg_decile_diff_mixed_pairs"] = (
-                    float(diff[ok][mixed].mean()) if mixed.any() else 0.0
-                )
+                out["avg_decile_diff_mixed_pairs"] = float(diff[ok].mean())
                 out["avg_decile_diff_all_pairs"] = float(diff[ok].mean())
 
     if pairs_info.get("sectors") is not None:
