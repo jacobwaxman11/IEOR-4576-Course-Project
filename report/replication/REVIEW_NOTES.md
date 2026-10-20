@@ -422,7 +422,7 @@ period. Averaging Panel A over the 469 full-period cohorts gives:
 | std time open, all 474 cohorts (shipped) | 0.821 / 0.80 ✓ | 0.502 / 0.45 ~ | 0.448 / 0.38 ~ | 0.311 / 0.17 ✗ |
 | std time open, 469 full periods | 0.786 / 0.80 ✓ | 0.454 / 0.45 ✓ | 0.376 / 0.38 ✓ | 0.198 / 0.17 ~ |
 
-That would move Panel A from 13/8/3 to 15/7/2 (score 165.5). The paper's Table 2 caption reads
+That would move Panel A from 13/8/3 to 15/7/2 (164.0 -> 165.5 on the pre-#13 baseline). The paper's Table 2 caption reads
 "between July 1963 and December 2002 (474 months)" and says nothing about dropping cut-off
 cohorts, so the shipped check keeps all 474.
 
@@ -596,7 +596,7 @@ this explains the too-tight top pairs. Neither does it alone.
 
 | run (all unshipped) | RFS score | 1999 Table I + II | top-5 trigger (paper 0.0476) | top-5 utilities (0.72) | top-5 / top-20 mean post-1988 (0.217 / 0.375) |
 |---|---|---|---|---|---|
-| baseline (shipped) | 164.0 | 33.5 + 22.5 | 0.033 | 0.587 | 0.443 / 0.412 |
+| baseline (pre-#13 shipped) | 164.0 | 33.5 + 22.5 | 0.033 | 0.587 | 0.443 / 0.412 |
 | no same-PERMCO pairs | 163.0 | 29.5 + 23.5 | 0.037 | 0.690 | 0.299 / 0.429 |
 | stale > 95% | 158.5 | 46.5 + 22.5 | n/a | n/a | n/a |
 | **both** | **169.0** | **46.5 + 23.5** | **0.039** | **0.777** | **0.299 / 0.429** |
