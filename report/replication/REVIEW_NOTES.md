@@ -405,3 +405,249 @@ are within 10% of the paper's 156/61/371/1729, and the map alternatives trade co
 for composition cells. The remaining ~90 miss cells are distribution tails (skew, kurtosis,
 min, max in Table 1 and Table 3) that trace to the pre-1983 Nasdaq stale-quote content of
 CRSP and the 2000-2002 dot-com months, which no rule stated in the paper removes.
+
+## 17. Score experiments under value-weighted books (2026-10-20)
+
+Marks are the check's (✓ within 10%, ~ within 25%, ✗ further; score = ✓ + ½ ~ over 291 cells).
+Every run is the full 474-cohort sample. The baseline is the pre-#13 check, 164.0; section 16
+(PR #13, merged) moves it to 165.0 through the Panel B decile row, which none of these
+experiments touches, so every delta below carries over to the 165.0 baseline.
+
+**Sensitivity, not shipped: Panel A over full six-month periods.** The cohorts starting 2002-08 to
+2002-12 trade for one to five months before the data end, while Panel A's rows are per six-month
+period. Averaging Panel A over the 469 full-period cohorts gives:
+
+| row (ours / paper) | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| std time open, all 474 cohorts (shipped) | 0.821 / 0.80 ✓ | 0.502 / 0.45 ~ | 0.448 / 0.38 ~ | 0.311 / 0.17 ✗ |
+| std time open, 469 full periods | 0.786 / 0.80 ✓ | 0.454 / 0.45 ✓ | 0.376 / 0.38 ✓ | 0.198 / 0.17 ~ |
+
+That would move Panel A from 13/8/3 to 15/7/2 (164.0 -> 165.5 on the pre-#13 baseline). The paper's Table 2 caption reads
+"between July 1963 and December 2002 (474 months)" and says nothing about dropping cut-off
+cohorts, so the shipped check keeps all 474.
+
+**Not adopted.**
+
+| test | score | T1 ✓/~/✗ | T2A | T2B | T3 ✓/~/✗ |
+|---|---|---|---|---|---|
+| baseline (value-weighted books) | 164.0 | 48/17/23 | 13/8/3 | 24/5/11 | 45/38/56 |
+| drop stocks with unchanged quote-only days > 99% | 163.5 | 48/17/23 | 13/8/3 | 24/5/11 | 43/41/55 |
+| same, > 98% | 164.0 | 49/13/26 | 13/8/3 | 27/3/10 | 41/44/54 |
+| same, > 95% | 158.5 | 37/25/26 | 15/6/3 | 30/1/9 | 37/47/55 |
+| cohorts weighted by open positions ("desk" capital) | 164.0 | 38/24/26 | 13/8/3 | 24/5/11 | 52/37/50 |
+| eq. (3) weights compounded from trading day 1 | 159.5 | 44/20/24 | 13/8/3 | 24/5/11 | 43/38/58 |
+| eq. (3) weights = formation-normalized price | 163.0 | 42/21/25 | 13/8/3 | 24/5/11 | 49/36/54 |
+| no pair of two securities of one company (same permco) | 163.0 | 41/25/22 | 16/7/1 | 24/4/12 | 45/38/56 |
+
+- *Near-frozen quotes, under value-weighted books.* The filter now fixes Panel B composition
+  (95%: top-5 size decile 2.71 vs 2.54, utilities 0.66 vs 0.72) but costs Table 1 and Table 3 as
+  much as it gains, and barely moves the top-5 trigger (0.033 -> 0.035). Section 15's reading
+  stands: GGR kept these stocks.
+- *Desk weighting.* Weighting each cohort's fully invested return by its open positions, rather
+  than the paper's equal-weighted average of the six portfolios, gains 6.5 Table 3 cells but
+  lowers every Table 1 mean by 10-20% (top 5 1.31% -> 1.10%, paper 1.31%). The paper's text is
+  the equal-weighted average; not adopted.
+- *Eq. (3) read literally.* The paper's weight is w_i,t = (1+r_i,1)...(1+r_i,t-1), which could
+  start on the first trading day rather than when the position opens. Compounding from trading
+  day 1 loses 4.5 points; weighting by the formation-normalized price gains Table 3 (49 ✓) but
+  loses Table 1. Weights from the open date stay.
+- *Same-company pairs.* 21% of top-5 pair slots (498 of 2,370) are two share classes of one firm
+  (Viacom/Paramount A/B, Citizens Utilities A/B, Berkshire A/B, A.C. Nielsen A/B, Comcast, ...),
+  pairing at σ ≈ 0.01. Barring them fixes most of Panel A (top-5 trigger 0.033 -> 0.037, round
+  trips 2.31 -> 2.18 vs 2.02) and the top-5 utilities weight (0.59 -> 0.69 vs 0.72), but the
+  top-5 Table 1 mean falls from 1.31% (paper 1.31%) to 1.07%. The paper does not mention share
+  classes; not adopted.
+- *Trigger averaging.* Averaging 2σ over opened pairs, over trades or by median gives 0.032-0.034
+  for top 5 (paper 0.048); the gap is in the pairs, not the averaging.
+
+**Diagnosed, not changed.** The worst top-5 month, April 1974 (−13.9%, paper minimum −10.6%), is
+one stock, Consolidated Edison (permno 11404), held long across all six cohorts while it fell after
+its dividend omission.
+The Utilities 101-120 maximum (25.7% in January 2001, paper 12.1%) is one cohort, 2001-01, earning
+94% fully invested in its first month. Neither is a code error.
+
+### Second edition and sub-period checks (2026-10-20)
+
+The February 2006 draft in the repo has the same Tables 1-3 and text as the RFS; the 1999 NBER
+draft (`w7032`) is a different experiment with its own Tables I-II: 408 cohorts (1963-07 to
+1997-06), 6-month cohort returns, Table II in the no-wait version. Scored with the same marks
+(1999 Table I 72 cells, Table II 24 cells; its kurtosis is excess, its "employed" capital is
+about committed x N / pairs opened):
+
+| run | RFS check (291) | 1999 Table I (72) | 1999 Table II (24) |
+|---|---|---|---|
+| baseline | 164.0 | 33.5 | 22.5 |
+| stale-quote filter > 99% | 163.5 | 35.0 | 22.5 |
+| > 98% | 164.0 | 39.5 | 22.5 |
+| > 95% | 158.5 | 46.5 | 22.5 |
+| literal eq. (3), from trading day 1 | 159.5 | 33.0 | 22.5 |
+| no same-company pairs | 163.0 | 29.5 | 23.5 |
+| wait-1 signal must persist on the open day | 154.5 | 32.5 | 22.5 |
+| no new signal on the day a position closes | 163.5 | 34.0 | 22.5 |
+| both wait-1 changes | 155.5 | 33.0 | 22.5 |
+
+- *The engine is right.* On the 1999 sample (wait 0) round trips are 2.47/2.28/1.93/1.73 vs
+  2.4/2.2/1.9/1.7, time open 3.9/4.0/4.2/4.1 vs 3.8/3.8/4.0/3.9, pairs opened 4.88/19.67/19.73/1,726
+  vs 4.97/19.81/19.77/1,814; 21 of 24 cells ✓, none ✗. The 1999 trigger is 0.0399/0.0449/0.0683/0.1518
+  (ours 0.0343/0.0413/0.0668/0.1544). The 2006 Table 2 differs from the 1999 one by more than our
+  engine does, so the editions are not the same experiment. The one-day-wait rule is not the lever:
+  none of the three variants above helps either edition.
+- *Near-frozen quotes matter before 1989 in both editions.* On the 1999 sample the 95% filter
+  lifts the top-20 minimum from -24.7% (cohort 1982-11, Nasdaq micro-caps whose short legs rose
+  3x) to -8.4% (paper -7.9%), the share of negative cohorts from 12.3% to 7.8% (paper 9%), skew
+  from -0.12 to 0.81 (paper 0.98). Table 8 (wait 1, fully invested, 1963-88) agrees:
+
+| 1963-88 | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| paper mean / std | 1.034 / 2.259 | 1.181 / 1.689 | 1.052 / 1.527 | 0.992 / 1.651 |
+| baseline | 0.812 / 2.475 | 1.044 / 1.766 | 0.885 / 1.555 | 0.995 / 1.524 |
+| filter > 95% | 1.091 / 2.245 | 1.263 / 1.626 | 0.926 / 1.543 | 1.002 / 1.527 |
+
+- *After 1988 the filter changes nothing, and we are too high.* 1989-2002 means (paper / ours):
+  top 5 0.217 / 0.443, 101-120 0.327 / 0.605, all 0.212 / 0.396; "all" std 1.295 / 2.324, entirely
+  from 1999-2002 (ours 3.80; 1989-98 is 1.37). The unfiltered full-sample match therefore pairs a
+  pre-1989 shortfall with a post-1988 excess that offset; the filter fixes the first and exposes
+  the second, which is why the RFS full-sample score falls (158.5) while both pre-1989 checks and
+  the 1999 edition rise.
+- *The hold-out sentence is about the no-wait rule.* "Using the original model" the top-20 fully
+  invested portfolio earned 10.4% a year (std 3.8%, t 4.82) in 1999-2002. Ours: no wait 7.6% (std
+  3.8%, t 4.0); wait 1 3.8% (std 3.5%, t 2.2).
+- *Not shipped.* The filter is a tuned threshold the paper does not state ("one or more days with
+  no trade" read strictly cuts Financials to 229-235 vs 371), and it lowers the RFS score. It is
+  the one convention that improves three independent checks (1999 Tables I-II, Table 8 pre-1989)
+  while lowering the fourth, so it stays a sensitivity.
+
+**Joint scorecard (both editions, Table 1 only).** RFS Table 1 is 88 cells; the 1999 Table I is 72.
+
+| run | RFS Table 1 | 1999 Table I | RFS total | Table 8 (16) |
+|---|---|---|---|---|
+| baseline | 56.5 | 33.5 | 164.0 | 8.5 |
+| stale-quote filter > 99% | 56.5 | 35.0 | 163.5 | 8.5 |
+| > 98% | 55.5 | 39.5 | 164.0 | 8.5 |
+| > 95% | 49.5 | 46.5 | 158.5 | 9.5 |
+| no new signal on the day a position closes | 57.0 | 34.0 | 163.5 | n/a |
+| wait-1 signal must persist | 54.0 | 32.5 | 154.5 | n/a |
+| literal eq. (3), formation-normalized weights | 52.5 | 31.5 | 163.0 | n/a |
+| no same-company pairs | 53.5 | 29.5 | 163.0 | n/a |
+
+No convention lifts both Table 1s by more than noise. The > 98% filter leaves the RFS total
+unchanged and lifts the 1999 Table I by 6; the > 95% filter lifts the 1999 side most and costs the
+RFS side most, because the RFS sample adds 1989-2002, where we are too high.
+
+- *Capital conventions do not explain post-1988.* Top-5 1989-2002 mean is 0.43-0.44 under the
+  volume-weighted and the count-based fully invested series alike (paper 0.217).
+- *Footnote 4 calibration.* The paper reports that treating a delisted long as -100% lowers the
+  top-20 no-wait fully invested mean from 1.436% to 1.32% and raises the std from 1.69% to 1.9%.
+  On our data the same assumption moves it from 1.333% to 1.169% (std 1.74% to 2.07%): about 1.4x
+  the mean effect and 1.6x the std effect. Our long legs carry more delisting exposure than the
+  paper's, or milder actual delisting returns; 140 of 20,774 top-20 trades close on a delisting.
+  The extreme assumption itself scores 129.5 (Table 1: 18 of 88 within 10%), so the paper's own
+  figure is not our data's.
+
+- *Missing delisting returns do not explain post-1988.* The CIZ delisting table (local,
+  `delisting.parquet`, 29,727 rows) has no return for 62% of for-cause (GDR) delistings before 1989
+  and 19% after; the panel build zero-fills them, i.e. "the last available price" the paper names.
+  Filling them with -30% (Shumway) instead gives RFS 163.0, 1999 Table I 33.5, Table 8 8.0/16, and
+  post-1988 top-5 stays at 0.44% (paper 0.217%); a -100% fill gives 150.0 / 30.0 / 6.5. Only 140 of
+  20,774 top-20 no-wait trades close on a delisting, so the paper's footnote-4 sensitivity
+  (every delisted long at -100%, including mergers) is driven by the merged names, not by the
+  missing returns.
+
+### Time-profile checks against Tables 5, 8 and Figures 2-3 (2026-10-20)
+
+Diagnostics for the Table 1 gap, not extra targets. All use the shipped (vw_base) one-day-wait fully
+invested series.
+
+- *Table 5 (monthly, one-day wait).* Our 1% quantile and minimum match for the top 5 (−4.28% vs
+  −4.32%; min −15.2% vs −12.6%) and the minimum for the top 20 (−8.13% in April 1974 vs −8.22%;
+  Figure 2 draws the paper's minimum in 1974 too). The top-20 1% (−2.97% vs −1.94%) and the "all"
+  tail do not: "all" minimum −12.3% vs −2.95%, 1% −2.84% vs −1.99%.
+- *Serial correlation and co-movement.* Top 20 serial correlation 0.28 (paper 0.24); 101-120 0.05
+  (0.19); "all" 0.07 (0.12). Correlation of the top-20 and 101-120 series: 0.35 full sample, 0.41
+  pre-1989, 0.06 post-1988 (paper 0.48 / 0.51 / 0.18). Post-1988 the paper's looser portfolios still
+  share a common component and ours do not.
+- *Where "all" loses (Table 1 shape rows).* Skew 1.28 vs 3.42, kurtosis 16.1 vs 25.3, min −12.6% vs
+  −2.7%, std 1.99% vs 1.67% (no wait). Every row is the dot-com window: December 1999 −5.8%,
+  February 2000 −12.3%, September 2000 −4.3%, March 2000 +11.1%, January 2001 +12.5%.
+- *February 2000 is the data, not a bug.* Cohort 1999-09 closes 5,420 trades that month; the 2,532
+  that run to the end of the window average −65% of a $1 pair (mean +29% for the 2,638 that
+  converged). 97% of the loss is on Nasdaq short legs (SIC 73, 28, 36, 35, 38), ranks 1,000-3,300
+  (loosely matched pairs). The worst short is permno 79006: +135% on 16 Feb 2000 alone, +12.5x
+  over the window. Booking payoffs on the close date (realized, committed x 1.8) still gives
+  February 2000 −7.7% (min −7.7%, max +8.0%), so the mark-to-market convention is not the cause.
+- *Figure 3 (digitized, ±0.15 pp/month).* Cumulative top-20 fully invested: paper 24.1 at 1989, 40.0
+  at 2002; ours 23.8 and 45.3. The totals agree, the years do not: 1989-93 paper 0.25 vs ours
+  0.63 %/month, 1994-98 0.42 vs 0.26. Pre-1989 the yearly profile differs by 0.75 rmse (1980 and
+  1982: ours 0.9 and −1.2 vs 2.1 and 0.6). The >95% stale-quote variant cuts that rmse to 0.60 and
+  lifts the profile correlation 0.54 → 0.71; nothing we tried moves post-1988 (0.31-0.37, near the
+  digitization noise). So the stale-quote question is a pre-1989 matter and the post-1988 gap is in
+  the looser portfolios (top 5, 101-120, "all"), which no figure shows.
+- *Figure 2.* The paper's maximum (about +13.5%, about nine months after the April 1974 minimum,
+  i.e. January 1975) is +5.0% in our top-20 series (our maximum 7.6%, January 1974). This is the
+  Table 1 top-20 "max" cell (paper 13.3% no wait; ours 9.8%).
+
+### Same-issuer pairs plus stale quotes: the first joint gain (2026-10-20)
+
+Aligning the small portfolios first (top 5, top 20, 101-120) turned up one structural cause. 21% of
+the top-5 pair slots are two share classes of one issuer (same PERMCO): 0% in the 1960s, 13% in the
+1970s, 43% in the 1990s and 80% in 2000-02 (Berkshire A/B, Paramount, Raytheon, Comcast), with
+spreads of 0.005-0.011 against 0.018 for other pairs. Together with the near-frozen Nasdaq quotes
+this explains the too-tight top pairs. Neither does it alone.
+
+| run (all unshipped) | RFS score | 1999 Table I + II | top-5 trigger (paper 0.0476) | top-5 utilities (0.72) | top-5 / top-20 mean post-1988 (0.217 / 0.375) |
+|---|---|---|---|---|---|
+| baseline (pre-#13 shipped) | 164.0 | 33.5 + 22.5 | 0.033 | 0.587 | 0.443 / 0.412 |
+| no same-PERMCO pairs | 163.0 | 29.5 + 23.5 | 0.037 | 0.690 | 0.299 / 0.429 |
+| stale > 95% | 158.5 | 46.5 + 22.5 | n/a | n/a | n/a |
+| **both** | **169.0** | **46.5 + 23.5** | **0.039** | **0.777** | **0.299 / 0.429** |
+
+Both together: pre-1989 mean / std (Table 8: paper) top 5 1.01 / 2.31 (1.03 / 2.26), top 20 1.26 /
+1.64 (1.18 / 1.69), 101-120 0.94 / 1.52 (1.05 / 1.53), all 1.00 / 1.53 (0.99 / 1.65); post-1988 top 20
+0.43 / 0.99 (0.375 / 0.987). Table 5 top-20 quantiles (ours / paper): 1% −2.35 / −1.94, 5% −0.99 /
+−1.00, 10% −0.58 / −0.58, 25% +0.01 / +0.05, P(<0) 0.25 / 0.23, serial 0.25 / 0.24. Table 2 Panel B top
+5 / top 20: size decile 2.65 / 2.74 (2.54 / 2.71), top-3 weight 0.77 / 0.74 (0.78 / 0.74). RFS cells
+✓/~/✗: Table 1 50/16/22, Table 2A 14/9/1, Table 2B 27/2/11, Table 3 41/47/51.
+
+Still off: 101-120 post-1988 (0.59 / 1.37 vs 0.327 / 1.12), "all" post-1988 (0.40 / 2.33 vs 0.212 /
+1.30), top-5 post-1988 std (1.45 vs 1.66), the Table 2 trigger (top 5 0.039 vs 0.048, top 20 0.045
+vs 0.053). The 1989-2002 101-120 pairs are ordinary loose pairs (1% related names, 32% utilities).
+
+Not shipped: neither rule is in the paper (the 1999 draft and the RFS both say only that stocks
+with a no-trade day are screened out), so both stay sensitivities until the paper's words support
+them. Diff: scratchpad `exp/nsf_s95.diff` (env `NOSAMEFIRM=1 STALE_MAX=0.95`).
+
+### Table 2 trigger, Table 7 long/short books and 101-120 (2026-10-20)
+
+Follow-up to the same-issuer + stale-quote run (unshipped; env `NOSAMEFIRM=1 STALE_MAX=0.95`).
+
+- **Table 7 (long and short book mean monthly return, one-day wait, full sample).** Value-weighted
+  books from the engine's per-leg payoffs (diff `exp/nsf_ls_books.diff`). Long / short, in %:
+
+  | run | top 5 | top 20 | 101-120 | all |
+  |---|---|---|---|---|
+  | paper | 1.245 / 0.501 | 1.330 / 0.435 | 1.458 / 0.663 | 1.623 / 0.908 |
+  | baseline | 1.140 / 0.435 | 1.293 / 0.465 | 1.467 / 0.667 | 1.500 / 0.702 |
+  | no same-PERMCO | 1.166 / 0.543 | 1.290 / 0.473 | 1.462 / 0.684 | 1.501 / 0.702 |
+  | stale > 95% | 1.272 / 0.380 | 1.360 / 0.387 | 1.468 / 0.643 | 1.503 / 0.701 |
+  | both | 1.265 / 0.476 | 1.363 / 0.388 | 1.479 / 0.654 | 1.504 / 0.700 |
+
+  The top-5 books are closest with both rules (long +1.6%, short −5%; baseline −8%, −13%). 101-120
+  matches under every variant (the level there is right). "All" is low in both books under every
+  variant (long −7%, short −23%): the paper's all-pairs stocks earn more raw return, and no
+  convention we tested changes that.
+- **101-120 post-1988 is a timing split, not a level error.** Full-sample 101-120 fully invested is
+  0.825% (paper 0.795%), but ours is 0.947% pre-1989 (paper 1.052%) and 0.603% post-1988 (0.327%).
+  Our series declines less across 1989 than the paper's in every portfolio (post/pre ratio top 5 0.32
+  vs 0.21, top 20 0.35 vs 0.32, 101-120 0.64 vs 0.31, all 0.40 vs 0.21). The post-1988 pairs
+  are ordinary loose pairs (1% related names, 32% utilities).
+- **Table 2 trigger (not resolved).** Formation 2σ with both rules: 0.039 / 0.045 / 0.069 / 0.166
+  (paper 0.0476 / 0.0528 / 0.0756 / 0.1689); the paper/ours ratio falls with looseness
+  (1.21 / 1.18 / 1.10 / 1.02). Tried and rejected: RMS about zero (0.041 / 0.047 / 0.072 / 0.173),
+  trading-period std (2x too high), 18-month RMS (2x), median. The realized deviation at the signal
+  (0.049 / 0.054 / 0.083 / 0.200) fits top 5 and top 20 but overshoots "all" by 18%, and the table
+  note defines the row as the cross-sectional average of two standard deviations of the pair-price
+  difference. The 1999 draft's Table II (0.0399 / 0.0449 / 0.0683 / 0.1518) fits our 2σ, so the two
+  editions disagree on this row by more than the sample extension explains.
+- **Where the pairs earn.** Mean payoff per pair by exchange mix and size (every third cohort):
+  post-1988 only the Big Board pairs (NN +0.0115) are positive; Nasdaq-Nasdaq −0.0086, mixed −0.006;
+  pairs ranked > 1,600 lose −0.0176 after 1988. No attribute isolates the 101-120 excess.
