@@ -422,3 +422,10 @@ def test_issuer_map_reads_permco_per_permno(tmp_path) -> None:
     ids = pdata.issuer_map(path)
     assert ids.loc[10] == ids.loc[11] == 5.0
     assert pd.isna(ids.loc[12])
+
+
+def test_issuer_map_rejects_duplicate_permnos(tmp_path) -> None:
+    path = tmp_path / "header.parquet"
+    pd.DataFrame({"permno": [10, 10], "permco": [5, 6]}).to_parquet(path)
+    with pytest.raises(ValueError, match="more than one row per permno"):
+        pdata.issuer_map(path)

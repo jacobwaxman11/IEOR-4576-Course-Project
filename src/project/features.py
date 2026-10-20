@@ -38,7 +38,8 @@ def ssd_matrix(prices: pd.DataFrame, issuers: pd.Series | None = None) -> np.nda
 
     ``issuers`` (permno -> issuer id, default ``None``) bars a stock from
     matching another stock of the same issuer: their distance is set to +inf,
-    as the diagonal's is. Stocks missing from ``issuers`` are never barred.
+    as the diagonal's is. A stock missing from ``issuers``, or with a NaN id, is
+    never barred: NaN equals no id, so only matching non-NaN ids bar a pair.
     """
     A = np.asarray(prices, dtype=np.float64)
     if A.ndim != 2:

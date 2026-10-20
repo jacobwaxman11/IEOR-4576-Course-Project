@@ -1,5 +1,6 @@
 """Tests for the replication driver: output folders, cache stamp and the replication check."""
 
+import argparse
 import importlib.util
 import json
 import sys
@@ -50,10 +51,25 @@ def test_cache_stamp_records_and_checks_formation_options(tmp_path, monkeypatch)
     }
     rep.verify_cache("u", continued=True)
     monkeypatch.setattr(rep, "FORMATION_OPTIONS", {})
-    with pytest.raises(SystemExit, match="exclude_same_issuer"):
+    with pytest.raises(SystemExit, match="exclude_same_issuer=True, this run uses no exclude"):
         rep.verify_cache("u", continued=True)
     with pytest.raises(SystemExit, match="--force"):
         rep.stamp_cache("u", continued=True, force=False)
+
+
+def test_verify_names_an_unstamped_option(tmp_path, monkeypatch):
+    monkeypatch.setattr(rep, "cohort_dir", lambda universe: tmp_path / universe / "cohorts")
+    rep.stamp_cache("u", continued=True, force=False)
+    monkeypatch.setattr(rep, "FORMATION_OPTIONS", {"max_stale_share": 0.95})
+    with pytest.raises(SystemExit, match="no max_stale_share stamp"):
+        rep.verify_cache("u", continued=True)
+
+
+def test_share_argument_is_a_unit_interval_value():
+    assert rep._share("0.95") == 0.95 and rep._share("0") == 0.0 and rep._share("1") == 1.0
+    for bad in ("1.5", "-0.1"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            rep._share(bad)
 
 
 def test_verify_refuses_an_old_format_cache(tmp_path, monkeypatch):

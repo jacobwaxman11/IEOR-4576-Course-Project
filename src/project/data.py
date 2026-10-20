@@ -347,8 +347,11 @@ def issuer_map(path: Path = SECURITY_HEADER_FILE) -> pd.Series:
     """Per permno, the CRSP permco of its issuer (the CIZ security header).
 
     Two share classes of one company have different permnos and one permco.
+    Raises ``ValueError`` if the header holds more than one row for a permno.
     """
     hdr = pd.read_parquet(path, columns=["permno", "permco"])
+    if hdr["permno"].duplicated().any():
+        raise ValueError(f"{path.name} has more than one row per permno")
     permco = pd.to_numeric(hdr["permco"], errors="coerce")
     return pd.Series(permco.to_numpy(), index=hdr["permno"].to_numpy(), name="permco").astype(
         "float64"

@@ -306,9 +306,11 @@ def verify_cache(universe: str, continued: bool) -> None:
         )
     for key in ("exclude_same_issuer", "max_stale_share"):
         if meta.get(key) != want.get(key):
+            built = f"{key}={meta[key]}" if key in meta else f"no {key} stamp"
+            now = f"{key}={want[key]}" if key in want else f"no {key}"
             raise SystemExit(
-                f"{universe} cache was built with {key}={meta.get(key)}, this run uses "
-                f"{want.get(key)}; match the formation flags or rebuild with --force"
+                f"{universe} cache was built with {built}, this run uses {now}; "
+                "match the formation flags or rebuild with --force"
             )
 
 
@@ -979,6 +981,13 @@ def run_jobs(jobs: list[Job], workers: int) -> None:
                       f"({time.perf_counter() - started:.0f}s)", flush=True)
 
 
+def _share(text: str) -> float:
+    value = float(text)
+    if not 0.0 <= value <= 1.0:
+        raise argparse.ArgumentTypeError(f"{text} is not a share between 0 and 1")
+    return value
+
+
 def parse_month(text: str) -> tuple[int, int]:
     y, m = text.split("-")
     return int(y), int(m)
@@ -1006,7 +1015,7 @@ def main() -> None:
         help="exclude pairs of two securities of one issuer (same CRSP permco)",
     )
     parser.add_argument(
-        "--max-stale-share", type=float, default=None,
+        "--max-stale-share", type=_share, default=None,
         help="drop stocks with no recorded volume and an unchanged price on more than "
              "this share of the formation days (default: no limit)",
     )
