@@ -543,3 +543,12 @@ RFS side most, because the RFS sample adds 1989-2002, where we are too high.
   paper's, or milder actual delisting returns; 140 of 20,774 top-20 trades close on a delisting.
   The extreme assumption itself scores 129.5 (Table 1: 18 of 88 within 10%), so the paper's own
   figure is not our data's.
+
+- *Missing delisting returns do not explain post-1988.* The CIZ delisting table (local,
+  `delisting.parquet`, 29,727 rows) has no return for 62% of for-cause (GDR) delistings before 1989
+  and 19% after; the panel build zero-fills them, i.e. "the last available price" the paper names.
+  Filling them with -30% (Shumway) instead gives RFS 163.0, 1999 Table I 33.5, Table 8 8.0/16, and
+  post-1988 top-5 stays at 0.44% (paper 0.217%); a -100% fill gives 150.0 / 30.0 / 6.5. Only 140 of
+  20,774 top-20 no-wait trades close on a delisting, so the paper's footnote-4 sensitivity
+  (every delisted long at -100%, including mergers) is driven by the merged names, not by the
+  missing returns.
