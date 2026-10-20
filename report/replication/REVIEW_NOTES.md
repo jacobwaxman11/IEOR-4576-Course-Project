@@ -651,3 +651,48 @@ Follow-up to the same-issuer + stale-quote run (unshipped; env `NOSAMEFIRM=1 STA
 - **Where the pairs earn.** Mean payoff per pair by exchange mix and size (every third cohort):
   post-1988 only the Big Board pairs (NN +0.0115) are positive; Nasdaq-Nasdaq −0.0086, mixed −0.006;
   pairs ranked > 1,600 lose −0.0176 after 1988. No attribute isolates the 101-120 excess.
+
+## 18. Same-issuer and near-frozen-quote exclusions are now on by default (2026-10-20)
+
+`03_replicate.py` now runs with `--same-issuer exclude` and `--max-stale-share 0.95`; the stack
+before it (#14 ledger, #15 options) shipped them off. The shipped check moves 165.0 -> 169.5.
+
+| RFS cells ✓/~/✗ | before (165.0) | now (169.5) |
+|---|---|---|
+| Table 1 (88) | 48/17/23 | 50/16/22 |
+| Table 2 Panel A (24) | 13/8/3 | 14/9/1 |
+| Table 2 Panel B (40) | 24/7/9 | 27/3/10 |
+| Table 3 (139) | 45/38/56 | 41/47/51 |
+
+The 20-cohort smoke sample moves 87.5 -> 91.0, and Figure 1 is unchanged (pair rank 4, trades
+within 3 days). The 1999 draft's Tables I-II, which this change was not tuned on, move from
+33.5 + 22.5 to 46.5 + 23.5.
+
+**What is and is not in the paper.** Section 2.1 says only that stocks "that have one or more
+days with no trade" are screened out. A stock whose quote is frozen (no volume field, price
+unchanged) and a second share class of the same company are not mentioned. Both rules are our
+reading, and the check's header says so. They are shipped because they are the only change that
+raises both editions together and the improvement shows up in tables the rules were not fitted to:
+
+- *Table 2 composition (top 5 / top 20, ours vs paper):* utilities 0.78 / 0.77 (0.72 / 0.71),
+  average size decile 2.65 / 2.74 (2.54 / 2.71), top-3 deciles 0.77 / 0.74 (0.78 / 0.74).
+- *Table 5 (top 20, one-day wait):* 5% −0.99% (−1.00%), 10% −0.58% (−0.58%), serial correlation 0.25
+  (0.24).
+- *Table 7 (long / short books, top 5):* 1.265 / 0.476 (1.245 / 0.501), baseline 1.140 / 0.435.
+- *Table 8, pre-1989 (mean / std):* top 5 1.01 / 2.31 (1.03 / 2.26), top 20 1.26 / 1.64 (1.18 /
+  1.69), 101-120 0.94 / 1.52 (1.05 / 1.53), all 1.00 / 1.53 (0.99 / 1.65).
+
+Neither rule helps alone (pre-#13 baseline 164.0): same-issuer only 163.0, stale only 158.5. The
+rules are why section 17's "not adopted" rows lose points one at a time and win together.
+
+**Switching them off.** `--same-issuer allow --max-stale-share none` reproduces the 165.0 check.
+
+**Still open** (none of it changes with these rules):
+
+- Table 1 "all" tails: skew 1.28 vs 3.42, kurtosis 16 vs 25, min −12.6% vs −2.7%, all from December
+  1999 to January 2001 (section 17).
+- 101-120 and "all" after 1988 (0.59% / 0.40% vs 0.327% / 0.212%): the level is right over the whole
+  sample (Table 7), the split between 1963-88 and 1989-2002 is not.
+- Table 2 trigger: 0.039 / 0.045 / 0.069 / 0.166 vs 0.0476 / 0.0528 / 0.0756 / 0.1689. The 1999
+  draft's trigger (0.0399 / 0.0449 / 0.0683 / 0.1518) fits our 2σ, so the editions disagree.
+- Table 3: ✓ falls 45 -> 41 while ~ rises 38 -> 47; the Table 3 total is about even.
