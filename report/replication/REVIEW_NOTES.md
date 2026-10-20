@@ -516,3 +516,30 @@ about committed x N / pairs opened):
   no trade" read strictly cuts Financials to 229-235 vs 371), and it lowers the RFS score. It is
   the one convention that improves three independent checks (1999 Tables I-II, Table 8 pre-1989)
   while lowering the fourth, so it stays a sensitivity.
+
+**Joint scorecard (both editions, Table 1 only).** RFS Table 1 is 88 cells; the 1999 Table I is 72.
+
+| run | RFS Table 1 | 1999 Table I | RFS total | Table 8 (16) |
+|---|---|---|---|---|
+| baseline | 56.5 | 33.5 | 164.0 | 8.5 |
+| stale-quote filter > 99% | 56.5 | 35.0 | 163.5 | 8.5 |
+| > 98% | 55.5 | 39.5 | 164.0 | 8.5 |
+| > 95% | 49.5 | 46.5 | 158.5 | 9.5 |
+| no new signal on the day a position closes | 57.0 | 34.0 | 163.5 | n/a |
+| wait-1 signal must persist | 54.0 | 32.5 | 154.5 | n/a |
+| literal eq. (3), formation-normalized weights | 52.5 | 31.5 | 163.0 | n/a |
+| no same-company pairs | 53.5 | 29.5 | 163.0 | n/a |
+
+No convention lifts both Table 1s by more than noise. The > 98% filter leaves the RFS total
+unchanged and lifts the 1999 Table I by 6; the > 95% filter lifts the 1999 side most and costs the
+RFS side most, because the RFS sample adds 1989-2002, where we are too high.
+
+- *Capital conventions do not explain post-1988.* Top-5 1989-2002 mean is 0.43-0.44 under the
+  volume-weighted and the count-based fully invested series alike (paper 0.217).
+- *Footnote 4 calibration.* The paper reports that treating a delisted long as -100% lowers the
+  top-20 no-wait fully invested mean from 1.436% to 1.32% and raises the std from 1.69% to 1.9%.
+  On our data the same assumption moves it from 1.333% to 1.169% (std 1.74% to 2.07%): about 1.4x
+  the mean effect and 1.6x the std effect. Our long legs carry more delisting exposure than the
+  paper's, or milder actual delisting returns; 140 of 20,774 top-20 trades close on a delisting.
+  The extreme assumption itself scores 129.5 (Table 1: 18 of 88 within 10%), so the paper's own
+  figure is not our data's.
