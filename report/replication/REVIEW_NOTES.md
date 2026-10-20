@@ -615,3 +615,39 @@ vs 0.053). The 1989-2002 101-120 pairs are ordinary loose pairs (1% related name
 Not shipped: neither rule is in the paper (the 1999 draft and the RFS both say only that stocks
 with a no-trade day are screened out), so both stay sensitivities until the paper's words support
 them. Diff: scratchpad `exp/nsf_s95.diff` (env `NOSAMEFIRM=1 STALE_MAX=0.95`).
+
+### Table 2 trigger, Table 7 long/short books and 101-120 (2026-10-20)
+
+Follow-up to the same-issuer + stale-quote run (unshipped; env `NOSAMEFIRM=1 STALE_MAX=0.95`).
+
+- **Table 7 (long and short book mean monthly return, one-day wait, full sample).** Value-weighted
+  books from the engine's per-leg payoffs (diff `exp/nsf_ls_books.diff`). Long / short, in %:
+
+  | run | top 5 | top 20 | 101-120 | all |
+  |---|---|---|---|---|
+  | paper | 1.245 / 0.501 | 1.330 / 0.435 | 1.458 / 0.663 | 1.623 / 0.908 |
+  | baseline | 1.140 / 0.435 | 1.293 / 0.465 | 1.467 / 0.667 | 1.500 / 0.702 |
+  | no same-PERMCO | 1.166 / 0.543 | 1.290 / 0.473 | 1.462 / 0.684 | 1.501 / 0.702 |
+  | stale > 95% | 1.272 / 0.380 | 1.360 / 0.387 | 1.468 / 0.643 | 1.503 / 0.701 |
+  | both | 1.265 / 0.476 | 1.363 / 0.388 | 1.479 / 0.654 | 1.504 / 0.700 |
+
+  The top-5 books are closest with both rules (long +1.6%, short −5%; baseline −8%, −13%). 101-120
+  matches under every variant (the level there is right). "All" is low in both books under every
+  variant (long −7%, short −23%): the paper's all-pairs stocks earn more raw return, and no
+  convention we tested changes that.
+- **101-120 post-1988 is a timing split, not a level error.** Full-sample 101-120 fully invested is
+  0.825% (paper 0.795%), but ours is 0.947% pre-1989 (paper 1.052%) and 0.603% post-1988 (0.327%).
+  Our series declines less across 1989 than the paper's in every portfolio (post/pre ratio top 5 0.32
+  vs 0.21, top 20 0.35 vs 0.32, 101-120 0.64 vs 0.31, all 0.40 vs 0.21). The post-1988 pairs
+  are ordinary loose pairs (1% related names, 32% utilities).
+- **Table 2 trigger (not resolved).** Formation 2σ with both rules: 0.039 / 0.045 / 0.069 / 0.166
+  (paper 0.0476 / 0.0528 / 0.0756 / 0.1689); the paper/ours ratio falls with looseness
+  (1.21 / 1.18 / 1.10 / 1.02). Tried and rejected: RMS about zero (0.041 / 0.047 / 0.072 / 0.173),
+  trading-period std (2x too high), 18-month RMS (2x), median. The realized deviation at the signal
+  (0.049 / 0.054 / 0.083 / 0.200) fits top 5 and top 20 but overshoots "all" by 18%, and the table
+  note defines the row as the cross-sectional average of two standard deviations of the pair-price
+  difference. The 1999 draft's Table II (0.0399 / 0.0449 / 0.0683 / 0.1518) fits our 2σ, so the two
+  editions disagree on this row by more than the sample extension explains.
+- **Where the pairs earn.** Mean payoff per pair by exchange mix and size (every third cohort):
+  post-1988 only the Big Board pairs (NN +0.0115) are positive; Nasdaq-Nasdaq −0.0086, mixed −0.006;
+  pairs ranked > 1,600 lose −0.0176 after 1988. No attribute isolates the 101-120 excess.
