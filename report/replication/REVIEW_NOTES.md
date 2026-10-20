@@ -465,3 +465,54 @@ one stock, Consolidated Edison (permno 11404), held long across all six cohorts 
 its dividend omission.
 The Utilities 101-120 maximum (25.7% in January 2001, paper 12.1%) is one cohort, 2001-01, earning
 94% fully invested in its first month. Neither is a code error.
+
+### Second edition and sub-period checks (2026-10-20)
+
+The February 2006 draft in the repo has the same Tables 1-3 and text as the RFS; the 1999 NBER
+draft (`w7032`) is a different experiment with its own Tables I-II: 408 cohorts (1963-07 to
+1997-06), 6-month cohort returns, Table II in the no-wait version. Scored with the same marks
+(1999 Table I 72 cells, Table II 24 cells; its kurtosis is excess, its "employed" capital is
+about committed x N / pairs opened):
+
+| run | RFS check (291) | 1999 Table I (72) | 1999 Table II (24) |
+|---|---|---|---|
+| baseline | 164.0 | 33.5 | 22.5 |
+| stale-quote filter > 99% | 163.5 | 35.0 | 22.5 |
+| > 98% | 164.0 | 39.5 | 22.5 |
+| > 95% | 158.5 | 46.5 | 22.5 |
+| literal eq. (3), from trading day 1 | 159.5 | 33.0 | 22.5 |
+| no same-company pairs | 163.0 | 29.5 | 23.5 |
+| wait-1 signal must persist on the open day | 154.5 | 32.5 | 22.5 |
+| no new signal on the day a position closes | 163.5 | 34.0 | 22.5 |
+| both wait-1 changes | 155.5 | 33.0 | 22.5 |
+
+- *The engine is right.* On the 1999 sample (wait 0) round trips are 2.47/2.28/1.93/1.73 vs
+  2.4/2.2/1.9/1.7, time open 3.9/4.0/4.2/4.1 vs 3.8/3.8/4.0/3.9, pairs opened 4.88/19.67/19.73/1,726
+  vs 4.97/19.81/19.77/1,814; 21 of 24 cells ✓, none ✗. The 1999 trigger is 0.0399/0.0449/0.0683/0.1518
+  (ours 0.0343/0.0413/0.0668/0.1544). The 2006 Table 2 differs from the 1999 one by more than our
+  engine does, so the editions are not the same experiment. The one-day-wait rule is not the lever:
+  none of the three variants above helps either edition.
+- *Near-frozen quotes matter before 1989 in both editions.* On the 1999 sample the 95% filter
+  lifts the top-20 minimum from -24.7% (cohort 1982-11, Nasdaq micro-caps whose short legs rose
+  3x) to -8.4% (paper -7.9%), the share of negative cohorts from 12.3% to 7.8% (paper 9%), skew
+  from -0.12 to 0.81 (paper 0.98). Table 8 (wait 1, fully invested, 1963-88) agrees:
+
+| 1963-88 | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| paper mean / std | 1.034 / 2.259 | 1.181 / 1.689 | 1.052 / 1.527 | 0.992 / 1.651 |
+| baseline | 0.812 / 2.475 | 1.044 / 1.766 | 0.885 / 1.555 | 0.995 / 1.524 |
+| filter > 95% | 1.091 / 2.245 | 1.263 / 1.626 | 0.926 / 1.543 | 1.002 / 1.527 |
+
+- *After 1988 the filter changes nothing, and we are too high.* 1989-2002 means (paper / ours):
+  top 5 0.217 / 0.443, 101-120 0.327 / 0.605, all 0.212 / 0.396; "all" std 1.295 / 2.324, entirely
+  from 1999-2002 (ours 3.80; 1989-98 is 1.37). The unfiltered full-sample match therefore pairs a
+  pre-1989 shortfall with a post-1988 excess that offset; the filter fixes the first and exposes
+  the second, which is why the RFS full-sample score falls (158.5) while both pre-1989 checks and
+  the 1999 edition rise.
+- *The hold-out sentence is about the no-wait rule.* "Using the original model" the top-20 fully
+  invested portfolio earned 10.4% a year (std 3.8%, t 4.82) in 1999-2002. Ours: no wait 7.6% (std
+  3.8%, t 4.0); wait 1 3.8% (std 3.5%, t 2.2).
+- *Not shipped.* The filter is a tuned threshold the paper does not state ("one or more days with
+  no trade" read strictly cuts Financials to 229-235 vs 371), and it lowers the RFS score. It is
+  the one convention that improves three independent checks (1999 Tables I-II, Table 8 pre-1989)
+  while lowering the fourth, so it stays a sensitivity.
