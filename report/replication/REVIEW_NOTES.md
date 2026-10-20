@@ -405,3 +405,63 @@ are within 10% of the paper's 156/61/371/1729, and the map alternatives trade co
 for composition cells. The remaining ~90 miss cells are distribution tails (skew, kurtosis,
 min, max in Table 1 and Table 3) that trace to the pre-1983 Nasdaq stale-quote content of
 CRSP and the 2000-2002 dot-com months, which no rule stated in the paper removes.
+
+## 17. Score experiments under value-weighted books (2026-10-20)
+
+Marks are the check's (✓ within 10%, ~ within 25%, ✗ further; score = ✓ + ½ ~ over 291 cells).
+Every run is the full 474-cohort sample. The baseline is the pre-#13 check, 164.0; section 16
+(PR #13, merged) moves it to 165.0 through the Panel B decile row, which none of these
+experiments touches, so every delta below carries over to the 165.0 baseline.
+
+**Sensitivity, not shipped: Panel A over full six-month periods.** The cohorts starting 2002-08 to
+2002-12 trade for one to five months before the data end, while Panel A's rows are per six-month
+period. Averaging Panel A over the 469 full-period cohorts gives:
+
+| row (ours / paper) | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| std time open, all 474 cohorts (shipped) | 0.821 / 0.80 ✓ | 0.502 / 0.45 ~ | 0.448 / 0.38 ~ | 0.311 / 0.17 ✗ |
+| std time open, 469 full periods | 0.786 / 0.80 ✓ | 0.454 / 0.45 ✓ | 0.376 / 0.38 ✓ | 0.198 / 0.17 ~ |
+
+That would move Panel A from 13/8/3 to 15/7/2 (score 165.5). The paper's Table 2 caption reads
+"between July 1963 and December 2002 (474 months)" and says nothing about dropping cut-off
+cohorts, so the shipped check keeps all 474.
+
+**Not adopted.**
+
+| test | score | T1 ✓/~/✗ | T2A | T2B | T3 ✓/~/✗ |
+|---|---|---|---|---|---|
+| baseline (value-weighted books) | 164.0 | 48/17/23 | 13/8/3 | 24/5/11 | 45/38/56 |
+| drop stocks with unchanged quote-only days > 99% | 163.5 | 48/17/23 | 13/8/3 | 24/5/11 | 43/41/55 |
+| same, > 98% | 164.0 | 49/13/26 | 13/8/3 | 27/3/10 | 41/44/54 |
+| same, > 95% | 158.5 | 37/25/26 | 15/6/3 | 30/1/9 | 37/47/55 |
+| cohorts weighted by open positions ("desk" capital) | 164.0 | 38/24/26 | 13/8/3 | 24/5/11 | 52/37/50 |
+| eq. (3) weights compounded from trading day 1 | 159.5 | 44/20/24 | 13/8/3 | 24/5/11 | 43/38/58 |
+| eq. (3) weights = formation-normalized price | 163.0 | 42/21/25 | 13/8/3 | 24/5/11 | 49/36/54 |
+| no pair of two securities of one company (same permco) | 163.0 | 41/25/22 | 16/7/1 | 24/4/12 | 45/38/56 |
+
+- *Near-frozen quotes, under value-weighted books.* The filter now fixes Panel B composition
+  (95%: top-5 size decile 2.71 vs 2.54, utilities 0.66 vs 0.72) but costs Table 1 and Table 3 as
+  much as it gains, and barely moves the top-5 trigger (0.033 -> 0.035). Section 15's reading
+  stands: GGR kept these stocks.
+- *Desk weighting.* Weighting each cohort's fully invested return by its open positions, rather
+  than the paper's equal-weighted average of the six portfolios, gains 6.5 Table 3 cells but
+  lowers every Table 1 mean by 10-20% (top 5 1.31% -> 1.10%, paper 1.31%). The paper's text is
+  the equal-weighted average; not adopted.
+- *Eq. (3) read literally.* The paper's weight is w_i,t = (1+r_i,1)...(1+r_i,t-1), which could
+  start on the first trading day rather than when the position opens. Compounding from trading
+  day 1 loses 4.5 points; weighting by the formation-normalized price gains Table 3 (49 ✓) but
+  loses Table 1. Weights from the open date stay.
+- *Same-company pairs.* 21% of top-5 pair slots (498 of 2,370) are two share classes of one firm
+  (Viacom/Paramount A/B, Citizens Utilities A/B, Berkshire A/B, A.C. Nielsen A/B, Comcast, ...),
+  pairing at σ ≈ 0.01. Barring them fixes most of Panel A (top-5 trigger 0.033 -> 0.037, round
+  trips 2.31 -> 2.18 vs 2.02) and the top-5 utilities weight (0.59 -> 0.69 vs 0.72), but the
+  top-5 Table 1 mean falls from 1.31% (paper 1.31%) to 1.07%. The paper does not mention share
+  classes; not adopted.
+- *Trigger averaging.* Averaging 2σ over opened pairs, over trades or by median gives 0.032-0.034
+  for top 5 (paper 0.048); the gap is in the pairs, not the averaging.
+
+**Diagnosed, not changed.** The worst top-5 month, April 1974 (−13.9%, paper minimum −10.6%), is
+one stock, Consolidated Edison (permno 11404), held long across all six cohorts while it fell after
+its dividend omission.
+The Utilities 101-120 maximum (25.7% in January 2001, paper 12.1%) is one cohort, 2001-01, earning
+94% fully invested in its first month. Neither is a code error.
