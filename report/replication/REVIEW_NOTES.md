@@ -252,3 +252,134 @@ workers, against more than 30 minutes before.
   paper-conformance test is a regression guard: the weighted score must not
   fall below the shipped sample score, and the assertion lists any cell
   that is outside the 25% band.
+
+## 14. Frozen prices and the employed-capital denominator (2026-10-18)
+
+Two changes, each tested against alternatives on the full 474-cohort sample. Score = weighted
+cells of the replication check (✓ = 1, ~ = ½; 291 cells); "means" = the 8 Table 1 and 15
+Table 3 means measured in the paper's own standard errors (Table 1 `nw_se`, Table 3 mean / t).
+
+| run | score | T1 | T2A | T2B | T3 | T1 means within 2 SE (RMS z) | T3 means within 2 SE (RMS z) |
+|---|---|---|---|---|---|---|---|
+| main after #7/#8 | 145.0 | 30/25/33 | 13/8/3 | 24/5/11 | 39/40/60 | 7/8 (1.57) | 13/15 (1.50) |
+| + frozen-price exclusion | 160.0 | 43/25/20 | 13/8/3 | 24/5/11 | 40/42/57 | 7/8 (1.23) | 13/15 (1.52) |
+| + daily open count (shipped) | **161.5** | 47/22/19 | 13/8/3 | 24/5/11 | 37/46/56 | **8/8 (0.70)** | **14/15 (1.20)** |
+
+- **Frozen prices.** The worst top-5 months (1974-04, 1978-08, 1979-03, 1980-10, 1981-01) were
+  rank-1 pairs of two pre-1983 Nasdaq stocks whose quote did not change on 98-100% of formation
+  days (CRSP has no Nasdaq volume before Nov 1982, so `vol_common` keeps them). A constant
+  normalized price pairs at distance zero. `formation_universe` now also drops a stock whose
+  return is zero on every formation day: about one stock per cohort, all counts unchanged
+  (2,013 pairs per cohort, Financials 352). Top-5 Table 1 moves from 1.19% / std 2.99% /
+  min -20.3% to 1.39% / 2.49% / -14.5% (paper 1.31% / 2.28% / -10.6%).
+- **Thresholds instead (not adopted).** Dropping stocks whose quote is unchanged on more than a
+  share of quote-only days scores 138.0 (75%), 147.5 (85%), 156.0 (90%), 158.0 (95%),
+  163.0 (98%), 161.0 (99%). Strict rules (any unchanged quote: 139.0; `volpos_common`: 139.0;
+  `price_common`: 140.0) cut pairs from 2,013 to about 1,600 per cohort and Financials from 352
+  to 229-235 against the paper's 371 (the 50% threshold: 264), so GGR kept most of these
+  stocks. The 95-99% band only adds a tuned parameter, and 95% puts the
+  top-5 mean 2.7 SE above the paper.
+- **Employed capital = pairs open that day.** With the alive-gate and delisting fixes in, the
+  daily count reproduces the paper's fully-invested/committed ratios in every cell (ours
+  1.71/1.70/1.55/1.84 no wait, 1.71/1.70/1.54/1.88 one-day wait; paper 1.67/1.78/1.59/1.80 and
+  1.61/1.72/1.58/1.81). The period-average n̄ gives "all" 1.57, the reason the "all" mean sat at
+  0.85% (now 0.99%, paper 1.10%). A per-calendar-month count overshoots top 5 (ratio 2.2).
+- **Daily-rebalanced legs (not adopted).** Re-marking each pair to a $1/$1 position every day
+  (r_long − r_short compounded) fixes the "all" std in the dot-com months (2.16% -> 1.55%,
+  paper 1.67%) but lowers every mean and flattens the right tail ("all" kurtosis 25.5 -> 11.6,
+  paper 25.2): score 149.0. Buy-and-hold legs stay.
+- **Still open.**
+  - "All" pairs, Dec 1999 to Mar 2000: -8.4%, -18.7%, +15.4% months. Short legs that rose up to
+    27x, spread over 321 stocks; 1963-1998 alone matches the paper (std 1.62% vs 1.67%, min
+    -3.25% vs -2.72%), and our 1999-2002 top-20 matches the paper's hold-out (std 3.6% vs 3.8%
+    a year). GGR's all-pairs series has no such losses.
+  - Table 2 trigger: our top pairs are tighter (top-5 2σ 0.033 vs 0.048). Measuring the spread
+    around zero adds only 5%; the deviation on the signal day fits top 5/20 but overshoots
+    101-120 and "all", and the paper defines the row as an average of two standard deviations.
+    Dual-class pairs (e.g. permnos 17778/83443, 34 cohorts) are 5.5% of top-5 pairs and do not
+    explain it.
+- **Conformance guard.** The 20-cohort sample (every 24th cohort, so no cohorts overlap) moves
+  88.5 -> 86.0 while the full sample moves 145.0 -> 161.5; the threshold is reset to the new
+  shipped sample score. The sample is a weak proxy for the overlap-averaged tables.
+
+## 15. Attribution, SIC sensitivity and value-weighted books (2026-10-19)
+
+Marks are the check's: ✓ within 10% of the paper, ~ within 25%, ✗ further; score = ✓ + ½ ~
+over 291 cells. Every run is the full 474-cohort sample.
+
+**Attribution of section 14.** Splitting PR #10 into its two changes:
+
+| step | T1 ✓/~/✗ | T3 ✓/~/✗ | score |
+|---|---|---|---|
+| main after #7/#8 | 30/25/33 | 39/40/60 | 145.0 |
+| + frozen-price exclusion | 43/25/20 | 40/42/57 | 160.0 (+15.0) |
+| + daily open count | 47/22/19 | 37/46/56 | 161.5 (+1.5) |
+
+The frozen-price rule carries the gain. The daily open count flipped 63 cells in both
+directions for +1.5 net (Table 3: −1.0); it was chosen for the ratio fit, not the score.
+
+**SIC source does not drive Table 3.** A sector-only harness (same code path, verified to
+reproduce `table3.csv` exactly) ran all 474 cohorts under five SIC sources:
+
+| SIC source | U / T / F / I stocks per cohort (paper 156 / 61 / 371 / 1,729) | T3 return cells (of 135) |
+|---|---|---|
+| CRSP dated, own history, then header (shipped) | 161 / 61 / 352 / 1,726 | 56.0 |
+| CRSP dated only (unknown -> Industrials) | 159 / 59 / 321 / 1,762 | 61.5 |
+| CRSP header | 166 / 64 / 347 / 1,724 | 56.5 |
+| Compustat header (CCM link) | 174 / 63 / 349 / 1,714 | 61.0 |
+| Compustat historical SICH (1987+), else header | 176 / 63 / 345 / 1,716 | 62.0 |
+
+The spread is about 6 of 135 cells, almost all in tail rows, and every alternative worsens the
+counts. CRSP's December 2002 edition is the same security set (section 11) with 88 itemised SIC
+edits since, so the dated CRSP code is the code GGR had. Compustat SIC is newer and disagreed
+with CRSP on more than a third of firms at two digits in 1974-93 (Kahle and Walkling 1996). No
+SIC crosswalk for S&P's pre-GICS four groups was found. The 1999 NBER version's sector table
+(Table V, six-month cohort returns, 1962-97; it reports excess kurtosis, the RFS raw) gives the
+same ordering: 63-71.5 of 144 cells across sources.
+
+**Where Table 3 loses.** Location rows (mean, median, std, t, share negative) earned 44.5 of 75
+cells; tail rows (skew, kurtosis, min, max) 11.5 of 60. Two causes:
+
+- *Near-frozen pre-1983 Nasdaq stocks.* Quote-only micro-caps (about $2M) with zero returns on
+  85-99% of formation days pair at tiny distances in Industrials. Cohorts 1981-02 to 1982-10
+  lose 50-72% over six months in the top 5 (NBER worst: −23%), e.g. a short leg (permno 29699)
+  that rose 281% in the 1982 rally. The moves are genuine. Dropping 95%-stale stocks fixes the
+  tails but lifts the Industrials top-5 mean to 0.82% (paper 0.49%), so GGR kept them; no rule
+  the paper states removes them.
+- *February 2000.* Industrials "all" lost 20.4% that month under the count convention, spread
+  over about 2,200 of 2,600 pairs per cohort (the worst 10 pairs carry 20% of the loss): the
+  momentum peak hurting a contrarian rule. Up to 1998 the same series matches the paper (min
+  −3.2% vs −3.4%, mean 0.79% vs 0.71%).
+
+**Value-weighted books (adopted).** Eq. 2 says "the daily returns on the long and short
+positions are calculated as value-weighted returns", weights being each position's value since
+it opened. Read across the portfolio, fully invested = the value-weighted return of the long
+book minus that of the short book; committed scales it by the share of selected pairs holding a
+position. A short leg that has run up 3-5× now weighs in the short book instead of counting as a
+−300% to −500% loss on a $1 pair.
+
+| fully invested / committed | score | T1 ✓/~/✗ | T3 ✓/~/✗ | FI/committed "all" (paper 1.80 / 1.81) |
+|---|---|---|---|---|
+| period-average count n̄ / N | 160.0 | 43/25/20 | 40/42/57 | 1.57 / 1.58 |
+| daily count n_t / N | 161.5 | 47/22/19 | 37/46/56 | 1.84 / 1.88 |
+| value-weighted / N | 163.5 | 47/18/23 | 45/38/56 | 1.95 / 1.99 |
+| **value-weighted / scaled by n_t / N (shipped)** | **164.0** | 48/17/23 | 45/38/56 | **1.80 / 1.83** |
+
+Ratios for the shipped pair: 1.71/1.70/1.54/1.80 no wait and 1.70/1.70/1.53/1.83 one-day wait
+(paper 1.67/1.78/1.59/1.80 and 1.61/1.72/1.58/1.81). Industrials "all" February 2000 improves
+from −20.4% to −13.8% (paper min −3.4%) and its skew from −0.29 to +1.04 (paper 2.97). Table 1
+loses some tail cells it had matched ("all" kurtosis 23.4 -> 16.1, paper 25.2). Figure 1 and
+Table 2 are unchanged.
+
+**Realized cash flows (rejected).** Booking each trade's payoff on its close date, as the NBER
+text describes the cash flows, would remove the February 2000 mark-to-market loss but scores
+27-28 of 135 Table 3 cells (marked to market: 56). The RFS says positions are "marked-to-market
+daily".
+
+**Still open.** February 2000 (−13.8% vs a paper minimum of −3.4%) and the 1981-82 Industrials
+top-5 cohorts. Table 2 trigger (section 14).
+
+**Conformance guard.** The guard now has three parts. The shipped full-sample check must score
+at least 164.0; this always runs. The 20-cohort sample smoke test moves 86.0 -> 87.5 and its
+threshold rises with it. `make conformance-full` rebuilds all 474 cohorts and requires the
+shipped check's summary lines to be reproduced (about 70 s with 12 workers).

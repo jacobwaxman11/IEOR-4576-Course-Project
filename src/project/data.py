@@ -307,11 +307,22 @@ def formation_universe(start, end, universe: str = "vol_common") -> pd.Index:
     implemented as a qualifying-row count compared with the number of calendar
     days (no per-stock loop). Defaults to the primary ``vol_common`` variant;
     ``universe="price_common"`` reproduces the stage-1 rule exactly.
+
+    A stock whose daily return is zero on every day of the window is also
+    excluded: its price never moved, so there is no evidence it traded (in
+    practice a pre-1983 Nasdaq stock quoted at an unchanged bid/ask with no
+    volume field). Its normalized price is constant, so two such stocks would
+    pair at a distance of exactly zero and take the top ranks.
     """
     n_days = len(trading_calendar(start, end))
     if n_days == 0:
         return pd.Index([], name="permno")
-    panel = load_daily(start, end, _universe_panel_columns(universe))
+    columns = list(dict.fromkeys([*_universe_panel_columns(universe), "ret"]))
+    panel = load_daily(start, end, columns)
     flags = universe_flags(panel, universe)
     counts = panel.loc[flags].groupby("permno").size()
-    return pd.Index(counts[counts == n_days].index.sort_values(), name="permno")
+    rows = panel.loc[flags]
+    moved = rows["ret"].fillna(0.0).ne(0.0).groupby(rows["permno"]).any()
+    full = counts[counts == n_days].index
+    keep = full[moved.reindex(full, fill_value=False).to_numpy()]
+    return pd.Index(keep.sort_values(), name="permno")

@@ -1,8 +1,10 @@
 # Replication pipeline (Gatev, Goetzmann and Rouwenhorst 2006).
 #
-#   make test       - the full test suite: 126 tests, including the
-#                     paper-conformance check (needs the CRSP daily panel;
-#                     skipped when it is absent)
+#   make test       - the test suite, including the paper-conformance
+#                     checks (the sample rebuild needs the CRSP daily panel
+#                     and is skipped when it is absent)
+#   make conformance-full - rebuild all 474 cohorts and require the shipped
+#                     full-sample check to be reproduced (a few minutes)
 #   make build      - raw WRDS-API parquet -> processed yearly panels
 #   make build-data - pull the licensed CRSP source data (once; credentials
 #                     stay in ~/.pgpass via scripts/wrds_setup.py)
@@ -13,10 +15,13 @@
 
 export PATH := $(CURDIR)/.venv/bin:$(PATH)
 
-.PHONY: test build build-data benchmark
+.PHONY: test conformance-full build build-data benchmark
 
 test:
 	python -m pytest tests/ -q
+
+conformance-full:
+	REPLICATION_FULL=1 REPLICATION_WORKERS=$${REPLICATION_WORKERS:-4} python -m pytest -q -m conformance_full tests/test_replication_conformance.py
 
 build:
 	python scripts/02_build_dataset.py

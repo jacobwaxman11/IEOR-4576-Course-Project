@@ -225,7 +225,7 @@ PAPER_SECTOR_COUNTS = {"Utilities": 156, "Transportation": 61, "Financials": 371
 TABLE3_PORTFOLIOS = {
     "top5": range(1, 6), "top20": range(1, 21), "101-120": range(101, 121), "all": None,
 }
-TABLE3_CAPITALS = ("employed", "committed")
+TABLE3_CAPITALS = ("employed", "committed", "employed_count")
 
 FIGURE1 = {
     "cohort": (1963, 8),
@@ -264,8 +264,8 @@ def figures_dir(universe: str) -> Path:
     return base if universe == PRIMARY_UNIVERSE else base / universe
 
 
-CACHE_FORMAT = 2
-T1_CAPITALS = ("committed", "employed", "employed_literal")
+CACHE_FORMAT = 4
+T1_CAPITALS = ("committed", "employed", "committed_count", "employed_count", "employed_literal")
 
 
 def read_cache_meta(universe: str) -> dict | None:
@@ -675,8 +675,9 @@ def write_comparison(
     if 0 in waits or 1 in waits:
         lines += [
             (
-                "'Fully invested' = return on currently deployed capital (denominator ="
-                " pairs with an open position); 'committed capital' = all selected pairs."
+                "'Fully invested' = value-weighted return of the open long positions minus"
+                " that of the open short positions (eq. 2); 'committed capital' scales it by"
+                " the share of selected pairs holding a position."
                 " `mean_employed_literal` (table1.csv only) uses INTERFACES.md's literal"
                 " denominator for comparison."
             ),
@@ -815,12 +816,16 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path
         "Cells show ours / paper. ✓ within 10% of the paper, ~ within 25%, ✗ further.",
         "",
         "Conventions that are our reading of the paper, not its words: fully invested",
-        "returns divide each cohort's daily payoffs by n̄, the average number of pairs",
-        "holding a position per day (inferred from the paper's own committed/fully-invested",
-        "ratios of 1.61-1.81, which equal N / n̄); trading prices continue the formation",
-        "normalization (GGR Figure 1); a no-trade day is a day with recorded zero volume.",
+        "returns are eq. (2) across the portfolio, the value-weighted return of the long",
+        "positions minus that of the short positions, and committed returns scale it by",
+        "the share of selected pairs holding a position (this reproduces the paper's own",
+        "fully-invested/committed ratios of 1.58-1.81); trading prices continue the",
+        "formation normalization (GGR Figure 1); a no-trade day is a day with recorded",
+        "zero volume, and a stock whose price never moves in the formation window is",
+        "excluded.",
         "",
     ]
+    header_len = len(lines)
     summary = []
 
     fig_file = fig_dir / "figure1.json"
@@ -905,7 +910,7 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path
         lines += [_tally_line(tally), ""]
         summary.append("Table 3: " + _tally_line(tally))
 
-    lines[10:10] = ["## Summary", ""] + [f"- {s}" for s in summary] + [""]
+    lines[header_len:header_len] = ["## Summary", ""] + [f"- {s}" for s in summary] + [""]
     path = out_dir / "replication_check.md"
     path.write_text("\n".join(lines))
     return path
