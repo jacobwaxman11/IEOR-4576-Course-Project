@@ -11,9 +11,11 @@ Usage:
         [--start 1963-07] [--end 2002-12] [--wait 0,1] [--workers N]
         [--limit-cohorts K] [--force] [--universe vol_common]
         [--normalization continued|rebased] [--aggregate-only]
+        [--same-issuer allow|exclude] [--max-stale-share SHARE]
 
 Cohorts are cached under data/processed/replication/{NAME}/cohorts/, stamped
-with their trading normalization and cache format in cache_meta.json. Outputs
+with their trading normalization, cache format and formation options in
+cache_meta.json. Outputs
 go to results/replication/tables/ and results/replication/figures/ for the
 primary universe and to a {NAME} subfolder for other variants. Reruns are
 incremental; --force rebuilds every cohort; --aggregate-only only reads a
@@ -35,7 +37,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from project.data import formation_universe, load_daily, trading_calendar
+from project.data import formation_universe, issuer_map, load_daily, trading_calendar
 from project.evaluation import (
     PORTFOLIOS,
     cohort_monthly,
@@ -242,6 +244,8 @@ _SIC_FALLBACKS: tuple[pd.Series, ...] = ()
 
 CACHE_ROOT_OVERRIDE: Path | None = None
 OUT_ROOT_OVERRIDE: Path | None = None
+FORMATION_OPTIONS: dict = {}
+_ISSUERS: pd.Series | None = None
 
 
 def cohort_dir(universe: str) -> Path:
@@ -274,7 +278,11 @@ def read_cache_meta(universe: str) -> dict | None:
 
 
 def _expected_meta(continued: bool) -> dict:
-    return {"normalization": "continued" if continued else "rebased", "format": CACHE_FORMAT}
+    return {
+        "normalization": "continued" if continued else "rebased",
+        "format": CACHE_FORMAT,
+        **FORMATION_OPTIONS,
+    }
 
 
 def verify_cache(universe: str, continued: bool) -> None:
@@ -296,6 +304,12 @@ def verify_cache(universe: str, continued: bool) -> None:
             f"{universe} cache was built with {meta.get('normalization')} normalization; "
             f"pass --normalization {meta.get('normalization')} or rebuild with --force"
         )
+    for key in ("exclude_same_issuer", "max_stale_share"):
+        if meta.get(key) != want.get(key):
+            raise SystemExit(
+                f"{universe} cache was built with {key}={meta.get(key)}, this run uses "
+                f"{want.get(key)}; match the formation flags or rebuild with --force"
+            )
 
 
 def stamp_cache(universe: str, continued: bool, force: bool) -> None:
@@ -345,12 +359,21 @@ class Job:
     universe: str
     continued: bool = True
     cohorts_root: str | None = None
+    exclude_same_issuer: bool = False
+    max_stale_share: float | None = None
 
 
 def init_worker(fallbacks: tuple[pd.Series, ...]) -> None:
     """Process-pool initializer: the SIC fallbacks used for sector labels."""
     global _SIC_FALLBACKS
     _SIC_FALLBACKS = fallbacks
+
+
+def _issuer_series() -> pd.Series:
+    global _ISSUERS
+    if _ISSUERS is None:
+        _ISSUERS = issuer_map()
+    return _ISSUERS
 
 
 def _monthly_rows(table: str, sector: str, wait: int, pname: str, capital: str,
@@ -377,13 +400,16 @@ def build_cohort(job: Job) -> tuple[int, int]:
     """
     form_start = month_start(*shift_month(job.year, job.month, -12))
     form_end = month_end(*shift_month(job.year, job.month, -1))
-    universe = formation_universe(form_start, form_end, universe=job.universe)
+    universe = formation_universe(
+        form_start, form_end, universe=job.universe, max_stale_share=job.max_stale_share
+    )
     form = load_daily(form_start, form_end, ["permno", "date", "ret"])
     form["date"] = pd.to_datetime(form["date"])
     form = form[form["permno"].isin(set(universe))]
     prices = normalized_prices(form.pivot(index="date", columns="permno", values="ret").sort_index())
     del form
-    pairs = select_pairs(prices)
+    issuers = _issuer_series() if job.exclude_same_issuer else None
+    pairs = select_pairs(prices, issuers)
 
     form_cal = trading_calendar(form_start, form_end)
     if len(form_cal) == 0:
@@ -392,7 +418,7 @@ def build_cohort(job: Job) -> tuple[int, int]:
     row = load_daily(end_day, end_day, ["permno", "cap", "exch", "common", "siccd"])
     row = row.set_index("permno")
     labels = sectors_for(row["siccd"].reindex(universe).fillna(0), *_SIC_FALLBACKS)
-    sector_pairs = select_pairs_within_groups(prices, labels)
+    sector_pairs = select_pairs_within_groups(prices, labels, issuers)
     levels = prices.iloc[-1] if job.continued else None
     del prices
 
@@ -976,6 +1002,15 @@ def main() -> None:
              "Figure 1) or are rebased to 1 on the first trading day",
     )
     parser.add_argument(
+        "--same-issuer", choices=("allow", "exclude"), default="allow",
+        help="exclude pairs of two securities of one issuer (same CRSP permco)",
+    )
+    parser.add_argument(
+        "--max-stale-share", type=float, default=None,
+        help="drop stocks with no recorded volume and an unchanged price on more than "
+             "this share of the formation days (default: no limit)",
+    )
+    parser.add_argument(
         "--aggregate-only", action="store_true",
         help="regenerate Tables 1 and 2 from the cohort cache; error if any cohort is missing",
     )
@@ -1005,7 +1040,13 @@ def main() -> None:
     end = parse_month(args.end)
     waits = tuple(int(w) for w in args.wait.split(","))
     continued = args.normalization == "continued"
-    global CACHE_ROOT_OVERRIDE, OUT_ROOT_OVERRIDE
+    global CACHE_ROOT_OVERRIDE, OUT_ROOT_OVERRIDE, FORMATION_OPTIONS
+    exclude_same_issuer = args.same_issuer == "exclude"
+    FORMATION_OPTIONS = {}
+    if exclude_same_issuer:
+        FORMATION_OPTIONS["exclude_same_issuer"] = True
+    if args.max_stale_share is not None:
+        FORMATION_OPTIONS["max_stale_share"] = args.max_stale_share
     cohorts_root = None
     if args.cache_root:
         CACHE_ROOT_OVERRIDE = Path(args.cache_root).resolve()
@@ -1038,7 +1079,8 @@ def main() -> None:
         else:
             stamp_cache(args.universe, continued, args.force)
             jobs = [
-                Job(y, m, end, waits, args.universe, continued, args.cohorts_root)
+                Job(y, m, end, waits, args.universe, continued, args.cohorts_root,
+                    exclude_same_issuer, args.max_stale_share)
                 for y, m in cohorts
                 if args.force or not cohort_cache_complete(y, m, waits, args.universe)
             ]
