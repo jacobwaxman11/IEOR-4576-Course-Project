@@ -153,6 +153,32 @@ mix (about 30% non-Utilities weight in the top pairs) would need to be there. Ca
 tried: different "no trade" day rule after Nasdaq volume starts (price sign against volume), and
 the delisting and merger handling after 1983.
 
+## Why keep the stale-quote filter (logic, not score)
+
+A match score cannot justify a convention: the 164.0 baseline hid two offsetting errors, and a rule that
+raises a capped score may be wrong. The filter (drop a stock whose price is unchanged with no recorded
+volume on more than 95% of the formation days) is kept only if it makes predictions about the paper that
+do not depend on the score. Measured every 3rd cohort, stale limit none / 0.99 / 0.95 / 0.90 / 0.75 / 0.50:
+
+| observable (paper) | none | 0.99 | 0.95 | 0.90 | 0.75 | 0.50 | reading |
+|---|---|---|---|---|---|---|---|
+| pairs, RFS sample (2,057) | 1,998 | 1,998 | 1,991 | 1,971 | 1,868 | 1,713 | rules out 0.75 and 0.50; 0.95 costs 0.3% |
+| pairs, 1999 sample (1,870) | 1,793 | 1,792 | 1,784 | 1,761 | 1,643 | 1,465 | same |
+| top-5 trigger, 1999 (0.0399) | 0.0361 | 0.0366 | 0.0386 | 0.0390 | 0.0393 | 0.0393 | none is 10% low, 0.95 is 3% low |
+| top-5 trigger, RFS (0.0476) | 0.0372 | 0.0377 | 0.0394 | 0.0398 | 0.0400 | 0.0400 | no setting closes it (-17%); neutral |
+| top-20 size decile, RFS (2.71) | 3.07 | n/a | 2.73 | n/a | 2.48 | 2.42 | 0.95 is within 1%; none is 13% off |
+
+What this supports. Only the near-frozen tail matters: going from none to 0.99 or 0.95 changes the pair
+count by 0.3% but removes tiny-spread, small-cap pairs from the top ranks, which is what the 1999
+trigger and the RFS size decile of the top 20 both respond to. The pair count cannot support a stricter
+limit than 0.95 to 0.90. The mechanism ("a price that never moves and has no volume is not evidence of a
+trade") is the only reading of the paper's "no trade" rule that fits its stock counts, since the paper
+keeps more stocks than ours at every setting and so cannot have dropped quote-only Nasdaq names wholesale.
+
+What it does not support. The threshold is not pinned: 0.90 to 0.99 are indistinguishable on pairs
+(1.4%) and differ by 5% on the top-5 trigger. The RFS top-5 trigger is neutral. If a later finding
+explains the post-1983 cluster (section above) differently, re-run the on/off comparison.
+
 ## Evidence per question
 
 **Q1 (narrowed).** Located in section 19.3-19.4. Pre-1989 every portfolio matches Table 8; post-1988
