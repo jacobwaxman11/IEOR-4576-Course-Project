@@ -72,7 +72,8 @@ flowchart LR
   classDef narrowed fill:#fff3cd,stroke:#b9770e;
   classDef parked fill:#e8e8e8,stroke:#777;
   classDef closed fill:#d9f2e0,stroke:#2e7d32;
-  class Q2,Q5,Q6,Q8,Q9,Q11 open;
+  class Q2,Q5,Q6,Q8,Q9 open;
+  class Q11 narrowed;
   class Q1,Q3 narrowed;
   class Q4,Q7 parked;
   class Q10 closed;
@@ -92,7 +93,7 @@ flowchart LR
 | Q8 | Universe size: ours 2,009 pairs against 2,057 (-4% before 1997, +5% after), Financials 349 against 371 | Indirect: Q1, Q2, Q3 | open | Find the roughly 48 extra pairs per cohort, mostly Financials |
 | Q9 | 101-120 level is right over the full sample but the pre/post-1988 split is off (post-1988 0.59% / 1.37% against 0.33% / 1.12%) | Table 1 101-120 5; Table 3 101-120 14 | open | Test after Q1 |
 | Q10 | SIC 0 (unknown) is mapped to Industrials | Table 3 counts | closed | None |
-| Q11 | Is the same-issuer exclusion supported by anything but returns and the trigger? Composition says it costs about 1.5 of 20 cells in both editions | Table 2 B top-5/top-20 Industrials and mixed-sector (3 to 4 cells); indirectly every top-5 statistic | open | Find what same-issuer pairs the paper's CRSP vintage would have held (share classes, subsidiaries) and whether they open; re-run the scorecard with the exclusion limited to identical-return pairs |
+| Q11 | Is the same-issuer exclusion supported by anything but returns and the trigger? Composition says it costs about 1.5 of 20 cells in both editions | Table 2 B top-5/top-20 Industrials and mixed-sector (3 to 4 cells); indirectly every top-5 statistic | narrowed: supported by the trigger and the round-trip spread, opposed only by composition; kept | Revisit only if a new reading of Q5 changes the composition target |
 
 Closed or rejected in the same period, kept so they are not repeated: the fully-invested denominator
 (open-pair-days reading, confirmed by the daily panel, section 19.2); close-date cash-flow booking
@@ -346,6 +347,32 @@ The row stays at 1 ~ and 3 ✗; the shipped all-pairs mean is kept and documente
 **Q5 (open).** Ours Financials 0.141 / 0.140, Industrials 0.070 / 0.078, Transportation 0.012 /
 0.011 for top 5 / top 20 (paper 0.11 / 0.13, 0.15 / 0.14, 0.02 / 0.02). Only 3.7 stocks per cohort
 keep an unknown SIC after the fallbacks (Q10), so the SIC code is not the cause. Post-1983 test: see the section above; the sector map, ranking and stale limit are ruled out.
+
+**Q11 (narrowed, kept).** Same-issuer pairs in the stale-only cache (`vw_s95`, 78 half-yearly cohorts):
+
+| rank bucket | share same-issuer | median distance, same / other | opened, same / other | round trips, same / other |
+|---|---|---|---|---|
+| 1-5 | 22.6% | 0.050 / 0.103 | 92% / 99% | 2.9 / 2.5 |
+| 6-20 | 3.2% | 0.126 / 0.138 | 87% / 99% | 1.6 / 2.2 |
+| 21-100 | 1.0% | 0.219 / 0.236 | 84% / 99% | 1.6 / 2.0 |
+
+They are dual-class and series shares of one company (Berkshire A and B, Comcast, Turner Broadcasting,
+Molex, Reader's Digest, Neiman Marcus, Citizens Utilities series A and B), and 85% of them fall in
+1990-2002. They do open and trade. Against the 1999 draft's top-5 trading statistics (paper pairs
+traded 4.97, round trips 2.4, standard deviation of round trips 0.8, months open 3.8):
+
+| variant | pairs traded | round trips | sd of round trips | months open |
+|---|---|---|---|---|
+| neither exclusion | 4.88 | 2.47 | 0.94 | 3.89 |
+| same-issuer exclusion only | 4.89 | 2.27 | 0.78 | 4.10 |
+| stale screen only | 4.93 | 2.63 | 0.90 | 3.81 |
+| both (shipped) | 4.96 | 2.45 | 0.77 | 4.04 |
+
+The exclusion moves the round-trip spread from 17% above the draft to 3% below and the pairs traded
+to within 0.2%; it moves months open from 2% above to 6% above. With the trigger (section above),
+three observables that do not come from the return tables favour the exclusion and one (months open)
+and the composition rows are against it. The paper never mentions same-company pairs. The exclusion
+stays; the composition cost is real and is part of the Q5 gap.
 
 **Q6 (open).** The count (61) and sector map already match; section 15 rejected moving 46xx to
 Utilities. The top-5 and top-20 gaps are too large to be the SIC source (Table 3 moves 6 of 135 points
