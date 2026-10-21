@@ -379,6 +379,53 @@ January 1975, the dot-com months).**
    25072, 24352) plus Nasdaq financials (SIC 6711, 6311, 6025); the best pairs net 0.15-0.35 of the $1
    in the month.
 
+## Cross-checks, round three (2026-10-21): Nasdaq after 1985
+
+Iterating the open questions turned up one lever that moves the score and several gaps at once. Nothing
+is shipped: it has no basis in the paper's text and the paper's stock counts argue against it.
+
+**Test.** Restrict the formation universe to NYSE and AMEX stocks for formation windows ending on or
+after a cut-off date (Nasdaq stays in before it). Scores on the scratch scorer (shipped 169.0):
+
+| cut-off | 1975 | 1980 | Jul 1983 | 1985 | 1989 | 1993 | 1997 | never (all years out) |
+|---|---|---|---|---|---|---|---|---|
+| score | 145.5 | 157.5 | 170.5 | **174.0** | 172.5 | 172.0 | 169.0 | 143.0 |
+
+Dropping Nasdaq in the 1970s costs a lot, dropping it from about 1985 gains 3-5 points, and dropping it
+only for the dot-com years gains nothing.
+
+**What moves (cut-off 1985).**
+- Table 3 gains most: Utilities 13 ✗ → 6, Transportation 14 → 8, Financials 14 → 13 (✓ 9 → 17),
+  Industrials worsens (11 ✗ → 18). Q6 Transportation is partly a Nasdaq-after-1985 effect.
+- Table 1 one-day-wait "all": sd 1.58% (paper 1.58%), mean 0.77% (0.71%), minimum -5.3% (-2.95%),
+  skew 1.62 (3.32). Table 8 post-1988 "all" 0.38 / 1.59 against 0.21 / 1.30 (shipped 0.40 / 2.33);
+  101-120 0.56 / 1.31 against 0.33 / 1.12 (shipped 0.59 / 1.37).
+- The February 2000 loss in cohort 1999-09 is entirely Nasdaq short legs (-1,047 against a net -991;
+  NYSE shorts +79). Pairs with a NYSE long and a Nasdaq short lose -635 on 1,156 trades; the reverse
+  (Nasdaq long, NYSE short) gains +84. Size deciles 8-10 carry -722 of the loss. No other attribute
+  separates them (share type, issuer type, US-incorporated, trading status).
+
+**Why it is not shipped.**
+- The paper says nothing about exchanges (neither edition mentions NYSE, AMEX or Nasdaq).
+- Sector counts fall to 141 / 47.7 / 280 / 1,230 (paper 156 / 61 / 371 / 1,729), where the shipped
+  universe matches (161 / 61 / 349 / 1,720). Table 2 Panel B ✓ 28 → 25 and Table 2 Panel A ✓ 15 → 13.
+- Screens that mimic it without naming an exchange fail: size-decile floors (drop deciles 9-10 /
+  8-10 / 7-10, all years 166.5 / 161.0, Nasdaq after 1985 only 170.0 / 169.0 / 166.5); price-sign day
+  rule after 1985 168.0; Nasdaq stocks needing a trade price every day 143.0; needing positive volume
+  every day 138.5.
+
+**Reading.** The paper's universe has about the same size as ours on average but looks calmer after
+1985, so it probably holds the same stocks in different proportions by era (more marginal pre-1983
+securities, fewer or tamer Nasdaq stocks later). That fits the Q8 era split (ours -4% before 1997,
++5% after) and cluster B. A rule that is looser before 1983 and tighter after 1985 for Nasdaq is the
+thing to find; the day rules above are not it.
+
+**Also checked.** The paper's Figure 2 and 3 first month is positive (+3 to +4.5%) while ours is
+-3.2% (July 1963, one cohort). Rebasing trading prices to 1 on the first day gives +4.6%, but
+Figure 1's day-0 levels (1.10) require continued normalization and the full run scores 126.5, so it is
+a coincidence of one month. The digitized Figure 3 increments correlate only 0.22 with our series
+overall, so they are not usable month by month.
+
 ## Evidence per question
 
 **Q1 (narrowed).** Located in section 19.3-19.4. Pre-1989 every portfolio matches Table 8; post-1988
