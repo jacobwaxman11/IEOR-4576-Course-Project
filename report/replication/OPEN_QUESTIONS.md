@@ -1,0 +1,152 @@
+# Open questions: what is still off in Tables 1-3 and Figure 1
+
+The target is Tables 1-3 (Figure 1 as the check on them). Tables 4-9 and Figures 2-4 are diagnostics
+only. This file is the tracker: every unresolved difference gets one question ID, linked to the
+cells it explains, the evidence so far, what was ruled out, and the next test. Update it whenever
+a finding changes a question; details stay in `REVIEW_NOTES.md` (section numbers below).
+
+Status words: **open** (no explanation), **narrowed** (located, not explained), **parked**
+(probably an edition difference), **closed** (settled, kept for the record).
+
+Score at the time of writing: 169.5 of 291 (84 cells ✗: Table 1 22, Table 2 Panel A 1, Table 2
+Panel B 10, Table 3 51).
+
+## Graph
+
+Arrows run from a question to the cells it would explain, labelled with the number of ✗ cells.
+Dashed arrows are links between questions.
+
+```mermaid
+flowchart LR
+  subgraph T["Targets (✗ cells)"]
+    T1["Table 1 (22)"]
+    T2A["Table 2 A (1)"]
+    T2B["Table 2 B (10)"]
+    T3["Table 3 (51)"]
+    F1["Figure 1"]
+  end
+  subgraph D["Diagnostics (not scored)"]
+    D5["Table 5 daily"]
+    D8["Table 8 sub-periods"]
+    F2["Figure 2 / Fig 3"]
+  end
+  subgraph Q["Questions"]
+    Q1["Q1 loose pairs 1999-2002"]
+    Q2["Q2 frozen-quote pairs 1973-82"]
+    Q3["Q3 Figure 1 pair rank"]
+    Q4["Q4 decile-difference row"]
+    Q5["Q5 top-pair sector mix"]
+    Q6["Q6 Transportation"]
+    Q7["Q7 Table 2 trigger"]
+    Q8["Q8 universe count"]
+    Q9["Q9 101-120 timing"]
+    Q10["Q10 SIC unknown = 0"]
+  end
+  Q1 -->|"all column 8"| T1
+  Q1 -->|"all column 16"| T3
+  Q1 -->|"1"| T2A
+  Q1 --> D5
+  Q1 --> D8
+  Q2 -->|"top-5/20 tails 9"| T1
+  Q2 -->|"top-5/20 tails 21"| T3
+  Q2 -->|"7"| T2B
+  Q2 --> F2
+  Q3 --> F1
+  Q3 -.-> Q8
+  Q4 -->|"3"| T2B
+  Q5 -->|"7"| T2B
+  Q5 -.-> Q2
+  Q5 -.-> Q10
+  Q6 -->|"14"| T3
+  Q7 -->|"2 (~)"| T2A
+  Q8 -.-> Q1
+  Q8 -.-> Q2
+  Q9 -->|"5"| T1
+  Q9 -->|"14"| T3
+  Q9 --> D8
+  Q9 -.-> Q1
+  Q10 -->|"minor"| T3
+  classDef open fill:#fde2e2,stroke:#c0392b;
+  classDef narrowed fill:#fff3cd,stroke:#b9770e;
+  classDef parked fill:#e8e8e8,stroke:#777;
+  classDef closed fill:#d9f2e0,stroke:#2e7d32;
+  class Q2,Q3,Q4,Q5,Q6,Q8,Q9 open;
+  class Q1 narrowed;
+  class Q7 parked;
+  class Q10 closed;
+```
+
+## Tracker
+
+| ID | Question | Cells it explains | Status | Next test |
+|---|---|---|---|---|
+| Q1 | Loosely matched pairs (ranks beyond about 500) are 2.5-4x too volatile in 1999-2002, so every "all" tail is off | Table 1 "all" column 8 ✗; Table 3 "all" columns 16 ✗ (Utilities 3, Transportation 5, Financials 5, Industrials 3); Table 2 A std of time open 1 | narrowed | Build the five-factor risk model (with the reversal factor) from CRSP and compare the "all" loadings with Table 4; look for what in the paper's rules would damp the short leg of loose pairs |
+| Q2 | Frozen-quote Nasdaq pairs (1973-82) fill our top ranks and earn almost nothing; the paper's top pairs earn more | Table 1 top-5/top-20 tails 9; Table 3 top-5/top-20 columns 21; Table 2 B top-5/top-20 sector mix; Figure 2 Jan 1975 | open | Look at the price paths of 1973-75 quote-only stocks in our data; no threshold is acceptable (paper's pair count contradicts it) |
+| Q3 | Kennecott-Uniroyal is the paper's pair 5 in the cohort trading from August 1963 and our pair 4 | Figure 1 rank; every top-5 statistic | open, high value (clean era, no Nasdaq quote stocks) | Enumerate ranks 1-10 of that cohort under alternative pairing rules (each stock in one pair only, mutual matches counted twice, different normalization day, ties) and see which puts it 5th while keeping 2,057 pairs |
+| Q4 | What does "average decile difference for mixed pairs" (0.97-0.98 RFS, 1.0 in 1999, flat across portfolios) measure? | Table 2 B 3 | open | Test readings: mean over all pairs, difference of mean deciles, NYSE-breakpoint against all-stock deciles, weighted |
+| Q5 | Top-5 and top-20 sector mix: our top pairs are too purely Utilities/Financials (mixed-sector 0.10 / 0.13 against 0.20 / 0.22; Industrials 0.07 / 0.08 against 0.15 / 0.14) | Table 2 B 7 (Transportation 2, Financials 1, Industrials 2, mixed-sector 2) | open | Recompute after Q2 and Q3; check whether pairs with a stale leg are the same-sector ones |
+| Q6 | Transportation: our top-5, top-20 and "all" means, t-stats and medians are too high (0.93% against 0.50%) | Table 3 Transportation 14 | open | The sector count already matches (61); check pairs and SIC 47xx, then sample noise (about 61 stocks) |
+| Q7 | Table 2 trigger: ours 0.039 / 0.045 against 0.0476 / 0.0528 | Table 2 A 2 (~ only) | parked | None; the 1999 draft's 0.0399 / 0.0449 fits our 2σ |
+| Q8 | Universe size: ours 2,009 pairs against 2,057 (-4% before 1997, +5% after), Financials 349 against 371 | Indirect: Q1, Q2, Q3 | open | Find the roughly 48 extra pairs per cohort, mostly Financials |
+| Q9 | 101-120 level is right over the full sample but the pre/post-1988 split is off (post-1988 0.59% / 1.37% against 0.33% / 1.12%) | Table 1 101-120 5; Table 3 101-120 14 | open | Test after Q1 |
+| Q10 | SIC 0 (unknown) is mapped to Industrials | Table 3 counts | closed | None |
+
+Closed or rejected in the same period, kept so they are not repeated: the fully-invested denominator
+(open-pair-days reading, confirmed by the daily panel, section 19.2); close-date cash-flow booking
+(Table 3 27-28 of 135; section 17); the stale-share limit as a fix (section 19.5); alternative eq.
+(3) weights, desk weighting, SIC-source sweeps (section 15).
+
+## Evidence per question
+
+**Q1 (narrowed).** Located in section 19.3-19.4. Pre-1989 every portfolio matches Table 8; post-1988
+only "all" and part of 101-120 are off. By rank band (1999-2002, monthly): ranks 1-500 have std
+1.2-1.6% and a worst month of -1.9%; 501-1000 2.5%; 1001-2000 4.1%; 2001+ 5.3% with -14%. February
+2000 (-13.2%) is broad: top 10 short stocks 10% of the drag, top 200 68%, 18.6 of 19.4 points on
+Nasdaq short legs in SIC 28, 36, 73, 38, 87, 35. The paper's Table 4 loadings imply about -3% to
+-4% for that month; ours load about twice as hard on UMD (-0.31 against -0.18). Ruled out: every
+capital reading (daily std 157-271 against 169), cash-flow booking, same-issuer and stale rules,
+SIC source, pair counts (the paper has about 3,200 pairs per late cohort).
+
+**Q2 (open).** Section 19.5. Of 180 top-20 slots in the nine cohorts around January 1975, 89 hold a
+pair with a leg stale on over half the formation days; they earn 0.4% that month against 3.6% for
+shared pairs. A stale limit of 0.50 lifts January 1975 to 10.6% but cuts the universe to 1,734
+pairs (-16%) and Financials to 264, so it is not adopted. Figure 2 matches the tall bars of 1973-74
+and Apr 1974 but not Jan 1975 (+13.5% against +3.6%), Sep-Oct 1998 or Mar-May 1980.
+
+**Q3 (open).** Section 19.1. Cohort 1963-08 ranks: 1 Exxon-Texaco, 2 Allegheny Energy-Avista,
+3 AT&T-Avista, 4 Kennecott-Uniroyal. Avista and P G&E each appear in more than one top pair. Counting
+mutual matches twice would give about one pair per stock (2,317), not 2,057, so that reading alone
+does not fit the pair count.
+
+**Q4 (open).** Section 19.1. A mean over integer gaps of mixed pairs cannot be below 1, yet the RFS
+reports 0.97-0.98. Ours rises 1.12 / 1.22 / 1.61 / 2.15 (section 16 reports the all-pairs mean).
+
+**Q5 (open).** Ours Financials 0.141 / 0.140, Industrials 0.070 / 0.078, Transportation 0.012 /
+0.011 for top 5 / top 20 (paper 0.11 / 0.13, 0.15 / 0.14, 0.02 / 0.02). Only 3.7 stocks per cohort
+keep an unknown SIC after the fallbacks (Q10), so the SIC code is not the cause.
+
+**Q6 (open).** The count (61) and sector map already match; section 15 rejected moving 46xx to
+Utilities. The top-5 and top-20 gaps are too large to be the SIC source (Table 3 moves 6 of 135 points
+across five sources).
+
+**Q8 (open).** Section 19.1 and section 10: only the zero-volume reading of "no trade" reaches the
+paper's size; strict readings give 1,562-1,605 pairs and the 0.50 stale limit 1,734.
+
+**Q9 (open).** Section 17 (Table 8 check): 101-120 pre-1989 ours 0.93 / 1.52 against 1.05 / 1.53,
+post-1988 0.59 / 1.37 against 0.33 / 1.12.
+
+**Q10 (closed).** Measured 2026-10-20 on every twelfth cohort: dated SIC is 0 for 350-510 stocks per
+cohort in 1974-82 (11-18% of the universe; about 103 on average over the sampled cohorts), 62 by 1984 and under
+10 from 1986. After the earliest-known and header fallbacks only 3.7 stocks per cohort stay at 0
+(33 in 1982), and those go to Industrials. Treating every dated 0 as Industrials instead would move
+Financials by 31 stocks per cohort (316 against 347; paper 371), so the fallback matters for counts,
+but the five-source sweep (section 15) moved Table 3 by at most 6 of 135 points and the header SIC by
+0.5, so it is not the gap.
+
+## How to update
+
+1. A new difference gets the next Q number, a row in the tracker, a node and edges in the graph.
+2. Each experiment is added under its question with the section number of the ledger entry and the
+   numbers; rejected ideas move to the closed list.
+3. When a question closes, change the class in the graph (`closed`) and the status in the table.
+4. Counts of ✗ cells come from `REPLICATION_CHECK.md`; refresh them when the check is regenerated.
