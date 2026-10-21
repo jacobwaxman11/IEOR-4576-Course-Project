@@ -5,6 +5,18 @@ The shipped check (`REPLICATION_CHECK.md`, score 169.5) compares our engine with
 on 408 monthly cohorts (July 1963 to June 1997) and different numbers, so it is a second, independent
 measurement of the same rules.
 
+## Which PDF is which
+
+| file | what it is | role |
+|---|---|---|
+| `Pairs_Trading_RV_Arbitrage_Rule.pdf` | Yale ICF working paper 08-03, "This Version: February 2006" (47 pages) | the paper; same tables and numbers as the RFS article |
+| `pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf` | RFS 19(3), 2006, typeset (31 pages) | the paper; the target of `REPLICATION_CHECK.md` |
+| `report/replication/reference/NBER_w7032_1999_draft.pdf` | NBER Working Paper 7032, March 1999 (35 pages) | helper only: second opinion, as below |
+
+The first two are the same paper (every table value agrees; checked 2026-10-21). Only the NBER draft
+is a different edition. It is © 1999 by the authors, so it is kept in the private repository and is
+not part of the public snapshot.
+
 ## Rules for using it
 
 - The RFS paper is the target. A change is judged on the RFS check.
