@@ -84,7 +84,7 @@ flowchart LR
 | Q2 | Frozen-quote Nasdaq pairs (1973-82) fill our top ranks and earn almost nothing; the paper's top pairs earn more | Table 1 top-5/top-20 tails 9; Table 3 top-5/top-20 columns 21; Table 2 B top-5/top-20 sector mix; Figure 2 Jan 1975 | open | Look at the price paths of 1973-75 quote-only stocks in our data; no threshold is acceptable (paper's pair count contradicts it) |
 | Q3 | Kennecott-Uniroyal is the paper's pair 5 in the cohort trading from August 1963 and our pair 4 | Figure 1 rank; every top-5 statistic | Subset not testable with the data we hold (see evidence). Revisit only if the 2002 share-code coding of funds can be found |
 | Q4 | What does "average decile difference for mixed pairs" (0.97-0.98 RFS, 1.0 in 1999, flat across portfolios) measure? | Table 2 B 3 | tested, parked | Readings below all miss; revisit only with a new idea about what the row measures |
-| Q5 | Top-5 and top-20 sector mix: our top pairs are too purely Utilities/Financials (mixed-sector 0.10 / 0.13 against 0.20 / 0.22; Industrials 0.07 / 0.08 against 0.15 / 0.14) | Table 2 B 7 (Transportation 2, Financials 1, Industrials 2, mixed-sector 2) | open, narrowed to post-1983; stale limit and funds do not fix it (section above) | Look at post-1983 cohorts only; try the price-sign day rule and delisting handling |
+| Q5 | Top-5 and top-20 sector mix: our top pairs are too purely Utilities/Financials (mixed-sector 0.10 / 0.13 against 0.20 / 0.22; Industrials 0.07 / 0.08 against 0.15 / 0.14) | Table 2 B 7 (Transportation 2, Financials 1, Industrials 2, mixed-sector 2) | open; not the sector map, the stale limit, funds or post-1983 data errors (sections above and below); the RFS gap is bigger than the 1999 gap | Find what differs between the RFS and 1999 editions' data; delisting handling and the price-sign day rule remain untried |
 | Q6 | Transportation: our top-5, top-20 and "all" means, t-stats and medians are too high (0.93% against 0.50%) | Table 3 Transportation 14 | open | The sector count already matches (61); check pairs and SIC 47xx, then sample noise (about 61 stocks) |
 | Q7 | Table 2 trigger: ours 0.039 / 0.045 against 0.0476 / 0.0528 | Table 2 A 2 (~ only) | parked | None; the 1999 draft's 0.0399 / 0.0449 fits our 2σ |
 | Q8 | Universe size: ours 2,009 pairs against 2,057 (-4% before 1997, +5% after), Financials 349 against 371 | Indirect: Q1, Q2, Q3 | open | Find the roughly 48 extra pairs per cohort, mostly Financials |
@@ -179,6 +179,72 @@ What it does not support. The threshold is not pinned: 0.90 to 0.99 are indistin
 (1.4%) and differ by 5% on the top-5 trigger. The RFS top-5 trigger is neutral. If a later finding
 explains the post-1983 cluster (section above) differently, re-run the on/off comparison.
 
+## Post-1983 test of Q5 (what the top pairs are, and what the editions say)
+
+**1. The top pairs are what they should be.** Top-20 pairs of three post-1983 cohorts (names from
+CRSP, sectors as shipped):
+
+| cohort | utility pairs | industrial pairs | financial pairs | cross-sector | first cross-sector rank (distance; rank-20 distance) |
+|---|---|---|---|---|---|
+| 1985-07 | 16 | 2 | 0 | 2 | 8 and 19 |
+| 1990-07 | 20 | 0 | 0 | 0 | 35 (0.124; 0.084) |
+| 1995-07 | 13 | 2 | 1 | 4 | 11 |
+
+The 1985 cross-sector pairs are regional Bell holding companies that CRSP codes as Financials
+(BellSouth, Bell Atlantic) against AT&T and a power company. In 1990 no ranking variant can bring a
+cross-sector or industrial pair into the top 20, because the next ones sit at 0.124 and 0.219 against
+0.084. So the missing mix would need different pairs, not a different ordering.
+
+**2. The sector map is not the cause.** Four maps on all 78 cohorts, top 20 (paper 0.71 / 0.14 / mixed
+0.22) and stocks per sector (paper 156 / 61 / 371 / 1,729, an observable that does not depend on the
+score):
+
+| map | top-20 Utilities | Industrials | mixed | Utilities stocks | Industrials stocks |
+|---|---|---|---|---|---|
+| shipped (49xx and telephone 481x) | 0.793 | 0.074 | 0.129 | 161 | 1,704 |
+| no telephone (4900-4999) | 0.751 | 0.116 | 0.164 | 136 | 1,729 |
+| all 48xx and 49xx | 0.793 | 0.074 | 0.129 | 186 | 1,679 |
+| electric, gas, water only (4900-4949) | 0.751 | 0.116 | 0.164 | 129 | 1,736 |
+
+Taking telephone out of Utilities moves the top-20 mix toward the paper but cuts the Utilities count
+13% below the paper's 156, while the shipped map is 3% above. The count is the independent check, so
+the shipped map stays. The "all" column agrees with the paper under the shipped map (Utilities 0.091
+against 0.08, Financials 0.148 against 0.16, Industrials 0.731 against 0.73).
+
+**3. Ours reproduces the 1999 draft, not the RFS.** On the 1999 window (68 cohorts, July 1963 to
+January 1997) against the 1999 draft's Table II:
+
+| top-20 | trigger | Utilities | Financials | Industrials | mixed-sector |
+|---|---|---|---|---|---|
+| 1999 draft | 0.0449 | 0.82 | 0.04 | 0.13 | 0.17 |
+| ours, same window | 0.0437 | 0.84 | 0.07 | 0.08 | 0.13 |
+| RFS | 0.0528 | 0.71 | 0.13 | 0.14 | 0.22 |
+| ours, full 78 cohorts | 0.0446 | 0.79 | 0.12 | 0.07 | 0.13 |
+
+All four trigger columns are within 3% of the 1999 draft on its window (top 5 0.0391 against 0.0399;
+all 0.1566 against 0.1518). The remaining gap is Industrials and cross-sector pairs, about 5 points
+each, and it is the same in both editions.
+
+**4. The editions differ in more than an added tail.** The formation text is word for word the same in
+both (section 2.1 of the RFS and section III.1 of the draft). If the first 68 cohorts were identical,
+the 10 added cohorts (1997-2002) would have to carry the whole shift: top-20 Utilities about 0%,
+Financials about 74%, mixed-sector about 56%, top-5 trigger about 0.10. Ours has 48%, 48%, 14% and 0.043
+there. Utilities cannot be negative, so the earlier cohorts differ too. The size decile agrees:
+1999 draft 3.1 / 3.2 / 4.0 / 5.8, RFS 2.54 / 2.71 / 3.41 / 4.57, ours on the 1999 window 2.59 / 2.59 /
+3.06 / 4.54, ours full 2.68 / 2.73 / 3.2 / 4.6. We match the RFS decile on the full sample and not the
+draft's on its own window, so the editions do not measure size the same way either.
+
+**5. A pattern in the trigger.** Paper minus ours in the variance of the 2σ trigger (σ squared) is
+1.7 / 2.0 / 2.4 / 2.1 (x 10^-4) for top 5 / top 20 / 101-120 / all: nearly constant, which suggests a
+common additive noise of about 1.4% in the paper's spread (not a scale factor, whose ratio falls from
+1.20 to 1.02). A constant shift adds the same amount to every pair's distance and leaves the ranking
+alone, so it would not change the composition. It may belong to Q7 only. Not tested further.
+
+**What this settles for Q5.** The gap is not a ranking, sector-map, stale-limit or fund effect. It is
+absent from the 1999 edition's pair characteristics and present in the RFS ones, so it is specific to
+what the RFS computed. Untried: delisting and merger handling after 1983, the price-sign day rule, and
+whether the RFS used a different CRSP vintage for 1997-2002.
+
 ## Evidence per question
 
 **Q1 (narrowed).** Located in section 19.3-19.4. Pre-1989 every portfolio matches Table 8; post-1988
@@ -250,7 +316,7 @@ The row stays at 1 ~ and 3 ✗; the shipped all-pairs mean is kept and documente
 
 **Q5 (open).** Ours Financials 0.141 / 0.140, Industrials 0.070 / 0.078, Transportation 0.012 /
 0.011 for top 5 / top 20 (paper 0.11 / 0.13, 0.15 / 0.14, 0.02 / 0.02). Only 3.7 stocks per cohort
-keep an unknown SIC after the fallbacks (Q10), so the SIC code is not the cause.
+keep an unknown SIC after the fallbacks (Q10), so the SIC code is not the cause. Post-1983 test: see the section above; the sector map, ranking and stale limit are ruled out.
 
 **Q6 (open).** The count (61) and sector map already match; section 15 rejected moving 46xx to
 Utilities. The top-5 and top-20 gaps are too large to be the SIC source (Table 3 moves 6 of 135 points
