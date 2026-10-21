@@ -275,6 +275,57 @@ absent from the 1999 edition's pair characteristics and present in the RFS ones,
 what the RFS computed. Untried: delisting and merger handling after 1983, the price-sign day rule, and
 whether the RFS used a different CRSP vintage for 1997-2002.
 
+## Attempt at 180 (2026-10-21): where the remaining points are
+
+The shipped check scores 169.5. Reaching 180 needs 10.5 more points. A search for a principled change
+that gets there found none. What was measured:
+
+**1. Where the failures are.** Across Tables 1 and 3, by statistic (✓ / ~ / ✗):
+
+| statistic | ✓ | ~ | ✗ |
+|---|---|---|---|
+| skewness | 1 | 2 | **20** |
+| kurtosis | 2 | 9 | 12 |
+| minimum | 7 | 4 | 12 |
+| median | 8 | 5 | 10 |
+| maximum | 5 | 10 | 8 |
+| mean | 16 | 10 | 5 |
+| t-statistic | 10 | 9 | 4 |
+| standard deviation | 17 | 5 | 1 |
+
+Location and spread are matched. The failures are the shape of the monthly distribution: ours is less
+right-skewed than the paper's in every portfolio and sector (Table 1 "all", one-day wait: 1.02 against
+3.32; top 20: 0.19 against 1.45), and its median sits above the paper's while the means agree.
+
+**2. Skewness does not respond to any knob we hold.** Skewness cells matching across 50 cache variants
+(universes, stale limits 0.20 to 0.999, with and without the same-issuer exclusion, delisting fills,
+value-weighted and count books, open-day and zero-day rules): at most 5 of 23, and 1 of 23 for the
+shipped pair. The best variants score 140 or less overall.
+
+**3. The dot-com months are real but cap out low.** Without 1999-2002 our "all" series has minimum
+-3.05% (paper -2.95%) and skew 1.95. Neutralising December 1999, February 2000 and September 2000
+(oracle: replace by the sample median) adds 0.5 points to Table 1 panel A and 2.0 to panel B, so a
+perfect fix of those months is worth about 2.5 points in Table 1 and perhaps 4 more in Table 3. The
+loss is broad (92% of it from pairs with a formation sigma of 0.05 to 0.3, almost all Nasdaq short legs).
+
+**4. Factor loadings (Table 4 check).** Our "all" book on the Fama-French factors, momentum and the
+French short-term reversal factor: momentum -0.25 (paper -0.18), reversal 0.24 (0.20), market +0.05
+(-0.15), R-squared 0.66 (0.54). Same signs and similar size, so the exposure is not a sizing error.
+February 2000 has a residual of -4.7% after the factors; December 1999 has none. The paper's pre-1989
+Table 8 loadings are on a different scale from its Table 4 (its reversal factor has a 7% standard
+deviation, French's has about 3%) and cannot be compared.
+
+**5. Buy-and-hold legs (rejected).** Eq. 2-3 say the daily returns on the long and short positions are
+compounded to monthly. Compounding each book separately and differencing (instead of compounding the
+daily difference) scores 166.0: Table 1 unchanged (+1), Table 3 worse (60 ✗ against 51), and the "all"
+skew falls from 1.02 to 0.68. Not adopted.
+
+**Reading.** The remaining gap is a distribution-shape gap (skew, kurtosis, tails, median) that is
+shared by every portfolio and sector and survives every universe, exclusion and booking rule tried.
+That points to something in how the paper built or averaged its monthly series, or to a data-vintage
+effect, rather than to a missing trading rule. No change was shipped. The maximum identifiable
+payoff from the dot-com months alone (about 6 points) would not reach 180.
+
 ## Evidence per question
 
 **Q1 (narrowed).** Located in section 19.3-19.4. Pre-1989 every portfolio matches Table 8; post-1988
