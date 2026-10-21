@@ -70,8 +70,8 @@ flowchart LR
   classDef narrowed fill:#fff3cd,stroke:#b9770e;
   classDef parked fill:#e8e8e8,stroke:#777;
   classDef closed fill:#d9f2e0,stroke:#2e7d32;
-  class Q2,Q3,Q4,Q5,Q6,Q8,Q9 open;
-  class Q1 narrowed;
+  class Q2,Q4,Q5,Q6,Q8,Q9 open;
+  class Q1,Q3 narrowed;
   class Q7 parked;
   class Q10 closed;
 ```
@@ -82,7 +82,7 @@ flowchart LR
 |---|---|---|---|---|
 | Q1 | Loosely matched pairs (ranks beyond about 500) are 2.5-4x too volatile in 1999-2002, so every "all" tail is off | Table 1 "all" column 8 ✗; Table 3 "all" columns 16 ✗ (Utilities 3, Transportation 5, Financials 5, Industrials 3); Table 2 A std of time open 1 | narrowed | Build the five-factor risk model (with the reversal factor) from CRSP and compare the "all" loadings with Table 4; look for what in the paper's rules would damp the short leg of loose pairs |
 | Q2 | Frozen-quote Nasdaq pairs (1973-82) fill our top ranks and earn almost nothing; the paper's top pairs earn more | Table 1 top-5/top-20 tails 9; Table 3 top-5/top-20 columns 21; Table 2 B top-5/top-20 sector mix; Figure 2 Jan 1975 | open | Look at the price paths of 1973-75 quote-only stocks in our data; no threshold is acceptable (paper's pair count contradicts it) |
-| Q3 | Kennecott-Uniroyal is the paper's pair 5 in the cohort trading from August 1963 and our pair 4 | Figure 1 rank; every top-5 statistic | open, high value (clean era, no Nasdaq quote stocks) | Enumerate ranks 1-10 of that cohort under alternative pairing rules (each stock in one pair only, mutual matches counted twice, different normalization day, ties) and see which puts it 5th while keeping 2,057 pairs |
+| Q3 | Kennecott-Uniroyal is the paper's pair 5 in the cohort trading from August 1963 and our pair 4 | Figure 1 rank; every top-5 statistic | narrowed: only a closed-end fund above it gives rank 5, but a fund-wide universe breaks the sector mix | Find which funds (if any) the paper's CRSP carried as common stock; test only that subset |
 | Q4 | What does "average decile difference for mixed pairs" (0.97-0.98 RFS, 1.0 in 1999, flat across portfolios) measure? | Table 2 B 3 | open | Test readings: mean over all pairs, difference of mean deciles, NYSE-breakpoint against all-stock deciles, weighted |
 | Q5 | Top-5 and top-20 sector mix: our top pairs are too purely Utilities/Financials (mixed-sector 0.10 / 0.13 against 0.20 / 0.22; Industrials 0.07 / 0.08 against 0.15 / 0.14) | Table 2 B 7 (Transportation 2, Financials 1, Industrials 2, mixed-sector 2) | open | Recompute after Q2 and Q3; check whether pairs with a stale leg are the same-sector ones |
 | Q6 | Transportation: our top-5, top-20 and "all" means, t-stats and medians are too high (0.93% against 0.50%) | Table 3 Transportation 14 | open | The sector count already matches (61); check pairs and SIC 47xx, then sample noise (about 61 stocks) |
@@ -113,10 +113,22 @@ shared pairs. A stale limit of 0.50 lifts January 1975 to 10.6% but cuts the uni
 pairs (-16%) and Financials to 264, so it is not adopted. Figure 2 matches the tall bars of 1973-74
 and Apr 1974 but not Jan 1975 (+13.5% against +3.6%), Sep-Oct 1998 or Mar-May 1980.
 
-**Q3 (open).** Section 19.1. Cohort 1963-08 ranks: 1 Exxon-Texaco, 2 Allegheny Energy-Avista,
-3 AT&T-Avista, 4 Kennecott-Uniroyal. Avista and P G&E each appear in more than one top pair. Counting
-mutual matches twice would give about one pair per stock (2,317), not 2,057, so that reading alone
-does not fit the pair count.
+**Q3 (narrowed).** Section 19.1. Cohort 1963-08 ranks: 1 Exxon-Texaco, 2 Allegheny
+Energy-Avista, 3 AT&T-Avista, 4 Kennecott-Uniroyal (0.1199), 5 P G&E-FirstEnergy (0.1217). Our five
+wait-0 trades match the chart to within two days, so the price series are right and only the rank
+differs. Tested, none gives rank 5: rebasing on the previous close (rank 3), formation window shifted
+one month either way (rank 6 or 2; +1 month drops the pair), counting mutual matches twice (ranks 6
+and 7, and it does not fit 2,057 pairs), same-PERMCO exclusion on or off, stale limit on or off,
+`volpos_common`, `price_common`. One universe does: `vol_ns` keeps closed-end funds, and Adams
+Express-AT&T (0.1192) then sits at rank 4, so Kennecott-Uniroyal is 5th. But the paper screens only
+on "no trade" days and states no share filter, and a fund-wide universe breaks the sector mix
+(every 6th cohort, top 5 / top 20, ours `vol_common` against `vol_ns` against paper: Utilities
+0.79 / 0.75 against 0.43 / 0.46 against 0.72 / 0.71; Financials 0.09 / 0.09 against 0.45 / 0.38
+against 0.11 / 0.13). After 1988 fund-fund pairs take over the top ranks (Financials 0.84). So the
+paper's CRSP can have carried only some funds as common stock (CRSP recoded five closed-end funds
+from share code 10 to 14 in 2003, and 12 more in 2021). Next: identify which funds were share code
+10/11 in the 2002 edition; Adams Express is share code 14 in every legacy name record we hold, so
+the CRSP edition difference would have to be in how the 2002 file coded it.
 
 **Q4 (open).** Section 19.1. A mean over integer gaps of mixed pairs cannot be below 1, yet the RFS
 reports 0.97-0.98. Ours rises 1.12 / 1.22 / 1.61 / 2.15 (section 16 reports the all-pairs mean).
