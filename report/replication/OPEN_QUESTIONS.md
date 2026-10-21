@@ -70,9 +70,9 @@ flowchart LR
   classDef narrowed fill:#fff3cd,stroke:#b9770e;
   classDef parked fill:#e8e8e8,stroke:#777;
   classDef closed fill:#d9f2e0,stroke:#2e7d32;
-  class Q2,Q4,Q5,Q6,Q8,Q9 open;
+  class Q2,Q5,Q6,Q8,Q9 open;
   class Q1,Q3 narrowed;
-  class Q7 parked;
+  class Q4,Q7 parked;
   class Q10 closed;
 ```
 
@@ -83,7 +83,7 @@ flowchart LR
 | Q1 | Loosely matched pairs (ranks beyond about 500) are 2.5-4x too volatile in 1999-2002, so every "all" tail is off | Table 1 "all" column 8 ✗; Table 3 "all" columns 16 ✗ (Utilities 3, Transportation 5, Financials 5, Industrials 3); Table 2 A std of time open 1 | narrowed | Build the five-factor risk model (with the reversal factor) from CRSP and compare the "all" loadings with Table 4; look for what in the paper's rules would damp the short leg of loose pairs |
 | Q2 | Frozen-quote Nasdaq pairs (1973-82) fill our top ranks and earn almost nothing; the paper's top pairs earn more | Table 1 top-5/top-20 tails 9; Table 3 top-5/top-20 columns 21; Table 2 B top-5/top-20 sector mix; Figure 2 Jan 1975 | open | Look at the price paths of 1973-75 quote-only stocks in our data; no threshold is acceptable (paper's pair count contradicts it) |
 | Q3 | Kennecott-Uniroyal is the paper's pair 5 in the cohort trading from August 1963 and our pair 4 | Figure 1 rank; every top-5 statistic | Subset not testable with the data we hold (see evidence). Revisit only if the 2002 share-code coding of funds can be found |
-| Q4 | What does "average decile difference for mixed pairs" (0.97-0.98 RFS, 1.0 in 1999, flat across portfolios) measure? | Table 2 B 3 | open | Test readings: mean over all pairs, difference of mean deciles, NYSE-breakpoint against all-stock deciles, weighted |
+| Q4 | What does "average decile difference for mixed pairs" (0.97-0.98 RFS, 1.0 in 1999, flat across portfolios) measure? | Table 2 B 3 | tested, parked | Readings below all miss; revisit only with a new idea about what the row measures |
 | Q5 | Top-5 and top-20 sector mix: our top pairs are too purely Utilities/Financials (mixed-sector 0.10 / 0.13 against 0.20 / 0.22; Industrials 0.07 / 0.08 against 0.15 / 0.14) | Table 2 B 7 (Transportation 2, Financials 1, Industrials 2, mixed-sector 2) | open | Recompute after Q2 and Q3; check whether pairs with a stale leg are the same-sector ones |
 | Q6 | Transportation: our top-5, top-20 and "all" means, t-stats and medians are too high (0.93% against 0.50%) | Table 3 Transportation 14 | open | The sector count already matches (61); check pairs and SIC 47xx, then sample noise (about 61 stocks) |
 | Q7 | Table 2 trigger: ours 0.039 / 0.045 against 0.0476 / 0.0528 | Table 2 A 2 (~ only) | parked | None; the 1999 draft's 0.0399 / 0.0449 fits our 2σ |
@@ -142,8 +142,28 @@ extras per cohort on average (20 with beta above 0.7), swinging from 0-16 before
 which does not track the Financials gap (about 22 per cohort); it is a diagnostic, not a candidate rule.
 So Q3 stays narrowed and parked: nothing here is shipped.
 
-**Q4 (open).** Section 19.1. A mean over integer gaps of mixed pairs cannot be below 1, yet the RFS
-reports 0.97-0.98. Ours rises 1.12 / 1.22 / 1.61 / 2.15 (section 16 reports the all-pairs mean).
+**Q4 (tested, parked).** Section 19.1. A mean over integer gaps of mixed pairs cannot be below 1,
+yet the RFS reports 0.97 / 0.97 / 0.97 / 0.98 (1999 draft: 1.0 in all four). The reported row is flat
+across portfolios whose mixed share and average decile differ a lot, so it cannot be a plain gap mean.
+The deciles themselves are right: NYSE+AMEX breakpoints give mixed share 0.658 / 0.692 / 0.737 / 0.821
+(paper 0.66 / 0.69 / 0.75 / 0.82) and average decile within 0.3 of the paper. Every 3rd cohort, pooled,
+top 5 / top 20 / 101-120 / all, tried against 0.97 / 0.97 / 0.97 / 0.98:
+
+| reading | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| mean gap, all pairs (shipped) | 1.09 | 1.20 | 1.63 | 2.23 |
+| mean gap, mixed pairs only | 1.65 | 1.74 | 2.22 | 2.72 |
+| median gap, mixed pairs | 1 | 1 | 2 | 2 |
+| mean of per-cohort median, all pairs | 0.90 | 0.99 | 1.34 | 1.80 |
+| cap-weighted mean gap, all pairs | 0.59 | 0.85 | 1.35 | 2.20 |
+| mean of log(1 + gap) | 0.61 | 0.66 | 0.80 | 0.99 |
+| mean gap, all-stock breakpoints | 0.74 | 0.80 | 1.15 | 1.93 |
+| mean gap, NYSE-only breakpoints | 1.51 | 1.68 | 2.19 | 2.47 |
+
+No reading fits the four values; the per-cohort median of all pairs fits two of them by chance. The
+"all" column is the hard one: with 82% mixed pairs and an average decile of 4.6, a gap near 1 would
+need pairs to be size-adjacent, which ours are not (only 32% of mixed "all" pairs differ by one decile).
+The row stays at 1 ~ and 3 ✗; the shipped all-pairs mean is kept and documented.
 
 **Q5 (open).** Ours Financials 0.141 / 0.140, Industrials 0.070 / 0.078, Transportation 0.012 /
 0.011 for top 5 / top 20 (paper 0.11 / 0.13, 0.15 / 0.14, 0.02 / 0.02). Only 3.7 stocks per cohort
