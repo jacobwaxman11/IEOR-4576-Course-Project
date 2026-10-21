@@ -426,6 +426,38 @@ Figure 1's day-0 levels (1.10) require continued normalization and the full run 
 a coincidence of one month. The digitized Figure 3 increments correlate only 0.22 with our series
 overall, so they are not usable month by month.
 
+## Cross-checks, round four (2026-10-21): methodology re-read and a data-vintage test
+
+**Re-read.** Both PDFs at the repository root are the 2006 paper: the Yale ICF working paper of
+February 2006 (47 pages) and the typeset RFS article (31 pages). Every table value agrees between them.
+Only the NBER draft (w7032, March 1999, `report/replication/reference/`) is a different edition. Each
+explicit statement in the methodology (formation and trading periods, the no-trade screen, normalized
+total-return index, nearest-partner pairing, the 2σ trigger, closing at the next crossing, delisting,
+eq. 2-3, committed against employed capital, the wait-one-day rule) matches the code. The Table 1, 2
+and 3 targets in `scripts/03_replicate.py` agree with the PDF cell by cell (checked by eye). The text
+is silent on securities and exchanges, on what "no trade" means in CRSP, and on where the eq. (3)
+weights start; each of these has an entry above.
+
+**Data-vintage test.** If the paper's calmer post-1985 Nasdaq came from different returns in the 2002
+CRSP file, the current CIZ daily file would differ from the legacy `crsp.dsf` (the SIZ file). Compared
+row by row on 1986, 1991, 1996 and 2000 (7.8 million rows):
+
+| year | rows in both | returns differing by more than 1e-6 | by more than 1e-3 | volume differing |
+|---|---|---|---|---|
+| 1986 | 1,667,667 | 0.0005% (Nasdaq) | 0 | 0 |
+| 1991 | 1,721,774 | 0.0014% | 0 | 0 |
+| 1996 | 2,246,600 | 0.0013% | 0 | 0 |
+| 2000 | 2,134,099 | 0.18% (Nasdaq), 0.21% (AMEX) | 1 row | 0 |
+
+CIZ has 500-1,000 extra rows a year, all delisting-day rows (`tradingstatusflg = 'D'`). The 5-6% of
+Nasdaq rows whose price differs in 1986 and 1991 are bid/ask-quoted days where the legacy file rounds
+to five decimals (-0.39063 against 0.390625); returns on those rows agree. The 2000 differences are
+below 1e-3 apart from one NYSE row.
+
+**Reading.** Return vintage is closed: the CIZ and legacy files carry the same daily returns, prices
+and volumes, so the post-1988 gap is not a different CRSP release. That leaves what the paper
+selected, which neither edition describes (round three).
+
 ## Evidence per question
 
 **Q1 (narrowed).** Located in section 19.3-19.4. Pre-1989 every portfolio matches Table 8; post-1988
