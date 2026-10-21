@@ -84,7 +84,7 @@ flowchart LR
 | Q2 | Frozen-quote Nasdaq pairs (1973-82) fill our top ranks and earn almost nothing; the paper's top pairs earn more | Table 1 top-5/top-20 tails 9; Table 3 top-5/top-20 columns 21; Table 2 B top-5/top-20 sector mix; Figure 2 Jan 1975 | open | Look at the price paths of 1973-75 quote-only stocks in our data; no threshold is acceptable (paper's pair count contradicts it) |
 | Q3 | Kennecott-Uniroyal is the paper's pair 5 in the cohort trading from August 1963 and our pair 4 | Figure 1 rank; every top-5 statistic | Subset not testable with the data we hold (see evidence). Revisit only if the 2002 share-code coding of funds can be found |
 | Q4 | What does "average decile difference for mixed pairs" (0.97-0.98 RFS, 1.0 in 1999, flat across portfolios) measure? | Table 2 B 3 | tested, parked | Readings below all miss; revisit only with a new idea about what the row measures |
-| Q5 | Top-5 and top-20 sector mix: our top pairs are too purely Utilities/Financials (mixed-sector 0.10 / 0.13 against 0.20 / 0.22; Industrials 0.07 / 0.08 against 0.15 / 0.14) | Table 2 B 7 (Transportation 2, Financials 1, Industrials 2, mixed-sector 2) | open | Recompute after Q2 and Q3; check whether pairs with a stale leg are the same-sector ones |
+| Q5 | Top-5 and top-20 sector mix: our top pairs are too purely Utilities/Financials (mixed-sector 0.10 / 0.13 against 0.20 / 0.22; Industrials 0.07 / 0.08 against 0.15 / 0.14) | Table 2 B 7 (Transportation 2, Financials 1, Industrials 2, mixed-sector 2) | open, narrowed to post-1983; stale limit and funds do not fix it (section above) | Look at post-1983 cohorts only; try the price-sign day rule and delisting handling |
 | Q6 | Transportation: our top-5, top-20 and "all" means, t-stats and medians are too high (0.93% against 0.50%) | Table 3 Transportation 14 | open | The sector count already matches (61); check pairs and SIC 47xx, then sample noise (about 61 stocks) |
 | Q7 | Table 2 trigger: ours 0.039 / 0.045 against 0.0476 / 0.0528 | Table 2 A 2 (~ only) | parked | None; the 1999 draft's 0.0399 / 0.0449 fits our 2σ |
 | Q8 | Universe size: ours 2,009 pairs against 2,057 (-4% before 1997, +5% after), Financials 349 against 371 | Indirect: Q1, Q2, Q3 | open | Find the roughly 48 extra pairs per cohort, mostly Financials |
@@ -95,6 +95,63 @@ Closed or rejected in the same period, kept so they are not repeated: the fully-
 (open-pair-days reading, confirmed by the daily panel, section 19.2); close-date cash-flow booking
 (Table 3 27-28 of 135; section 17); the stale-share limit as a fix (section 19.5); alternative eq.
 (3) weights, desk weighting, SIC-source sweeps (section 15).
+
+## How the questions connect
+
+Testing questions one at a time kept returning "no single knob". Putting the measurements side by
+side (every 3rd cohort, 1963-2002, 79 cohorts) shows two clusters and one shared signature.
+
+**Signature: the missing top pairs are large-cap, cross-sector and mostly post-1983.** Ours against
+the paper, top 5 (the paper's numbers are whole-sample averages):
+
+| | mixed-sector | Utilities | Industrials | avg size decile |
+|---|---|---|---|---|
+| paper | 0.20 | 0.72 | 0.15 | 2.54 |
+| ours, 1963-82 | 0.16 | 0.74 | 0.11 | 2.92 |
+| ours, 1983-88 | 0.03 | 0.95 | 0.01 | 2.08 |
+| ours, 1989-2002 | 0.03 | 0.81 | 0.04 | 2.58 |
+
+Before 1983 our top pairs look like the paper's. After 1983 they are almost all same-sector
+Utilities pairs (95% Utilities in 1983-88), which the paper's whole-sample 0.72 cannot allow.
+
+**Two knobs tried against all the dots at once** (whole sample, top 5 unless stated):
+
+| variant | stocks | pairs | Financials stocks | mixed | Utilities | Industrials | decile | KU rank 1963 |
+|---|---|---|---|---|---|---|---|---|
+| paper | 2,317 | 2,057 | 371 | 0.20 | 0.72 | 0.15 | 2.54 | 5 |
+| ours (stale 0.95) | 2,275 | 1,991 | 347 | 0.10 | 0.80 | 0.07 | 2.68 | 4 |
+| no stale limit | n/a | 1,998 | n/a | 0.16 | 0.71 | 0.10 | 3.30 | n/a |
+| stale 0.50 | n/a | 1,713 | n/a | 0.07 | 0.86 | 0.06 | 2.28 | n/a |
+| + equity-like funds (beta > 0.7) | 2,296 | 2,011 | 367 | 0.10 | 0.78 | 0.07 | 2.73 | 4 |
+| + equity-like funds (beta > 0.3) | 2,319 | 2,033 | 391 | 0.11 | 0.67 | 0.06 | 3.02 | 5 |
+| + all closed-end funds | 2,358 | 2,068 | 429 | 0.09 | 0.46 | 0.06 | 3.62 | 5 |
+
+Readings:
+- **Stale limit trades sector mix against size.** Dropping it lifts mixed-sector and Industrials
+  toward the paper but pushes the size decile to 3.30 (paper 2.54). So the missing pairs are not
+  small stale-quote names.
+- **Funds close the counts, not the mix.** Equity-like funds (beta above 0.7) bring stocks to 2,296,
+  Financials to 367 (paper 371) and pairs to 2,011, but leave mixed-sector at 0.10 and raise the
+  Financials weight of the top pairs, the wrong way (paper 0.11). So funds are a candidate for Q8
+  only. The beta rule is a diagnostic proxy, not a convention we can defend.
+- **Pair-ranking variants are scattered.** Of eight criteria on the 1963 cohort, only an additive
+  (non-compounded) index gives rank 5, which is one hit in eight and not principled.
+
+**Clusters**
+- **Cluster A, pre-1983 (universe at the margin):** Q2 Jan 1975, Q3 Figure 1 rank, Q8 pair count
+  (ours -4% before 1997). Tied together by which marginal securities (frozen quotes, closed-end funds)
+  the paper's CRSP carried.
+- **Cluster B, post-1983 (top-pair composition and the late-sample tails):** Q5 sector purity, Q9
+  101-120 timing, Q1 loose pairs 1999-2002, Table 8 post-1988 and Figure 3 for 1989-93 (paper 0.25
+  against ours 0.63 %/month). Pre-1989 returns match the paper in all four portfolios, so the break
+  is in the data or rule after the mid-1980s, not in the engine. Ours has +5% pairs after 1997, the
+  opposite sign of cluster A.
+
+**Implication.** Q5 should be worked as a post-1983 question. The next test that follows from this:
+rank the top-5 pairs of a post-1983 cohort (for example 1985-07, 1990-07) and find what the paper's
+mix (about 30% non-Utilities weight in the top pairs) would need to be there. Candidates not yet
+tried: different "no trade" day rule after Nasdaq volume starts (price sign against volume), and
+the delisting and merger handling after 1983.
 
 ## Evidence per question
 
