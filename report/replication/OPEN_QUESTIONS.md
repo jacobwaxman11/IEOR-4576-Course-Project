@@ -357,7 +357,7 @@ keep an unknown SIC after the fallbacks (Q10), so the SIC code is not the cause.
 | 21-100 | 1.0% | 0.219 / 0.236 | 84% / 99% | 1.6 / 2.0 |
 
 They are dual-class and series shares of one company (Berkshire A and B, Comcast, Turner Broadcasting,
-Molex, Reader's Digest, Neiman Marcus, Citizens Utilities series A and B), and 85% of them fall in
+Molex, Reader's Digest, Neiman Marcus, Citizens Utilities series A and B), and 75% of them fall in
 1990-2002. They do open and trade. Against the 1999 draft's top-5 trading statistics (paper pairs
 traded 4.97, round trips 2.4, standard deviation of round trips 0.8, months open 3.8):
 
@@ -368,7 +368,7 @@ traded 4.97, round trips 2.4, standard deviation of round trips 0.8, months open
 | stale screen only | 4.93 | 2.63 | 0.90 | 3.81 |
 | both (shipped) | 4.96 | 2.45 | 0.77 | 4.04 |
 
-The exclusion moves the round-trip spread from 17% above the draft to 3% below and the pairs traded
+The exclusion moves the round-trip spread from 17% above the draft to 4% below and the pairs traded
 to within 0.2%; it moves months open from 2% above to 6% above. With the trigger (section above),
 three observables that do not come from the return tables favour the exclusion and one (months open)
 and the composition rows are against it. The paper never mentions same-company pairs. The exclusion
