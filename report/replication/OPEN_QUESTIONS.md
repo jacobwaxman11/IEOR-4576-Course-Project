@@ -82,7 +82,7 @@ flowchart LR
 |---|---|---|---|---|
 | Q1 | Loosely matched pairs (ranks beyond about 500) are 2.5-4x too volatile in 1999-2002, so every "all" tail is off | Table 1 "all" column 8 ✗; Table 3 "all" columns 16 ✗ (Utilities 3, Transportation 5, Financials 5, Industrials 3); Table 2 A std of time open 1 | narrowed | Build the five-factor risk model (with the reversal factor) from CRSP and compare the "all" loadings with Table 4; look for what in the paper's rules would damp the short leg of loose pairs |
 | Q2 | Frozen-quote Nasdaq pairs (1973-82) fill our top ranks and earn almost nothing; the paper's top pairs earn more | Table 1 top-5/top-20 tails 9; Table 3 top-5/top-20 columns 21; Table 2 B top-5/top-20 sector mix; Figure 2 Jan 1975 | open | Look at the price paths of 1973-75 quote-only stocks in our data; no threshold is acceptable (paper's pair count contradicts it) |
-| Q3 | Kennecott-Uniroyal is the paper's pair 5 in the cohort trading from August 1963 and our pair 4 | Figure 1 rank; every top-5 statistic | narrowed: only a closed-end fund above it gives rank 5, but a fund-wide universe breaks the sector mix | Find which funds (if any) the paper's CRSP carried as common stock; test only that subset |
+| Q3 | Kennecott-Uniroyal is the paper's pair 5 in the cohort trading from August 1963 and our pair 4 | Figure 1 rank; every top-5 statistic | Subset not testable with the data we hold (see evidence). Revisit only if the 2002 share-code coding of funds can be found |
 | Q4 | What does "average decile difference for mixed pairs" (0.97-0.98 RFS, 1.0 in 1999, flat across portfolios) measure? | Table 2 B 3 | open | Test readings: mean over all pairs, difference of mean deciles, NYSE-breakpoint against all-stock deciles, weighted |
 | Q5 | Top-5 and top-20 sector mix: our top pairs are too purely Utilities/Financials (mixed-sector 0.10 / 0.13 against 0.20 / 0.22; Industrials 0.07 / 0.08 against 0.15 / 0.14) | Table 2 B 7 (Transportation 2, Financials 1, Industrials 2, mixed-sector 2) | open | Recompute after Q2 and Q3; check whether pairs with a stale leg are the same-sector ones |
 | Q6 | Transportation: our top-5, top-20 and "all" means, t-stats and medians are too high (0.93% against 0.50%) | Table 3 Transportation 14 | open | The sector count already matches (61); check pairs and SIC 47xx, then sample noise (about 61 stocks) |
@@ -129,6 +129,18 @@ paper's CRSP can have carried only some funds as common stock (CRSP recoded five
 from share code 10 to 14 in 2003, and 12 more in 2021). Next: identify which funds were share code
 10/11 in the 2002 edition; Adams Express is share code 14 in every legacy name record we hold, so
 the CRSP edition difference would have to be in how the 2002 file coded it.
+
+Subset test (follow-up). The extra `vol_ns` securities are almost all municipal and bond closed-end
+funds (Nuveen, BlackRock Muni, Hancock Income, Western Asset); equity funds such as Adams Express
+and Salomon Brothers Fund are a small minority, and the bond funds fill the top ranks from 1985
+(top 20 in 1995: 20 of 20 pairs contain a fund). The paper's top pairs are Utilities, so its CRSP did
+not carry the bond funds as common stock. The 2005 CRSP guide lists closed-end funds under "Group B"
+(excluded from ordinary common). We hold no way to see the 2002 coding of an individual fund: the
+legacy names table is back-filled with today's codes (Adams Express is 14 back to 1925), and the
+release-note edit list has no entry for it. A beta-to-market proxy for "equity-type fund" gives 30
+extras per cohort on average (20 with beta above 0.7), swinging from 0-16 before 1988 to 60-115 after,
+which does not track the Financials gap (about 22 per cohort); it is a diagnostic, not a candidate rule.
+So Q3 stays narrowed and parked: nothing here is shipped.
 
 **Q4 (open).** Section 19.1. A mean over integer gaps of mixed pairs cannot be below 1, yet the RFS
 reports 0.97-0.98. Ours rises 1.12 / 1.22 / 1.61 / 2.15 (section 16 reports the all-pairs mean).
