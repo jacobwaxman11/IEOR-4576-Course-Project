@@ -41,6 +41,7 @@ flowchart LR
     Q8["Q8 universe count"]
     Q9["Q9 101-120 timing"]
     Q10["Q10 SIC unknown = 0"]
+    Q11["Q11 same-issuer exclusion support"]
   end
   Q1 -->|"all column 8"| T1
   Q1 -->|"all column 16"| T3
@@ -57,6 +58,7 @@ flowchart LR
   Q5 -->|"7"| T2B
   Q5 -.-> Q2
   Q5 -.-> Q10
+  Q5 -.-> Q11
   Q6 -->|"14"| T3
   Q7 -->|"2 (~)"| T2A
   Q8 -.-> Q1
@@ -70,7 +72,7 @@ flowchart LR
   classDef narrowed fill:#fff3cd,stroke:#b9770e;
   classDef parked fill:#e8e8e8,stroke:#777;
   classDef closed fill:#d9f2e0,stroke:#2e7d32;
-  class Q2,Q5,Q6,Q8,Q9 open;
+  class Q2,Q5,Q6,Q8,Q9,Q11 open;
   class Q1,Q3 narrowed;
   class Q4,Q7 parked;
   class Q10 closed;
@@ -90,6 +92,7 @@ flowchart LR
 | Q8 | Universe size: ours 2,009 pairs against 2,057 (-4% before 1997, +5% after), Financials 349 against 371 | Indirect: Q1, Q2, Q3 | open | Find the roughly 48 extra pairs per cohort, mostly Financials |
 | Q9 | 101-120 level is right over the full sample but the pre/post-1988 split is off (post-1988 0.59% / 1.37% against 0.33% / 1.12%) | Table 1 101-120 5; Table 3 101-120 14 | open | Test after Q1 |
 | Q10 | SIC 0 (unknown) is mapped to Industrials | Table 3 counts | closed | None |
+| Q11 | Is the same-issuer exclusion supported by anything but returns and the trigger? Composition says it costs about 1.5 of 20 cells in both editions | Table 2 B top-5/top-20 Industrials and mixed-sector (3 to 4 cells); indirectly every top-5 statistic | open | Find what same-issuer pairs the paper's CRSP vintage would have held (share classes, subsidiaries) and whether they open; re-run the scorecard with the exclusion limited to identical-return pairs |
 
 Closed or rejected in the same period, kept so they are not repeated: the fully-invested denominator
 (open-pair-days reading, confirmed by the daily panel, section 19.2); close-date cash-flow booking
@@ -239,6 +242,32 @@ draft's on its own window, so the editions do not measure size the same way eith
 common additive noise of about 1.4% in the paper's spread (not a scale factor, whose ratio falls from
 1.20 to 1.02). A constant shift adds the same amount to every pair's distance and leaves the ranking
 alone, so it would not change the composition. It may belong to Q7 only. Not tested further.
+
+**6. The two exclusions against both editions (new second scorer, PR #20).** Each shipped exclusion
+(same-issuer pairs out, near-frozen quotes out) scored on every observable that does not come from the
+return tables. Top 5 and top 20 together, 10 composition statistics each (20 cells per edition):
+
+| variant | RFS composition | 1999 composition | top-5 trigger, 1999 window (draft 0.0399) | top-5 trigger, full (RFS 0.0476) |
+|---|---|---|---|---|
+| neither | 9.0 | 11.0 | 0.0348 | 0.0337 |
+| same-issuer exclusion only | 9.0 | 11.0 | 0.0364 | 0.0375 |
+| stale screen only | 13.0 | 9.5 | 0.0370 | 0.0356 |
+| both (shipped) | 11.5 | 8.0 | 0.0390 | 0.0397 |
+
+Readings:
+- **Trigger favours both exclusions** in each edition, and the 1999 window is reproduced within 2%
+  with both on. This is the one observable that does not depend on the return tables, and it is the
+  independent support for the shipped pair.
+- **Composition is split.** The stale screen helps the RFS (+4) and hurts the 1999 draft (-1.5); the
+  same-issuer exclusion costs about 1.5 cells in both editions. Neither edition mentions same-company
+  pairs, so the paper gives no text to settle it.
+- **The 1999 draft also wants more Industrials and cross-sector pairs than the shipped pair gives**
+  (top-20 Industrials 0.127 without the exclusions against 0.081 with them, draft 0.13). The RFS wants
+  the same thing from the other side: its top-20 Industrials of 0.14 is matched without exclusions
+  (0.146) and missed with them (0.078).
+- **So Q5 is partly what the same-issuer exclusion removes.** Dropping those pairs lifts the trigger
+  and the returns and lowers top-20 Industrials from 0.146 to 0.095 (RFS 0.14). Whether the paper's
+  data contained them is not decided by anything we hold: see Q11.
 
 **What this settles for Q5.** The gap is not a ranking, sector-map, stale-limit or fund effect. It is
 absent from the 1999 edition's pair characteristics and present in the RFS ones, so it is specific to
