@@ -72,9 +72,9 @@ flowchart LR
   classDef narrowed fill:#fff3cd,stroke:#b9770e;
   classDef parked fill:#e8e8e8,stroke:#777;
   classDef closed fill:#d9f2e0,stroke:#2e7d32;
-  class Q2,Q5,Q6,Q8,Q9 open;
+  class Q2,Q5,Q6,Q9 open;
   class Q11 narrowed;
-  class Q1,Q3 narrowed;
+  class Q1,Q3,Q8 narrowed;
   class Q4,Q7 parked;
   class Q10 closed;
 ```
@@ -90,7 +90,7 @@ flowchart LR
 | Q5 | Top-5 and top-20 sector mix: our top pairs are too purely Utilities/Financials (mixed-sector 0.10 / 0.13 against 0.20 / 0.22; Industrials 0.07 / 0.08 against 0.15 / 0.14) | Table 2 B 7 (Transportation 2, Financials 1, Industrials 2, mixed-sector 2) | open; not the sector map, the stale limit, funds or post-1983 data errors (sections above and below); the RFS gap is bigger than the 1999 gap | Find what differs between the RFS and 1999 editions' data; delisting handling and the price-sign day rule remain untried |
 | Q6 | Transportation: our top-5, top-20 and "all" means, t-stats and medians are too high (0.93% against 0.50%) | Table 3 Transportation 14 | open | The sector count already matches (61); check pairs and SIC 47xx, then sample noise (about 61 stocks) |
 | Q7 | Table 2 trigger: ours 0.039 / 0.045 against 0.0476 / 0.0528 | Table 2 A 2 (~ only) | parked | None; the 1999 draft's 0.0399 / 0.0449 fits our 2σ |
-| Q8 | Universe size: ours 2,009 pairs against 2,057 (-4% before 1997, +5% after), Financials 349 against 371 | Indirect: Q1, Q2, Q3 | open | Find the roughly 48 extra pairs per cohort, mostly Financials |
+| Q8 | Universe size: ours 2,009 pairs against 2,057 (-4% before 1997, +5% after), Financials 349 against 371 | Indirect: Q1, Q2, Q3 | narrowed: adding shares of beneficial interest (REITs, trusts) gives 2,034 pairs and Financials 376 but scores 168.5 and leaves the era split (round five) | Explain the era split; decide whether the share filter should take beneficial-interest shares |
 | Q9 | 101-120 level is right over the full sample but the pre/post-1988 split is off (post-1988 0.59% / 1.37% against 0.33% / 1.12%) | Table 1 101-120 5; Table 3 101-120 14 | open | Test after Q1 |
 | Q10 | SIC 0 (unknown) is mapped to Industrials | Table 3 counts | closed | None |
 | Q11 | Is the same-issuer exclusion supported by anything but returns and the trigger? Composition says it costs about 1.5 of 20 cells in both editions | Table 2 B top-5/top-20 Industrials and mixed-sector (3 to 4 cells); indirectly every top-5 statistic | narrowed: supported by the trigger and the round-trip spread, opposed only by composition; kept | Revisit only if a new reading of Q5 changes the composition target |
@@ -457,6 +457,74 @@ below 1e-3 apart from one NYSE row.
 **Reading.** Return vintage is closed: the CIZ and legacy files carry the same daily returns, prices
 and volumes, so the post-1988 gap is not a different CRSP release. That leaves what the paper
 selected, which neither edition describes (round three).
+
+## Cross-checks, round five (2026-10-22): share types, monthly weights and January 1975
+
+Second attempt at 180. Nothing is shipped; the shipped check stays at 169.5. Every run rebuilds
+all 474 cohorts (about 50 seconds with 16 workers). "Error" is a smooth measure used beside the
+score: the sum over cells of min(|ours / paper - 1|, 1), lower is better (shipped 64.0). It shows
+the direction of a change when the score only moves by cells crossing the 10% and 25% lines.
+
+| variant | score | error | stocks / pairs / Financials per cohort (paper 2,317 / 2,057 / 371) | reading |
+|---|---|---|---|---|
+| shipped | 169.5 | 64.0 | 2,275 / 2,009 / 349 | |
+| + shares of beneficial interest (CIZ `EQTY/COM/SB`: REITs and business trusts) | 168.5 | 62.9 | **2,321 / 2,034 / 376** | counts match; see Q8 below |
+| + ADRs (`EQTY/COM/AD`) | 170.5 | 63.8 | 2,352 / 2,060 / 357 | Industrials 1,770 (paper 1,729) |
+| + both | 166.5 | 63.8 | 2,380 / 2,086 / 384 | |
+| + beneficial interest and `UG` | 165.0 | 64.8 | 2,340 / 2,051 / 383 | |
+| foreign-incorporated common dropped | 166.5 | 67.0 | 2,220 / 1,944 / 344 | |
+| eq. (3) weights restart each calendar month | 168.0 | 64.4 | unchanged | see below |
+| beneficial interest + monthly restart | 167.5 | 63.3 | 2,321 / 2,034 / 376 | |
+| formation index from price-only returns (diagnostic) | 164.0 | 67.2 | unchanged | top-5 trigger 0.0395, unchanged: dividend noise is not Q7 |
+| stale-quote screen off | 163.5 | 66.9 | | January 1975 "all" unchanged (11.3%) |
+| Nasdaq out of windows ending before November 1982 (diagnostic) | 142.0 | 74.8 | 1,875 / 1,632 / n/a | January 1975 top 5 / top 20 rise to 7.2 / 7.5%, "all" falls to 10.3% |
+| cohort months with no open position count as 0 | 169.0 | | unchanged | |
+
+**The score is noisy at this level.** Universe changes that move the counts by 1-3% swing the score
+by 2 to 4 points in either direction while the error moves by about 1. A 10.5-point gain needs a
+mechanism, not a universe tweak.
+
+**Q8, the share filter.** The shipped universe keeps `EQTY/COM/NS` (share codes 10, 11, 12 and
+NS-coded REITs). The paper screens "all stocks from the CRSP daily files" and names no share code.
+Adding shares of beneficial interest (share code 4x in the legacy coding: 101 REITs, 18 trusts and 7
+companies in 1975) brings the stock count within 0.2% of the paper's, Financials within 1.3% and
+pairs within 1.1%, and it lowers the error on Table 1 (both panels) and Table 3 Financials. It does
+not fix the era split: pairs rise in both eras (July 1963 to June 1997: 1,788 to 1,811 against the
+1999 draft's 1,870; July 1997 onwards: 3,377 to 3,414 against the implied 3,213). The score falls
+1.0 (Table 3 Industrials t-statistics and means cross the 25% line, Table 2 B Financials weights of
+top 20 and 101-120 cross 10%). Candidate for Q8; not shipped, because the score does not support it
+and the era split is not explained.
+
+**Eq. (3) read as within-month buy and hold.** The paper says the daily returns are "compounded to
+obtain monthly returns. This has the simple interpretation of a buy-and-hold strategy". Compounding
+value-weighted daily returns is a buy-and-hold return over the compounding interval only if the
+weights start equal at its start, so one reading restarts every position at $1 each month (a trade
+opened during the month starts at $1 then). Against the shipped since-open weights: "all" one-day
+wait skew 1.02 to 1.63 (paper 3.32), minimum -12.3% to -9.7% (paper -2.95%), maximum 12.5% to 15.1%
+(paper 16.3%; the new maximum is January 2001), Utilities "all" kurtosis 7.65 to 11.6 (12.7). The top
+5, top 20 and 101-120 hardly move. Net score -1.5: Utilities t-statistics and medians and two
+Transportation maxima cross a line. A reading of the text, not adopted: the score falls.
+
+**January 1975 carries the top-portfolio tails.** The paper's one-day-wait and no-wait maxima are
+nearly equal (14.7 / 14.4, 13.3 / 13.5, 12.7 / 10.5, 17.2 / 16.3%), so they are months of steady
+gains rather than bid-ask bounce, and Figure 2 puts the top-20 maximum in January 1975 (+13.6%).
+Ours that month: top 5 -1.4%, top 20 3.6%, 101-120 5.8%, all 11.3%. Replacing only our top-20
+January 1975 with the paper's 13.6% moves top-20 skew from 0.19 to 1.15 and kurtosis from 8.6 to 14.8
+(paper 1.45 / 16.1). So the Table 1 skew and kurtosis cells of the small portfolios stand or fall on
+this one month.
+- Ours within each sector earns 5-14% that month (Utilities top 20 4.7-10.8% by cohort, Industrials
+  7.6-13.8%). The unrestricted top 5 and top 20 of cohorts 1974-08 to 1974-12 are half quote-only
+  Nasdaq pairs with zero returns on 58-94% of formation days, often with one leg unchanged for all of
+  January 1975; the NYSE utility pairs among them earn 15-25% each.
+- Removing pre-1983 Nasdaq lifts the small portfolios that month but lowers "all" and breaks the
+  counts (142.0), and "all" is 1.4 times larger in the paper (about 16% against 11.3%) under every
+  universe and weighting tried here, so the cause is not a universe edit we can make.
+
+**Reading.** No principled change found reaches 180. The two literal readings tested (all stocks
+in the share filter, within-month buy and hold) each improve the observables they touch and each
+lose 1 to 1.5 points on cells near a line. The open lever is still January 1975 and the dot-com
+months, which are single events: any fix aimed at them would be fitted unless it comes with a
+mechanism.
 
 ## Evidence per question
 
