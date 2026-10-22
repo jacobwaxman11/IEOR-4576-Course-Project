@@ -37,10 +37,16 @@ by its pairs traded to give shares.
 
 ## Results (408 cohorts)
 
+Every row is a full 474-cohort rebuild on the 2026-10-22 CRSP pull, so the rows are comparable
+one with the next; the original table (2026-10-21 cache) read 79.0 and 90.0 for the first two
+rows. The 1.0 step between the caches is the cache refresh, not a rule change.
+
 | defaults | Table I | Table II A | Table II B | total (of 136) |
 |---|---|---|---|---|
-| before the same-issuer and near-frozen-quote exclusions | 33.5 | 22.5 | 23.0 | 79.0 |
-| shipped (both exclusions on) | 46.5 | 23.5 | 20.0 | 90.0 |
+| before the same-issuer and near-frozen-quote exclusions (`std` trigger, 481x telephone) | 33.5 | 22.5 | 24.0 | 80.0 |
+| + both exclusions — SCORE_LOG row 7 | 46.5 | 23.5 | 21.0 | 91.0 |
+| + telephone utilities are SIC 4811 — SCORE_LOG row 8 | 46.5 | 23.5 | 21.5 | 91.5 |
+| + trigger sigma is the spread's RMS about zero — SCORE_LOG row 9 (shipped) | 41.5 | 23.5 | 21.5 | 86.5 |
 
 The exclusions raise Table I by 13 points and lower Table II B by 3. In Table II B they move the
 top-5 and top-20 sector weights the right way for Utilities (top 5: 0.67 to 0.83, draft 0.81) and the
@@ -48,6 +54,13 @@ wrong way for Industrials (top 20: 0.127 to 0.081, draft 0.13) and mixed-sector 
 to 0.129, draft 0.172). They also push the size decile away from the draft's (top 5: 3.35 to 2.55,
 draft 3.1), while that decile matches the RFS's 2.54. The two editions therefore disagree about what
 the exclusions should do to the composition rows. See `OPEN_QUESTIONS.md` (Q5).
+
+Row 9 lowers the draft score 91.5 -> 86.5, all in Table I (46.5 -> 41.5): ten cells move from
+✓ to ~ and none to ✗. The draft's Table I means and medians were already 5-9% low and the RMS
+trigger trades less. Against it, the draft's own Table II A trigger, which measures sigma
+directly, matches ours exactly at top 5 (0.0399 against the draft's 0.0399) and near-exactly at
+top 20 (0.0453 against 0.0449). REVIEW_NOTES section 21 therefore records the fall as an
+objection, not a veto; SCORE_LOG row 9 carries the shipped decision.
 
 ## Running it
 

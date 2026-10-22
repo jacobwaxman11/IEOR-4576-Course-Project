@@ -22,7 +22,7 @@ flowchart LR
     T1["Table 1 (22)"]
     T2A["Table 2 A (1)"]
     T2B["Table 2 B (10)"]
-    T3["Table 3 (51)"]
+    T3["Table 3 (45)"]
     F1["Figure 1"]
   end
   subgraph D["Diagnostics (not scored)"]
