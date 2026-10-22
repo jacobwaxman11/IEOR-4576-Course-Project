@@ -12,6 +12,7 @@ Usage:
         [--limit-cohorts K] [--force] [--universe vol_common]
         [--normalization continued|rebased] [--aggregate-only]
         [--same-issuer exclude|allow] [--max-stale-share SHARE|none]
+        [--telephone-sic 4811|481x] [--trigger-sigma rms|std]
 
 Cohorts are cached under data/processed/replication/{NAME}/cohorts/, stamped
 with their trading normalization, cache format and formation options in
@@ -304,7 +305,7 @@ def verify_cache(universe: str, continued: bool) -> None:
             f"{universe} cache was built with {meta.get('normalization')} normalization; "
             f"pass --normalization {meta.get('normalization')} or rebuild with --force"
         )
-    for key in ("exclude_same_issuer", "max_stale_share"):
+    for key in ("exclude_same_issuer", "max_stale_share", "telephone_sic", "trigger_sigma"):
         if meta.get(key) != want.get(key):
             built = f"{key}={meta[key]}" if key in meta else f"no {key} stamp"
             now = f"{key}={want[key]}" if key in want else f"no {key}"
@@ -363,6 +364,8 @@ class Job:
     cohorts_root: str | None = None
     exclude_same_issuer: bool = False
     max_stale_share: float | None = None
+    telephone_sic: str = "4811"
+    trigger_sigma: str = "rms"
 
 
 def init_worker(fallbacks: tuple[pd.Series, ...]) -> None:
@@ -411,7 +414,7 @@ def build_cohort(job: Job) -> tuple[int, int]:
     prices = normalized_prices(form.pivot(index="date", columns="permno", values="ret").sort_index())
     del form
     issuers = _issuer_series() if job.exclude_same_issuer else None
-    pairs = select_pairs(prices, issuers)
+    pairs = select_pairs(prices, issuers, job.trigger_sigma)
 
     form_cal = trading_calendar(form_start, form_end)
     if len(form_cal) == 0:
@@ -419,8 +422,9 @@ def build_cohort(job: Job) -> tuple[int, int]:
     end_day = form_cal[-1].date()
     row = load_daily(end_day, end_day, ["permno", "cap", "exch", "common", "siccd"])
     row = row.set_index("permno")
-    labels = sectors_for(row["siccd"].reindex(universe).fillna(0), *_SIC_FALLBACKS)
-    sector_pairs = select_pairs_within_groups(prices, labels, issuers)
+    labels = sectors_for(row["siccd"].reindex(universe).fillna(0), *_SIC_FALLBACKS,
+                         telephone=job.telephone_sic)
+    sector_pairs = select_pairs_within_groups(prices, labels, issuers, job.trigger_sigma)
     levels = prices.iloc[-1] if job.continued else None
     del prices
 
@@ -862,7 +866,13 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path
         "matched with another security of its own issuer (same CRSP permco, e.g. two",
         "share classes). The paper states none of these three exclusions beyond",
         "screening out stocks with a no-trade day; REVIEW_NOTES section 18 gives the",
-        "evidence, and SCORE_LOG.md the score without them.",
+        "evidence, and SCORE_LOG.md the score without them. Telephone utilities are",
+        "SIC 4811, the 1972 telephone code that CRSP carries before 1987 (4810 and the",
+        "1987 codes 4812-4819 are Industrials); the paper gives no SIC ranges, and",
+        "REVIEW_NOTES section 20 gives the evidence. The trigger's sigma is the",
+        "formation spread's root mean square about zero, sqrt(SSD/N), not its standard",
+        "deviation about its mean; the paper says \"historical standard deviations\",",
+        "and REVIEW_NOTES section 21 gives the evidence.",
         "",
         "The score total, its history and how it is counted live in SCORE_LOG.md. The",
         "open gaps are in OPEN_QUESTIONS.md; the 1999 NBER draft is scored separately",
@@ -1046,6 +1056,16 @@ def main() -> None:
              "this share of the formation days; 'none' keeps them (default 0.95)",
     )
     parser.add_argument(
+        "--telephone-sic", choices=("4811", "481x"), default="4811",
+        help="SIC codes of telephone utilities: 4811, the 1972 code CRSP carries before "
+             "1987 (default), or the older 4810-4819 map",
+    )
+    parser.add_argument(
+        "--trigger-sigma", choices=("rms", "std"), default="rms",
+        help="sigma of the 2-sigma rule: the formation spread's root mean square about "
+             "zero, sqrt(SSD/N) (default), or its standard deviation about its mean",
+    )
+    parser.add_argument(
         "--aggregate-only", action="store_true",
         help="regenerate Tables 1 and 2 from the cohort cache; error if any cohort is missing",
     )
@@ -1082,6 +1102,10 @@ def main() -> None:
         FORMATION_OPTIONS["exclude_same_issuer"] = True
     if args.max_stale_share is not None:
         FORMATION_OPTIONS["max_stale_share"] = args.max_stale_share
+    if args.telephone_sic == "4811":
+        FORMATION_OPTIONS["telephone_sic"] = "4811"
+    if args.trigger_sigma == "rms":
+        FORMATION_OPTIONS["trigger_sigma"] = "rms"
     cohorts_root = None
     if args.cache_root:
         CACHE_ROOT_OVERRIDE = Path(args.cache_root).resolve()
@@ -1115,7 +1139,8 @@ def main() -> None:
             stamp_cache(args.universe, continued, args.force)
             jobs = [
                 Job(y, m, end, waits, args.universe, continued, args.cohorts_root,
-                    exclude_same_issuer, args.max_stale_share)
+                    exclude_same_issuer, args.max_stale_share, args.telephone_sic,
+                    args.trigger_sigma)
                 for y, m in cohorts
                 if args.force or not cohort_cache_complete(y, m, waits, args.universe)
             ]

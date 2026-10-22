@@ -68,9 +68,13 @@ cross-sectional average of two standard deviations".
 
 **Implementation** (`select_pairs`, column `sigma`).
 
-    σ = std over the formation window of (P_1t − P_2t),   ddof = 0
+    σ = sqrt(SSD / N) = sqrt(mean over the formation window of (P_1t − P_2t)²)
 
-computed on the same normalized prices as the distance. In trading, a pair
+the root mean square of the spread about zero, computed on the same
+normalized prices as the distance (`--trigger-sigma rms`, the default since
+REVIEW_NOTES section 21). `--trigger-sigma std` gives the standard deviation
+about the spread's mean (ddof = 0), which this section described until then;
+the checks below were run with it. In trading, a pair
 opens when `|P_1t − P_2t| > 2σ` with both stocks rebased to 1 at the start
 of the trading window. σ was recomputed independently for the top-20 pairs of
 5 cohorts (1966-03, 1977-09, 1985-06, 1994-11, 2001-04) and agrees to 1e-9.
@@ -101,9 +105,13 @@ weights (PDF p. 36).
 | Sector | SIC codes |
 |---|---|
 | Transportation | 4000–4799 |
-| Utilities | 4900–4999 and telephone 4810–4819 |
+| Utilities | 4900–4999 and telephone 4811 |
 | Financials | 6000–6999 |
 | Industrials | everything else |
+
+The telephone code was 4810–4819 until REVIEW_NOTES section 20 narrowed it to
+4811, the 1972 manual's telephone code (`--telephone-sic 481x` restores the
+old map). The tables below were run with 4810–4819.
 
 **Unknown SIC (new in this PR)** (`resolve_sic`, `sectors_for`). CRSP codes
 an unknown SIC as 0. On the formation-end day, about 106 stocks per cohort
