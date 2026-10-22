@@ -22,6 +22,7 @@ Tables I and II. Table II counts of mixed pairs are divided by the pairs traded.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -77,10 +78,19 @@ PAPER_T2B = {
 _RANKS = {"top5": (1, 5), "top20": (1, 20), "101-120": (101, 120), "all": None}
 
 
+# The RFS check's tolerances (scripts/03_replicate.py ``_mark``). That script is not importable,
+# so the rule is repeated here; tests/test_edition1999.py checks the two agree.
+TOL_FULL, TOL_HALF = 0.10, 0.25
+
+# Files a cohort must hold for this scorer; the script preflights them.
+COHORT_FILES = ("summary.json", "monthly.parquet", "pairs.parquet", "w0_trades.parquet",
+                "w0_opened.parquet")
+
+
 def mark(ours: float, paper: float) -> str:
     """The RFS check's rule: within 10% = ✓, within 25% = ~, else ✗."""
     r = abs(ours / paper - 1.0)
-    return "✓" if r <= 0.10 else "~" if r <= 0.25 else "✗"
+    return "✓" if r <= TOL_FULL else "~" if r <= TOL_HALF else "✗"
 
 
 def _moments(x: pd.Series) -> tuple[float, float]:
@@ -151,13 +161,13 @@ def table2a(cohort_dir: Path, cohorts: list[str]) -> dict:
 
 
 def table2b(cohort_dir: Path, cohorts: list[str]) -> dict:
-    import json
-
     summaries = [json.loads((Path(cohort_dir) / c / "summary.json").read_text()) for c in cohorts]
     out = {}
     for stat, paper in PAPER_T2B.items():
         for p, q in zip(PORTFOLIOS, paper):
             vals = [s["composition"][p][stat] for s in summaries]
+            if np.isnan(vals).all():
+                raise ValueError(f"no cohort has a value for {stat} in {p}")
             o = float(np.nanmean(vals))
             out[("Table II B", "composition", p, stat)] = (o, q, mark(o, q))
     return out
@@ -203,5 +213,5 @@ def format_report(cells: dict, n_cohorts: int) -> str:
                   "|---|---|---|---|---|"]
         for k, (o, q, m) in cells.items():
             if k[0] == table:
-                lines.append(f"| {k[1]} | {k[2]} | {k[3]} | {o:.4f} / {q:.4f} | {m} |")
+                lines.append(f"| {k[1]} | {k[2]} | {k[3]} | {o:.4f} / {round(q, 4):g} | {m} |")
     return "\n".join(lines) + "\n"

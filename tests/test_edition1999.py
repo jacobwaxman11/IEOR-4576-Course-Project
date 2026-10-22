@@ -94,3 +94,27 @@ def test_summarize_and_report(cache):
     assert sum(s[t]["cells"] for t in ("Table I", "Table II A", "Table II B")) == 136
     text = ed.format_report(cells, len(COHORTS))
     assert "1999 NBER draft" in text and "| Table II B | 40 |" in text
+
+
+def test_all_nan_composition_stat_fails_loudly(cache):
+    for c in COHORTS:
+        f = cache / c / "summary.json"
+        d = json.loads(f.read_text())
+        d["composition"]["top5"]["avg_size_decile"] = float("nan")
+        f.write_text(json.dumps(d))
+    with pytest.raises(ValueError, match="avg_size_decile in top5"):
+        ed.table2b(cache, COHORTS)
+
+
+def test_mark_agrees_with_the_rfs_check():
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("replicate", root / "scripts" / "03_replicate.py")
+    rep = importlib.util.module_from_spec(spec)
+    sys.modules["replicate"] = rep
+    spec.loader.exec_module(rep)
+    for ours in np.linspace(0.5, 1.5, 101):
+        assert ed.mark(ours, 1.0) == rep._mark(ours, 1.0), ours

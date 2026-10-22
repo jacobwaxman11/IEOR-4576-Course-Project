@@ -27,10 +27,12 @@ def main() -> int:
                     default=ROOT / "results" / "replication" / "tables" / "edition_1999.md")
     args = ap.parse_args()
     names = ed.cohort_names()
-    missing = [c for c in names if not (args.cohorts / c / "summary.json").exists()]
+    missing = [(c, f) for c in names for f in ed.COHORT_FILES
+               if not (args.cohorts / c / f).exists()]
     if missing:
-        print(f"{len(missing)} of {len(names)} cohorts are missing under {args.cohorts} "
-              f"(first {missing[0]}); build them with 03_replicate.py first")
+        bad = len({c for c, _ in missing})
+        print(f"{bad} of {len(names)} cohorts lack files under {args.cohorts} "
+              f"(first: {missing[0][0]}/{missing[0][1]}); build them with 03_replicate.py first")
         return 1
     cells = ed.score_cohort_dir(args.cohorts, names)
     args.out.parent.mkdir(parents=True, exist_ok=True)
