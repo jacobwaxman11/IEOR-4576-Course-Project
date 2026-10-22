@@ -696,3 +696,114 @@ rules are why section 17's "not adopted" rows lose points one at a time and win 
 - Table 2 trigger: 0.039 / 0.045 / 0.069 / 0.166 vs 0.0476 / 0.0528 / 0.0756 / 0.1689. The 1999
   draft's trigger (0.0399 / 0.0449 / 0.0683 / 0.1518) fits our 2σ, so the editions disagree.
 - Table 3: ✓ falls 45 -> 41 while ~ rises 38 -> 47; the Table 3 total is about even.
+
+## 19. Daily panel, post-1988 "all" and a re-read of both editions (2026-10-20)
+
+No code or shipped number changes. Experiments ran on the shipped configuration (same-issuer
+exclusion, stale limit 0.95), wait 1, all 474 cohorts, 16 workers; scratch scripts are not in the repo.
+
+### 19.1 Details re-read from both editions
+
+- **Universe size.** The Table 1 caption gives 2,057 pairs in the all-pair portfolio (1,870 in the
+  1999 draft) and Table 3 gives 156 / 61 / 371 / 1,729 stocks (2,317). Ours: 2,009 pairs (-2.3%) and
+  2,292 stocks (-1%). Over the 408 cohorts of the 1999 draft ours is 1,788 against 1,870 (-4.4%);
+  over the 66 later cohorts ours is 3,377 against 3,213 implied by 2,057 x 474 - 1,870 x 408 (+5.1%,
+  assuming the 1999 count averages those 408 cohorts). Strict no-trade screens give 1,562-1,605
+  pairs (-22% to -24%) and stale limits 0.75 / 0.50 give 1,885 / 1,734 (-8% / -16%), so the paper
+  keeps the pre-1983 Nasdaq quote-only stocks. Opened / formed pairs is 94.5% in both (1,944 / 2,057
+  against ours 1,899 / 2,009).
+- **Fully invested against committed.** The RFS text divides by "pairs that open", which gives a
+  ratio of 1.03-1.06 (5 / 4.81, 20 / 19.30, 20 / 19.41, 2,057 / 1,944), but the RFS means imply
+  1.58-1.81. The 1999 draft is literal (employed 6.01% against committed 5.98%; 4.23% against
+  4.10%). Our open-pair-days reading gives 1.53-1.83 for the RFS.
+- **Table 7 rows are leg returns.** Long 1.245% minus short 0.501% is 0.744%, Table 1's top-5 wait-1
+  mean (0.745%); for "all" 1.623% - 0.908% = 0.715%.
+- **Figure 1.** The paper's pair is "pair 5" in the cohort trading from August 1963 (the text says
+  1962, but CRSP daily starts in July 1962). Ours ranks Kennecott-Uniroyal 4th (ranks 1-3: Exxon-
+  Texaco, Allegheny-Avista, AT&T-Avista), so one pair above it in the paper is below it in ours.
+- **Decile difference.** 0.97-0.98 (RFS) and 1.0 (1999) in every column, with the text saying mixed
+  pairs "differ on average by a single decile"; a mean over integer gaps of mixed pairs cannot be
+  below 1. Ours is 1.12 / 1.22 / 1.61 / 2.15.
+- **Table 1 text.** "The minimum realized return increases with the number of pairs": paper
+  -10.6 / -6.6 / -3.9 / -2.7%; ours -14.9 / -7.9 / -4.0 / -12.6%.
+
+### 19.2 Daily panel against Table 5 Panel B
+
+Ours / paper, fully invested, pairs formed and traded as in the wait-1 rule:
+
+| daily | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| mean (%) | 0.038 / 0.033 | 0.047 / 0.040 | 0.040 / 0.035 | 0.038 / 0.027 |
+| std (%) | 0.495 / 0.492 | 0.302 / 0.296 | 0.290 / 0.277 | **0.243 / 0.169** |
+| 1st percentile (%) | -1.18 / -1.24 | -0.64 / -0.65 | -0.65 / -0.65 | **-0.51 / -0.33** |
+| lag-1 serial correlation | -0.10 / -0.12 | -0.06 / -0.06 | 0.05 / 0.00 | 0.35 / 0.35 |
+| share of days below 0 | 0.47 / 0.47 | 0.44 / 0.44 | 0.45 / 0.45 | 0.45 / 0.46 |
+| worst day (%) | -10.01 / -10.08 | -5.94 / -6.72 | -1.89 / -1.99 | **-2.06 / -1.07** |
+
+The three top columns match to within a few percent on every row (our top-5 worst day is
+23 April 1974 at -10.0%). Every capital reading in `portfolio_daily` was tried for "all": its daily
+std ranges from 157 (committed) to 271 (period-average count) against 169, and its worst day from
+-1.46% to -3.19%; none fits. The paper's own "all" column looks off against its monthly numbers
+(mean x 26.5 days against about 22.5 for the other three), so Table 8 is the better target for "all".
+
+### 19.3 Post-1988 "all"
+
+Table 8 mean / std, ours (paper), %:
+
+| | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| pre-1989 | 1.01 / 2.31 (1.03 / 2.26) | 1.26 / 1.64 (1.18 / 1.69) | 0.93 / 1.52 (1.05 / 1.53) | 1.00 / 1.53 (0.99 / 1.65) |
+| post-1988 | 0.30 / 1.45 (0.22 / 1.66) | 0.43 / 0.99 (0.38 / 0.99) | 0.59 / 1.37 (0.33 / 1.12) | **0.40 / 2.33 (0.21 / 1.29)** |
+
+Pre-1989 matches in every portfolio; post-1988 only "all" (and 101-120 in part) is off. One -12.3%
+month adds 0.90 to the paper's post-1988 "all" variance of 1.68, so the paper's series contains no
+month like February 2000 at our size. Our daily "all" std is 197-217 in 1963-98 and 431 in
+1999-2002 (589 in 2000).
+
+Monthly employed return by rank band, 1999-2002 (54 cohorts):
+
+| rank band | pairs per cohort | mean (%) | std (%) | worst month |
+|---|---|---|---|---|
+| 1-100 | 100 | 0.86 | 1.22 | -1.9% |
+| 101-500 | 400 | 0.87 | 1.56 | -1.9% |
+| 501-1000 | 500 | 0.67 | 2.51 | -6.6% |
+| 1001-2000 | 1,000 | 0.21 | 4.14 | -14.1% |
+| 2001+ | 1,374 | 0.27 | 5.32 | -14.1% |
+
+### 19.4 February 2000, pair level
+
+The six active cohorts lose 16.6 / 14.7 / 15.7 / 14.6 / 12.9 / 4.5% (mean -13.2%); 18 of the 20
+days are negative. By rank band the contribution to the portfolio return is -0.07 (1-100),
+-0.25 (101-500), -0.84 (501-1000), -3.94 (1001-2000) and -8.07 (2001+); the short books drag 19.4
+points and the long books add 6.2. It is broad, not a few blowups: the top 10 short stocks are 10%
+of the drag, the top 50 31%, the top 200 68% (3,445 stocks). 18.6 of the 19.4 points sit on Nasdaq
+short legs, led by SIC 28 (5.9), 36 (4.6), 73 (3.4), 38 (1.6), 87 (1.4) and 35 (1.1): genomics,
+electronics and software names that kept running (ARIAD, Oruka, Superconductor Technologies, PDL,
+CuraGen, Myriad, Incyte). The Fama-French factors that month were SMB +21.3%, UMD +18.1%, HML -9.7%,
+market +2.5%. The paper's own Table 4 loadings for "all" (without the reversal term) imply -4.1%
+for February 2000 (-3.0% with the Table 8 post-1988 loadings), and its all-pair minimum, -2.95% in
+Table 1 panel B, is plausibly the same month. Our four-factor loadings for "all" (no reversal
+factor, so only indicative) are UMD -0.31 over the full sample and -0.33 post-1988, against the
+paper's -0.18 and -0.13 with five factors.
+
+### 19.5 Figure 2 and January 1975
+
+Digitizing Figure 2 (Yale ICF working paper, p. 44, top 20, wait 1): we match the tall bars of
+Apr 1974 (-8.9% against -8.3%), Jan 1974 (+7.6 against +7.2), Oct 1974 (+7.5 against +7.5) and
+Nov-Dec 1983. We miss Jan 1975 (+3.6% against +13.5%, the whole of the max gap), Sep-Oct 1998
+(+2.1 / +2.6 against +5.6) and Mar-May 1980 (+4.2 / +4.3 / +2.4 against +6.1). Across about 40
+experiment variants Jan 1975 is 3.6-7.7%. Pair level (cohorts 1974-05..1975-01, 180 top-20 slots
+per variant): 89 slots are pairs with a leg stale on more than half the formation days; they earn
+0.4% in January against 3.6% for the pairs both variants share and 4.4% for the pairs a stale limit
+of 0.50 brings in (distance 0.228 against 0.163). At 0.50 the Aug / Oct / Nov 1974 cohorts earn
+15.2 / 13.5 / 13.5% in January, but the universe shrinks to 1,734 pairs (-16%) and 264 Financials
+(paper 371), so it is not adopted, and the paper's own count means its top 20 was not free of
+those stocks.
+
+### 19.6 Open
+
+The remaining "all" tail cells (Table 1 skew, kurtosis, minimum; Table 3 "all" columns) come down
+to loosely matched pairs (ranks beyond about 500) in 1999-2002, about 2.5-4x too volatile in ours;
+the paper's own loadings imply a milder February 2000. Not resolved: the paper keeps about 3,200
+pairs per late cohort, so the difference is not how many loose pairs trade. January 1975, September
+1998 and March 1980 are separate misses. Nothing here is fitted into the shipped check.
