@@ -20,9 +20,11 @@ class TestSectorOf:
             (4799, "Transportation"),
             (4800, "Industrials"),
             (4809, "Industrials"),
-            (4810, "Utilities"),
-            (4813, "Utilities"),
-            (4819, "Utilities"),
+            (4810, "Industrials"),
+            (4811, "Utilities"),
+            (4812, "Industrials"),
+            (4813, "Industrials"),
+            (4819, "Industrials"),
             (4820, "Industrials"),
             (4899, "Industrials"),
             (4900, "Utilities"),
@@ -37,6 +39,11 @@ class TestSectorOf:
     )
     def test_boundaries(self, sic, expected):
         assert sector_of(sic) == expected
+
+    @pytest.mark.parametrize("sic", [4810, 4811, 4813, 4819])
+    def test_older_telephone_map_keeps_481x(self, sic):
+        assert sector_of(sic, telephone="481x") == "Utilities"
+        assert sector_of(4820, telephone="481x") == "Industrials"
 
 
 class TestResolveSic:
@@ -58,7 +65,7 @@ class TestResolveSic:
         assert out.to_dict() == {1: 0, 2: 2834}
 
     def test_sectors_for_maps_resolved_codes(self):
-        dated = pd.Series({1: 0, 2: 4813, 3: 0})
+        dated = pd.Series({1: 0, 2: 4811, 3: 0})
         out = sectors_for(dated, pd.Series({1: 6799}))
         assert out.to_dict() == {
             1: "Financials",

@@ -14,7 +14,10 @@ more than 95% of the formation days (near-frozen quotes); a stock is never
 matched with another security of its own issuer (same CRSP permco, e.g. two
 share classes). The paper states none of these three exclusions beyond
 screening out stocks with a no-trade day; REVIEW_NOTES section 18 gives the
-evidence, and SCORE_LOG.md the score without them.
+evidence, and SCORE_LOG.md the score without them. Telephone utilities are
+SIC 4811, the 1972 telephone code that CRSP carries before 1987 (4810 and the
+1987 codes 4812-4819 are Industrials); the paper gives no SIC ranges, and
+REVIEW_NOTES section 20 gives the evidence.
 
 The score total, its history and how it is counted live in SCORE_LOG.md. The
 open gaps are in OPEN_QUESTIONS.md; the 1999 NBER draft is scored separately
@@ -25,9 +28,9 @@ in EDITION_1999.md.
 - Figure 1: reproduced
 - Table 1: Cells: 88; ✓ 50 (within 10%), ~ 16 (within 25%), ✗ 22.
 - Table 2 Panel A: Cells: 24; ✓ 14 (within 10%), ~ 9 (within 25%), ✗ 1.
-- Table 2 Panel B: Cells: 40; ✓ 27 (within 10%), ~ 3 (within 25%), ✗ 10.
-- Table 3: Cells: 139; ✓ 41 (within 10%), ~ 47 (within 25%), ✗ 51.
-- Score: 169.5 of 291 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
+- Table 2 Panel B: Cells: 40; ✓ 28 (within 10%), ~ 2 (within 25%), ✗ 10.
+- Table 3: Cells: 139; ✓ 43 (within 10%), ~ 47 (within 25%), ✗ 49.
+- Score: 172.0 of 291 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
 
 ## Figure 1 (Kennecott vs Uniroyal, trading Aug 1963 - Jan 1964, no wait)
 
@@ -95,36 +98,36 @@ Cells: 24; ✓ 14 (within 10%), ~ 9 (within 25%), ✗ 1.
 | weight_top5_deciles | 0.92 / 0.91 ✓ | 0.923 / 0.91 ✓ | 0.841 / 0.79 ✓ | 0.626 / 0.62 ✓ |
 | share_mixed_decile_pairs | 0.664 / 0.66 ✓ | 0.692 / 0.69 ✓ | 0.734 / 0.75 ✓ | 0.812 / 0.82 ✓ |
 | avg_decile_diff_mixed_pairs | 1.12 / 0.97 ~ | 1.22 / 0.97 ✗ | 1.61 / 0.97 ✗ | 2.15 / 0.98 ✗ |
-| weight_utilities | 0.777 / 0.72 ✓ | 0.772 / 0.71 ✓ | 0.304 / 0.32 ✓ | 0.0906 / 0.08 ~ |
+| weight_utilities | 0.774 / 0.72 ✓ | 0.77 / 0.71 ✓ | 0.3 / 0.32 ✓ | 0.0852 / 0.08 ✓ |
 | weight_transportation | 0.0118 / 0.02 ✗ | 0.0105 / 0.02 ✗ | 0.0184 / 0.02 ✓ | 0.0296 / 0.03 ✓ |
 | weight_financials | 0.141 / 0.11 ✗ | 0.14 / 0.13 ✓ | 0.264 / 0.26 ✓ | 0.15 / 0.16 ✓ |
-| weight_industrials | 0.0703 / 0.15 ✗ | 0.0777 / 0.14 ✗ | 0.413 / 0.4 ✓ | 0.73 / 0.73 ✓ |
-| share_mixed_sector_pairs | 0.103 / 0.2 ✗ | 0.128 / 0.22 ✗ | 0.401 / 0.44 ✓ | 0.308 / 0.33 ✓ |
+| weight_industrials | 0.073 / 0.15 ✗ | 0.0803 / 0.14 ✗ | 0.417 / 0.4 ✓ | 0.736 / 0.73 ✓ |
+| share_mixed_sector_pairs | 0.103 / 0.2 ✗ | 0.129 / 0.22 ✗ | 0.402 / 0.44 ✓ | 0.301 / 0.33 ✓ |
 
-Cells: 40; ✓ 27 (within 10%), ~ 3 (within 25%), ✗ 10.
+Cells: 40; ✓ 28 (within 10%), ~ 2 (within 25%), ✗ 10.
 
 ## Table 3 stocks per cohort
 
 | sector | ours / paper |
 |---|---|
-| Utilities | 161 / 156 ✓ |
+| Utilities | 144 / 156 ✓ |
 | Transportation | 61.1 / 61 ✓ |
 | Financials | 349 / 371 ✓ |
-| Industrials | 1.72e+03 / 1.73e+03 ✓ |
+| Industrials | 1.74e+03 / 1.73e+03 ✓ |
 
 ## Table 3: Utilities (fully invested, one-day wait)
 
 | statistic | top5 | top20 | 101-120 | all |
 |---|---|---|---|---|
-| mean | 1.00% / 0.91% ~ | 1.24% / 1.08% ~ | 0.65% / 0.93% ✗ | 1.07% / 1.04% ✓ |
-| t_stat | 8.11 / 7.37 ✓ | 10.5 / 10.3 ✓ | 2.98 / 6.11 ✗ | 9.01 / 10.5 ~ |
-| median | 0.90% / 0.83% ✓ | 1.09% / 0.94% ~ | 0.67% / 0.66% ✓ | 1.01% / 0.97% ✓ |
-| std | 2.12% / 2.15% ✓ | 1.70% / 1.65% ✓ | 3.42% / 2.64% ✗ | 1.77% / 1.47% ~ |
-| skew | -0.549 / 0.44 ✗ | 0.506 / 0.76 ✗ | 1 / 0.66 ✗ | 0.522 / 1.39 ✗ |
-| kurtosis | 11.1 / 13.7 ~ | 10.1 / 12.4 ~ | 13.7 / 5.52 ✗ | 7.65 / 12.7 ✗ |
-| min | -14.95% / -12.35% ~ | -8.70% / -8.75% ✓ | -12.08% / -7.87% ✗ | -6.19% / -3.52% ✗ |
-| max | 9.76% / 16.56% ✗ | 10.46% / 12.73% ~ | 25.66% / 12.13% ✗ | 10.19% / 12.88% ~ |
-| share_negative | 0.304 / 0.28 ✓ | 0.177 / 0.19 ✓ | 0.359 / 0.35 ✓ | 0.205 / 0.18 ~ |
+| mean | 1.00% / 0.91% ~ | 1.24% / 1.08% ~ | 0.75% / 0.93% ~ | 1.14% / 1.04% ~ |
+| t_stat | 8.14 / 7.37 ~ | 10.5 / 10.3 ✓ | 3.83 / 6.11 ✗ | 10.7 / 10.5 ✓ |
+| median | 0.91% / 0.83% ✓ | 1.08% / 0.94% ~ | 0.67% / 0.66% ✓ | 1.03% / 0.97% ✓ |
+| std | 2.12% / 2.15% ✓ | 1.71% / 1.65% ✓ | 2.64% / 2.64% ✓ | 1.55% / 1.47% ✓ |
+| skew | -0.553 / 0.44 ✗ | 0.508 / 0.76 ✗ | 0.271 / 0.66 ✗ | 0.928 / 1.39 ✗ |
+| kurtosis | 11.1 / 13.7 ~ | 10.1 / 12.4 ~ | 8.53 / 5.52 ✗ | 8.37 / 12.7 ✗ |
+| min | -14.95% / -12.35% ~ | -8.70% / -8.75% ✓ | -11.77% / -7.87% ✗ | -4.17% / -3.52% ~ |
+| max | 9.76% / 16.56% ✗ | 10.46% / 12.73% ~ | 16.51% / 12.13% ✗ | 10.62% / 12.88% ~ |
+| share_negative | 0.302 / 0.28 ✓ | 0.181 / 0.19 ✓ | 0.349 / 0.35 ✓ | 0.169 / 0.18 ✓ |
 
 ## Table 3: Transportation (fully invested, one-day wait)
 
@@ -158,14 +161,14 @@ Cells: 40; ✓ 27 (within 10%), ~ 3 (within 25%), ✗ 10.
 
 | statistic | top5 | top20 | 101-120 | all |
 |---|---|---|---|---|
-| mean | 0.61% / 0.49% ~ | 0.72% / 0.61% ~ | 0.84% / 0.66% ✗ | 0.79% / 0.71% ~ |
-| t_stat | 5.08 / 4.11 ~ | 8.47 / 6.93 ~ | 8.5 / 6.8 ~ | 7.68 / 7.52 ✓ |
-| median | 0.63% / 0.29% ✗ | 0.65% / 0.55% ~ | 0.73% / 0.55% ✗ | 0.55% / 0.40% ✗ |
-| std | 2.38% / 2.36% ✓ | 1.70% / 1.60% ✓ | 1.87% / 1.82% ✓ | 2.07% / 1.67% ~ |
-| skew | 0.0624 / 0.4 ✗ | 0.476 / 0.43 ~ | 0.77 / 0.94 ~ | 1.04 / 2.97 ✗ |
-| kurtosis | 5.01 / 4.94 ✓ | 6.8 / 4.75 ✗ | 6.23 / 7.65 ~ | 16.4 / 20.9 ~ |
-| min | -10.04% / -10.02% ✓ | -6.44% / -4.79% ✗ | -5.62% / -5.41% ✓ | -13.79% / -3.43% ✗ |
-| max | 10.81% / 10.55% ✓ | 10.06% / 8.02% ✗ | 11.12% / 11.62% ✓ | 14.41% / 16.07% ~ |
-| share_negative | 0.369 / 0.42 ~ | 0.314 / 0.36 ~ | 0.31 / 0.35 ~ | 0.314 / 0.34 ✓ |
+| mean | 0.61% / 0.49% ~ | 0.74% / 0.61% ~ | 0.82% / 0.66% ~ | 0.78% / 0.71% ✓ |
+| t_stat | 5.05 / 4.11 ~ | 8.69 / 6.93 ✗ | 8.43 / 6.8 ~ | 7.62 / 7.52 ✓ |
+| median | 0.63% / 0.29% ✗ | 0.71% / 0.55% ✗ | 0.75% / 0.55% ✗ | 0.55% / 0.40% ✗ |
+| std | 2.37% / 2.36% ✓ | 1.72% / 1.60% ✓ | 1.84% / 1.82% ✓ | 2.07% / 1.67% ~ |
+| skew | 0.0842 / 0.4 ✗ | 0.508 / 0.43 ~ | 0.755 / 0.94 ~ | 1.13 / 2.97 ✗ |
+| kurtosis | 4.95 / 4.94 ✓ | 6.91 / 4.75 ✗ | 5.63 / 7.65 ✗ | 16.1 / 20.9 ~ |
+| min | -10.04% / -10.02% ✓ | -6.44% / -4.79% ✗ | -4.12% / -5.41% ~ | -13.42% / -3.43% ✗ |
+| max | 10.81% / 10.55% ✓ | 9.68% / 8.02% ~ | 9.99% / 11.62% ~ | 14.79% / 16.07% ✓ |
+| share_negative | 0.369 / 0.42 ~ | 0.316 / 0.36 ~ | 0.308 / 0.35 ~ | 0.316 / 0.34 ✓ |
 
-Cells: 139; ✓ 41 (within 10%), ~ 47 (within 25%), ✗ 51.
+Cells: 139; ✓ 43 (within 10%), ~ 47 (within 25%), ✗ 49.

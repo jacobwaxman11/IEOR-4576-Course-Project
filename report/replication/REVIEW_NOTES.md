@@ -810,3 +810,41 @@ to loosely matched pairs (ranks beyond about 500) in 1999-2002, about 2.5-4x too
 the paper's own loadings imply a milder February 2000. Not resolved: the paper keeps about 3,200
 pairs per late cohort, so the difference is not how many loose pairs trade. January 1975, September
 1998 and March 1980 are separate misses. Nothing here is fitted into the shipped check.
+
+## 20. Telephone utilities are SIC 4811, the 1972 code (2026-10-22)
+
+`sector_of` now counts telephone as SIC 4811 only (`--telephone-sic 4811`, the default); the old
+map took 4810-4819. The shipped check moves 169.5 -> 172.0.
+
+| RFS cells ✓/~/✗ | before (169.5) | now (172.0) |
+|---|---|---|
+| Table 1 (88) | 50/16/22 | 50/16/22 |
+| Table 2 Panel A (24) | 14/9/1 | 14/9/1 |
+| Table 2 Panel B (40) | 27/3/10 | 28/2/10 |
+| Table 3 (139) | 41/47/51 | 43/47/49 |
+
+Only sector labels move, so Table 1, Table 2 Panel A and Figure 1 are unchanged. The 20-cohort smoke
+sample moves 91.0 -> 94.5; the 1999 draft's Tables I-II move from 91.0 to 91.5.
+
+**What is and is not in the paper.** Section 2.1 names the four S&P groups and says each stock is
+assigned "based on the stock's SIC code"; it gives no ranges. The map is our reading, and the
+check's header says so.
+
+**Why 4811.** CRSP's dated SIC follows the 1972 SIC manual before 1987, where telephone
+communication is 4811 (AT&T and the Bell operating companies), and the 1987 manual after it, where
+4812 is radiotelephone and 4813 wireline telephone (the regional Bells and GTE from then on). 4810
+is CRSP's three-digit filler and holds the 1990s Nasdaq telecoms (MCI, WorldCom, Global Crossing,
+Nextel, Qwest, Level 3, Exodus), which an S&P utilities group of the time would not have held. A
+telephone rule written from the 1972 manual has 4811 only. The improvement shows up beyond the
+cells it moves:
+
+- *Table 3 Utilities:* 101-120 standard deviation 3.42% -> 2.64% (paper 2.64%), "all" standard
+  deviation 1.77% -> 1.55% (1.47%), "all" minimum -6.2% -> -4.2% (-3.5%).
+- *Sector count:* 144 Utilities per cohort (paper 156, within 10%; before 161).
+- *1999 draft:* 91.0 -> 91.5, which was not used to choose the map.
+
+**Alternatives** (OPEN_QUESTIONS round six, with the RMS trigger): 4810 + 4811 gives exactly 156
+utilities but a larger Utilities error; 4811 + 4813 and 4811 + 4812 + 4813 score 174.5 and 175.0
+against 176.0 for 4811 alone.
+
+**Switching it off.** `--telephone-sic 481x` reproduces the 169.5 check (verified).

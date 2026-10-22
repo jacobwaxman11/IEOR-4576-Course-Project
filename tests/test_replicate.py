@@ -63,6 +63,9 @@ def test_verify_names_an_unstamped_option(tmp_path, monkeypatch):
     monkeypatch.setattr(rep, "FORMATION_OPTIONS", {"max_stale_share": 0.95})
     with pytest.raises(SystemExit, match="no max_stale_share stamp"):
         rep.verify_cache("u", continued=True)
+    monkeypatch.setattr(rep, "FORMATION_OPTIONS", {"telephone_sic": "4811"})
+    with pytest.raises(SystemExit, match="no telephone_sic stamp"):
+        rep.verify_cache("u", continued=True)
 
 
 def test_share_argument_is_a_unit_interval_value():

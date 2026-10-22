@@ -101,9 +101,13 @@ weights (PDF p. 36).
 | Sector | SIC codes |
 |---|---|
 | Transportation | 4000–4799 |
-| Utilities | 4900–4999 and telephone 4810–4819 |
+| Utilities | 4900–4999 and telephone 4811 |
 | Financials | 6000–6999 |
 | Industrials | everything else |
+
+The telephone code was 4810–4819 until REVIEW_NOTES section 20 narrowed it to
+4811, the 1972 manual's telephone code (`--telephone-sic 481x` restores the
+old map). The tables below were run with 4810–4819.
 
 **Unknown SIC (new in this PR)** (`resolve_sic`, `sectors_for`). CRSP codes
 an unknown SIC as 0. On the formation-end day, about 106 stocks per cohort

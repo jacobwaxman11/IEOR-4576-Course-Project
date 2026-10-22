@@ -529,8 +529,9 @@ mechanism.
 
 ## Cross-checks, round six (2026-10-22): the trigger as RMS, the 1972 telephone code, Figure 2 is no-wait
 
-Nothing is shipped yet. Two readings, each with support outside the cells it moves, reach 176.0
-together (shipped 169.5). Scores are full 474-cohort rebuilds; "error" is the smooth measure of round
+The telephone code is now shipped (REVIEW_NOTES section 20, 169.5 -> 172.0); the RMS trigger is
+not yet. Two readings, each with support outside the cells it moves, reach 176.0
+together (shipped before them: 169.5). Scores are full 474-cohort rebuilds; "error" is the smooth measure of round
 five (shipped 64.0); "1999" is the second-opinion scorer of `EDITION_1999.md` (shipped 91.0).
 
 | variant | score | error | 1999 | reading |

@@ -211,7 +211,7 @@ def composition_stats(pairs_info: dict, ranks) -> pd.Series   # Table 2 Panel B 
 ## Sector map (Table 2 Panel B and Table 3)
 | sector | SIC |
 |---|---|
-| Utilities | 49xx, or 481x (telephone) |
+| Utilities | 49xx, or 4811 (telephone; `--telephone-sic 481x` gives the older 4810-4819) |
 | Transportation | 40xx–47xx |
 | Financials | 60xx–69xx |
 | Industrials | everything else, including 0 (unknown) |
