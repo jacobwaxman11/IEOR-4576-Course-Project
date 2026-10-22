@@ -833,6 +833,13 @@ def _tally_line(tally: list) -> str:
             f"(within 25%), ✗ {tally.count('✗')}.")
 
 
+def _score_line(marks: list) -> str:
+    """The weighted total the scorer, the conformance test and SCORE_LOG.md all use."""
+    n = sum(m != "" for m in marks)
+    return (f"Score: {marks.count('✓') + 0.5 * marks.count('~'):.1f} of {n} compared cells "
+            "(✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.")
+
+
 PCT_STATS = {"mean", "nw_se", "median", "std", "min", "max", "committed_mean"}
 
 
@@ -855,11 +862,16 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path
         "matched with another security of its own issuer (same CRSP permco, e.g. two",
         "share classes). The paper states none of these three exclusions beyond",
         "screening out stocks with a no-trade day; REVIEW_NOTES section 18 gives the",
-        "evidence and the score without them (165.0).",
+        "evidence, and SCORE_LOG.md the score without them.",
+        "",
+        "The score total, its history and how it is counted live in SCORE_LOG.md. The",
+        "open gaps are in OPEN_QUESTIONS.md; the 1999 NBER draft is scored separately",
+        "in EDITION_1999.md.",
         "",
     ]
     header_len = len(lines)
     summary = []
+    marks: list = []
 
     fig_file = fig_dir / "figure1.json"
     lines += ["## Figure 1 (Kennecott vs Uniroyal, trading Aug 1963 - Jan 1964, no wait)", ""]
@@ -903,6 +915,7 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path
             lines.append("")
         lines += [_tally_line(tally), ""]
         summary.append("Table 1: " + _tally_line(tally))
+        marks += tally
 
     for fname, paper_tab, title in (
         ("table2_panelA.csv", PAPER_TABLE2A, "Table 2 Panel A (one-day wait)"),
@@ -920,6 +933,7 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path
             lines.append(f"| {stat} | " + " | ".join(cells) + " |")
         lines += ["", _tally_line(tally), ""]
         summary.append(f"{title.split(' (')[0]}: " + _tally_line(tally))
+        marks += tally
 
     if (out_dir / "table3.csv").exists():
         t3 = pd.read_csv(out_dir / "table3.csv").set_index(["sector", "portfolio", "capital"])
@@ -942,7 +956,10 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path
             lines.append("")
         lines += [_tally_line(tally), ""]
         summary.append("Table 3: " + _tally_line(tally))
+        marks += tally
 
+    if any(marks):
+        summary.append(_score_line(marks))
     lines[header_len:header_len] = ["## Summary", ""] + [f"- {s}" for s in summary] + [""]
     path = out_dir / "replication_check.md"
     path.write_text("\n".join(lines))

@@ -8,8 +8,8 @@ a finding changes a question; details stay in `REVIEW_NOTES.md` (section numbers
 Status words: **open** (no explanation), **narrowed** (located, not explained), **parked**
 (probably an edition difference), **closed** (settled, kept for the record).
 
-Score at the time of writing: 169.5 of 291 (84 cells ✗: Table 1 22, Table 2 Panel A 1, Table 2
-Panel B 10, Table 3 51).
+The shipped score and its history are in `SCORE_LOG.md`. The questions below explain the ✗ cells
+of that check.
 
 ## Graph
 

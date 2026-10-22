@@ -197,3 +197,4 @@ def test_check_scores_table1_cells_against_the_paper(tmp_path):
     n = 2 * len(rep.PORTFOLIOS) * len(rep.PAPER_TABLE1["A"]["top5"])
     assert f"Table 1: Cells: {n}; ✓ {n - 1} (within 10%), ~ 0 (within 25%), ✗ 1." in text
     assert "Figure 1 (Kennecott vs Uniroyal" in text and "Not run" in text
+    assert f"- Score: {n - 1:.1f} of {n} compared cells" in text

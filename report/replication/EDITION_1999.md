@@ -1,6 +1,6 @@
 # Second target: the 1999 NBER draft
 
-The shipped check (`REPLICATION_CHECK.md`, score 169.5) compares our engine with the published paper
+The shipped check (`REPLICATION_CHECK.md`; total and history in `SCORE_LOG.md`) compares our engine with the published paper
 (Review of Financial Studies 2006). The 1999 NBER draft of the same paper reports the same method
 on 408 monthly cohorts (July 1963 to June 1997) and different numbers, so it is a second, independent
 measurement of the same rules.

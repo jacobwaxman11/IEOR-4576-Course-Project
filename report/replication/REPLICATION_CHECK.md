@@ -14,7 +14,11 @@ more than 95% of the formation days (near-frozen quotes); a stock is never
 matched with another security of its own issuer (same CRSP permco, e.g. two
 share classes). The paper states none of these three exclusions beyond
 screening out stocks with a no-trade day; REVIEW_NOTES section 18 gives the
-evidence and the score without them (165.0).
+evidence, and SCORE_LOG.md the score without them.
+
+The score total, its history and how it is counted live in SCORE_LOG.md. The
+open gaps are in OPEN_QUESTIONS.md; the 1999 NBER draft is scored separately
+in EDITION_1999.md.
 
 ## Summary
 
@@ -23,6 +27,7 @@ evidence and the score without them (165.0).
 - Table 2 Panel A: Cells: 24; ✓ 14 (within 10%), ~ 9 (within 25%), ✗ 1.
 - Table 2 Panel B: Cells: 40; ✓ 27 (within 10%), ~ 3 (within 25%), ✗ 10.
 - Table 3: Cells: 139; ✓ 41 (within 10%), ~ 47 (within 25%), ✗ 51.
+- Score: 169.5 of 291 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
 
 ## Figure 1 (Kennecott vs Uniroyal, trading Aug 1963 - Jan 1964, no wait)
 

@@ -1,5 +1,8 @@
 # Coordinator review: data provenance and worker code (2026-10-16)
 
+The shipped score and its history are in `SCORE_LOG.md`; the scores quoted below are the
+results of the experiment described in each section.
+
 Scope: Hao asked whether the stage-2 data issues (stale Nasdaq quotes in
 `vol_common`) are download problems or fixable, and for an independent review
 of the workers' logic. Scratch scripts used for these checks are not part of
