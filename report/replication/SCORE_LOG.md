@@ -4,10 +4,10 @@ This is the one place that records the replication score: the current total, how
 counted, and every shipped change to it. Other documents point here instead of quoting the
 number, so there is one thing to update.
 
-Current shipped score: 172.0 of 291 cells
+Current shipped score: 176.0 of 291 cells
 
-Cells outside 25% of the paper (✗): 82 = Table 1 22, Table 2 Panel A 1, Table 2 Panel B 10,
-Table 3 49. By mark: ✓ 135, ~ 74, ✗ 82.
+Cells outside 25% of the paper (✗): 78 = Table 1 22, Table 2 Panel A 1, Table 2 Panel B 10,
+Table 3 45. By mark: ✓ 139, ~ 74, ✗ 78.
 
 ## How the score is counted
 
@@ -37,6 +37,7 @@ cells outside 25%: Table 1 / Table 2 A / Table 2 B / Table 3.
 | 6 | 2026-10-20 | #13 | 165.0 | 130 / 70 / 91 | 23 / 3 / 9 / 56 | Panel B decile-difference row reports the all-pairs average |
 | 7 | 2026-10-20 | #15, #16 | 169.5 | 132 / 75 / 84 | 22 / 1 / 10 / 51 | same-issuer and near-frozen-quote exclusions on by default |
 | 8 | 2026-10-22 | #25 | 172.0 | 135 / 74 / 82 | 22 / 1 / 10 / 49 | telephone utilities are SIC 4811 only (the 1972 code) |
+| 9 | 2026-10-22 | #26 | 176.0 | 139 / 74 / 78 | 22 / 1 / 10 / 45 | trigger sigma is the formation spread's RMS about zero, sqrt(SSD/N) |
 
 Other merged PRs (#5, #6, #14, #18 to #21: notes, harness, ledger, tracker, the 1999 scorer) did not
 change the score. #9 and #17 are the merges that landed rows 3 and 7 on `main`; #22 landed the notes.
@@ -44,13 +45,17 @@ change the score. #9 and #17 are the merges that landed rows 3 and 7 on `main`; 
 Row 7 is the first row that rests on a convention the paper does not state. Its evidence and the
 score without it (165.0, row 6) are in `REVIEW_NOTES.md` section 18; the disclosure is in the
 `REPLICATION_CHECK.md` header. Row 8 is another (the paper gives no SIC ranges): evidence in
-section 20, disclosure in the same header; `--telephone-sic 481x` gives row 7's 169.5.
+section 20, disclosure in the same header; `--telephone-sic 481x` gives row 7's 169.5. Row 9
+is a third (section 21; `--trigger-sigma std` gives row 8's 172.0). It lowers the 1999 draft's
+score from 91.5 to 86.5, which is recorded there as an objection, not a veto.
 
 ## Not shipped
 
 Tested levers that score higher but are not shipped, each with the reason, are in
-`OPEN_QUESTIONS.md` (the score ceiling is 174.0, from dropping Nasdaq after 1985, which has no
-support in the paper's text). Their scores are what-if results, not entries in this log.
+`OPEN_QUESTIONS.md`. Above the shipped 176.0 only one is recorded: 176.5 (round six), which rests
+on a constant fitted to the Table 2 trigger and is rejected for that reason. Dropping Nasdaq after
+1985, which has no support in the paper's text, scored 174.0 before rows 8 and 9. These scores are
+what-if results, not entries in this log.
 
 ## Where the number is enforced
 

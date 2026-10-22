@@ -848,3 +848,48 @@ utilities but a larger Utilities error; 4811 + 4813 and 4811 + 4812 + 4813 score
 against 176.0 for 4811 alone.
 
 **Switching it off.** `--telephone-sic 481x` reproduces the 169.5 check (verified).
+
+## 21. The trigger's sigma is the spread's root mean square about zero (2026-10-22)
+
+`select_pairs` now sets each pair's sigma to sqrt(SSD / N), the root mean square of the formation
+spread of normalized prices about zero (`--trigger-sigma rms`, the default); it was the standard
+deviation about the spread's mean. The shipped check moves 172.0 -> 176.0.
+
+| RFS cells ✓/~/✗ | before (172.0) | now (176.0) |
+|---|---|---|
+| Table 1 (88) | 50/16/22 | 52/14/22 |
+| Table 2 Panel A (24) | 14/9/1 | 16/7/1 |
+| Table 2 Panel B (40) | 28/2/10 | 28/2/10 |
+| Table 3 (139) | 43/47/49 | 43/51/45 |
+
+Figure 1 is unchanged (pair rank 4, the same five trades; Kennecott-Uniroyal's sigma moves 0.0217
+-> 0.0218). The 20-cohort smoke sample falls 94.5 -> 92.5, so its threshold is lowered with it; the
+module note already says the sample can move against the full result.
+
+**What is and is not in the paper.** Section 2.2 opens a pair "when prices diverge by more than two
+historical standard deviations, as estimated during the pairs formation period", and closes it at
+the next crossing. It does not say about which centre the deviation is measured. The rule measures
+divergence from parity (zero spread), and the paper already computes the SSD of the two normalized
+series as its distance, so sqrt(SSD / N) is the standard deviation of the price difference about
+the point the rule trades around. It equals the demeaned standard deviation plus each pair's
+squared mean spread, under the root. This is our reading, and the check's header says so.
+
+**Evidence beyond the cells it moves:**
+
+- *1999 draft, Table II A trigger (408 cohorts of its window):* top 5 0.0399 against the draft's
+  0.0399 (demeaned: 0.0383), top 20 0.0453 against 0.0449 (0.0433). The draft was not used to
+  choose the reading.
+- *RFS Table 2 A:* top-5 / top-20 trigger 0.0392 / 0.0446 -> 0.0409 / 0.0467 (paper 0.0476 /
+  0.0528); round trips top 20 2.20 -> 2.10 (1.96); std of round trips 101-120 0.305 -> 0.292 (0.27).
+- *Table 3 Financials 101-120 tails:* kurtosis 7.3 -> 18.5 (18.3), maximum 11.5% -> 19.3% (19.6%),
+  skew 1.07 -> 2.34 (1.98).
+
+**Against.** The 1999 draft's Tables I-II fall 91.5 -> 86.5, all in Table I (46.5 -> 41.5). Every
+lost cell is a mean or median that was already 5-9% below the draft and crosses the 10% line (top-5
+six-month mean 5.59% -> 5.36%, draft 5.98%); no cell moves from within 25% to beyond it. The draft
+can veto a change; this is read as an objection, not a veto, because the same draft's trigger, which
+measures sigma directly, is matched exactly. The RFS trigger stays 12-14% low for the top 5 and top
+20 (OPEN_QUESTIONS Q7). A fitted alternative, sigma squared plus a constant, matches the RFS trigger
+but lowers the 1999 score to 80.0 and is not adopted.
+
+**Switching it off.** `--trigger-sigma std` reproduces the 172.0 check (verified).

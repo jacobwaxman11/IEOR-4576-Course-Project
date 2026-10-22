@@ -90,7 +90,7 @@ flowchart LR
 | Q4 | What does "average decile difference for mixed pairs" (0.97-0.98 RFS, 1.0 in 1999, flat across portfolios) measure? | Table 2 B 3 | tested, parked | Readings below all miss; revisit only with a new idea about what the row measures |
 | Q5 | Top-5 and top-20 sector mix: our top pairs are too purely Utilities/Financials (mixed-sector 0.10 / 0.13 against 0.20 / 0.22; Industrials 0.07 / 0.08 against 0.15 / 0.14) | Table 2 B 7 (Transportation 2, Financials 1, Industrials 2, mixed-sector 2) | open; not the sector map, the stale limit, funds or post-1983 data errors (sections above and below); the RFS gap is bigger than the 1999 gap | Find what differs between the RFS and 1999 editions' data; delisting handling and the price-sign day rule remain untried |
 | Q6 | Transportation: our top-5, top-20 and "all" means, t-stats and medians are too high (0.93% against 0.50%) | Table 3 Transportation 14 | open | The sector count already matches (61); check pairs and SIC 47xx, then sample noise (about 61 stocks) |
-| Q7 | Table 2 trigger: ours 0.039 / 0.045 against 0.0476 / 0.0528 | Table 2 A 2 (~ only) | narrowed: sigma as the RMS of the spread about zero gives 0.0409 / 0.0467 and the 1999 draft's 0.0399 / 0.0449 exactly (round six) | Decide whether to ship the RMS reading |
+| Q7 | Table 2 trigger: ours 0.041 / 0.047 (0.039 / 0.045 before the RMS trigger) against 0.0476 / 0.0528 | Table 2 A 2 (~ only) | narrowed: sigma as the RMS of the spread about zero gives 0.0409 / 0.0467 and the 1999 draft's 0.0399 / 0.0449 exactly (round six); shipped (REVIEW_NOTES section 21) | Explain the remaining RFS gap (top 5 / top 20 still 14% / 12% low) when the 1999 draft is matched |
 | Q8 | Universe size: ours 2,009 pairs against 2,057 (-4% before 1997, +5% after), Financials 349 against 371 | Indirect: Q1, Q2, Q3 | narrowed: adding shares of beneficial interest (REITs, trusts) gives 2,034 pairs and Financials 376 but scores 168.5 and leaves the era split (round five) | Explain the era split; decide whether the share filter should take beneficial-interest shares |
 | Q9 | 101-120 level is right over the full sample but the pre/post-1988 split is off (post-1988 0.59% / 1.37% against 0.33% / 1.12%) | Table 1 101-120 5; Table 3 101-120 14 | open | Test after Q1 |
 | Q10 | SIC 0 (unknown) is mapped to Industrials | Table 3 counts | closed | None |
@@ -529,9 +529,9 @@ mechanism.
 
 ## Cross-checks, round six (2026-10-22): the trigger as RMS, the 1972 telephone code, Figure 2 is no-wait
 
-The telephone code is now shipped (REVIEW_NOTES section 20, 169.5 -> 172.0); the RMS trigger is
-not yet. Two readings, each with support outside the cells it moves, reach 176.0
-together (shipped before them: 169.5). Scores are full 474-cohort rebuilds; "error" is the smooth measure of round
+Both readings are now shipped: the telephone code (REVIEW_NOTES section 20, 169.5 -> 172.0) and
+the RMS trigger (section 21, 172.0 -> 176.0). Each has support outside the cells it moves; together
+they reach 176.0 (shipped before them: 169.5). Scores are full 474-cohort rebuilds; "error" is the smooth measure of round
 five (shipped 64.0); "1999" is the second-opinion scorer of `EDITION_1999.md` (shipped 91.0).
 
 | variant | score | error | 1999 | reading |
@@ -546,7 +546,7 @@ five (shipped 64.0); "1999" is the second-opinion scorer of `EDITION_1999.md` (s
 | both, same-issuer pairs allowed | 166.0 | | | exclusion stays |
 | both, rebased trading prices | 132.5 | | | continued stays |
 | telephone 4810 + 4811 / 4811 + 4813 / 4811 + 4812 + 4813 (with RMS) | 172.5 / 174.5 / 175.0 | 63.9 / 63.0 / 62.0 | | 4811 alone has the lowest Utilities error (7.9 against 9.0-11.0) |
-| trading sigma = sqrt(sigma^2 + c), c = 1e-4 (fitted to the trigger) | 172.0 | 63.8 | | Table 2 A round trips all within 10%; with telephone + beneficial interest 176.0, 1999 80.0: rejected as a fit |
+| trading sigma = sqrt(sigma^2 + c), c = 1e-4 (fitted to the trigger) | 172.0 | 63.8 | | Table 2 A round trips all within 10%; with telephone + beneficial interest 176.0, 1999 80.0, and with monthly weight restarts too 176.5: rejected as a fit |
 | wait-1 opens only if still beyond 2 sigma next day | 159.0 | 68.2 | | round trips match, medians rise |
 | formation from price-only returns | 164.0 | 67.2 | | trigger unchanged |
 | universe without post-1987 SIC codes | 164.5 | 67.2 | | |

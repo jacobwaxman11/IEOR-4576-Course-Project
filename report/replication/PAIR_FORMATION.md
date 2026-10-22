@@ -68,9 +68,13 @@ cross-sectional average of two standard deviations".
 
 **Implementation** (`select_pairs`, column `sigma`).
 
-    σ = std over the formation window of (P_1t − P_2t),   ddof = 0
+    σ = sqrt(SSD / N) = sqrt(mean over the formation window of (P_1t − P_2t)²)
 
-computed on the same normalized prices as the distance. In trading, a pair
+the root mean square of the spread about zero, computed on the same
+normalized prices as the distance (`--trigger-sigma rms`, the default since
+REVIEW_NOTES section 21). `--trigger-sigma std` gives the standard deviation
+about the spread's mean (ddof = 0), which this section described until then;
+the checks below were run with it. In trading, a pair
 opens when `|P_1t − P_2t| > 2σ` with both stocks rebased to 1 at the start
 of the trading window. σ was recomputed independently for the top-20 pairs of
 5 cohorts (1966-03, 1977-09, 1985-06, 1994-11, 2001-04) and agrees to 1e-9.
