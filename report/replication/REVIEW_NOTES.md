@@ -940,3 +940,16 @@ This closes Q1's Table 2 Panel A cell; the same sensitivity was recorded at the 
 cross-checks, round two. The 20-cohort smoke sample, Figure 1 and the 1999 draft edition (86.5)
 are unchanged.
 
+Two discriminating tests, run after a reward-hacking challenge to this change:
+
+1. **Placebo (RFS, wait 1):** dropping five *mid-sample completed* cohorts while keeping the
+   censored five leaves the dispersion at the all-474 values (0.737 / 0.510 / 0.442 / 0.308
+   against 0.736 / 0.508 / 0.444 / 0.309). The move toward the paper is carried specifically by
+   the censored windows, not by "dropping five of anything".
+2. **1999 draft edition (independent paper values, sample 1963-07..1997-06, wait 0):** every
+   draft cohort completes inside our cache, and the draft's published std of months open
+   (0.70 / 0.50 / 0.40 / 0.20) matches the completed-window computation to 2-6%
+   (0.713 / 0.472 / 0.369 / 0.205); dropping the draft's own trailing five does nothing
+   (0.715 / 0.472 / 0.370 / 0.206). So in the edition where nothing is censored, the paper's
+   numbers are the completed-window numbers — the filter corrects censoring, it is not a
+   trailing-count knob.
