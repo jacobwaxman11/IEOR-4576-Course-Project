@@ -32,6 +32,7 @@ Conventions (see ``report/replication/INTERFACES.md``):
 from __future__ import annotations
 
 import re
+import sys
 from collections import defaultdict
 from functools import lru_cache
 
@@ -565,18 +566,23 @@ def _window_censored(index) -> bool:
         return False
 
 
-def _cached_censored_flags(n: int) -> list[bool] | None:
+def _cached_censored_flags(cohorts: list[str]) -> list[bool] | None:
     """Per-cohort completion flags derived from the cohort cache, or None.
 
     For caches whose per-cohort trading summaries predate the ``censored``
-    flag: the summaries arrive in cohort order, which equals the sorted
-    ``YYYY-MM`` cohort directories of the one cached universe whose directory
-    count matches; the sample end is the newest cohort's last cached monthly
-    month, and a cohort is censored when its six-month window would end past
-    it.  Any ambiguity — no single count-matching universe, an unreadable
+    flag: the caller supplies the cohort labels it aggregated (``YYYY-MM``,
+    in summary order), and the flags are taken from the one cached universe
+    whose cohort directories are *exactly* those labels — identity, not a
+    count match, so stride/subset runs and synthetic inputs never borrow
+    another run's flags.  The sample end is the newest cohort's last cached
+    monthly month; a cohort is censored when its six-month window would end
+    past it.  Any ambiguity — no single exact-match universe, an unreadable
     cache, or every cohort censored — returns None so callers fall back to
     the unfiltered aggregation rather than guess.
     """
+    wanted = sorted(cohorts)
+    if not wanted or not all(_COHORT_DIR.match(name) for name in wanted):
+        return None
     root = ROOT / "data" / "processed" / "replication"
     try:
         universes = sorted(p for p in root.iterdir() if p.is_dir())
@@ -584,25 +590,25 @@ def _cached_censored_flags(n: int) -> list[bool] | None:
         return None
     matches = []
     for uni in universes:
-        cohorts = uni / "cohorts"
+        coh = uni / "cohorts"
         try:
-            dirs = sorted(d.name for d in cohorts.iterdir()
+            dirs = sorted(d.name for d in coh.iterdir()
                           if d.is_dir() and _COHORT_DIR.match(d.name))
         except OSError:
             continue
-        if len(dirs) == n:
-            matches.append((cohorts, dirs))
+        if dirs == wanted:
+            matches.append((coh, dirs))
     if len(matches) != 1:
         return None
-    cohorts, dirs = matches[0]
+    coh, dirs = matches[0]
     try:
-        months = pd.read_parquet(cohorts / dirs[-1] / "monthly.parquet",
+        months = pd.read_parquet(coh / dirs[-1] / "monthly.parquet",
                                  columns=["month_end"])["month_end"]
         sample_end = pd.Period(months.max(), freq="M")
     except Exception:
         return None
     flags = []
-    for name in dirs:
+    for name in cohorts:
         window_end = pd.Period(name, freq="M") + COHORT_TRADING_MONTHS - 1
         flags.append(bool(window_end > sample_end))
     if all(flags):
@@ -610,28 +616,33 @@ def _cached_censored_flags(n: int) -> list[bool] | None:
     return flags
 
 
-def _completed_components(components: list[dict]) -> list[dict]:
+def _completed_components(components: list[dict], cohorts: list[str] | None = None) -> list[dict]:
     """Table 2 Panel A inputs of the cohorts that completed their window.
 
     Uses the stored per-cohort ``censored`` flag when the components carry
-    one; otherwise derives the flags from the cohort cache
-    (``_cached_censored_flags``).  Falls back to every component whenever the
-    flags are unavailable or would drop all of them, so stride/subset runs,
-    synthetic inputs and old caches keep today's aggregation.
+    one; otherwise derives the flags from the cohort cache, and only when the
+    caller supplied the cohort labels it aggregated (``cohorts``).  Falls
+    back to every component whenever the flags are unavailable or would drop
+    all of them, so stride/subset runs, synthetic inputs and old caches keep
+    today's aggregation; a label-mismatch fallback prints a stderr note.
     """
     if not components:
         return components
     if any("censored" in c for c in components):
         keep = [c for c in components if not c.get("censored")]
         return keep or components
-    flags = _cached_censored_flags(len(components))
+    if cohorts is None:
+        return components
+    flags = _cached_censored_flags(cohorts)
     if flags is None:
+        print("warning: cohort completion flags unavailable; Panel A keeps the "
+              "unfiltered aggregation (all cohorts)", file=sys.stderr)
         return components
     keep = [c for c, censored in zip(components, flags) if not censored]
     return keep or components
 
 
-def trading_components(result, sigma, ranks) -> dict[str, float]:
+def trading_components(result, sigma, ranks) -> dict[str, float | bool]:
     """One cohort's inputs to ``trading_stats``: mean trigger, pairs opened,
     mean round trips per opened pair, mean total days open / 21, and whether
     the cohort's trading window was cut short by the sample end."""
@@ -654,16 +665,20 @@ def trading_components(result, sigma, ranks) -> dict[str, float]:
     return out
 
 
-def trading_stats_from_components(components: list[dict[str, float]]) -> pd.Series:
+def trading_stats_from_components(
+    components: list[dict], cohorts: list[str] | None = None,
+) -> pd.Series:
     """Table 2 Panel A rows from per-cohort ``trading_components``.
 
     Cohorts whose trading window was cut by the sample end are dropped before
     the cross-cohort moments (``_completed_components``); components without
-    completion information keep the unfiltered aggregation.
+    completion information keep the unfiltered aggregation.  ``cohorts``, the
+    ``YYYY-MM`` labels in summary order, enables the cache-derived flags for
+    components that predate the stored ``censored`` flag.
     """
     if not components:
         return pd.Series(np.nan, index=TRADING_ROWS, dtype=float)
-    frame = pd.DataFrame(_completed_components(list(components)))
+    frame = pd.DataFrame(_completed_components(list(components), cohorts))
 
     def _xs_std(values: pd.Series) -> float:
         return float(values.std(ddof=1)) if len(values) > 1 else np.nan

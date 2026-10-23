@@ -537,6 +537,7 @@ def _strategy_series(frame: pd.DataFrame, end_ts: pd.Timestamp) -> pd.Series:
 
 def aggregate(
     monthly: pd.DataFrame, summaries: list[dict], waits: tuple[int, ...], end: tuple[int, int],
+    cohorts: list[tuple[int, int]] | None = None,
 ) -> tuple[dict, dict, dict, pd.Series]:
     """Tables 1 and 2 from cached cohort summaries.
 
@@ -561,8 +562,9 @@ def aggregate(
     }
     trading = {}
     if 1 in waits:
+        labels = [f"{year:04d}-{month:02d}" for year, month in cohorts] if cohorts else None
         trading = {
-            p: trading_stats_from_components([s["trading"][p] for s in summaries])
+            p: trading_stats_from_components([s["trading"][p] for s in summaries], labels)
             for p in PORTFOLIOS
         }
     composition = {
@@ -1156,7 +1158,8 @@ def main() -> None:
             run_jobs(jobs, args.workers)
         monthly, summaries = load_summaries(cohorts, args.universe)
         if "tables" in steps:
-            strategy, trading, composition, uni_summary = aggregate(monthly, summaries, waits, end)
+            strategy, trading, composition, uni_summary = aggregate(
+                monthly, summaries, waits, end, cohorts)
             write_outputs(strategy, trading, waits, len(cohorts), out_dir, composition, uni_summary)
             print(f"Tables 1 and 2 written to {out_dir}", flush=True)
         if "table3" in steps:
