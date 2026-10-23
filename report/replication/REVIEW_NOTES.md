@@ -893,3 +893,26 @@ measures sigma directly, is matched exactly. The RFS trigger stays 12-14% low fo
 but lowers the 1999 score to 80.0 and is not adopted.
 
 **Switching it off.** `--trigger-sigma std` reproduces the 172.0 check (verified).
+
+## 22. Unknown-SIC fallback order: the security-header SIC first (2026-10-23)
+
+`run_jobs` now fills unknown (0) dated codes from the CRSP security-header SIC before the earliest
+known dated SIC (`fallbacks = (header, earliest_known_sic())`); it was earliest-first. The paper
+names no SIC source for the sector assignment, and the header classification is the stock's own
+primary label where the earliest-ever dated code is a proxy that can postdate the formation window.
+The shipped check moves 176.0 -> 177.5; SCORE_LOG row 10.
+
+| RFS cells ✓/~/✗ | before (176.0) | now (177.5) |
+|---|---|---|
+| Table 1 (88) | 52/14/22 | 52/14/22 |
+| Table 2 Panel A (24) | 16/7/1 | 16/7/1 |
+| Table 2 Panel B (40) | 28/2/10 | 28/2/10 |
+| Table 3 (139) | 43/51/45 | 47/47/46 |
+
+The Table 3 movers, cell by cell: Financials t_stat[1] and share_negative[4], Industrials
+min[2] and Transportation share_negative[1], Utilities t_stat[1] gain ✓; Utilities median[4]
+loses ✓; Industrials skew[2] and Utilities skew[3] fall ~ -> ✗. The top-pair sector-mix cells
+(Q5) do not move. The 20-cohort smoke sample and Figure 1 are unchanged; the 1999 draft edition
+stays 86.5. The improvement loop found and pre-measured the variant (its "V2" experiment); the
+cohort cache was rebuilt with the new convention (474/474).
+
