@@ -40,6 +40,9 @@ VERIFY = Path(__file__).resolve().parent
 ROOT = Path.cwd()
 OUT = ROOT / "eval" / "score.json"
 CHECK = ROOT / "results" / "replication" / "tables" / "replication_check.md"
+VENV_PYTHON = os.environ.get(
+    "GGR_VENV_PYTHON", "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/dream-verifier/venv/bin/python"
+)
 
 REBUILD_FILES = [
     "src/project/models.py",
@@ -67,7 +70,18 @@ def sha(path: Path) -> str:
 
 
 def formation_changed() -> bool:
+    """True when formation/engine code no longer matches the pinned cache.
+
+    The workspace copy of ``rebuild_manifest.json`` is itself checked against
+    ``PINNED_MANIFEST`` below: refreshing the manifest to match edited code
+    (instead of rebuilding the shared cache) downgrades to the aggregate tier
+    and would leave the formation change unscored, so a touched manifest
+    counts as changed.  After a deliberate formation change, update the
+    manifest AND ``PINNED_MANIFEST`` here together.
+    """
     manifest = json.loads((VERIFY / "rebuild_manifest.json").read_text())
+    if manifest != PINNED_MANIFEST:
+        return True
     for rel, want in manifest.items():
         path = ROOT / rel
         if not path.exists() or sha(path) != want:
@@ -75,10 +89,24 @@ def formation_changed() -> bool:
     return False
 
 
-VENV_PYTHON = "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/dream-verifier/venv/bin/python"
+#: Wrapper-side copy of the pinned formation/engine hashes.  The wrapper is a
+#: pinned evaluator input (never candidate-editable), so this copy cannot be
+#: refreshed alongside a candidate's code edit.
+PINNED_MANIFEST = {
+    "src/project/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/project/data.py": "94b7b3af4d608da97dbb68cd36dead23d3777eb276875b402d334083bc4443aa",
+    "src/project/features.py": "8aa0e64772d555b9eba6cf8ac4f5352b5560f713abf698fc5d369a8b73e854e1",
+    "src/project/models.py": "5459f2572145e282949256f97525ea4327ded723278f0d5d44efeef81d939eed",
+    "src/project/paths.py": "4461b6b6de941cf47189f5804b8617de49107c1ce28677a2eb3bacf992fa920a",
+    "src/project/plotting.py": "d994d58e2b7a83b6ae230c1c8bcffd0d9cb7853fb80ae16fbd698a571ed869c3",
+    "src/project/sectors.py": "cdc825a725d6cb38a92d3d4a45797175aa091b951d094a733fceb70cbb23b87e",
+    "scripts/03_replicate.py": "9eeb851dc46d8bfc4f064217f84da297842b468452853ca8eae3d34297b703b2"
+}
 
 
-def run_driver(args: list[str], label: str) -> tuple[Path, str] | tuple[None, str]:
+
+
+def run_driver(args: list[str], label: str) -> tuple[bool, str]:
     env = dict(os.environ)
     env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
     started = time.time()
@@ -89,8 +117,8 @@ def run_driver(args: list[str], label: str) -> tuple[Path, str] | tuple[None, st
     elapsed = time.time() - started
     if proc.returncode != 0:
         tail = (proc.stderr or proc.stdout or "")[-1500:]
-        return None, f"{label} failed ({proc.returncode}, {elapsed:.0f}s): {tail}"
-    return Path(label), f"{label} ok in {elapsed:.0f}s"
+        return False, f"{label} failed ({proc.returncode}, {elapsed:.0f}s): {tail}"
+    return True, f"{label} ok in {elapsed:.0f}s"
 
 
 def parse_and_score(check_md: Path) -> dict:
@@ -111,8 +139,11 @@ def parse_and_score(check_md: Path) -> dict:
             continue
         cells = line.strip().strip("|").split("|")
         label = cells[0].strip()
-        marked = [(i, CELL.match(cell.strip())) for i, cell in enumerate(cells[1:], start=1)
-                  if CELL.match(cell.strip())]
+        marked = []
+        for i, cell in enumerate(cells[1:], start=1):
+            m = CELL.match(cell.strip())
+            if m:
+                marked.append((i, m))
         if not marked:
             continue  # header/separator/figure rows carry no marked comparison cells
         if section not in snapshot or label not in snapshot[section]:
@@ -136,6 +167,17 @@ def parse_and_score(check_md: Path) -> dict:
                 half += 1
             else:
                 miss += 1
+    # Completeness: every expected comparison cell must carry a mark.  Deleting
+    # ✗ rows (or stripping marks) would otherwise inflate the score, so a
+    # missing cell is a structure change, not a valid reading.
+    expected = {f"{section}/{label}[{i}]"
+                for section, labels in snapshot.items()
+                for label, cells in labels.items() for i in cells}
+    missing = sorted(expected - set(seen))
+    if missing:
+        return {"valid": False, "fail_class": "structure_changed",
+                "error": f"{len(missing)} comparison cell(s) missing from the report, "
+                         f"e.g. {missing[0]} — rows were deleted or marks stripped"}
     score = float(full) + 0.5 * float(half)
     return {"score": score, "raw_score": score, "valid": True, "fail_class": "ok",
             "error": None, "full": full, "half": half, "miss": miss,
@@ -154,7 +196,7 @@ def main() -> int:
                     "--out-root", str(scratch / "out"),
                     "--steps", "tables,table3,check"]
             result, msg = run_driver(args, "full_rebuild")
-            if result is None:
+            if not result:
                 return write({"fail_class": "rebuild_failed", "error": msg})
             check_md = scratch / "out" / "tables" / "replication_check.md"
             if not check_md.exists():
@@ -164,10 +206,12 @@ def main() -> int:
             return write(result)
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
+    # Never score a stale report: drop any earlier check before the driver runs.
+    CHECK.unlink(missing_ok=True)
     result, msg = run_driver(
         ["--universe", "vol_common", "--aggregate-only", "--steps", "tables,table3,check"],
         "aggregate_only")
-    if result is None:
+    if not result:
         return write({"fail_class": "aggregate_failed", "error": msg})
     if not CHECK.exists():
         return write({"fail_class": "aggregate_failed", "error": "aggregate wrote no check report"})

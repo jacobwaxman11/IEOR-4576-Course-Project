@@ -18,7 +18,10 @@ _SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # <repo>/src
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
-VENV_PYTHON = "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/dream-verifier/venv/bin/python"
+VENV_PYTHON = os.environ.get(
+    "GGR_VENV_PYTHON",
+    "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/dream-verifier/venv/bin/python",
+)
 if os.path.realpath(sys.executable) != os.path.realpath(VENV_PYTHON):
     os.execv(VENV_PYTHON, [VENV_PYTHON, os.path.abspath(__file__), *sys.argv[1:]])
 

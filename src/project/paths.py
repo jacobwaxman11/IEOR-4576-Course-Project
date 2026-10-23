@@ -5,12 +5,14 @@ local ``data/raw`` is absent, the pinned sibling cache is used by absolute
 path. Behaviour is unchanged in a checkout that keeps its own data tree.
 """
 
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-_SHARED_DATA_RAW = Path(
-    "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish/data/raw"
-)
+_SHARED_DATA_RAW = Path(os.environ.get(
+    "GGR_SHARED_DATA_RAW",
+    "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish/data/raw",
+))
 
 _DATA_RAW = ROOT / "data" / "raw"
 if not (_DATA_RAW / "crsp" / "crsp").exists() and (_SHARED_DATA_RAW / "crsp").exists():
