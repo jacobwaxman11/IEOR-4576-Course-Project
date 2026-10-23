@@ -988,7 +988,10 @@ def run_jobs(jobs: list[Job], workers: int) -> None:
         print(f"warning: security-header SIC fallback unavailable ({err}); "
               "sector labels may shift", file=sys.stderr)
         header = pd.Series(dtype="float64", name="siccd")
-    fallbacks = (earliest_known_sic(), header)
+    # Unknown (0) dated codes fill from the CRSP security-header SIC first (a
+    # stock's own header classification), then the earliest known dated SIC.
+    # SCORE_LOG.md row 10 records the move and the cell shifts.
+    fallbacks = (header, earliest_known_sic())
     init_worker(fallbacks)
     warm = pd.DataFrame({"rank": [1], "permno_1": [1], "permno_2": [2], "distance": [0.0],
                          "sigma": [1.0]})

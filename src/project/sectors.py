@@ -72,9 +72,10 @@ def resolve_sic(siccd: pd.Series, *fallbacks: pd.Series) -> pd.Series:
 def earliest_known_sic(panel_dir: Path = PANEL_DIR) -> pd.Series:
     """Per permno, the earliest nonzero dated SIC in the processed daily panel.
 
-    This is the stock's own CRSP record, so it is the preferred fallback; it
-    can postdate the formation window (CRSP often added a code later in a
-    stock's life), which only affects the sector label, not trading.
+    This is the stock's own CRSP record, but it can postdate the formation
+    window (CRSP often added a code later in a stock's life), which only
+    affects the sector label, not trading; the security-header SIC is tried
+    before it (see ``run_jobs`` in the driver).
     """
     parts = []
     for path in sorted(Path(panel_dir).glob("*.parquet")):

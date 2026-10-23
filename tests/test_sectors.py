@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from pathlib import Path
+
 from project.sectors import earliest_known_sic, resolve_sic, sector_of, sectors_for
 
 
@@ -92,3 +94,12 @@ def test_earliest_known_sic_uses_dates_not_row_order(tmp_path):
     }).to_parquet(tmp_path / "1989.parquet")
     out = earliest_known_sic(tmp_path)
     assert out.to_dict() == {7: 6020, 8: 3711}
+
+
+class TestProductionFallbackOrder:
+    def test_driver_passes_header_sic_before_earliest_known(self):
+        """The shipped convention (SCORE_LOG row 10): unknown dated codes fill
+        from the security-header SIC first, the earliest known dated SIC second."""
+        driver = Path(__file__).resolve().parents[1] / "scripts" / "03_replicate.py"
+        source = driver.read_text(encoding="utf-8")
+        assert "fallbacks = (header, earliest_known_sic())" in source
