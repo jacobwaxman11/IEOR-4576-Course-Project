@@ -20,7 +20,7 @@ Dashed arrows are links between questions.
 flowchart LR
   subgraph T["Targets (✗ cells)"]
     T1["Table 1 (22)"]
-    T2A["Table 2 A (1)"]
+    T2A["Table 2 A (0)"]
     T2B["Table 2 B (10)"]
     T3["Table 3 (46)"]
     F1["Figure 1"]
@@ -45,7 +45,7 @@ flowchart LR
   end
   Q1 -->|"all column 8"| T1
   Q1 -->|"all column 16"| T3
-  Q1 -->|"1"| T2A
+  Q1 -->|"resolved: censoring, REVIEW_NOTES 23"| T2A
   Q1 --> D5
   Q1 --> D8
   Q2 -->|"top-5/20 tails 9"| T1
@@ -84,7 +84,7 @@ flowchart LR
 
 | ID | Question | Cells it explains | Status | Next test |
 |---|---|---|---|---|
-| Q1 | Loosely matched pairs (ranks beyond about 500) are 2.5-4x too volatile in 1999-2002, so every "all" tail is off | Table 1 "all" column 8 ✗; Table 3 "all" columns 16 ✗ (Utilities 3, Transportation 5, Financials 5, Industrials 3). | narrowed; the February 2000 loss is also in a large-cap-only universe (Table 9 A: minimum -6.9% against -2.7%), so it is mechanics or 1999-2000 data, not small-cap noise (cross-checks, round two) | Find what in the paper's rules or data would damp the short leg of loose pairs in 1999-2000; a -100% loss floor per trade and equal weighting were tried and rejected |
+| Q1 | Loosely matched pairs (ranks beyond about 500) are 2.5-4x too volatile in 1999-2002, so every "all" tail is off | Table 1 "all" column 8 ✗; Table 3 "all" columns 16 ✗ (Utilities 3, Transportation 5, Financials 5, Industrials 3). The Table 2 A std-of-time-open ✗ is resolved: censored last-five-cohort windows biased the dispersion rows, fixed by the completed-window reading (REVIEW_NOTES 23, SCORE_LOG row 11) | narrowed; the February 2000 loss is also in a large-cap-only universe (Table 9 A: minimum -6.9% against -2.7%), so it is mechanics or 1999-2000 data, not small-cap noise (cross-checks, round two) | Find what in the paper's rules or data would damp the short leg of loose pairs in 1999-2000; a -100% loss floor per trade and equal weighting were tried and rejected |
 | Q2 | Frozen-quote Nasdaq pairs (1973-82) fill our top ranks and earn almost nothing; the paper's top pairs earn more | Table 1 top-5/top-20 tails 9; Table 3 top-5/top-20 columns 21; Table 2 B top-5/top-20 sector mix; Figure 2 Jan 1975 | open | Look at the price paths of 1973-75 quote-only stocks in our data; no threshold is acceptable (paper's pair count contradicts it) |
 | Q3 | Kennecott-Uniroyal is the paper's pair 5 in the cohort trading from August 1963 and our pair 4 | Figure 1 rank; every top-5 statistic | Subset not testable with the data we hold (see evidence). Revisit only if the 2002 share-code coding of funds can be found |
 | Q4 | What does "average decile difference for mixed pairs" (0.97-0.98 RFS, 1.0 in 1999, flat across portfolios) measure? | Table 2 B 3 | tested, parked | Readings below all miss; revisit only with a new idea about what the row measures |

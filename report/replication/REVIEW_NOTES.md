@@ -916,3 +916,40 @@ loses ✓; Industrials skew[2] and Utilities skew[3] fall ~ -> ✗. The top-pair
 stays 86.5. The improvement loop found and pre-measured the variant (its "V2" experiment); the
 cohort cache was rebuilt with the new convention (474/474).
 
+## 23. Table 2 Panel A over completed trading windows (2026-10-23)
+
+The last five cohorts (formed 2002-08..2002-12) are force-closed at the sample end after 1-5
+months, so their per-pair total time open is censored downward and the across-cohort dispersion
+rows are inflated. `trading_stats_from_components` now drops cohorts whose six-month window was
+cut by the sample end (`_window_censored`: a calendar that spans fewer than six months and runs
+from the first trading day of its first month to the last of its last month was cut; stored
+per-cohort flags, or cache-derived flags matched to the aggregated cohort labels by identity).
+The shipped check moves 177.5 -> 178.5; SCORE_LOG row 11.
+
+| row (paper) | all 474 | complete-only 469 |
+|---|---|---|
+| std time open, top5 (0.80) | 0.736 ✓ | 0.707 ~ |
+| std time open, top20 (0.45) | 0.508 ~ | 0.461 ✓ |
+| std time open, 101-120 (0.38) | 0.444 ~ | 0.368 ✓ |
+| std time open, all (0.17) | 0.309 ✗ | 0.199 ~ |
+
+Every other Panel A cell keeps its mark (checked cell by cell). The paper's caption ("474 months")
+describes the sample, not the trading-window cohort count; the paper's own std of time open (0.17)
+matches the completed-window reading better than the all-474 one, which is the reading's defense.
+This closes Q1's Table 2 Panel A cell; the same sensitivity was recorded at the 169.5-era score in
+cross-checks, round two. The 20-cohort smoke sample, Figure 1 and the 1999 draft edition (86.5)
+are unchanged.
+
+Two discriminating tests, run after a reward-hacking challenge to this change:
+
+1. **Placebo (RFS, wait 1):** dropping five *mid-sample completed* cohorts while keeping the
+   censored five leaves the dispersion at the all-474 values (0.737 / 0.510 / 0.442 / 0.308
+   against 0.736 / 0.508 / 0.444 / 0.309). The move toward the paper is carried specifically by
+   the censored windows, not by "dropping five of anything".
+2. **1999 draft edition (independent paper values, sample 1963-07..1997-06, wait 0):** every
+   draft cohort completes inside our cache, and the draft's published std of months open
+   (0.70 / 0.50 / 0.40 / 0.20) matches the completed-window computation to 2-6%
+   (0.713 / 0.472 / 0.369 / 0.205); dropping the draft's own trailing five does nothing
+   (0.715 / 0.472 / 0.370 / 0.206). So in the edition where nothing is censored, the paper's
+   numbers are the completed-window numbers — the filter corrects censoring, it is not a
+   trailing-count knob.

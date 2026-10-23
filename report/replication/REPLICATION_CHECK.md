@@ -30,10 +30,10 @@ in EDITION_1999.md.
 
 - Figure 1: reproduced
 - Table 1: Cells: 88; ✓ 52 (within 10%), ~ 14 (within 25%), ✗ 22.
-- Table 2 Panel A: Cells: 24; ✓ 16 (within 10%), ~ 7 (within 25%), ✗ 1.
+- Table 2 Panel A: Cells: 24; ✓ 17 (within 10%), ~ 7 (within 25%), ✗ 0.
 - Table 2 Panel B: Cells: 40; ✓ 28 (within 10%), ~ 2 (within 25%), ✗ 10.
 - Table 3: Cells: 139; ✓ 47 (within 10%), ~ 46 (within 25%), ✗ 46.
-- Score: 177.5 of 291 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
+- Score: 178.5 of 291 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
 
 ## Figure 1 (Kennecott vs Uniroyal, trading Aug 1963 - Jan 1964, no wait)
 
@@ -83,14 +83,14 @@ Cells: 88; ✓ 52 (within 10%), ~ 14 (within 25%), ✗ 22.
 
 | statistic | top5 | top20 | 101-120 | all |
 |---|---|---|---|---|
-| avg_price_deviation_trigger | 0.0409 / 0.0476 ~ | 0.0467 / 0.0528 ~ | 0.0715 / 0.0756 ✓ | 0.173 / 0.169 ✓ |
-| avg_pairs_traded_per_period | 4.89 / 4.81 ✓ | 19.6 / 19.3 ✓ | 19.5 / 19.4 ✓ | 1.88e+03 / 1.94e+03 ✓ |
-| avg_round_trips_per_pair | 2.23 / 2.02 ~ | 2.1 / 1.96 ✓ | 1.84 / 1.78 ✓ | 1.65 / 1.62 ✓ |
-| std_round_trips_per_pair | 0.691 / 0.62 ~ | 0.465 / 0.4 ~ | 0.292 / 0.27 ✓ | 0.163 / 0.16 ✓ |
-| avg_time_open_months | 3.91 / 3.75 ✓ | 3.87 / 3.76 ✓ | 4.06 / 3.98 ✓ | 3.99 / 3.97 ✓ |
-| std_time_open_months | 0.736 / 0.8 ✓ | 0.508 / 0.45 ~ | 0.444 / 0.38 ~ | 0.309 / 0.17 ✗ |
+| avg_price_deviation_trigger | 0.0409 / 0.0476 ~ | 0.0466 / 0.0528 ~ | 0.0715 / 0.0756 ✓ | 0.173 / 0.169 ✓ |
+| avg_pairs_traded_per_period | 4.9 / 4.81 ✓ | 19.7 / 19.3 ✓ | 19.6 / 19.4 ✓ | 1.88e+03 / 1.94e+03 ✓ |
+| avg_round_trips_per_pair | 2.24 / 2.02 ~ | 2.11 / 1.96 ✓ | 1.84 / 1.78 ✓ | 1.66 / 1.62 ✓ |
+| std_round_trips_per_pair | 0.686 / 0.62 ~ | 0.458 / 0.4 ~ | 0.287 / 0.27 ✓ | 0.156 / 0.16 ✓ |
+| avg_time_open_months | 3.93 / 3.75 ✓ | 3.88 / 3.76 ✓ | 4.08 / 3.98 ✓ | 4.01 / 3.97 ✓ |
+| std_time_open_months | 0.707 / 0.8 ~ | 0.461 / 0.45 ✓ | 0.368 / 0.38 ✓ | 0.199 / 0.17 ~ |
 
-Cells: 24; ✓ 16 (within 10%), ~ 7 (within 25%), ✗ 1.
+Cells: 24; ✓ 17 (within 10%), ~ 7 (within 25%), ✗ 0.
 
 ## Table 2 Panel B (composition)
 

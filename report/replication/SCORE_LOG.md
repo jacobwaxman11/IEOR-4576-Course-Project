@@ -4,10 +4,10 @@ This is the one place that records the replication score: the current total, how
 counted, and every shipped change to it. Other documents point here instead of quoting the
 number, so there is one thing to update.
 
-Current shipped score: 177.5 of 291 cells
+Current shipped score: 178.5 of 291 cells
 
-Cells outside 25% of the paper (✗): 79 = Table 1 22, Table 2 Panel A 1, Table 2 Panel B 10,
-Table 3 46. By mark: ✓ 143, ~ 69, ✗ 79.
+Cells outside 25% of the paper (✗): 78 = Table 1 22, Table 2 Panel A 0, Table 2 Panel B 10,
+Table 3 46. By mark: ✓ 144, ~ 69, ✗ 78.
 
 ## How the score is counted
 
@@ -39,6 +39,7 @@ cells outside 25%: Table 1 / Table 2 A / Table 2 B / Table 3.
 | 8 | 2026-10-22 | #25 | 172.0 | 135 / 74 / 82 | 22 / 1 / 10 / 49 | telephone utilities are SIC 4811 only (the 1972 code) |
 | 9 | 2026-10-22 | #26 | 176.0 | 139 / 74 / 78 | 22 / 1 / 10 / 45 | trigger sigma is the formation spread's RMS about zero, sqrt(SSD/N) |
 | 10 | 2026-10-23 | #29 | 177.5 | 143 / 69 / 79 | 22 / 1 / 10 / 46 | unknown-SIC fallback order reversed: the CRSP security-header SIC is primary, the earliest known dated SIC fills the rest (Table 3 sector mix) |
+| 11 | 2026-10-23 | #30 | 178.5 | 144 / 69 / 78 | 22 / 0 / 10 / 46 | Table 2 Panel A averages only cohorts whose six-month trading window completes inside the sample (the last five 2002 cohorts are force-closed and censor time open); Panel A dispersion rows |
 
 Other merged PRs (#5, #6, #14, #18 to #21: notes, harness, ledger, tracker, the 1999 scorer) did not
 change the score. #9 and #17 are the merges that landed rows 3 and 7 on `main`; #22 landed the notes.
