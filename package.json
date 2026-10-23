@@ -1,0 +1,7 @@
+{
+  "name": "loop-private-replication",
+  "private": true,
+  "scripts": {
+    "benchmark": "python3 src/project/run_benchmark.py --universe vol_common --aggregate-only --steps tables,table3,check"
+  }
+}
