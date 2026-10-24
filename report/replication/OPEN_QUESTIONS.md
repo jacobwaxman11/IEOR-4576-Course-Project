@@ -758,6 +758,30 @@ the paper's largest month (January 1975 on its Figure 2, where its top-20 pairs 
 ours 3.6%, because our top ranks are filled by quote-only Nasdaq names - Q2), and that needs
 CRSP as it stood when the paper was written rather than the file we hold.
 
+## Readings settled by measurement (2026-10-24)
+
+Two ambiguities in the paper's text had never been scored against the check. Both are now
+measured with full rebuilds (`REVIEW_NOTES.md` section 27) and both lose:
+
+- **The by-sector matching.** Doing it as a same-sector subset of the unrestricted pairs, instead
+  of matching within each group, scores 157.5 of 273 against 183.5 of 291, and removes two columns
+  the paper prints (Utilities 101-120 and Transportation top-20, because the same-sector subset is
+  too thin to fill them). The shipped within-group reading stands.
+- **The cohort weights.** Equal weight per monthly cohort (shipped) gives 59.0 of the 88 Table-1
+  points; weighting by the number of open pairs gives 57.5 and by the number of selected pairs
+  59.5. The paper's Jegadeesh-Titman sentence picks the equal weight and the spread is too small to
+  matter.
+
+With those, the monthly aggregation has no untested degree of freedom left: cohort weights, the
+capital definition (section 25), the buy-and-hold reading of eq. (2)-(3), the calendar-month
+compounding and the by-sector pairing have all been measured.
+
+**Where the shape gap lives (section 26.9).** The paper's standard deviations fall from 2.28% to
+1.69% to 1.54% and then rise to 1.67% for "all", so its ranks past 120 add 0.13 points; ours fall
+the same way and then jump to 2.00%, adding 0.41. The steps match, the last step is three times
+too big, and it is not an entry-threshold effect (our "all" trigger is 0.173 against the paper's
+0.169). The loose-rank population after 1988 is the entire remaining shape gap, which is Q1.
+
 ## How to update
 
 1. A new difference gets the next Q number, a row in the tracker, a node and edges in the graph.

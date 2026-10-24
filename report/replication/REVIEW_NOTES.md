@@ -1224,9 +1224,82 @@ the months that matter. January 1975 is the one sustained month we can name on b
 there the paper's top 20 earns 13.6% (its Figure 2) against our 3.6%, while its "all" column is
 17.18% against our 11.50% - a factor of 1.5 in both.
 
+### 9. The extra volatility of the "all" column sits in the ranks beyond 120
+
+The paper's own table says where to look. Its standard deviations fall from top 5 to top 20 to
+101-120 and then rise slightly for "all" (2.28 / 1.69 / 1.54 / 1.67, so the ranks past 120 add
+0.13 points). Ours fall the same way and then jump (2.41 / 1.74 / 1.59 / 2.00, adding 0.41). The
+steps are right; the last step is three times too big:
+
+| | top 5 | top 20 | 101-120 | all | 120 -> all |
+|---|---|---|---|---|---|
+| paper, no wait | 2.28% | 1.69% | 1.54% | 1.67% | +0.13 |
+| ours, no wait | 2.41% | 1.74% | 1.59% | 2.00% | +0.41 |
+
+So the whole monthly shape gap is carried by the pairs ranked past 120, and not because they are
+further apart on entry - our "all" trigger matches the paper's (0.173 against 0.169). It is the
+same population Q1 located: ranks 501+ have a monthly standard deviation of 2.5% and ranks 2,001+
+of 5.3% in 1999-2002, and ranks 1-500 have 1.2-1.6%, which is the paper's level. Everything that
+would fix the shape therefore has to change *which* loose pairs trade after 1988, and every
+screen that does it (stale limits, exchange filters, share types, price and volume rules,
+sections 26 and the rounds in `OPEN_QUESTIONS.md`) costs more cells elsewhere than it recovers.
+
 **What would move the score.** Nothing found in this round, and the analysis says what is
 missing rather than where a convention might be wrong: the paper's *monthly* top-tail is larger
 than ours in every portfolio and sector by 20-50%, while its six-month distribution on the
 draft's window is ours to within 3%. The next test that follows is not another convention
 switch; it is to establish which month produces the paper's 17.18% and what its top-ranked
 pairs were that month, which needs CRSP as it stood in 2002 rather than as we hold it.
+
+## 27. Two ambiguities settled by measurement: the by-sector matching and the cohort weights (2026-10-24)
+
+Both were open readings of the paper's own text, both are cheap to rebuild, and both lose. The
+shipped check stays at 183.5. Every number below is a full 474-cohort rebuild; the variants ran
+in an isolated tree with their own cache, so the shipped one is untouched.
+
+**1. Table 3 wants the within-group matching (183.5), not a subset of the unrestricted pairs
+(157.5).** Section 2.1 of the RFS says both "we restrict both stocks to belong to the same broad
+industry categories" and "The minimum-distance criterion is then used to match stocks within each
+of the groups". The first sentence can be read as filtering the unrestricted pairs down to
+same-sector ones - every stock keeps its global nearest partner and only pairs whose two legs
+share a sector enter Table 3 - and the second as doing the matching inside the group, which is
+what `select_pairs_within_groups` does and what every shipped result uses. The second reading had
+never been measured.
+
+| Table 3 sector | within group (shipped) | same-sector subset of the unrestricted pairs |
+|---|---|---|
+| Utilities | 23.5 of 36 | 13.5 of 27 |
+| Transportation | 9.5 of 27 | 5.5 of 18 |
+| Financials | 18.5 of 36 | 10.5 of 36 |
+| Industrials | 20.0 of 36 | 16.0 of 36 |
+| **total** | **183.5** of 291 | **157.5** of 273 |
+
+The subset reading also removes two columns the paper prints, because a same-sector subset of
+the ~2,000 unrestricted pairs is far thinner than a within-group pairing of the same stocks: it
+holds fewer than 120 utility pairs in the average cohort (so no Utilities 101-120 column) and
+fewer than 20 transportation pairs (so no Transportation top-20 column). Both columns exist in
+the RFS's Table 3 for groups of 156 and 61 stocks. Table 3 therefore settles the reading on
+structure as well as on score, and the code stays as it is.
+
+What the subset changes is the level, not the shape: Utilities "all" mean 1.19% -> 1.34% (paper
+1.04%) and its share of negative months 16.5% -> 13.3% (18%), because the subset keeps the
+*closest* same-sector pairs, which are the ones that trade hardest.
+
+**2. The six overlapping cohorts are weighted equally (59.0 Table-1 points), not by their size.**
+The paper corrects for overlap by "averaging monthly returns across trading strategies that start
+one month apart as in Jegadeesh and Titman (1993)" and describes the result as a proprietary desk
+that "delegates the management of the six portfolios to six different traders" - an equal weight
+per cohort, which is what `overlap_average` does. The two alternatives had never been scored
+against Table 1:
+
+| cohort weight | Table 1 points (of 88) |
+|---|---|
+| equal (shipped) | 59.0 |
+| number of pairs holding a position that month (one pooled book) | 57.5 |
+| number of pairs the cohort selected | 59.5 |
+
+All three sit within 1.5 points of each other, so this dimension cannot explain the shape gap
+either, and the paper's own sentence picks the equal weight. No change. With this the aggregation
+of the monthly series has no untested degree of freedom left: cohort weights, the capital
+definition (section 25), the buy-and-hold reading of eq. (2)-(3) and the calendar-month
+compounding have all been measured.
