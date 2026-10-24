@@ -41,8 +41,11 @@ class CohortResult:
     ``pair_returns``: dates x rank, r_p,t = pi_p,t / w_p,t-1 (0 when closed).
     ``pair_payoffs``: dates x rank, the dollar payoff pi_p,t of the $1 long /
     $1 short position (0 when closed); the pair's capital account is
-    w_p,t = 1 + sum_{s<=t} pi_p,s. ``opened``: rank -> bool, opened at least
-    once. ``trades``: trade log with ``TRADE_COLUMNS``; ``open_day`` /
+    w_p,t = 1 + sum_{s<=t} pi_p,s. ``short_position_values``: dates x rank,
+    the short position's own compounded return since it opened,
+    prod (1 - r_short), floored at 0 (eq. 3 applied to the position's return
+    rather than to the shorted stock's price). ``opened``: rank -> bool, opened
+    at least once. ``trades``: trade log with ``TRADE_COLUMNS``; ``open_day`` /
     ``close_day`` are 0-based positions in the trading calendar.
     """
 
@@ -54,6 +57,7 @@ class CohortResult:
     long_values: pd.DataFrame | None = None
     short_payoffs: pd.DataFrame | None = None
     short_values: pd.DataFrame | None = None
+    short_position_values: pd.DataFrame | None = None
 
 
 def _empty_result(dates: pd.Index) -> CohortResult:
@@ -66,6 +70,7 @@ def _empty_result(dates: pd.Index) -> CohortResult:
         long_values=pd.DataFrame(index=dates, columns=[], dtype=float),
         short_payoffs=pd.DataFrame(index=dates, columns=[], dtype=float),
         short_values=pd.DataFrame(index=dates, columns=[], dtype=float),
+        short_position_values=pd.DataFrame(index=dates, columns=[], dtype=float),
     )
 
 
@@ -86,6 +91,7 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait):
     long_val = np.zeros((T, n))
     short_pay = np.zeros((T, n))
     short_val = np.zeros((T, n))
+    short_pos_val = np.zeros((T, n))
     opened = np.zeros(n, dtype=np.bool_)
     is_open = np.zeros(n, dtype=np.bool_)
     pending = np.zeros(n, dtype=np.bool_)
@@ -94,6 +100,7 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait):
     locked = np.zeros(n, dtype=np.bool_)
     L = np.ones(n)
     S = np.ones(n)
+    Q = np.ones(n)
     w = np.ones(n)
     s0 = np.zeros(n, dtype=np.int64)
     long_col = np.zeros(n, dtype=np.int64)
@@ -123,6 +130,8 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait):
                 long_val[t, k] = L[k]
                 short_pay[t, k] = new_s - S[k]
                 short_val[t, k] = S[k]
+                short_pos_val[t, k] = Q[k]
+                Q[k] = max(Q[k] * (1.0 - R[t, short_col[k]]), 0.0)
                 w[k] += pi
                 L[k] = new_l
                 S[k] = new_s
@@ -167,6 +176,7 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait):
                     opened[k] = True
                     L[k] = 1.0
                     S[k] = 1.0
+                    Q[k] = 1.0
                     s0[k] = pending_sign[k]
                     open_day[k] = t
                     if sign < 0:
@@ -189,6 +199,7 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait):
                         opened[k] = True
                         L[k] = 1.0
                         S[k] = 1.0
+                        Q[k] = 1.0
                         s0[k] = sign
                         open_day[k] = t
                         if sign < 0:
@@ -199,7 +210,7 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait):
                     pending[k] = True
                     pending_sign[k] = sign
 
-    return (pair_ret, pair_pay, long_pay, long_val, short_pay, short_val, opened, tr_pair[:m], tr_open[:m], tr_close[:m], tr_reason[:m],
+    return (pair_ret, pair_pay, long_pay, long_val, short_pay, short_val, short_pos_val, opened, tr_pair[:m], tr_open[:m], tr_close[:m], tr_reason[:m],
             tr_long[:m], tr_short[:m], tr_payoff[:m])
 
 
@@ -286,7 +297,8 @@ def simulate_cohort(
     sigma = pairs["sigma"].to_numpy(float)
     ranks = pairs["rank"].to_numpy()
 
-    (pair_ret, pair_pay, long_pay, long_val, short_pay, short_val, opened, k, o, c, reason, lc,
+    (pair_ret, pair_pay, long_pay, long_val, short_pay, short_val, short_pos_val, opened, k, o, c,
+     reason, lc,
      sc, payoff) = _simulate_kernel(
         np.ascontiguousarray(P, dtype=np.float64),
         np.ascontiguousarray(R, dtype=np.float64),
@@ -322,4 +334,5 @@ def simulate_cohort(
         long_values=pd.DataFrame(long_val, index=dates, columns=rank_index),
         short_payoffs=pd.DataFrame(short_pay, index=dates, columns=rank_index),
         short_values=pd.DataFrame(short_val, index=dates, columns=rank_index),
+        short_position_values=pd.DataFrame(short_pos_val, index=dates, columns=rank_index),
     )
