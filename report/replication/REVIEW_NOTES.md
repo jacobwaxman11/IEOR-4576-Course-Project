@@ -986,6 +986,14 @@ The change does **not** touch Q5: the top-pair sector mix is unchanged
 waste-management stocks never reached the top-five pairs. It works on the far end
 of the sector ranking, not on the tight bands.
 
+**Second edition check.** `EDITION_1999.md` makes the 1999 NBER draft a second
+opinion that may veto a change. Run against this change, `scripts/edition_1999.py`
+scores **86.5 of 136 before and after** (Table I 41.5, Table II A 23.5, Table II B
+21.5 in both), because the draft has no sector table and the change leaves the
+global portfolios' sector weights where they were (weight_utilities 0.774 in both
+states). The draft neither supports nor vetoes it; the case rests on the RFS
+Table 3 cells above.
+
 Neighbouring classification decisions were measured in the same session and all
 lose, so this is a single supported change rather than a general "shrink the
 sector pool" rule:
