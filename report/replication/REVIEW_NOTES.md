@@ -1202,6 +1202,28 @@ The sector's standard deviations match the paper's (3.93 / 2.93 / 2.96% against 
 largest months are 24% of the total return. With 61 stocks and about 54 within-sector pairs per
 cohort, this is a selection difference of roughly two pairs per cohort, not a rule.
 
+### 8. Our largest months are one-day crash bounces; the paper's are sustained
+
+Comparing the two panels' extremes separates a single-day event from a month of steady gains,
+because the one-day wait gives up one day of the move. The paper's maxima are the same month in
+both panels to within 5%; three of ours are not:
+
+| portfolio | paper max, no wait / one-day wait | ours, no wait / one-day wait | ours' largest month |
+|---|---|---|---|
+| top 5 | 14.72% / 14.35% | 12.84% / 9.62% | October 1987 (no wait), a different month with the wait |
+| top 20 | 13.30% / 13.49% | 10.51% / 7.67% | October 1987 |
+| 101-120 | 12.68% / 10.46% | 10.04% / 6.35% | October 1987 |
+| all | 17.18% / 16.32% | 14.12% / 12.55% | January 2001 in both |
+
+Three of our four maxima are the pairs that open at the close of 19 October 1987 and earn
+10-20% each as the crash reverses: a one-day bounce that the no-wait rule keeps and the wait
+rule gives up, which is why our two panels disagree by 25-37% where the paper's agree to 5%.
+The paper's maxima are sustained months. So the small portfolios' upper tails are not merely
+too small, they are the wrong events, and that is Q2 again: which pairs hold the top ranks in
+the months that matter. January 1975 is the one sustained month we can name on both sides, and
+there the paper's top 20 earns 13.6% (its Figure 2) against our 3.6%, while its "all" column is
+17.18% against our 11.50% - a factor of 1.5 in both.
+
 **What would move the score.** Nothing found in this round, and the analysis says what is
 missing rather than where a convention might be wrong: the paper's *monthly* top-tail is larger
 than ours in every portfolio and sector by 20-50%, while its six-month distribution on the
