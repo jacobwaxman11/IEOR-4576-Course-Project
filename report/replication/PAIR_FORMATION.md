@@ -158,21 +158,31 @@ Financials / Industrials per cohort):
 | Backfilled: legacy `hsiccd` | 165.0 | 63.7 | 343.9 | 1,722.9 | F −7.3% |
 | Dropping unknown-SIC stocks | 158.5 | 59.0 | 318.7 | 1,653.2 | F −14.1% |
 
-| SIC map variant (with this PR's fallback) | U | T | F | I | worst cell |
+**Stocks per cohort by sector, before and after the 495x change (current check):**
+
+| map | U | T | F | I | worst cell |
 |---|---:|---:|---:|---:|---|
-| **Shipped (until 2026-10-24): U = 4811 + 49xx** | 161 | 61 | 350 | 1,723 | F −5.7% |
+| shipped until 2026-10-24: U = 4811 + 49xx | 144 | 61.4 | 347 | 1,740 | U −7.7% |
+| shipped from 2026-10-24: 495x moved to Industrials | 137 | 61.4 | 347 | 1,755 | U −12.2% |
+
+The change moves seven Utilities stocks to Industrials and leaves Financials alone; the earlier
+draft of this section read 161 / 350 / 1,723 for the pre-change row, which was the 2026-10-17
+configuration before the telephone code, the header-SIC fallback and the RMS trigger. Those
+older figures, and the variant rows below, are directional only:
+
+| SIC map variant (measured 2026-10-17, before #22/#25/#26/#29) | U | T | F | I | worst cell |
+|---|---:|---:|---:|---:|---|
 | U = all of 48xx + 49xx | 187 | 61 | 350 | 1,697 | U +19.8% |
 | U = 49xx only | 136 | 61 | 350 | 1,748 | U −13.0% |
 | U excludes sanitary services 495x | 154 | 61 | 350 | 1,730 | F −5.7% |
 | F excludes real estate 65xx | 161 | 61 | 333 | 1,740 | F −10.3% |
-| **Shipped from 2026-10-24: 495x moved to Industrials** | 137 | 61 | 347 | 1,755 | U −12.2% |
 
 The telephone-plus-49xx Utilities group fits best. **Update 2026-10-24:** the map
 now classifies waste management (495x) as Industrials, following GICS. How S&P's
 contemporaneous scheme classified it is still **not verified**, and the 1999
 NBER draft is neutral on it (its edition score is unchanged), so this is a
 classification choice rather than a recovered fact. It was adopted because it
-scores 178.5 -> 183.5, with five of the eight gains inside the Utilities 101-120
+scores 178.5 -> 183.5, with six of the eight gains inside the Utilities 101-120
 band (REVIEW_NOTES section 24); the cost is the Utilities count, now 137 against
 the paper's 156. It does not move the Table 2 Panel B top-pair weights.
 

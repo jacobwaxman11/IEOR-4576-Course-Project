@@ -68,10 +68,20 @@ def tokens(line: str) -> list[float]:
 
 
 def block(lines: list[str], header: str, stop_prefix: str) -> list[str]:
-    start = next(i for i, l in enumerate(lines) if l.startswith(header))
-    end = next(i for i, l in enumerate(lines[start:], start)
-               if l.strip().startswith(stop_prefix))
-    return lines[start:end]
+    """The lines of one table, from its header line to the start of its caption.
+
+    Raises SystemExit naming the header when either boundary is missing, so a PDF
+    whose layout does not hold these tables (the Yale working paper, say) fails with
+    a message instead of a bare StopIteration.
+    """
+    starts = [i for i, l in enumerate(lines) if l.startswith(header)]
+    if not starts:
+        raise SystemExit(f"no line starting with {header!r} in the text layer")
+    start = starts[0]
+    ends = [i for i, l in enumerate(lines[start:], start) if l.strip().startswith(stop_prefix)]
+    if not ends:
+        raise SystemExit(f"no caption starting with {stop_prefix!r} after {header!r}")
+    return lines[start:ends[0]]
 
 
 def constants():
@@ -83,15 +93,31 @@ def constants():
     return mod
 
 
-def report(name: str, typed, parsed) -> int:
+def report(name: str, typed, parsed, rows: int, cols: int | tuple[int, ...]) -> int:
+    """Compare one table, requiring the parse to have found every row and column.
+
+    A short parse must fail loudly: the point of this guard is that no value goes
+    unchecked because the text layer changed shape.
+    """
+    if len(typed) != rows or len(parsed) != rows:
+        raise SystemExit(
+            f"{name}: parsed {len(parsed)} rows of {rows} (typed {len(typed)}); "
+            "the text layer does not hold the expected table"
+        )
+    allowed = (cols,) if isinstance(cols, int) else tuple(cols)
     bad = 0
-    for label, trow, prow in zip([""] * len(typed), typed, parsed):
+    for trow, prow in zip(typed, parsed):
+        if len(trow) not in allowed or len(prow) not in allowed:
+            raise SystemExit(
+                f"{name}: parsed {len(prow)} and typed {len(trow)} columns, expected {allowed}"
+            )
         for tv, pv in zip(trow, prow):
             if tv is None or pv is None:
                 continue
             if abs(tv - pv) > TOL * max(abs(pv), 1e-12):
-                print(f"  {name}{label}: typed {tv} vs pdf {pv}")
+                print(f"  {name}: typed {tv} vs pdf {pv}")
                 bad += 1
+    print(f"  {name}: {sum(len(r) for r in parsed)} values compared")
     return bad
 
 
@@ -112,8 +138,7 @@ def table1(lines: list[str], mod) -> int:
     for key, label in (("A", "Table 1 Panel A"), ("B", "Table 1 Panel B")):
         keys = list(mod.PAPER_TABLE1[key]["top5"].keys())
         typed = [[mod.PAPER_TABLE1[key][p][m] for p in PORTS] for m in keys]
-        bad += report(label, typed, parsed[key])
-        print(f"  {label}: {len(keys) * 4} values compared")
+        bad += report(label, typed, parsed[key], rows=len(keys), cols=4)
     return bad
 
 
@@ -125,8 +150,9 @@ def table2(lines: list[str], mod) -> int:
     for offset, table in ((0, mod.PAPER_TABLE2A), (6, mod.PAPER_TABLE2B)):
         for i, metric in enumerate(table["top5"]):
             typed = [table[p][metric] for p in PORTS]
-            bad += report(f"Table 2 {metric}", [typed], [rows[offset + i]])
-    print(f"  Tables 2 A and B: {len(rows)} rows compared")
+            bad += report(f"Table 2 {metric}", [typed], [rows[offset + i]], rows=1, cols=4)
+    if len(rows) != 16:
+        raise SystemExit(f"Table 2: parsed {len(rows)} rows of 16")
     return bad
 
 
@@ -147,8 +173,8 @@ def table3(lines: list[str], mod) -> int:
         key = T3_SECTIONS[section]
         ports = [p for p in PORTS if mod.PAPER_TABLE3[key].get(p)]
         typed = [[mod.PAPER_TABLE3[key][p][i] for p in ports] for i in range(len(T3_ROWS))]
-        bad += report(f"Table 3 {key}", typed, parsed)
-        print(f"  Table 3 {key}: {len(T3_ROWS) * len(ports)} values compared")
+        bad += report(f"Table 3 {key}", typed, parsed, rows=len(T3_ROWS),
+                      cols=(4, 3) if len(ports) == 3 else 4)
     return bad
 
 

@@ -726,7 +726,8 @@ but the five-source sweep (section 15) moved Table 3 by at most 6 of 135 points 
 
 ## Attainability of 200 (2026-10-24)
 
-The three questions still open (Q5, Q6, Q9) are not worth 16.5 points between them, so this
+The three questions that were still open when this round began (Q5, Q6, Q9, all narrowed
+now) are not worth 16.5 points between them, so this
 section records what the check can and cannot reach. Measurements are in `REVIEW_NOTES.md`
 section 26; the numbers below come from the shipped check.
 
@@ -740,8 +741,8 @@ section 26; the numbers below come from the shipped check.
 | 25-40% | | | 25 |
 | beyond 40% | | | 48 |
 
-The 27 ~ cells nearest a line are split 14 high and 13 low with a mean bias of +0.6%, so no
-single convention swings a block of them; 8 are in the Utilities sector, which is also 12%
+Across all 69 ~ cells the signed gap averages +2.9% (40 high, 29 low), so no single
+nudge moves them as a block; 13 of the 69 are in the Utilities sector, which is also 12%
 short of the paper's stock count. 200 needs 33 cells to move a full grade, and 48 of the 73 ✗
 cells are more than 40% off, in statistics that move together (skewness, kurtosis, median,
 extremes).

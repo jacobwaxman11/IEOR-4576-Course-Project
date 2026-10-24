@@ -962,7 +962,7 @@ recovered fact**: GICS - the post-1999 S&P/MSCI scheme - puts waste management i
 Industrials, while S&P's contemporaneous pre-1999 scheme, which is what the 2006
 paper describes, is **not verified**, and the 1999 NBER draft is neutral on it
 (see the second-edition check below). What justifies shipping it is the
-measurement: **178.5 -> 183.5** (+5.0), with five of the eight gains inside the
+measurement: **178.5 -> 183.5** (+5.0), with six of the eight gains inside the
 Utilities 101-120 band.
 
 Eight cells improve and three regress, and the gains are coherent: every one is in
@@ -1107,7 +1107,7 @@ sd 1.74% -> 1.76% (1.688%), min -7.89% (paper -6.63%), max 10.51% (13.30%);
 (-3.857%). Their means and spreads match on either window; their maxima are 21% and 21% low
 on both.
 
-### 2. On the draft's window the six-month distribution matches outright
+### 2. On the draft's window the two extremes match, the level and spread do not
 
 The 1999 draft reports six-month returns on committed capital over 408 cohorts. Ours on the
 same 408 cohorts, "all":
@@ -1119,14 +1119,17 @@ same 408 cohorts, "all":
 | ours, one-day wait | 2.73% | 2.17% | 3.03% | 1.88 | 1.19 | -2.86% | **15.13%** |
 | draft, one-day wait | 2.88% | 2.31% | 3.12% | 0.95 | 0.93 | -3.35% | **14.79%** |
 
-The maximum matches to 0.2% and 2.3%, the minimum to 8% and 15%, the standard deviation to 3%,
-and the mean is 10-13% low. This is the cleanest agreement in the whole replication and it is
-on the left tail as well as the right: whatever produces the paper's distribution, our engine
-produces it too on 1963-1997, for a book of two thousand pairs, in both waits.
+What matches is the two extremes: the maximum to 0.2% and 2.3%, the minimum to 8% and 15%.
+What does not is the level and the spread - the mean is 13.2% low and 5.2% low, the standard
+deviation 10.4% low and 2.9% low, and the excess kurtosis is 61% high on no wait. Scored with
+`scripts/edition_1999.py` the "all" column of the draft's Table I comes out **3 ✓ / 5 ~ / 1 ✗**
+on no wait and **5 ✓ / 2 ~ / 2 ✗** on one-day wait, so this is the closest agreement in the
+replication rather than an exact one, and it is closest precisely where the RFS check also
+fails: at the tails.
 
 It also means the "all" column's missing 49% on the *monthly* maximum (11.50% against 17.18%)
-is not a missing trading rule: the same window, measured over six months, contains a 17.59%
-period against the draft's 17.56%. The RFS's 17.18% is a single month; a six-month period
+is not obviously a missing trading rule: the same window, measured over six months, contains a
+17.59% period against the draft's 17.56%. The RFS's 17.18% is a single month; a six-month period
 containing it must be at least that large, and our largest six-month period is exactly the
 size of the paper's. Either the paper's largest month is a month we have at 11.5%, or their
 monthly and six-month maxima are not independent numbers.
@@ -1158,9 +1161,9 @@ book that is short those names loses whatever the construction.
 ### 4. The book is never sparse, so the missing right tail is not a concentration effect
 
 A large positive outlier in a two-thousand-pair book would need the book to be nearly empty in
-that month. It is not: cohort-months hold a median of 1,598 open pairs (10th percentile 649,
-minimum 297), no cohort-month has fewer than 20, and the correlation between the absolute
-monthly return and 1/(1 + open pairs) is 0.012. Every cohort-month above 10% in absolute value
+that month. It is not: cohort-months hold a median of 1,598 open pairs, a 10th percentile of
+649 and a minimum of 297 across all 474 cohorts and both waits, and the correlation between the
+absolute monthly return and 1/(1 + open pairs) is 0.012. Every cohort-month above 10% in absolute value
 holds between 2,300 and 3,300 open pairs. So the paper's larger right tail cannot be a month in
 which a handful of pairs carried the portfolio, and the "all" columns of Tables 1 and 3 cannot
 be fixed by changing how many pairs are traded.
@@ -1187,9 +1190,9 @@ Marks against the distance from the paper, from the shipped check:
 | 25-40% | | | 25 |
 | beyond 40% | | | 48 |
 
-The 27 ~ cells nearest a line are split 14 high and 13 low with a mean bias of +0.6%, so no
-single nudge flips a block of them; 8 of the 27 are in the Utilities sector, which is also
-12% short of the paper's stock count. Reaching 200 needs 33 cells to move a full grade, and 48
+Across all 69 ~ cells the signed gap averages +2.9% (40 high, 29 low), so no single
+nudge moves them as a block; 13 of the 69 are in the Utilities sector, which is also 12%
+short of the paper's stock count. Reaching 200 needs 33 cells to move a full grade, and 48
 of the 73 ✗ cells are more than 40% off, in statistics (skewness, kurtosis, median, extremes)
 that the shape analysis above shows would have to move together.
 
@@ -1205,8 +1208,10 @@ cohort, this is a selection difference of roughly two pairs per cohort, not a ru
 ### 8. Our largest months are one-day crash bounces; the paper's are sustained
 
 Comparing the two panels' extremes separates a single-day event from a month of steady gains,
-because the one-day wait gives up one day of the move. The paper's maxima are the same month in
-both panels to within 5%; three of ours are not:
+because the one-day wait gives up one day of the move. The paper's maxima agree across the two
+panels for top 5 (14.72% / 14.35%, 2.5% apart), top 20 (13.30% / 13.49%, 1.4%) and "all"
+(17.18% / 16.32%, 5.0%), with 101-120 the exception (12.68% / 10.46%, 17.5% apart); three of
+ours are not the same month at all:
 
 | portfolio | paper max, no wait / one-day wait | ours, no wait / one-day wait | ours' largest month |
 |---|---|---|---|
@@ -1217,7 +1222,8 @@ both panels to within 5%; three of ours are not:
 
 Three of our four maxima are the pairs that open at the close of 19 October 1987 and earn
 10-20% each as the crash reverses: a one-day bounce that the no-wait rule keeps and the wait
-rule gives up, which is why our two panels disagree by 25-37% where the paper's agree to 5%.
+rule gives up, which is why our two panels disagree by 25-37% where the paper's agree to
+1.4-5.0% (101-120 excepted).
 The paper's maxima are sustained months. So the small portfolios' upper tails are not merely
 too small, they are the wrong events, and that is Q2 again: which pairs hold the top ranks in
 the months that matter. January 1975 is the one sustained month we can name on both sides, and
