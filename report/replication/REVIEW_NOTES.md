@@ -1023,3 +1023,40 @@ entry-only delay collapses Table 1 Panel B from 30.5 to 21.5 points, which is
 independent confirmation of the 2026-10-16 fix in section 3; and the
 innovation-scaled trigger produces 22% triggers, closing Q7's remaining
 alternative.
+
+## 25. Payoff-count returns measured and rejected (2026-10-24)
+
+The paper's sentence on p. 14 -- fully invested "divides the payoffs by the number
+of pairs", committed "scales the portfolio payoffs by the number of pairs that are
+selected" -- can also be read as pure payoff counts, `Σπ_t / n_t` and `Σπ / N`,
+which `employed_count` and `committed_count` already cache. Measured on top of
+section 24 it scores **184.5 against 183.5 (+1.0)**, nine cells up and nine down.
+Rejected; recorded so it is not re-run.
+
+The gains are in the higher moments: Panel A top-5 kurtosis 9.15 -> 7.41 (paper
+7.81), Panel A "all" 15.9 -> 22.9 (25.2), Panel B "all" 15.5 -> 23.5 (25.7),
+Panel B top-5 minimum -15.16% -> -13.13% (-12.63%). The losses are the "all"
+column's level and dispersion: mean 1.04% -> 0.99% (paper 1.10%), standard
+deviation 2.00% -> 2.10% (1.67%), and its 101-120 share of negative months.
+
+Two reasons it loses, both raised in review of the PR that proposed it:
+
+- **The paper's own consistency check.** Its fully-invested/committed ratios are
+  the only internal test it offers. The shipped book reading gives
+  1.69 / 1.71 / 1.60 / 1.86 (no wait) and 1.64 / 1.70 / 1.61 / 1.90 (one-day wait)
+  against the paper's 1.67 / 1.78 / 1.59 / 1.80 and 1.61 / 1.72 / 1.58 / 1.81;
+  the payoff counts give 1.69 / 1.71 / 1.61 / **1.92** and 1.65 / 1.69 / 1.62 /
+  **1.96**. The gap on the "all" column widens from 3.5% and 5.0% to 6.7% and
+  8.8%, and "all" is exactly the column the +1.0 comes from.
+- **One artifact, one capital definition.** Table 3 keeps the book reading
+  (`TABLE3_CAPITALS`), so adopting counts for Table 1 alone would make the two
+  tables incomparable inside a single check, and the check's own header text
+  (which quotes ratios of 1.58-1.81) would contradict the Table 1 below it.
+  Adopting it would mean moving `INTERFACES.md`, the check header, the score log
+  and the conformance thresholds together, plus a test pinning which capital
+  series Table 1 reports; none of that is worth 1.0 point.
+
+**Correction to earlier figures.** `INTERFACES.md` and section 17 quote
+1.71 / 1.70 / 1.54 / 1.80 and 1.70 / 1.70 / 1.53 / 1.83. Those were measured at
+the 164.0-era configuration; the current values are the ones above, and
+`INTERFACES.md` now carries them.
