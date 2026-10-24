@@ -48,6 +48,7 @@ rows. The 1.0 step between the caches is the cache refresh, not a rule change.
 | + telephone utilities are SIC 4811 — SCORE_LOG row 8 | 46.5 | 23.5 | 21.5 | 91.5 |
 | + trigger sigma is the spread's RMS about zero — SCORE_LOG row 9 (shipped) | 41.5 | 23.5 | 21.5 | 86.5 |
 | + waste management (SIC 495x) classified as Industrials — SCORE_LOG row 12 (no veto: the draft has no by-sector table, Table II B weights unchanged) | 41.5 | 23.5 | 21.5 | 86.5 |
+| + short positions weighted by their own return, prod(1 - r) — SCORE_LOG row 13 (shipped; objection, see below) | 32.0 | 23.5 | 21.5 | 77.0 |
 
 The exclusions raise Table I by 13 points and lower Table II B by 3. In Table II B they move the
 top-5 and top-20 sector weights the right way for Utilities (top 5: 0.67 to 0.83, draft 0.81) and the
@@ -62,6 +63,15 @@ trigger trades less. Against it, the draft's own Table II A trigger, which measu
 directly, matches ours exactly at top 5 (0.0399 against the draft's 0.0399) and near-exactly at
 top 20 (0.0453 against 0.0449). REVIEW_NOTES section 21 therefore records the fall as an
 objection, not a veto; SCORE_LOG row 9 carries the shipped decision.
+
+Row 13 lowers the draft score 86.5 -> 77.0, all in Table I (41.5 -> 32.0): the short weight
+lowers every mean, and the draft's means were already low. It is recorded as an objection, not
+a veto. The draft describes its committed return as "the sum of the payoffs over all pairs ...
+divided by the number of pairs", a payoff count with no value weighting, so it cannot measure how
+eq. (3) weights a short; scored by that stated measure (`committed_count`) the draft gives 82.0 to
+84.0 under either short weight. Against that, its numbers fit the value-weighted series a little
+better (86.5 with the stock-value short weight) than its own description, which is why the fall is
+recorded. REVIEW_NOTES section 29 has the full evidence.
 
 ## Running it
 

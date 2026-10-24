@@ -1441,5 +1441,11 @@ eq. (3) weights a short. Scoring the draft by that stated count measure gives 82
 scored on; its numbers fit value weighting a little better than its own description, which is
 why the fall is recorded rather than dismissed.
 
-Drivers for every number here: the option is `--short-weights position` (shipped separately);
-the Table 5, 7 and 8 measurements compound the engine's per-leg values outside the cache.
+Drivers for every number here: the option is `--short-weights position`; the Table 5, 7 and 8
+measurements compound the engine's per-leg values outside the cache.
+
+**Shipped (SCORE_LOG row 13, 183.5 -> 187.0).** The support is independent of the scored cells
+(Tables 5 and 7, the February 2000 tail) and the reading is one of the two the formula allows, so
+it meets the bar of section 18. The objections above stand and are disclosed in the check header;
+`--short-weights value` restores 183.5. The per-question ✗ counts in `OPEN_QUESTIONS.md` predate
+it (Table 1 now 23 ✗, Table 3 36 ✗).

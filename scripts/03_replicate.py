@@ -367,7 +367,7 @@ class Job:
     max_stale_share: float | None = None
     telephone_sic: str = "4811"
     trigger_sigma: str = "rms"
-    short_weights: str = "value"
+    short_weights: str = "position"
 
 
 def init_worker(fallbacks: tuple[pd.Series, ...]) -> None:
@@ -860,9 +860,12 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path
         "",
         "Conventions that are our reading of the paper, not its words: fully invested",
         "returns are eq. (2) across the portfolio, the value-weighted return of the long",
-        "positions minus that of the short positions, and committed returns scale it by",
-        "the share of selected pairs holding a position (this reproduces the paper's own",
-        "fully-invested/committed ratios of 1.58-1.81); trading prices continue the",
+        "positions minus that of the short positions, each position weighted by eq. (3)",
+        "applied to its own return (a long by its value, a short by prod(1 - r), which",
+        "shrinks as the shorted stock rises), and committed returns scale it by the",
+        "share of selected pairs holding a position (fully-invested/committed ratios",
+        "1.61-2.02 against the paper's 1.58-1.81, the \"all\" column furthest off);",
+        "trading prices continue the",
         "formation normalization (GGR Figure 1); a no-trade day is a day with recorded",
         "zero volume, a stock whose price never moves in the formation window is",
         "excluded, and so is a stock with no recorded volume and an unchanged price on",
@@ -880,7 +883,10 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path
         "24). The trigger's sigma is the",
         "formation spread's root mean square about zero, sqrt(SSD/N), not its standard",
         "deviation about its mean; the paper says \"historical standard deviations\",",
-        "and REVIEW_NOTES section 21 gives the evidence.",
+        "and REVIEW_NOTES section 21 gives the evidence. The short-position weight is",
+        "also our reading: weighting a short by the shorted stock's value instead gives",
+        "SCORE_LOG.md row 12, and REVIEW_NOTES section 29 gives the evidence and the",
+        "objections (Table 8 before 1989 and the 1999 draft).",
         "",
         "The score total, its history and how it is counted live in SCORE_LOG.md. The",
         "open gaps are in OPEN_QUESTIONS.md; the 1999 NBER draft is scored separately",
@@ -1077,10 +1083,10 @@ def main() -> None:
              "zero, sqrt(SSD/N) (default), or its standard deviation about its mean",
     )
     parser.add_argument(
-        "--short-weights", choices=("value", "position"), default="value",
-        help="eq. (3) weight of a short position in the value-weighted books: the shorted "
-             "stock's value since the trade opened (default), or the position's own "
-             "compounded return, prod(1 - r), floored at zero",
+        "--short-weights", choices=("value", "position"), default="position",
+        help="eq. (3) weight of a short position in the value-weighted books: the position's "
+             "own compounded return, prod(1 - r), floored at zero (default), or the shorted "
+             "stock's value since the trade opened",
     )
     parser.add_argument(
         "--aggregate-only", action="store_true",

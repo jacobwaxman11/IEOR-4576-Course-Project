@@ -17,9 +17,10 @@ Conventions (see ``report/replication/INTERFACES.md``):
   PDF p. 14). "committed" scales it by the share of selected pairs holding a
   position that day. ``short_weights`` picks the eq. (3) weight of a short
   position: "value", the shorted stock's value since the trade opened, or
-  "position", the position's own compounded return, prod (1 - r). Both
-  reproduce the paper's own fully-invested/committed ratios (ours 1.53-1.83 vs
-  paper 1.58-1.81, "all" 1.80 and 1.83 vs 1.80 and 1.81). The count-based readings survive for comparison: "employed_count"
+  "position", the position's own compounded return, prod (1 - r) (the
+  pipeline default since 2026-10-24; REVIEW_NOTES section 29). Their
+  fully-invested/committed ratios are 1.61-2.02 ("value": 1.60-1.90) against
+  the paper's 1.58-1.81, "all" furthest off. The count-based readings survive for comparison: "employed_count"
   and "committed_count" (payoffs over the pairs open that day or over all
   selected pairs), "employed_nbar" (period-average count),
   "employed_literal", "committed_account" and "employed_account".
@@ -250,9 +251,8 @@ def portfolio_daily(result, ranks, capital: str, short_weights: str = "value") -
           NaN on a day with none, which ``cohort_monthly`` skips).
         - "committed": "employed" scaled by ``n_t / N``, ``n_t`` the pairs
           holding a position on day t and N the pairs selected (0 on a day
-          with none). The two reproduce the paper's fully-invested/committed
-          ratios (ours 1.53-1.83 vs paper 1.58-1.81) and are the conventions
-          since 2026-10-19.
+          with none). The two are the conventions since 2026-10-19; see the
+          module docstring for their fully-invested/committed ratios.
         - "committed_count": ``sum_p pi_p,t / N`` over the N selected pairs.
         - "employed_count": ``sum_p pi_p,t / n_t`` (NaN on a day with no
           position), the convention of 2026-10-18.

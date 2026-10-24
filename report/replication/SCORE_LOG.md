@@ -4,10 +4,10 @@ This is the one place that records the replication score: the current total, how
 counted, and every shipped change to it. Other documents point here instead of quoting the
 number, so there is one thing to update.
 
-Current shipped score: 183.5 of 291 cells
+Current shipped score: 187.0 of 291 cells
 
-Cells outside 25% of the paper (✗): 73 = Table 1 22, Table 2 Panel A 0, Table 2 Panel B 10,
-Table 3 41. By mark: ✓ 149, ~ 69, ✗ 73.
+Cells outside 25% of the paper (✗): 69 = Table 1 23, Table 2 Panel A 0, Table 2 Panel B 10,
+Table 3 36. By mark: ✓ 152, ~ 70, ✗ 69.
 
 ## How the score is counted
 
@@ -41,6 +41,7 @@ cells outside 25%: Table 1 / Table 2 A / Table 2 B / Table 3.
 | 10 | 2026-10-23 | #29 | 177.5 | 143 / 69 / 79 | 22 / 1 / 10 / 46 | unknown-SIC fallback order reversed: the CRSP security-header SIC is primary, the earliest known dated SIC fills the rest (Table 3 sector mix) |
 | 11 | 2026-10-23 | #30 | 178.5 | 144 / 69 / 78 | 22 / 0 / 10 / 46 | Table 2 Panel A averages only cohorts whose six-month trading window completes inside the sample (the last five 2002 cohorts are force-closed and censor time open); Panel A dispersion rows |
 | 12 | 2026-10-24 | #32 | 183.5 | 149 / 69 / 73 | 22 / 0 / 10 / 41 | waste management (SIC 4950-4959) moved from Utilities to Industrials, as GICS classifies it: the Utilities 101-120 band gains five cells (REVIEW_NOTES 24) |
+| 13 | 2026-10-24 | #38, #39 | 187.0 | 152 / 70 / 69 | 23 / 0 / 10 / 36 | eq. (3) weights a short position by its own compounded return, prod(1 - r), not by the shorted stock's value: Table 3 +8.5, Table 1 -5.0 (REVIEW_NOTES 29) |
 
 Other merged PRs (#5, #6, #14, #18 to #21: notes, harness, ledger, tracker, the 1999 scorer) did not
 change the score. #9 and #17 are the merges that landed rows 3 and 7 on `main`; #22 landed the notes.
@@ -50,15 +51,22 @@ score without it (165.0, row 6) are in `REVIEW_NOTES.md` section 18; the disclos
 `REPLICATION_CHECK.md` header. Row 8 is another (the paper gives no SIC ranges): evidence in
 section 20, disclosure in the same header; `--telephone-sic 481x` gives row 7's 169.5. Row 9
 is a third (section 21; `--trigger-sigma std` gives row 8's 172.0). It lowers the 1999 draft's
-score from 91.5 to 86.5, which is recorded there as an objection, not a veto.
+score from 91.5 to 86.5, which is recorded there as an objection, not a veto. Row 13 is a fourth
+(section 29; `--short-weights value` gives row 12's 183.5). Its support is outside the scored
+tables (the paper's Table 7 short book and Table 5 daily "all" column); against it, it lowers
+every mean, so Table 8 before 1989 and Table 1's "all" mean move away from the paper, and the
+1999 draft's score falls from 86.5 to 77.0. That fall is recorded as an objection because the
+draft describes its returns as payoff counts, which the short weight does not touch.
 
 ## Not shipped
 
 Tested levers that score higher but are not shipped, each with the reason, are in
 `OPEN_QUESTIONS.md`. Above the shipped 176.0 only one is recorded: 176.5 (round six), which rests
 on a constant fitted to the Table 2 trigger and is rejected for that reason. Dropping Nasdaq after
-1985, which has no support in the paper's text, scored 174.0 before rows 8 and 9. These scores are
-what-if results, not entries in this log.
+1985, which has no support in the paper's text, scored 174.0 before rows 8 and 9. On row 12's
+183.5, payoff counts (184.5), the count/book hybrid of closed PR #36 (185.0) and a gross-book base
+(184.5) reach the "all" kurtosis only by deepening February 2000 (REVIEW_NOTES 25 and 29). These
+scores are what-if results, not entries in this log.
 
 ## Where the number is enforced
 

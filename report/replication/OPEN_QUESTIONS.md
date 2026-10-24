@@ -19,10 +19,10 @@ Dashed arrows are links between questions.
 ```mermaid
 flowchart LR
   subgraph T["Targets (✗ cells)"]
-    T1["Table 1 (22)"]
+    T1["Table 1 (23)"]
     T2A["Table 2 A (0)"]
     T2B["Table 2 B (10)"]
-    T3["Table 3 (41)"]
+    T3["Table 3 (36)"]
     F1["Figure 1"]
   end
   subgraph D["Diagnostics (not scored)"]
