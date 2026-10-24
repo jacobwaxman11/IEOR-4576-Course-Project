@@ -81,7 +81,7 @@ flowchart LR
 ```
 
 No question is **open** as of 2026-10-24: Q1, Q2, Q3, Q5, Q6, Q7, Q8, Q9 and Q11 are narrowed
-(located, not explained), Q4 and Q12 parked, Q10 closed. Each narrowed question names in its
+(located, not explained), Q12 narrowed (section 29), Q4 parked, Q10 closed. Each narrowed question names in its
 "Next test" cell the one observation that would settle it, and for all of them that observation
 is a piece of the paper's own data we do not hold - the 2002 CRSP vintage (Q2, Q3), the authors'
 sector and share-type coding (Q5, Q8, Q11), or the late-sample Nasdaq population (Q1, Q9). The
@@ -102,7 +102,7 @@ score consequence of that is in "Attainability of 200" below.
 | Q9 | 101-120 level is right over the full sample but the pre/post-1988 split is off (post-1988 0.59% / 1.37% against 0.33% / 1.12%) | Table 1 101-120 5; Table 3 101-120 14 | narrowed: the same post-1988 cluster as Q1, not a separate rule - the level and the dispersion are both about 1.7x the paper's (0.59% / 1.37% against 0.33% / 1.12%) and pre-1989 the same portfolio matches (0.94% / 1.52% against 1.05% / 1.53%, cross-checks round two). Section 26.9 puts the whole gap in the ranks past 120 after 1988, which Q9 shares | Nothing separate: close it with Q1 |
 | Q10 | SIC 0 (unknown) is mapped to Industrials | Table 3 counts | closed | None |
 | Q11 | Is the same-issuer exclusion supported by anything but returns and the trigger? Composition says it costs about 1.5 of 20 cells in both editions | Table 2 B top-5/top-20 Industrials and mixed-sector (3 to 4 cells); indirectly every top-5 statistic | narrowed: supported by the trigger and the round-trip spread, opposed only by composition; kept | Revisit only if a new reading of Q5 changes the composition target |
-| Q12 | The paper's Table 5 B daily "all" column (sd 0.169%, 1% -0.33%, minimum -1.07%) is about 0.7x ours in every quantile and inconsistent with its own monthly "all" (monthly mean / daily mean 26.5 against 22.5 for the others) | Not a Table 1-3 cell; it would explain how the paper built "all" | parked: not a usable target | Revisit if a reading of the capital base gives sd, mean and quantiles together (committed fits the sd, not the mean) |
+| Q12 | The paper's Table 5 B daily "all" column (sd 0.169%, 1% -0.33%, minimum -1.07%) is about 0.7x ours in every quantile and inconsistent with its own monthly "all" (monthly mean / daily mean 26.5 against 22.5 for the others) | Not a Table 1-3 cell; it would explain how the paper built "all" | narrowed: weighting each short position by its own compounded return (eq. 3 read on the position, REVIEW_NOTES 29) gives sd 0.191%, 1% -0.40%, minimum -1.47% and mean 0.029% (paper 0.027%), about two-thirds of the gap in every quantile and before 1999 too | What is left is the "all" long book, 7% low and 10% too volatile in Table 7 (Q1) |
 
 Closed or rejected in the same period, kept so they are not repeated: the fully-invested denominator
 (open-pair-days reading, confirmed by the daily panel, section 19.2); close-date cash-flow booking
@@ -606,6 +606,20 @@ resolved. 13% of Nasdaq stocks have an unchanged bid and ask for all of January 
 **What is left.** Under RMS + telephone: skew 0 / 5 / 18 (✓ / ~ / ✗), kurtosis 3 / 8 / 12,
 minimum 6 / 5 / 12, median 7 / 6 / 10. The skew and kurtosis cells of the small portfolios turn on
 January 1975 and the "all" cells on the dot-com months, as in rounds two to five.
+
+## Cross-checks, rounds seven and eight (2026-10-24): capital readings and the short-position weight
+
+Details and every number are in REVIEW_NOTES section 29. In short:
+- Payoff counts, a gross-book base and a long-book base all reach the paper's "all" kurtosis by
+  deepening February 2000 (minimum -15% to -17%, skewness 0.0-0.7 against 3.4), so their gains
+  (184.5, 184.5) are artefacts; excess kurtosis scores 177.0 and the caption says "absolute".
+- The two editions differ across the whole sample, not only in 1997-2002: the round-trip rows
+  cannot be decomposed into a late-sample difference (Q7).
+- Eq. (3) read on the short position's own return, `prod (1 - r)`, scores 187.0. It matches the
+  Table 7 short book (all: 0.88% against 0.91%; shipped 0.71%) and closes two-thirds of Q12, but
+  lowers means in every era: Table 8 before 1989 and the 1999 draft (86.5 -> 77.0) object.
+- The shipped "all" mean matched only because the long book (7% low) and the short book (22%
+  low) cancelled: the long book of the loose pairs is the defect Q1 is left with.
 
 ## Evidence per question
 
