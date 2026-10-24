@@ -17,7 +17,7 @@
 
 export PATH := $(CURDIR)/.venv/bin:$(PATH)
 
-.PHONY: test conformance-full build build-data benchmark edition-1999
+.PHONY: test conformance-full build build-data benchmark edition-1999 verify-targets
 
 test:
 	python -m pytest tests/ -q
@@ -38,3 +38,6 @@ benchmark:
 
 edition-1999:
 	python scripts/edition_1999.py
+
+verify-targets:
+	python scripts/verify_paper_targets.py

@@ -1303,3 +1303,32 @@ either, and the paper's own sentence picks the equal weight. No change. With thi
 of the monthly series has no untested degree of freedom left: cohort weights, the capital
 definition (section 25), the buy-and-hold reading of eq. (2)-(3) and the calendar-month
 compounding have all been measured.
+
+## 28. Every typed paper target is verified against the PDF (2026-10-24)
+
+The check compares our engine with numbers that were typed out of the article by hand, and a
+mis-typed target is a cell that can never be reached however good the replication is. Nothing
+had ever tested them. `scripts/verify_paper_targets.py` (and `make verify-targets`) now re-reads
+the article's text layer, parses Tables 1-3 positionally and compares every value with the
+constants the check uses; `tests/test_paper_targets.py` runs it when `pdftotext` and the PDF are
+present.
+
+Result: **287 of 287 values agree** - Table 1 88 (11 rows x 4 portfolios x 2 panels), Table 2 64
+(A 24, B 40), Table 3 135 (four sectors, 9 rows, 4 columns less Transportation's 101-120) - plus
+the four sector stock counts in the Table 3 caption (156 / 61 / 371 / 1,729).
+
+Two of the article's own encodings had to be handled, and both are why this was worth doing by
+script rather than by eye: Table 1 renders minus signs as an en dash and Table 3 as the glyph
+"7" in front of the digits, so the Utilities top-5 minimum prints as `70.12347` for -0.12347.
+A careless transcription of either would have produced a positive target.
+
+Two derived numbers are not printed in the article and are marked as derived where they are
+used: the 2,317-stock universe is the sum of the four caption counts (156 + 61 + 371 + 1,729,
+recorded at `PAIR_FORMATION.md` line 57), and the draft's mixed-pair counts are divided by its
+pairs traded to give shares (its Table II B prints 3.7 / 15.4 / 15.8 / 1494.9 and
+0.8 / 3.4 / 8.6 / 549.2 as counts).
+
+**What this closes.** The remaining 107.5 points are not a transcription artefact. The targets
+themselves are the published article's, digit for digit, so every unexplained cell is a
+difference between our engine and the paper's data - which is the claim sections 26 and 27
+support from the other side.
