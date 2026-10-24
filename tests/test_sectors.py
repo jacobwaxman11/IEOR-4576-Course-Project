@@ -31,6 +31,10 @@ class TestSectorOf:
             (4899, "Industrials"),
             (4900, "Utilities"),
             (4911, "Utilities"),
+            (4941, "Utilities"),
+            (4950, "Industrials"),
+            (4959, "Industrials"),
+            (4960, "Utilities"),
             (4999, "Utilities"),
             (5999, "Industrials"),
             (6000, "Financials"),
@@ -94,6 +98,20 @@ def test_earliest_known_sic_uses_dates_not_row_order(tmp_path):
     }).to_parquet(tmp_path / "1989.parquet")
     out = earliest_known_sic(tmp_path)
     assert out.to_dict() == {7: 6020, 8: 3711}
+
+
+class TestWasteManagementIsIndustrials:
+    """REVIEW_NOTES section 24: sanitary services move out of Utilities."""
+
+    def test_waste_management_is_not_a_utility_under_any_telephone_map(self):
+        for telephone in ("4811", "481x"):
+            for sic in (4950, 4953, 4959):
+                assert sector_of(sic, telephone=telephone) == "Industrials"
+
+    def test_the_utilities_branch_still_owns_its_neighbours(self):
+        assert sector_of(4941) == "Utilities"   # water
+        assert sector_of(4960) == "Utilities"   # just above the range
+        assert sector_of(4924) == "Utilities"   # pipelines stay, measured worse
 
 
 class TestProductionFallbackOrder:

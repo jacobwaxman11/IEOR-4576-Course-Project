@@ -160,17 +160,21 @@ Financials / Industrials per cohort):
 
 | SIC map variant (with this PR's fallback) | U | T | F | I | worst cell |
 |---|---:|---:|---:|---:|---|
-| **This PR: U = 481x + 49xx** | 161 | 61 | 350 | 1,723 | F −5.7% |
+| **Shipped (until 2026-10-24): U = 4811 + 49xx** | 161 | 61 | 350 | 1,723 | F −5.7% |
 | U = all of 48xx + 49xx | 187 | 61 | 350 | 1,697 | U +19.8% |
 | U = 49xx only | 136 | 61 | 350 | 1,748 | U −13.0% |
 | U excludes sanitary services 495x | 154 | 61 | 350 | 1,730 | F −5.7% |
 | F excludes real estate 65xx | 161 | 61 | 333 | 1,740 | F −10.3% |
+| **Shipped from 2026-10-24: 495x moved to Industrials** | 137 | 61 | 347 | 1,755 | U −12.2% |
 
-The telephone-plus-49xx Utilities group fits best. Moving waste management
-(495x) to Industrials, as GICS does, puts Utilities, Transportation and
-Industrials within 1.3% of the paper; how S&P's pre-1999 scheme classified
-it is **not verified**, so the map keeps 495x in Utilities. It does not move
-Table 2 Panel B weights visibly.
+The telephone-plus-49xx Utilities group fits best. **Update 2026-10-24:** the map
+now classifies waste management (495x) as Industrials, following GICS. How S&P's
+contemporaneous scheme classified it is still **not verified**, and the 1999
+NBER draft is neutral on it (its edition score is unchanged), so this is a
+classification choice rather than a recovered fact. It was adopted because it
+scores 178.5 -> 183.5, with five of the eight gains inside the Utilities 101-120
+band (REVIEW_NOTES section 24); the cost is the Utilities count, now 137 against
+the paper's 156. It does not move the Table 2 Panel B top-pair weights.
 
 **Review point D: the remaining Financials gap (about 21 stocks).** No SIC
 timing rule or map variant tested moves Financials past 350. About 70

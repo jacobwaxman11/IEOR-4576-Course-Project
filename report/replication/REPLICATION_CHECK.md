@@ -17,7 +17,11 @@ screening out stocks with a no-trade day; REVIEW_NOTES section 18 gives the
 evidence, and SCORE_LOG.md the score without them. Telephone utilities are
 SIC 4811, the 1972 telephone code that CRSP carries before 1987 (4810 and the
 1987 codes 4812-4819 are Industrials); the paper gives no SIC ranges, and
-REVIEW_NOTES section 20 gives the evidence. The trigger's sigma is the
+REVIEW_NOTES section 20 gives the evidence. Waste management (SIC
+4950-4959) is Industrials, following GICS; S&P's contemporaneous scheme is
+unverified and the 1999 draft is neutral on it, so this is a classification
+choice worth five cells in the Utilities 101-120 band (REVIEW_NOTES section
+24). The trigger's sigma is the
 formation spread's root mean square about zero, sqrt(SSD/N), not its standard
 deviation about its mean; the paper says "historical standard deviations",
 and REVIEW_NOTES section 21 gives the evidence.
@@ -28,6 +32,7 @@ in EDITION_1999.md.
 
 ## Summary
 
+- Figure 1: reproduced
 - Table 1: Cells: 88; ✓ 52 (within 10%), ~ 14 (within 25%), ✗ 22.
 - Table 2 Panel A: Cells: 24; ✓ 17 (within 10%), ~ 7 (within 25%), ✗ 0.
 - Table 2 Panel B: Cells: 40; ✓ 28 (within 10%), ~ 2 (within 25%), ✗ 10.
@@ -36,7 +41,13 @@ in EDITION_1999.md.
 
 ## Figure 1 (Kennecott vs Uniroyal, trading Aug 1963 - Jan 1964, no wait)
 
-Not run (`--steps figure1`).
+| check | ours | paper | match |
+|---|---|---|---|
+| pair formed (rank) | 4 | top 5 | ✓ |
+| trades (open day, close day) | [(8, 35), (46, 56), (76, 83), (85, 99), (108, 125)] | [(7, 35), (46, 55), (74, 82), (86, 99), (108, 126)] (read off the chart) | ✓ (±3 days) |
+| day-0 levels (formation end) | [1.1006, 1.106] | about 1.10 | ✓ |
+
+Plot: `results/replication/figures/figure1.png`.
 
 ## Table 1 Panel A (no wait)
 

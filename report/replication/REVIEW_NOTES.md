@@ -954,14 +954,16 @@ Two discriminating tests, run after a reward-hacking challenge to this change:
    numbers are the completed-window numbers — the filter corrects censoring, it is not a
    trailing-count knob.
 
-## 24. Waste management belongs to Industrials (2026-10-24)
+## 24. We classify 495x (waste management) as Industrials (2026-10-24)
 
-GICS puts sanitary services and waste management, SIC 4950-4959, in Industrials,
-not Utilities. `PAIR_FORMATION.md` had already counted the effect - moving it
-brings the Utilities, Transportation and Industrials counts within 1.3% of the
-paper - but the map kept 495x in Utilities because S&P's pre-1999 scheme is not
-verified, and the *score* effect had never been measured. Measured now:
-**178.5 -> 183.5** (+5.0).
+We now assign sanitary services and waste management, SIC 4950-4959, to
+Industrials rather than Utilities. This is a **classification choice, not a
+recovered fact**: GICS - the post-1999 S&P/MSCI scheme - puts waste management in
+Industrials, while S&P's contemporaneous pre-1999 scheme, which is what the 2006
+paper describes, is **not verified**, and the 1999 NBER draft is neutral on it
+(see the second-edition check below). What justifies shipping it is the
+measurement: **178.5 -> 183.5** (+5.0), with five of the eight gains inside the
+Utilities 101-120 band.
 
 Eight cells improve and three regress, and the gains are coherent: every one is in
 the Utilities 101-120 column, which sits at the far end of a ~120-pair pool and is
@@ -986,13 +988,14 @@ The change does **not** touch Q5: the top-pair sector mix is unchanged
 waste-management stocks never reached the top-five pairs. It works on the far end
 of the sector ranking, not on the tight bands.
 
-**Second edition check.** `EDITION_1999.md` makes the 1999 NBER draft a second
-opinion that may veto a change. Run against this change, `scripts/edition_1999.py`
-scores **86.5 of 136 before and after** (Table I 41.5, Table II A 23.5, Table II B
-21.5 in both), because the draft has no sector table and the change leaves the
-global portfolios' sector weights where they were (weight_utilities 0.774 in both
-states). The draft neither supports nor vetoes it; the case rests on the RFS
-Table 3 cells above.
+**Second edition check (veto test).** `EDITION_1999.md` makes the 1999 NBER draft
+a second opinion that may veto a change. `scripts/edition_1999.py --cohorts
+<cache>` scores **86.5 of 136 before and after** (Table I 41.5, Table II A 23.5,
+Table II B 21.5 in both) - identical to row 9 of `EDITION_1999.md`. The draft does
+not veto, because it has no by-sector table beyond the Table II B weights and
+those barely move (weight_utilities 0.774 in both states). It also cannot
+corroborate the classification. The case therefore rests on the RFS Table 3 cells
+above and on GICS, with S&P's contemporaneous scheme left unresolved.
 
 Neighbouring classification decisions were measured in the same session and all
 lose, so this is a single supported change rather than a general "shrink the

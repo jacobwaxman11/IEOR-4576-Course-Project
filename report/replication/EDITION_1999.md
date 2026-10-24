@@ -47,6 +47,7 @@ rows. The 1.0 step between the caches is the cache refresh, not a rule change.
 | + both exclusions — SCORE_LOG row 7 | 46.5 | 23.5 | 21.0 | 91.0 |
 | + telephone utilities are SIC 4811 — SCORE_LOG row 8 | 46.5 | 23.5 | 21.5 | 91.5 |
 | + trigger sigma is the spread's RMS about zero — SCORE_LOG row 9 (shipped) | 41.5 | 23.5 | 21.5 | 86.5 |
+| + waste management (SIC 495x) classified as Industrials — SCORE_LOG row 12 (no veto: the draft has no by-sector table, Table II B weights unchanged) | 41.5 | 23.5 | 21.5 | 86.5 |
 
 The exclusions raise Table I by 13 points and lower Table II B by 3. In Table II B they move the
 top-5 and top-20 sector weights the right way for Utilities (top 5: 0.67 to 0.83, draft 0.81) and the
