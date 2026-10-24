@@ -1338,3 +1338,108 @@ pairs traded to give shares (its Table II B prints 3.7 / 15.4 / 15.8 / 1494.9 an
 themselves are the published article's, digit for digit, so every unexplained cell is a
 difference between our engine and the paper's data - which is the claim sections 26 and 27
 support from the other side.
+
+## 29. Capital readings re-measured, and eq. (3) read on the short position's own return (2026-10-24)
+
+Two rounds after the payoff-count hybrid (closed PR #36, 185.0) was withdrawn. Every number
+is a full 474-cohort rebuild in an isolated cache; the shipped check stays at 183.5 in this
+section, and the change it leads to is shipped separately (`--short-weights`, SCORE_LOG).
+
+### 1. Readings that "gain" the "all" kurtosis by deepening February 2000
+
+Payoff counts (`employed_count`, section 25: 184.5) lift the Table 1 "all" kurtosis cells
+toward the paper, but only because the February 2000 loss gets worse:
+
+| "all", no wait | value-weighted books (shipped) | payoff count | paper |
+|---|---|---|---|
+| minimum | -12.6% | -17.4% | -2.72% |
+| skewness | 1.30 | 0.31 | 3.42 |
+| kurtosis | 15.9 | 22.9 | 25.25 |
+| kurtosis, 1963-07 to 1998-12 | 11.9 | 11.2 | |
+
+The one-day wait does the same (minimum -12.4% -> -17.0%, skewness 1.03 -> 0.03, kurtosis
+15.5 -> 23.5). The paper's kurtosis comes from a large right tail; the count's from a deeper
+left one, and its skewness collapses, a move the check cannot see because those cells are
+already ✗. Two further capital bases measured the same way, applied to Tables 1 and 3 alike:
+
+| reading | score | why |
+|---|---|---|
+| gross book, `2 (ΣdL - ΣdS) / (ΣL + ΣS)` | 184.5 | "all" minimum -15.3%, skewness 0.71: the same artefact |
+| long-book base, `(ΣdL - ΣdS) / ΣL` | 181.5 | |
+| excess instead of raw kurtosis | 177.0 | the Table 1 caption says "Absolute kurtosis is reported" |
+
+None is adopted. **Correction to section 25:** the shipped "all" fully-invested/committed
+ratios are 1.875 (no wait) and 1.904 (one-day wait), not 1.86 and 1.90; the full set is
+1.68 / 1.71 / 1.60 / 1.88 and 1.64 / 1.69 / 1.61 / 1.90 against the paper's 1.67 / 1.78 /
+1.59 / 1.80 and 1.61 / 1.72 / 1.58 / 1.81. Section 27's closing claim that the aggregation has
+"no untested degree of freedom left" was also wrong; part 3 is one.
+
+### 2. The editions do not differ only after 1997
+
+Our first 408 cohorts reproduce the 1999 draft's top-5 trigger (0.0399 against 0.0399), so if
+the RFS added only the 1997-2002 cohorts, its 474-cohort averages would pin down those 66. The
+trigger rows would need late-sample top-5 triggers of 0.095 (ours 0.048), and the sector
+weights decompose plausibly (Utilities 16%, Financials 54% of the late top 5), but the round
+trips cannot: (474 x 2.02 - 408 x 2.4) / 66 = -0.33. The RFS's round trips are lower than the
+draft's throughout, so the two editions differ across the whole sample and the RFS-only gap
+(Q7) is not a late-sample effect.
+
+### 3. Eq. (3) applied to the short position's own return: 187.0
+
+Eq. (2) is applied to "the daily returns on the long and short positions", with eq. (3)'s
+weight `w_i,t = (1 + r_i,1) ... (1 + r_i,t-1)`. The shipped code takes r_i of a short position
+to be the shorted stock's return, so its weight is the stock's value and a short leg that runs
+up 25x carries 25 times the weight of a fresh one. Read as the return *on the position*, -r,
+the weight is `prod (1 - r)`: it shrinks as the shorted stock rises (floored at zero, a
+position that has lost everything). Long positions are the same under both readings. The
+paper's "simple interpretation of a buy-and-hold strategy" fits the shipped reading for shorts;
+the formula fits either.
+
+Score 183.5 -> **187.0**: Table 1 59.0 -> 54.0 (✓ 52 -> 43), Table 3 75.0 -> 83.5 (✓ 52 ->
+64, ✗ 41 -> 36), Table 2 unchanged; Figure 1 unchanged. The 20-cohort smoke sample moves
+93.0 -> 98.5.
+
+**Diagnostics that did not choose it** (unscored tables; one-day wait unless stated):
+
+| check | value weights (shipped) | position weights | paper |
+|---|---|---|---|
+| Table 7 short book mean, top 5 / top 20 / 101-120 / all | 0.47 / 0.40 / 0.65 / **0.71%** | 0.52 / 0.47 / 0.72 / **0.88%** | 0.50 / 0.44 / 0.66 / 0.91% |
+| Table 7 short book sd, all | 5.13% | 4.98% | 4.60% |
+| Table 5 B daily "all" sd / 1% / minimum | 0.245 / -0.518 / -2.07% | **0.191 / -0.397 / -1.47%** | 0.169 / -0.327 / -1.07% |
+| same, 1963-07 to 1998-12 only, sd | 0.214% | 0.180% | |
+| Table 5 B daily sd, top 20 / 101-120 | 0.306 / 0.294% | 0.302 / 0.288% | 0.296 / 0.277% |
+| Table 8 post-1988 mean / sd, 101-120 | 0.61 / 1.42% | 0.51 / 1.36% | 0.33 / 1.12% |
+| Table 8 post-1988 sd, all | 2.34% | 1.57% | 1.30% |
+| Table 1 A "all" minimum / sd | -12.6 / 2.00% | -3.6 / 1.55% | -2.72 / 1.67% |
+
+The short-book mean errors fall from 39% to 23% summed over the four portfolios (101-120 is
+the one that rises, 2% -> 8%), and the daily "all" column that Q12 parked as "about 0.7x ours in every quantile" closes about
+two-thirds of the way, before 1999 as well as after. The same table shows that the shipped
+"all" mean matched for the wrong reason: our "all" long book is 7% low (1.51% against
+1.62%, sd 5.66% against 5.16%) and the shipped short book was 22% low, so the two errors
+cancelled in the excess return.
+
+**Against:**
+
+| check | value weights (shipped) | position weights | paper |
+|---|---|---|---|
+| Table 8 pre-1989 mean / sd, top 5 | 0.99 / 2.31% | 0.93 / 2.25% | 1.03 / 2.26% |
+| Table 8 pre-1989 mean / sd, 101-120 | 0.94 / 1.54% | 0.88 / 1.47% | 1.05 / 1.53% |
+| Table 8 pre-1989 mean / sd, all | 1.00 / 1.54% | 0.87 / 1.37% | 0.99 / 1.65% |
+| fully-invested/committed, "all" (no wait / one-day wait) | 1.875 / 1.904 | 1.935 / 2.024 | 1.80 / 1.81 |
+| Table 1 "all" mean (no wait / one-day wait) | 1.04 / 0.78% | 0.89 / 0.60% | 1.10 / 0.71% |
+| 1999 draft scorer (EDITION_1999.md) | 86.5 | 77.0 (Table I 41.5 -> 32.0) | |
+
+The mechanism is the reason for all of them. A short that has diverged is the position with
+the most convergence still to come, and the position weight gives it less capital, so means
+fall in every era, including before 1989 where the shipped weights match. The draft scorer's
+fall is the largest objection. It is an objection rather than a veto for the same reason as
+section 21's: the draft describes its own returns as "the sum of the payoffs over all pairs
+... divided by the number of pairs", with no value weighting at all, so it cannot measure how
+eq. (3) weights a short. Scoring the draft by that stated count measure gives 82.0 (summed) to
+84.0 (compounded) under either short weight, against 86.5 for the value-weighted series it is
+scored on; its numbers fit value weighting a little better than its own description, which is
+why the fall is recorded rather than dismissed.
+
+Drivers for every number here: the option is `--short-weights position` (shipped separately);
+the Table 5, 7 and 8 measurements compound the engine's per-leg values outside the cache.
