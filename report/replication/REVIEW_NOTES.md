@@ -953,3 +953,62 @@ Two discriminating tests, run after a reward-hacking challenge to this change:
    (0.715 / 0.472 / 0.370 / 0.206). So in the edition where nothing is censored, the paper's
    numbers are the completed-window numbers — the filter corrects censoring, it is not a
    trailing-count knob.
+
+## 24. Waste management belongs to Industrials (2026-10-24)
+
+GICS puts sanitary services and waste management, SIC 4950-4959, in Industrials,
+not Utilities. `PAIR_FORMATION.md` had already counted the effect - moving it
+brings the Utilities, Transportation and Industrials counts within 1.3% of the
+paper - but the map kept 495x in Utilities because S&P's pre-1999 scheme is not
+verified, and the *score* effect had never been measured. Measured now:
+**178.5 -> 183.5** (+5.0).
+
+Eight cells improve and three regress, and the gains are coherent: every one is in
+the Utilities 101-120 column, which sits at the far end of a ~120-pair pool and is
+therefore the most membership-sensitive band in Table 3.
+
+| Utilities 101-120 | before | after | paper |
+|---|---|---|---|
+| mean | 0.77% | 0.95% | 0.93% |
+| t-statistic | 3.90 | 5.76 | 6.11 |
+| kurtosis | 9.65 | 5.97 | 5.52 |
+| minimum | -12.64% | -7.80% | -7.87% |
+| maximum | 18.48% | 12.61% | 12.13% |
+| skewness | 0.31 | 0.52 | 0.66 |
+
+Plus the Utilities all-pair minimum (-4.47% -> -3.80% against -3.52%) and the
+Industrials 101-120 minimum. Regressions: the Utilities stock count (144 -> 137
+against the paper's 156) drops from ✓ to ~, and the Utilities 101-120 median and
+standard deviation each lose half a cell.
+
+The change does **not** touch Q5: the top-pair sector mix is unchanged
+(weight_utilities 0.774 in both states, weight_industrials 0.0745), because the
+waste-management stocks never reached the top-five pairs. It works on the far end
+of the sector ranking, not on the tight bands.
+
+Neighbouring classification decisions were measured in the same session and all
+lose, so this is a single supported change rather than a general "shrink the
+sector pool" rule:
+
+| probe | score |
+|---|---|
+| pipelines 4922-4924 out of Utilities | 168.5 |
+| real estate 65xx out of Financials | 176.0 |
+| holding/investment offices 67xx out of Financials | 165.0 |
+| brokers 62xx out of Financials | 179.5 |
+| local transit 41xx out of Transportation | 182.0 |
+| transportation services 47xx out of Transportation | 183.0 |
+| pipelines 46xx out of Transportation | tie with the shipped configuration |
+| all of 48xx added to Utilities alongside 495x out | 174.5 |
+| 481x telephone with 495x out (restores the count to 155) | 177.5 |
+| no SIC fallback: unknown codes stay Industrials | 177.5 |
+| wait-1 delays the opening only (Panel B caption read literally) | 160.5 |
+| trigger sigma from spread innovations scaled to the level | 57.0 |
+
+Those twelve were measured on this session's working copy, a snapshot taken
+before #22 and #23 landed, so treat the numbers as directional rather than as
+deltas against this base. Two of them are worth keeping for other questions: the
+entry-only delay collapses Table 1 Panel B from 30.5 to 21.5 points, which is
+independent confirmation of the 2026-10-16 fix in section 3; and the
+innovation-scaled trigger produces 22% triggers, closing Q7's remaining
+alternative.

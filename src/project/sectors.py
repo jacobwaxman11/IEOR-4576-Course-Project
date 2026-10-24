@@ -37,14 +37,15 @@ def sector_of(siccd, telephone: str = "4811") -> str:
     """GGR (2006) sector for one SIC code.
 
     Utilities: 49xx and telephone (4811, or 4810-4819 with
-    ``telephone="481x"``); Transportation: 40xx-47xx; Financials: 60xx-69xx;
+    ``telephone="481x"``), but not waste management (4950-4959), which GICS
+    puts in Industrials; Transportation: 40xx-47xx; Financials: 60xx-69xx;
     Industrials: everything else, including 0 (unknown). Resolve unknown codes
     with ``resolve_sic`` first.
     """
     sic = int(siccd)
     if 4000 <= sic <= 4799:
         return "Transportation"
-    if sic in TELEPHONE_CODES[telephone] or 4900 <= sic <= 4999:
+    if sic in TELEPHONE_CODES[telephone] or (4900 <= sic <= 4999 and not 4950 <= sic <= 4959):
         return "Utilities"
     if 6000 <= sic <= 6999:
         return "Financials"

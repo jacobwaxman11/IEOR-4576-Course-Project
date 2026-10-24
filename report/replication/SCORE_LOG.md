@@ -4,10 +4,10 @@ This is the one place that records the replication score: the current total, how
 counted, and every shipped change to it. Other documents point here instead of quoting the
 number, so there is one thing to update.
 
-Current shipped score: 178.5 of 291 cells
+Current shipped score: 183.5 of 291 cells
 
-Cells outside 25% of the paper (✗): 78 = Table 1 22, Table 2 Panel A 0, Table 2 Panel B 10,
-Table 3 46. By mark: ✓ 144, ~ 69, ✗ 78.
+Cells outside 25% of the paper (✗): 73 = Table 1 22, Table 2 Panel A 0, Table 2 Panel B 10,
+Table 3 41. By mark: ✓ 149, ~ 69, ✗ 73.
 
 ## How the score is counted
 
@@ -40,6 +40,7 @@ cells outside 25%: Table 1 / Table 2 A / Table 2 B / Table 3.
 | 9 | 2026-10-22 | #26 | 176.0 | 139 / 74 / 78 | 22 / 1 / 10 / 45 | trigger sigma is the formation spread's RMS about zero, sqrt(SSD/N) |
 | 10 | 2026-10-23 | #29 | 177.5 | 143 / 69 / 79 | 22 / 1 / 10 / 46 | unknown-SIC fallback order reversed: the CRSP security-header SIC is primary, the earliest known dated SIC fills the rest (Table 3 sector mix) |
 | 11 | 2026-10-23 | #30 | 178.5 | 144 / 69 / 78 | 22 / 0 / 10 / 46 | Table 2 Panel A averages only cohorts whose six-month trading window completes inside the sample (the last five 2002 cohorts are force-closed and censor time open); Panel A dispersion rows |
+| 12 | 2026-10-24 | #32 | 183.5 | 149 / 69 / 73 | 22 / 0 / 10 / 41 | waste management (SIC 4950-4959) moved from Utilities to Industrials, as GICS classifies it: the Utilities 101-120 band gains five cells (REVIEW_NOTES 24) |
 
 Other merged PRs (#5, #6, #14, #18 to #21: notes, harness, ledger, tracker, the 1999 scorer) did not
 change the score. #9 and #17 are the merges that landed rows 3 and 7 on `main`; #22 landed the notes.
