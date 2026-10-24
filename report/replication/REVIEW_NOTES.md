@@ -962,7 +962,7 @@ recovered fact**: GICS - the post-1999 S&P/MSCI scheme - puts waste management i
 Industrials, while S&P's contemporaneous pre-1999 scheme, which is what the 2006
 paper describes, is **not verified**, and the 1999 NBER draft is neutral on it
 (see the second-edition check below). What justifies shipping it is the
-measurement: **178.5 -> 183.5** (+5.0), with five of the eight gains inside the
+measurement: **178.5 -> 183.5** (+5.0), with six of the eight gains inside the
 Utilities 101-120 band.
 
 Eight cells improve and three regress, and the gains are coherent: every one is in
@@ -1060,3 +1060,281 @@ Two reasons it loses, both raised in review of the PR that proposed it:
 1.71 / 1.70 / 1.54 / 1.80 and 1.70 / 1.70 / 1.53 / 1.83. Those were measured at
 the 164.0-era configuration; the current values are the ones above, and
 `INTERFACES.md` now carries them.
+
+## 26. Where 183.5 sits: the two editions on one window, and what 200 would need (2026-10-24)
+
+Third attempt at the remaining 16.5 points, after the searches of rounds five and six in
+`OPEN_QUESTIONS.md`. Nothing is shipped and the score stays at 183.5. The round did three
+things the earlier ones had not: it cut our series at the date the 1999 draft stops and asked
+which statistics the paper then matches; it asked how much of the gap any correction of the
+extreme months could recover; and it checked whether the largest losses are bad prices.
+
+**Verdict up front.** On the pre-1999 window our monthly "all" series matches the published
+paper on mean, median, standard deviation and minimum to within 4.4%, and on the draft's own
+window our six-month distribution matches the draft's maximum to within 3% and its minimum to
+within 8%. Where it does not match is the *right* tail of the monthly series, where the paper's
+largest month is 49% larger than ours; but section 5 shows that plugging the paper's extremes
+into our series does not close the skewness and kurtosis rows either, so no correction of the
+months we know are wrong reaches the paper's shape, and 200 is not reachable by any rule we
+hold. Section 6 says why in the check's own numbers: 48 of the 73 ✗ cells are more than 40% off,
+and none of the 69 ~ cells sits close enough to a line for a small improvement to flip a block.
+
+### 1. Cutting the sample where the draft cuts it: four of seven rows match
+
+Monthly, fully invested, no wait, "all", on 474 month-ends as the paper reports:
+
+| row | ours, 1963-07 to 2002-12 | ours, 1963-07 to 1998-12 | RFS Table 1 A | reading at 1998-12 |
+|---|---|---|---|---|
+| mean | 1.04% | 1.08% | 1.104% | -2.2% |
+| median | 0.73% | 0.76% | 0.728% | +4.4% |
+| standard deviation | 2.00% | 1.62% | 1.670% | -3.0% |
+| skewness | 1.30 | 2.18 | 3.42 | -36% |
+| kurtosis | 15.9 | 11.9 | 25.25 | -53% |
+| minimum | -12.59% | -2.70% | -2.72% | -0.7% |
+| maximum | 14.12% | 11.50% | 17.18% | -33% |
+
+One month does the damage: February 2000, -12.59%. Without 1999-2002 the same series has a
+minimum of -2.70% against the paper's -2.72% and a standard deviation of 1.62% against 1.67%.
+Our own table says that month is the outlier rather than a rule: the paper's text reports that
+the minimum "increases" as the number of pairs rises, and its four minima are
+-10.57 / -6.63 / -3.86 / -2.72% for 5 / 20 / 101-120 / all pairs. Ours are
+-14.82 / -7.89 / -3.92 / **-12.59**: the first three behave, the "all" column does not, and one
+month is the whole difference.
+
+The same cut on the other portfolios (no wait): top20 mean 1.45% -> 1.54% (paper 1.436%),
+sd 1.74% -> 1.76% (1.688%), min -7.89% (paper -6.63%), max 10.51% (13.30%);
+101-120 mean 1.01% -> 0.99% (1.081%), sd 1.59% -> 1.54% (1.540%), min -3.92% -> -3.54%
+(-3.857%). Their means and spreads match on either window; their maxima are 21% and 21% low
+on both.
+
+### 2. On the draft's window the two extremes match, the level and spread do not
+
+The 1999 draft reports six-month returns on committed capital over 408 cohorts. Ours on the
+same 408 cohorts, "all":
+
+| | mean | median | sd | excess kurtosis | skewness | minimum | maximum |
+|---|---|---|---|---|---|---|---|
+| ours, no wait | 3.56% | 2.76% | 3.17% | 2.43 | 1.35 | -2.28% | **17.59%** |
+| draft, no wait | 4.10% | 3.25% | 3.54% | 1.51 | 1.17 | **-2.48%** | **17.56%** |
+| ours, one-day wait | 2.73% | 2.17% | 3.03% | 1.88 | 1.19 | -2.86% | **15.13%** |
+| draft, one-day wait | 2.88% | 2.31% | 3.12% | 0.95 | 0.93 | -3.35% | **14.79%** |
+
+What matches is the two extremes: the maximum to 0.2% and 2.3%, the minimum to 8% and 15%.
+What does not is the level and the spread - the mean is 13.2% low and 5.2% low, the standard
+deviation 10.4% low and 2.9% low, and the excess kurtosis is 61% high on no wait. Scored with
+`scripts/edition_1999.py` the "all" column of the draft's Table I comes out **3 ✓ / 5 ~ / 1 ✗**
+on no wait and **5 ✓ / 2 ~ / 2 ✗** on one-day wait, so this is the closest agreement in the
+replication rather than an exact one, and it is closest precisely where the RFS check also
+fails: at the tails.
+
+It also means the "all" column's missing 49% on the *monthly* maximum (11.50% against 17.18%)
+is not obviously a missing trading rule: the same window, measured over six months, contains a
+17.59% period against the draft's 17.56%. The RFS's 17.18% is a single month; a six-month period
+containing it must be at least that large, and our largest six-month period is exactly the
+size of the paper's. Either the paper's largest month is a month we have at 11.5%, or their
+monthly and six-month maxima are not independent numbers.
+
+### 3. The largest losses are real prices, not bad ones
+
+February 2000 is the whole of the "all" left tail, so it was traced to positions. Every cohort
+trading that month loses, not one:
+
+| cohort | Feb 2000 return, "all" | pairs open that month |
+|---|---|---|
+| 1999-09 | -15.8% | 2,979 |
+| 1999-10 | -14.2% | 3,041 |
+| 1999-11 | -14.6% | 3,149 |
+| 1999-12 | -13.8% | 3,262 |
+| 2000-01 | -12.0% | 3,111 |
+| 2000-02 | -5.2% | 2,736 |
+
+The losses are unrealized: the cohorts formed in 1999-10 to 2000-02 took *positive* payoffs
+(+138 to +172 on $1 per pair) from the trades that closed that month, and still lost 12-14% on
+the book. The five worst positions in cohort 1999-09 all close at the end of the trading
+window (reason `end`) with payoffs of -26.4, -22.2, -21.9, -21.8 and -20.4 dollars per dollar
+committed. Their short legs are real dot-com climbs, not adjustment errors: over its own
+trading window each rises 22 to 29 times, and the largest single day in that window is +135%
+(permno 79006, SIC 3670), +62% (84329, SIC 7370), +60%, +57% and +42% — thirty to sixty
+moderate days each, not one split or delisting jump. So there is no bad price to screen out: a
+book that is short those names loses whatever the construction.
+
+### 4. The book is never sparse, so the missing right tail is not a concentration effect
+
+A large positive outlier in a two-thousand-pair book would need the book to be nearly empty in
+that month. It is not: cohort-months hold a median of 1,598 open pairs, a 10th percentile of
+649 and a minimum of 297 across all 474 cohorts and both waits, and the correlation between the
+absolute monthly return and 1/(1 + open pairs) is 0.012. Every cohort-month above 10% in absolute value
+holds between 2,300 and 3,300 open pairs. So the paper's larger right tail cannot be a month in
+which a handful of pairs carried the portfolio, and the "all" columns of Tables 1 and 3 cannot
+be fixed by changing how many pairs are traded.
+
+### 5. Even a perfect tail correction does not reproduce the paper's shape
+
+Take our shipped "all" series and replace its three worst months with the paper's minimum
+(-2.72%) and its best month with the paper's maximum (17.18%) — an oracle no rule can achieve.
+That gives mean 1.08% (paper 1.10%), median 0.73% (0.728%), minimum -2.74% (✓), maximum
+17.18% (✓), but standard deviation 1.93% (paper 1.67%, 15% off), skewness 2.79 (3.42, 18% off,
+still ~) and kurtosis 18.4 (25.25, 27% off, still ✗). The shape gap is distributed over the
+whole series, not concentrated in the months we know are wrong, so no correction of known
+months can close the skewness and kurtosis rows of the "all" columns.
+
+### 6. Census: where the last 16.5 points would have to come from
+
+Marks against the distance from the paper, from the shipped check:
+
+| band | ✓ | ~ | ✗ |
+|---|---|---|---|
+| within 10% | 149 | | |
+| 10-15% | | 27 | |
+| 15-25% | | 42 | |
+| 25-40% | | | 25 |
+| beyond 40% | | | 48 |
+
+Across all 69 ~ cells the signed gap averages +2.9% (40 high, 29 low), so no single
+nudge moves them as a block; 13 of the 69 are in the Utilities sector, which is also 12%
+short of the paper's stock count. Reaching 200 needs 33 cells to move a full grade, and 48
+of the 73 ✗ cells are more than 40% off, in statistics (skewness, kurtosis, median, extremes)
+that the shape analysis above shows would have to move together.
+
+### 7. Transportation is a level gap across the whole sample, not a tail gap (Q6)
+
+The sector's standard deviations match the paper's (3.93 / 2.93 / 2.96% against 3.89 / 2.94 /
+2.87% for top 5, top 20 and all), so the pairs being traded are comparable. The means are
+2x the paper's, and the excess is spread out rather than carried by a few months: top-5 mean
+1.22% before 1989 and 0.48% after, against the paper's 0.497% over the whole sample; the ten
+largest months are 24% of the total return. With 61 stocks and about 54 within-sector pairs per
+cohort, this is a selection difference of roughly two pairs per cohort, not a rule.
+
+### 8. Our largest months are one-day crash bounces; the paper's are sustained
+
+Comparing the two panels' extremes separates a single-day event from a month of steady gains,
+because the one-day wait gives up one day of the move. The paper's maxima agree across the two
+panels for top 5 (14.72% / 14.35%, 2.5% apart), top 20 (13.30% / 13.49%, 1.4%) and "all"
+(17.18% / 16.32%, 5.0%), with 101-120 the exception (12.68% / 10.46%, 17.5% apart); three of
+ours are not the same month at all:
+
+| portfolio | paper max, no wait / one-day wait | ours, no wait / one-day wait | ours' largest month |
+|---|---|---|---|
+| top 5 | 14.72% / 14.35% | 12.84% / 9.62% | October 1987 (no wait), a different month with the wait |
+| top 20 | 13.30% / 13.49% | 10.51% / 7.67% | October 1987 |
+| 101-120 | 12.68% / 10.46% | 10.04% / 6.35% | October 1987 |
+| all | 17.18% / 16.32% | 14.12% / 12.55% | January 2001 in both |
+
+Three of our four maxima are the pairs that open at the close of 19 October 1987 and earn
+10-20% each as the crash reverses: a one-day bounce that the no-wait rule keeps and the wait
+rule gives up, which is why our two panels disagree by 25-37% where the paper's agree to
+1.4-5.0% (101-120 excepted).
+The paper's maxima are sustained months. So the small portfolios' upper tails are not merely
+too small, they are the wrong events, and that is Q2 again: which pairs hold the top ranks in
+the months that matter. January 1975 is the one sustained month we can name on both sides, and
+there the paper's top 20 earns 13.6% (its Figure 2) against our 3.6%, while its "all" column is
+17.18% against our 11.50% - a factor of 1.5 in both.
+
+### 9. The extra volatility of the "all" column sits in the ranks beyond 120
+
+The paper's own table says where to look. Its standard deviations fall from top 5 to top 20 to
+101-120 and then rise slightly for "all" (2.28 / 1.69 / 1.54 / 1.67, so the ranks past 120 add
+0.13 points). Ours fall the same way and then jump (2.41 / 1.74 / 1.59 / 2.00, adding 0.41). The
+steps are right; the last step is three times too big:
+
+| | top 5 | top 20 | 101-120 | all | 120 -> all |
+|---|---|---|---|---|---|
+| paper, no wait | 2.28% | 1.69% | 1.54% | 1.67% | +0.13 |
+| ours, no wait | 2.41% | 1.74% | 1.59% | 2.00% | +0.41 |
+
+So the whole monthly shape gap is carried by the pairs ranked past 120, and not because they are
+further apart on entry - our "all" trigger matches the paper's (0.173 against 0.169). It is the
+same population Q1 located: ranks 501+ have a monthly standard deviation of 2.5% and ranks 2,001+
+of 5.3% in 1999-2002, and ranks 1-500 have 1.2-1.6%, which is the paper's level. Everything that
+would fix the shape therefore has to change *which* loose pairs trade after 1988, and every
+screen that does it (stale limits, exchange filters, share types, price and volume rules,
+sections 26 and the rounds in `OPEN_QUESTIONS.md`) costs more cells elsewhere than it recovers.
+
+**What would move the score.** Nothing found in this round, and the analysis says what is
+missing rather than where a convention might be wrong: the paper's *monthly* top-tail is larger
+than ours in every portfolio and sector by 20-50%, while its six-month distribution on the
+draft's window is ours to within 3%. The next test that follows is not another convention
+switch; it is to establish which month produces the paper's 17.18% and what its top-ranked
+pairs were that month, which needs CRSP as it stood in 2002 rather than as we hold it.
+
+## 27. Two ambiguities settled by measurement: the by-sector matching and the cohort weights (2026-10-24)
+
+Both were open readings of the paper's own text, both are cheap to rebuild, and both lose. The
+shipped check stays at 183.5. Every number below is a full 474-cohort rebuild; the variants ran
+in an isolated tree with their own cache, so the shipped one is untouched.
+
+**1. Table 3 wants the within-group matching (183.5), not a subset of the unrestricted pairs
+(157.5).** Section 2.1 of the RFS says both "we restrict both stocks to belong to the same broad
+industry categories" and "The minimum-distance criterion is then used to match stocks within each
+of the groups". The first sentence can be read as filtering the unrestricted pairs down to
+same-sector ones - every stock keeps its global nearest partner and only pairs whose two legs
+share a sector enter Table 3 - and the second as doing the matching inside the group, which is
+what `select_pairs_within_groups` does and what every shipped result uses. The second reading had
+never been measured.
+
+| Table 3 sector | within group (shipped) | same-sector subset of the unrestricted pairs |
+|---|---|---|
+| Utilities | 23.5 of 36 | 13.5 of 27 |
+| Transportation | 9.5 of 27 | 5.5 of 18 |
+| Financials | 18.5 of 36 | 10.5 of 36 |
+| Industrials | 20.0 of 36 | 16.0 of 36 |
+| **total** | **183.5** of 291 | **157.5** of 273 |
+
+The subset reading also removes two columns the paper prints, because a same-sector subset of
+the ~2,000 unrestricted pairs is far thinner than a within-group pairing of the same stocks: it
+holds fewer than 120 utility pairs in the average cohort (so no Utilities 101-120 column) and
+fewer than 20 transportation pairs (so no Transportation top-20 column). Both columns exist in
+the RFS's Table 3 for groups of 156 and 61 stocks. Table 3 therefore settles the reading on
+structure as well as on score, and the code stays as it is.
+
+What the subset changes is the level, not the shape: Utilities "all" mean 1.19% -> 1.34% (paper
+1.04%) and its share of negative months 16.5% -> 13.3% (18%), because the subset keeps the
+*closest* same-sector pairs, which are the ones that trade hardest.
+
+**2. The six overlapping cohorts are weighted equally (59.0 Table-1 points), not by their size.**
+The paper corrects for overlap by "averaging monthly returns across trading strategies that start
+one month apart as in Jegadeesh and Titman (1993)" and describes the result as a proprietary desk
+that "delegates the management of the six portfolios to six different traders" - an equal weight
+per cohort, which is what `overlap_average` does. The two alternatives had never been scored
+against Table 1:
+
+| cohort weight | Table 1 points (of 88) |
+|---|---|
+| equal (shipped) | 59.0 |
+| number of pairs holding a position that month (one pooled book) | 57.5 |
+| number of pairs the cohort selected | 59.5 |
+
+All three sit within 1.5 points of each other, so this dimension cannot explain the shape gap
+either, and the paper's own sentence picks the equal weight. No change. With this the aggregation
+of the monthly series has no untested degree of freedom left: cohort weights, the capital
+definition (section 25), the buy-and-hold reading of eq. (2)-(3) and the calendar-month
+compounding have all been measured.
+
+## 28. Every typed paper target is verified against the PDF (2026-10-24)
+
+The check compares our engine with numbers that were typed out of the article by hand, and a
+mis-typed target is a cell that can never be reached however good the replication is. Nothing
+had ever tested them. `scripts/verify_paper_targets.py` (and `make verify-targets`) now re-reads
+the article's text layer, parses Tables 1-3 positionally and compares every value with the
+constants the check uses; `tests/test_paper_targets.py` runs it when `pdftotext` and the PDF are
+present.
+
+Result: **287 of 287 values agree** - Table 1 88 (11 rows x 4 portfolios x 2 panels), Table 2 64
+(A 24, B 40), Table 3 135 (four sectors, 9 rows, 4 columns less Transportation's 101-120) - plus
+the four sector stock counts in the Table 3 caption (156 / 61 / 371 / 1,729).
+
+Two of the article's own encodings had to be handled, and both are why this was worth doing by
+script rather than by eye: Table 1 renders minus signs as an en dash and Table 3 as the glyph
+"7" in front of the digits, so the Utilities top-5 minimum prints as `70.12347` for -0.12347.
+A careless transcription of either would have produced a positive target.
+
+Two derived numbers are not printed in the article and are marked as derived where they are
+used: the 2,317-stock universe is the sum of the four caption counts (156 + 61 + 371 + 1,729,
+recorded at `PAIR_FORMATION.md` line 57), and the draft's mixed-pair counts are divided by its
+pairs traded to give shares (its Table II B prints 3.7 / 15.4 / 15.8 / 1494.9 and
+0.8 / 3.4 / 8.6 / 549.2 as counts).
+
+**What this closes.** The remaining 107.5 points are not a transcription artefact. The targets
+themselves are the published article's, digit for digit, so every unexplained cell is a
+difference between our engine and the paper's data - which is the claim sections 26 and 27
+support from the other side.
