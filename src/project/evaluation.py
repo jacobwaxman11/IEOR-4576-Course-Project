@@ -188,7 +188,9 @@ def _vw_legs(
     shrinks as the shorted stock rises and is floored at zero).
     Returns (excess, n_open) per day; excess is NaN on a day with no position.
     A position counts as open while either leg has value, and a book whose
-    value has fallen to zero contributes no return.
+    value has fallen to zero contributes no return. Under "position" a short
+    floored at zero therefore still counts in ``n_open`` (and so in
+    "committed"'s ``n_t / N``) while it carries no weight in the short book.
     """
     T = len(index)
     if not sel:
@@ -201,7 +203,8 @@ def _vw_legs(
     sv = result.short_values[sel].to_numpy(dtype=float)
     n_open = ((lv > 0) | (sv > 0)).sum(axis=1).astype(float)
     if short_weights == "position":
-        if getattr(result, "short_position_values", None) is None:
+        spv = getattr(result, "short_position_values", None)
+        if spv is None or not set(sel) <= set(spv.columns):
             raise ValueError("short_weights='position' needs the engine's short_position_values")
         spos = result.short_position_values[sel].to_numpy(dtype=float)
         stock_ret = result.short_payoffs[sel].to_numpy(dtype=float) / np.where(sv > 0, sv, 1.0)

@@ -489,6 +489,9 @@ def test_position_short_weights_need_the_engine_values():
     res = _legs_stub([[0.0, 0.0]] * 2, [[1.0, 1.0]] * 2, [[0.0, 0.0]] * 2, [[1.0, 1.0]] * 2, idx)
     with pytest.raises(ValueError, match="short_position_values"):
         portfolio_daily(res, [1, 2], "employed", short_weights="position")
+    res.short_position_values = pd.DataFrame(index=idx, columns=[], dtype=float)
+    with pytest.raises(ValueError, match="short_position_values"):
+        portfolio_daily(res, [1, 2], "employed", short_weights="position")
     with pytest.raises(ValueError, match="short_weights"):
         portfolio_daily(res, [1, 2], "employed", short_weights="stock")
 
