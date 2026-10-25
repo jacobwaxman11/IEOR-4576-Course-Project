@@ -1730,3 +1730,43 @@ typed from the RFS text layer and are now checked by `scripts/verify_paper_targe
 
 The 1999 draft's Table V prints the same decomposition; it is not scored, as usual, and
 `EDITION_1999.md` is unchanged.
+
+## 36. The whole paper, indexed: nine tables and four figures in one place (2026-10-25)
+
+Section 35 added Table 7 and left the obvious follow-up: which parts of the paper are still not
+looked at, and what would each one cost? `COVERAGE.md` answers it with one row per table and figure
+- what it measures, whether the check scores it, how many cells it holds, and where the evidence
+lives - so the question "are we replicating the paper or three of its tables?" has a written answer
+that a reviewer can check.
+
+The inventory is nine tables and four figures. Scored: Tables 1 (88 cells), 2 Panel A (24), 2
+Panel B (40), 3 (139) and 7 (32). Diagnostic, printed without marks: Table 5 Panel A (20) and
+Table 8 (16). Measured and recorded, not printed: Table 4 (both blocks, section 32), Table 5
+Panel B (the daily panel, cross-checks round two), Table 9 Panel A (the top-three-decile universe,
+same section) and Figures 2, 3 and 4 (rounds two and six, and section 32). Unreplicated: Table 6
+(random pairs) and Table 9 Panel B (short recalls). Figure 1 is a pass/fail check.
+
+Two things the inventory settles. First, the scored set is close to what this data can score: the
+remaining tables are mostly the *same series* counted again (Table 4's mean and standard deviation
+repeat Table 1 Panel B, Table 5 Panel A and Table 8 re-measure it), which is why they are diagnostics
+- scoring them would weight one series three times. Second, of the four additions that are genuinely
+new, only Table 4's Sharpe and persistence rows are free (8 cells, about 5 of them matching), and
+the rest need new data paths: Table 5 Panel B a daily panel in the cache, Table 9 Panel A pairing
+restricted to the top three deciles, Table 9 Panel B a recall rule in the engine plus volume, Table
+6 a resampling step.
+
+The section also records the five places where the published version contradicts itself, because
+each one is a trap for anyone "fixing" a cell to match: Table 9 Panel A prints its skewness and
+kurtosis rows the wrong way round (kurtosis 0.02 beside skewness 7.01, both plausible once
+swapped); Table 1's caption says absolute kurtosis while Table 9's, read as printed, is an excess
+kurtosis; Figure 3's endpoint (about 40) cannot be the compounded series its caption describes
+(about 66 from its own Table 1); Table 5 Panel B's "all" column is inconsistent with its own monthly
+"all" (9.3 monthly units of the daily standard deviation against 4-7 elsewhere); and Figure 2's
+caption months disagree with its axis and with Table 1. None of these changes a score: they are
+reasons not to chase one.
+
+The three documents are unchanged in their roles. The published RFS article is the target; the Yale
+ICF working paper carries the same numbers (checked value by value) and is only a layout control;
+the 1999 draft is a second opinion with its own 136 scored cells that may veto but never justify.
+Where the draft has been decisive - the trigger's sigma as the root mean square about zero, and the
+by-sector matching - it is recorded in sections 21 and 27.

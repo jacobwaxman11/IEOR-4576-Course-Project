@@ -22,6 +22,8 @@ Table 3 36, Table 7 2. By mark: ✓ 175, ~ 77, ✗ 71.
   (run by `make benchmark`, writes `eval/score.json`), and `tests/test_replication_conformance.py`.
 - The 1999 NBER draft is a separate target with its own cells (`EDITION_1999.md`). It is never
   added to this total.
+- What the paper contains in full - all nine tables and four figures, with what each is and is not
+  scored for - is indexed in `COVERAGE.md`.
 
 ## History of shipped changes
 

@@ -1,0 +1,161 @@
+# What the paper contains, and what this replication shows for each part
+
+The target is the published article: *The Review of Financial Studies* 19(3), 2006,
+doi:10.1093/rfs/hhj020 (`pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf`).
+It has nine tables and four figures. This file is the index to all thirteen: what each one
+measures, whether the replication shows it, where the evidence lives, and what adding it to the
+scored set would cost. The score itself is in `SCORE_LOG.md`; the gaps are in `OPEN_QUESTIONS.md`;
+the 1999 draft, which is a second opinion and never the target, is in `EDITION_1999.md`.
+
+Status words used below:
+
+- **scored** - printed in `REPLICATION_CHECK.md` with a mark per cell, counted in the score;
+- **diagnostic** - printed in the check without marks, because it re-measures the same series;
+- **measured** - replicated and recorded in `REVIEW_NOTES.md` or `OPEN_QUESTIONS.md`, not printed
+  by the check;
+- **not replicated** - nothing yet.
+
+| item | what it is | status | cells | where |
+|---|---|---|---|---|
+| Table 1 | excess-return distribution of the four portfolios, no wait (A) and one-day wait (B) | scored | 88 | check, `table1.csv` |
+| Table 2 Panel A | trading statistics: trigger, pairs traded, round trips, months open | scored | 24 | check, `table2_panelA.csv` |
+| Table 2 Panel B | composition: size deciles, sector weights, mixed pairs | scored | 40 | check, `table2_panelB.csv` |
+| Table 3 | the same distribution inside each of the four sectors, plus stocks per cohort | scored | 139 | check, `table3.csv` |
+| Table 4 | systematic risk: Sharpe and persistence, then Fama-French + momentum + reversal | measured (both blocks, not printed) | 16 + 28 | REVIEW_NOTES 32 |
+| Table 5 Panel A | monthly value at risk: 1/5/10/25 percentiles, serial correlation | diagnostic | 20 | check, `table5_var.csv` |
+| Table 5 Panel B | the same on daily returns | measured | 36 | OPEN_QUESTIONS, cross-checks round two |
+| Table 6 | the same rule on *random* pairs, a null distribution | not replicated | 48 | - |
+| Table 7 | the long and the short book of each portfolio, and their factor loadings | scored (books), not scored (regressions) | 32 + a 104-cell regression block | check, `table7.csv`; REVIEW_NOTES 32 |
+| Table 8 | mean and standard deviation before 1989 and after 1988 | diagnostic | 16 | check, `table8_subperiod.csv` |
+| Table 9 | robustness: top-three-decile universe (A), short recalls on high volume (B) | measured (A), not replicated (B) | 44 + 44 | OPEN_QUESTIONS, cross-checks round two |
+| Figure 1 | Kennecott and Uniroyal, trading August 1963 to January 1964 | scored pass/fail | 3 | check, `figure1.json` |
+| Figure 2 | monthly excess returns of the top 20, drawn as bars | measured (digitized) | - | OPEN_QUESTIONS, round six |
+| Figure 3 | cumulative excess return of the top 20 against the S&P 500 | measured (and the paper disagrees with itself) | - | OPEN_QUESTIONS, round two |
+| Figure 4 | rolling 24-month correlation of the top 20 and 101-120 risk-adjusted returns | measured | 6 | REVIEW_NOTES 32 |
+
+## The tables the check does not print, one by one
+
+**Table 4 (systematic risk).** The risk block repeats Table 1 Panel B's mean and standard deviation
+and adds two rows: the Sharpe ratio and the monthly serial correlation. Both are computable from the
+series already in the cache, and the Sharpe ratio matches in all four portfolios (0.34 / 0.59 / 0.52
+/ 0.41 against 0.35 / 0.59 / 0.55 / 0.45) while the serial correlation matches only for the top 20
+(0.24 / 0.24); the 101-120 band is 0.07 against 0.19. Adding just the eight non-duplicated cells
+would score about 5 points of 8, i.e. slightly below the current rate, and would double-count
+nothing. The factor block needs Fama-French, momentum and reversal factors; the factors exist for
+the 1963-2002 window but are not pinned data in this repository, so that block stays a measurement
+(intercepts are higher than the paper's in all four portfolios; the "all" market beta is +0.059
+where the paper's is -0.145).
+
+**Table 5 Panel A (monthly VaR).** Printed as a diagnostic: 20 cells, 7 within 10% and 5 within 25%.
+It re-measures the Table 1 Panel B series, so scoring it would weight that series twice.
+
+**Table 5 Panel B (daily VaR).** Measured and close for three of the four portfolios: daily standard
+deviation 0.495 / 0.302 / 0.290% against 0.492 / 0.296 / 0.277%, the 1% quantile -1.18 / -0.64 /
+-0.65% against -1.24 / -0.65 / -0.65%, the other quantiles within 5%, the minima -10.0 / -5.9 /
+-1.9% against -10.1 / -6.7 / -2.0%. The "all" column does not follow: our daily standard deviation
+is 0.243% against the paper's 0.169%, and every quantile is about 1.4x. That is the one place where
+the paper's own panels are hard to reconcile with each other (its monthly "all" standard deviation
+is 1.577%, which is 9.3 monthly units of its daily 0.169%, where the other columns imply 4-7), so
+the "all" daily column is as much a question about the paper as about us. Scoring the whole block
+would add 36 cells at roughly two thirds of them matching - close to the current rate, but it needs
+a daily panel in the cache, which the driver does not store today.
+
+**Table 6 (random pairs).** Not replicated. It is the paper's null: the same opening rule applied to
+random stocks drawn from the same prior-month-return decile, which is what makes "the matched pair
+earns more than a random pair" a statement rather than an assumption. It needs a resampling step in
+the driver and adds 48 cells whose expected score is unknown; ours would be measured against our own
+draws, so it is the least comparable table in the paper.
+
+**Table 8 (subperiods).** Printed as a diagnostic: 16 cells, 6 within 10% and 8 within 25%. It
+re-measures the Table 1 Panel B series split in two, which is why it is not scored; the paper is
+internally consistent here (its pre and post figures weight back to its own full-sample "all" mean
+and standard deviation, 0.715% and 1.58%). What it shows is that our post-1988 loose portfolios are
+about twice as profitable and as volatile as the paper's, which is Q1 and Q9.
+
+**Table 9 Panel A (top three size deciles).** Measured: mean 0.98 / 1.03 / 0.74 / 0.75% against
+0.84 / 0.91 / 0.73 / 0.69%, the standard deviations within 15%, the maxima 9.5 / 9.5 / 7.6 / 8.6%
+against 10.1 / 10.0 / 10.6 / 10.5%, the minima -14.6 / -9.6 / -4.7 / -6.9% against -10.9 / -5.6 /
+-3.8 / -2.7%. About 40% of its 44 cells would match, so scoring it would pull the rate down; it is
+worth keeping as evidence because it isolates the dot-com loss from small-cap noise (Q1). It needs
+the pairing step restricted to the top three deciles, which the driver does not do today.
+
+**Table 9 Panel B (short recalls).** Not replicated. It forces the pair closed when the short leg has
+a high-volume day (volume above its own 18-month average plus one standard deviation), which the
+engine has no rule for; the paper reports the cost as 4-13 bp a month. Adding it is an engine change
+plus a volume-extended cache.
+
+## The figures
+
+**Figure 1** is scored pass/fail: rank 4 for Kennecott-Uniroyal in the cohort trading from August
+1963, trades (8, 35), (46, 56), (76, 83), (85, 99), (108, 125) against the paper's (7, 35), (46, 55),
+(74, 82), (86, 99), (108, 126) read off the chart within three days, and formation-end levels within
+2% of 1.10.
+
+**Figure 2** was digitized from the embedded 640-pixel image and is the paper's monthly series for
+the top 20. It correlates 0.68 (positive extents) and 0.76 (negative extents) with ours at zero lag,
+10 of the 18 bars above 3.4% match within 15% in the same month, and the mean bar height matches
+before 1989 (2.14 against 2.07) and after (1.09 against 1.08). The one month that does not is
+January 1975 (+13.6 against +3.6), which is Q2. The figure's caption says the series starts in May
+1963; its own axis and Table 1 say July. It is also the no-wait series, although the caption text
+describes the waiting rule (round six).
+
+**Figure 3** is the cumulative excess return of the top 20 against the S&P 500. The curve ends near
+40, while compounding the paper's own Table 1 Panel B top-20 mean and standard deviation over 474
+months gives about 66, so the figure is not the compounded fully-invested series and cannot be used
+as a target; the increments of the digitized curve correlate only 0.22 with ours. Recorded rather
+than scored.
+
+**Figure 4**'s correlations are printed in the text rather than on the chart (0.48 full sample, 0.51
+before 1989, 0.18 after; 0.41 / 0.42 / 0.20 on five-factor residuals). Ours are 0.32 / 0.39 / 0.04
+and 0.28 / 0.33 / 0.08: the paper's story - a common component that goes quiet after 1988 - is
+visible in the same shape at about two thirds the level.
+
+## Where the published version contradicts itself
+
+These are worth knowing before anyone "fixes" a cell to match the paper:
+
+1. **Table 9 Panel A prints its skewness and kurtosis rows the wrong way round.** The row labelled
+   "Kurtosis" reads 0.02 / 0.98 / 0.80 / 1.77 and the row labelled "Skewness" 7.01 / 8.20 / 6.46 /
+   11.67. Swapped, both are plausible (kurtosis 6.5-11.7, skewness 0.0-1.8) and agree with the sign
+   of Table 1's skewness; as printed, a kurtosis of 0.02 cannot sit beside a skewness of 7.01.
+2. **Table 1 says "absolute kurtosis is reported"**; Table 9's kurtosis row, read as printed, is an
+   excess kurtosis. The swap above is the parsimonious explanation.
+3. **Figure 3 cannot be the compounded series its caption describes** (40 against 66 from its own
+   Table 1).
+4. **Table 5 Panel B's "all" column is inconsistent with its own monthly "all"**: daily 0.169%
+   against monthly 1.577% is a ratio of 9.3 monthly units, where the other three columns sit at
+   4-7 and the paper's own mean ratio (26.5 monthly per daily) sits beside 22.5 for the others.
+5. **Figure 2's caption months disagree with its axis and with Table 1** (May against July 1963).
+
+## The other two documents
+
+`Pairs_Trading_RV_Arbitrage_Rule.pdf` is the Yale ICF working paper, "this version February 2006":
+same tables, same numbers (checked value by value on 2026-10-21), so it adds no target and is used
+only as a layout control - `scripts/verify_paper_targets.py` rejects it by name.
+
+`report/replication/reference/NBER_w7032_1999_draft.pdf` is the 1999 draft. It covers July 1963 to
+June 1997 (408 cohorts) and is scored separately in `EDITION_1999.md` (136 cells, 72 + 24 + 40). Its
+use is asymmetric: it may veto a change but never justify one. It has settled two conventions where
+the published version is silent - the trigger's sigma as the root mean square of the spread about
+zero (0.0399 / 0.0449 in the draft against our 0.0409 / 0.0467, where the RFS prints 0.0476 / 0.0528
+and matches neither) and the by-sector matching - and it disagrees with the RFS on the top-5 sector
+mix, which is why that row (Q5) is recorded as an edition difference rather than a defect.
+
+## If the goal is a higher score
+
+The scored set today is Tables 1, 2 and 3 (291 cells), plus Table 7 (32). Everything else is a
+diagnostic, a measurement, or unreplicated. The additions rank like this:
+
+| candidate | cells | expected share matching | needs |
+|---|---|---|---|
+| Table 4, Sharpe and serial correlation only | 8 | about 5/8 | nothing new |
+| Table 5 Panel B (daily VaR) | 36 | about two thirds | a daily panel in the cache |
+| Table 9 Panel A (top three deciles) | 44 | about two in five | pairing restricted to the top three deciles |
+| Table 6 (random pairs) | 48 | unknown, weakest comparison | a resampling step |
+| Table 9 Panel B (short recalls) | 44 | unknown | a recall rule in the engine and volume in the cache |
+
+Only the first is free, and it is slightly below the current rate. The honest reading is that the
+scored set is close to complete for the parts of the paper this data can reproduce: the remaining
+cells are either the same series counted twice (Tables 4, 5 Panel A, 8), blocked on a daily or
+volume cache (5 Panel B, 9 Panel B), unreplicated and dilutive (6, 9 Panel A), or a figure the
+paper itself contradicts (Figure 3).

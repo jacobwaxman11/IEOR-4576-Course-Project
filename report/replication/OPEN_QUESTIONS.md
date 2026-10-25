@@ -1,15 +1,21 @@
-# Open questions: what is still off in Tables 1-3 and Figure 1
+# Open questions: what is still off in the scored cells
 
-The target is Tables 1-3 (Figure 1 as the check on them). Tables 4-9 and Figures 2-4 are diagnostics
-only. This file is the tracker: every unresolved difference gets one question ID, linked to the
-cells it explains, the evidence so far, what was ruled out, and the next test. Update it whenever
-a finding changes a question; details stay in `REVIEW_NOTES.md` (section numbers below).
+The scored set is Tables 1-3 and 7, with Figure 1 as a pass/fail check. Table 5 Panel A and Table 8
+are printed as diagnostics; Tables 4, 5 Panel B, 6 and 9 and Figures 2-4 are measurements recorded
+in `REVIEW_NOTES.md` or below, not printed by the check. `COVERAGE.md` indexes all thirteen items of
+the published paper and says what each is scored for, so the status statement lives there. This file
+is the tracker: every unresolved difference gets one question ID, linked to the cells it explains,
+the evidence so far, what was ruled out, and the next test. Update it whenever a finding changes a
+question; details stay in `REVIEW_NOTES.md` (section numbers below).
 
 Status words: **open** (no explanation), **narrowed** (located, not explained), **parked**
 (probably an edition difference), **closed** (settled, kept for the record).
 
 The shipped score and its history are in `SCORE_LOG.md`. The questions below explain the ✗ cells
 of that check.
+
+Every table and figure in the published paper, and where this replication stands on
+each, is indexed in `COVERAGE.md`.
 
 ## Graph
 
