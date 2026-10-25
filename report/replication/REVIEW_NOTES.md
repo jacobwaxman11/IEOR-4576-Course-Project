@@ -1770,3 +1770,38 @@ ICF working paper carries the same numbers (checked value by value) and is only 
 the 1999 draft is a second opinion with its own 136 scored cells that may veto but never justify.
 Where the draft has been decisive - the trigger's sigma as the root mean square about zero, and the
 by-sector matching - it is recorded in sections 21 and 27.
+
+## 37. Figures 2 and 3 are read back from the paper's images and printed (2026-10-25)
+
+Both figures are 150-dpi rasters inside the PDF, so a comparison with them had lived in prose:
+"correlates 0.68 and 0.76", "ends near 40". Prose cannot be re-run, and the reading was the weakest
+link in the whole replication. `scripts/digitize_figures.py` now does it once and writes two
+fixtures under `report/replication/reference/`, and the check prints the comparison every run:
+
+- `figure2_bars.csv` - 474 months, with the positive and the negative extent read for each one.
+  The scale is not free-hand: the tallest bar is set equal to the paper's own Table 1 Panel A
+  top-20 maximum (13.295%), which is the one anchor the figure shares with a printed number.
+- `figure3_upper.csv` - 474 months of the upper of the two curves, normalised to its own end.
+  Figure 3 has no readable axis labels (no OCR is available here) and its two curves cross, so
+  only its shape is usable.
+
+**Figure 2.** The tallest bar lands in November 1974 and is smeared across December 1974 and January
+1975 - the raster gives 1.19 columns per bar, so three months read the same 13.295%. Against our
+top-20 no-wait series the correlation is 0.51 over the 393 positive months and 0.61 over the 81
+negative ones, 11 of the 44 bars above 3.4% match within 15% in the same month, and the deepest
+month is in the same place (ours April 1974, -8.02%; the paper's February 1974, -8.16%). The
+tallest month is not: ours is October 1987 (10.23%), the paper's is the 1974-75 peak (13.30%),
+which is Q2 in one line. The per-month numbers are lower than the pixel-level reading recorded in
+`OPEN_QUESTIONS.md` (0.68 / 0.76) because a month aggregates over columns it shares with its
+neighbours; both readings say the same thing, and the printed one can be re-run.
+
+**Figure 3.** The two cumulative paths correlate 0.95, but they peak in different places: ours rises
+to the last month, the digitized curve peaks in February 1987 and ends 61% below that peak. If the
+upper curve is the pairs line, that contradicts Table 8, whose post-1988 means are all positive -
+one more place where the paper disagrees with itself, and the reason the figure stays unscored. The
+earlier level-side reading (an endpoint near 40 against about 66 implied by Table 1) said the same.
+
+Neither figure carries marks: a value recovered from a 640-pixel image is evidence about *which*
+months disagree, not a number the paper prints. Adding the block changed no scored cell - the check
+still reads 213.5 of 323 - and the two fixtures are committed so the comparison does not depend on
+the PDF being present.

@@ -29,8 +29,8 @@ Status words used below:
 | Table 8 | mean and standard deviation before 1989 and after 1988 | diagnostic | 16 | check, `table8_subperiod.csv` |
 | Table 9 | robustness: top-three-decile universe (A), short recalls on high volume (B) | measured (A), not replicated (B) | 44 + 44 | OPEN_QUESTIONS, cross-checks round two |
 | Figure 1 | Kennecott and Uniroyal, trading August 1963 to January 1964 | scored pass/fail | 3 | check, `figure1.json` |
-| Figure 2 | monthly excess returns of the top 20, drawn as bars | measured (digitized) | - | OPEN_QUESTIONS, round six |
-| Figure 3 | cumulative excess return of the top 20 against the S&P 500 | measured (and the paper disagrees with itself) | - | OPEN_QUESTIONS, round two |
+| Figure 2 | monthly excess returns of the top 20, drawn as bars | printed (read back from the image), unscored | 7 rows | check, `figure2_bars.csv` |
+| Figure 3 | cumulative excess return of the top 20 against the S&P 500 | printed (shape only), unscored | 3 rows | check, `figure3_upper.csv` |
 | Figure 4 | rolling 24-month correlation of the top 20 and 101-120 risk-adjusted returns | measured | 6 | REVIEW_NOTES 32 |
 
 ## The tables the check does not print, one by one
@@ -91,19 +91,25 @@ plus a volume-extended cache.
 (74, 82), (86, 99), (108, 126) read off the chart within three days, and formation-end levels within
 2% of 1.10.
 
-**Figure 2** was digitized from the embedded 640-pixel image and is the paper's monthly series for
-the top 20. It correlates 0.68 (positive extents) and 0.76 (negative extents) with ours at zero lag,
-10 of the 18 bars above 3.4% match within 15% in the same month, and the mean bar height matches
-before 1989 (2.14 against 2.07) and after (1.09 against 1.08). The one month that does not is
-January 1975 (+13.6 against +3.6), which is Q2. The figure's caption says the series starts in May
+**Figure 2** is now read back by `scripts/digitize_figures.py` and printed in the check every run.
+The scale is fixed by the paper's own Table 1 Panel A top-20 maximum (the tallest bar, 13.295%),
+which lands in November 1974 and is smeared across December 1974 and January 1975 by the raster's
+1.19 columns per bar. Against our top-20 no-wait series: correlation 0.51 of the positive bars and
+0.61 of the negative ones, 11 of the 44 bars above 3.4% matched within 15% in the same month, the
+deepest month in the same place (ours April 1974 at -8.02%, the paper's February 1974 at -8.16%),
+and the tallest month in different places (ours October 1987 at 10.23%, the paper's
+November-December 1974 at 13.30%) - which is Q2. The figure's caption says the series starts in May
 1963; its own axis and Table 1 say July. It is also the no-wait series, although the caption text
 describes the waiting rule (round six).
 
-**Figure 3** is the cumulative excess return of the top 20 against the S&P 500. The curve ends near
-40, while compounding the paper's own Table 1 Panel B top-20 mean and standard deviation over 474
-months gives about 66, so the figure is not the compounded fully-invested series and cannot be used
-as a target; the increments of the digitized curve correlate only 0.22 with ours. Recorded rather
-than scored.
+**Figure 3** draws two unlabelled curves and carries no readable axis labels, so only shapes are
+comparable: the digitizer follows the upper of the two curves and normalises it to its own end. The
+two cumulative paths correlate 0.95, but they peak in different places - ours keeps rising to
+December 2002, the digitized curve peaks in February 1987 and ends 61% below that peak. If the upper
+curve is the pairs line, that conflicts with the paper's own Table 8, whose post-1988 means are all
+positive (0.21-0.38% a month); if the two curves cross, the envelope switches between them. Either
+way the figure cannot be used as a target, and the earlier reading (an endpoint near 40 against
+about 66 implied by Table 1, and increments correlating 0.22) said the same thing from the level side.
 
 **Figure 4**'s correlations are printed in the text rather than on the chart (0.48 full sample, 0.51
 before 1989, 0.18 after; 0.41 / 0.42 / 0.20 on five-factor residuals). Ours are 0.32 / 0.39 / 0.04

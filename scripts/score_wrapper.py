@@ -107,7 +107,7 @@ PINNED_MANIFEST = {
     "src/project/paths.py": "4461b6b6de941cf47189f5804b8617de49107c1ce28677a2eb3bacf992fa920a",
     "src/project/plotting.py": "d994d58e2b7a83b6ae230c1c8bcffd0d9cb7853fb80ae16fbd698a571ed869c3",
     "src/project/sectors.py": "0049eeddf906fcc19001be5e3b025ec3100181e1d3770f0729da8c1ed6bffbe8",
-    "scripts/03_replicate.py": "5436d6f9046899b6e839699dcc4e8b06b7f973e215697da1e407253e1f4ab73c",
+    "scripts/03_replicate.py": "17047c67379cf3c35ee1b46ad20548cdb96720baca47e5f241699b42846288eb",
 }
 
 

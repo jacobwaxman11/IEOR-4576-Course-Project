@@ -207,6 +207,34 @@ Cells: 139; ✓ 64 (within 10%), ~ 39 (within 25%), ✗ 36.
 
 Cells: 32; ✓ 23 (within 10%), ~ 7 (within 25%), ✗ 2.
 
+## Figures 2 and 3 (read back from the paper's images, not scored)
+
+Both figures are 150-dpi rasters inside the PDF. `scripts/digitize_figures.py` reads them once and writes
+`report/replication/reference/figure2_bars.csv` and `figure3_upper.csv`; the numbers below are
+that reading against the cached top-20 no-wait series. Figure 2's scale is fixed so its tallest
+bar equals Table 1 Panel A's top-20 maximum (13.295%). Figure 3 draws two unlabelled curves, so the
+rows below follow the upper one and compare shapes, not levels: the raster has no
+readable axis labels and the curves cross.
+
+| Figure 2, monthly bars | ours | paper, digitised |
+|---|---|---|
+| correlation of the positive bars | 0.51 | 1 by definition (393 months) |
+| correlation of the negative bars | 0.61 | 1 by definition (81 months) |
+| bars above 3.4% matched within 15% in the same month | 11 of 44 | - |
+| mean |bar| before 1989 | 1.97% | 2.46% (the raster reads the larger of the two directions, so this column runs high) |
+| mean |bar| after 1988 | 1.00% | 1.52% |
+| tallest month | 1987-10 (10.23%) | 1974-11 (13.30%) |
+| deepest month | 1974-04 (-8.02%) | 1974-02 (-8.16%) |
+
+| Figure 3, cumulative top 20 | ours | paper, digitised |
+|---|---|---|
+| correlation of the two cumulative paths | 0.95 | 1 by definition |
+| month of the peak | 2002-12 | 1987-02 |
+| given back from the peak to the end | 0% | 61% |
+
+Not scored: a bar recovered from a 640-pixel image is evidence about which months disagree,
+not a value the paper prints.
+
 ## Diagnostics (not scored)
 
 Table 5 Panel A and Table 8 describe the same one-day-wait series as Table 1
