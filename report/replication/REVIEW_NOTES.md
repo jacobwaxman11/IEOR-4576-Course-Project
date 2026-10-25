@@ -1544,3 +1544,62 @@ the committed one (187.0 of 291), `--aggregate-only` accepts it again, and both 
 were re-pinned to the code that built it, so `formation_changed()` now reports no change. The order
 matters and is recorded under "Where the number is enforced" in `SCORE_LOG.md`: re-pin after the
 rebuild, never before.
+
+## 32. Tables 4 and 7 and Figure 4, read in the paper's own terms (2026-10-25)
+
+The check prints Tables 1-3 and, as diagnostics, Table 5 Panel A and Table 8. Three further pieces
+of the paper speak directly to the open questions and were not in it: the risk block of Table 4,
+the long/short decomposition of Table 7, and the correlations the paper prints in the Figure 4 text
+(0.48 full sample, 0.51 before 1989, 0.18 after; 0.41 / 0.42 / 0.20 on five-factor residuals).
+All three are computable from the shipped engine and the public Fama-French files, so they were
+measured on full 474-cohort runs. The numbers live in `OPEN_QUESTIONS.md` under "Cross-checks,
+round nine"; this section records what was measured and what it settles.
+
+**How it was measured.** The cohort loop of `03_replicate.py` was re-run outside the cache (same
+`vol_common` universe, RMS trigger, `--short-weights position`, wait 1) keeping, per cohort, the
+value-weighted *long* and *short* legs of each portfolio as well as their difference, then
+overlapped with the same Jegadeesh-Titman average the driver uses. Table 4's regressions use
+Fama-French Mkt-RF, SMB and HML, Carhart momentum, and the paper's reversal factor built from the
+Fama-French 10 prior-return deciles (top three minus bottom three), with Newey-West errors at six
+lags. The factor files are the locally pinned Fama-French downloads; the paper's values are the
+RFS text layer, which `scripts/verify_paper_targets.py` already parses for Tables 1-3, 5 and 8.
+
+**What Table 7 settles.** Under the shipped reading both books replicate for three of the four
+portfolios: long 1.245 / 1.359 / 1.482 per cent a month against the paper's 1.245 / 1.330 / 1.458,
+short 0.498 / 0.420 / 0.669 against 0.501 / 0.435 / 0.663. Section 29's "short book 22% low"
+(0.708 for "all") is the shorted *stock* value-weighted reading, which this build no longer ships;
+on position values the short book is 0.765 against 0.908, 16% low. So the remaining Table 7 gap is
+one portfolio and one property: "all" is 7% low on the long side and 16% on the short, and inside
+it both legs are 10% too dispersed. A leg-wide bias would have shown in the top 5 too, and does not.
+
+**What Table 4 settles.** The risk profile replicates (Sharpe 0.34 / 0.59 / 0.52 / 0.41 against
+0.35 / 0.59 / 0.55 / 0.45; standard deviations within 6%), so the pairs' *shape* of risk is right.
+Two rows do not. Persistence: the 101-120 band's monthly autocorrelation is 0.07 against the
+paper's 0.19, the only band that misses. Factor exposure: the "all" portfolio's market beta is
++0.059 (t = 4.06) where the paper reports -0.145 (t = -3.10), and its reversal loading is -0.106
+against +0.201 - the same sign once the paper's own sign convention is applied (they call a pairs
+portfolio's reversal exposure positive), but about half the size. Our broad portfolio is net long
+the market and the paper's is net short.
+
+**What Figure 4 settles.** Two portfolios with no positions in common are correlated 0.32 in our
+build against 0.48 in the paper (0.39 against 0.51 before 1989, 0.04 against 0.18 after), and
+0.28 against 0.41 on five-factor residuals. The paper's reading - a latent common factor that goes
+quiet after 1988 - is visible in ours in the same shape but at about two thirds the level, and
+factor adjustment removes a similarly small share of it in both. Our disjoint bands behave more
+independently than the paper's, which is what a more idiosyncratic pool of matches looks like.
+
+**Two cross-checks that close routes rather than open them.** First, the paper's own equity-premium
+column (S&P 500 in excess of bills, 0.410% a month with a 4.509% standard deviation) against our
+panel's value-weighted market over the same 474 months (4.564% standard deviation): the dated data
+is not noisier than the paper's at the market level, so the "all" bucket's excess dispersion is a
+property of the pairs, not of the panel. Second, the stale screen: `--max-stale-share` 0.99 / 0.95
+/ 0.90 / 0.85 scores 173.0 / 187.0 / 182.0 / 180.5, so both directions lose and the shipped 0.95 is
+a maximum of the scan. Tightening does buy the exact tail cells Q2 predicts (Table 1 Panel B
+101-120 maximum 5.85% -> 8.86%) and pays for them with level cells (top 5 t-statistic 6.22 -> 7.29
+against 6.26). That is the same trade section 19.5 measured at 0.50 and 0.75, now with the curve
+either side of the shipped value.
+
+**Not shipped.** These are measurements, not a new setting: nothing in the engine, the cache or the
+score changed, and the check still reads 187.0 of 291. Table 7 and Table 4 are candidates for the
+diagnostic block that already holds Tables 5 Panel A and 8; that needs the long and short monthly
+series in the cohort cache (a format bump and a rebuild), so it is left as a separate change.
