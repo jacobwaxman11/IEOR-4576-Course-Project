@@ -47,11 +47,15 @@ def test_figure2_calibration_anchor_is_the_paper_top20_maximum():
     assert pd.Timestamp("1973-12-31") <= bars["down"].idxmax() <= pd.Timestamp("1975-03-31")
 
 
-def test_figure3_is_not_shipped():
-    """Figure 3 is deliberately absent: two independent readings of its pixels disagreed.
-
-    The figure prints no numbers and draws two unlabelled curves, so keeping a fixture for it
-    would put an unreproducible series in the check. See REVIEW_NOTES section 38.
-    """
-    assert not (REF / "figure3_upper.csv").exists()
-    assert not (REF / "figure3_curves.csv").exists()
+def test_figure3_curves_are_two_tracks_from_a_common_start():
+    """Figure 3's two curves, tracked by continuity; each starts at 1 and rises."""
+    curves = pd.read_csv(REF / "figure3_curves.csv")
+    assert len(curves) == MONTHS
+    assert list(curves.columns) == ["month", "upper", "lower"]
+    for name in ("upper", "lower"):
+        level = curves[name].to_numpy(dtype=float)
+        assert np.isfinite(level).all()
+        assert level[0] == pytest.approx(1.0, abs=1e-9)
+        assert level[-1] > level[0] + 50      # the curves rise by 110-170 pixel units
+    # the two tracks are distinct readings, not one curve taken twice
+    assert abs(curves["upper"].iloc[-1] - curves["lower"].iloc[-1]) > 30

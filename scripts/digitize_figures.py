@@ -129,6 +129,96 @@ def figure2(path: Path) -> pd.DataFrame:
     return frame
 
 
+def _runs(rows: np.ndarray) -> list[tuple[int, int]]:
+    """Contiguous ink runs in one column (a two-pixel line merges into one run)."""
+    if len(rows) == 0:
+        return []
+    out, cur = [], [rows[0]]
+    for r in rows[1:]:
+        if r - cur[-1] <= 2:
+            cur.append(r)
+        else:
+            out.append((cur[0], cur[-1]))
+            cur = [r]
+    out.append((cur[0], cur[-1]))
+    return out
+
+
+def figure3_curves(path: Path) -> pd.DataFrame:
+    """Figure 3's two curves, followed by continuity from a stable start column.
+
+    The figure has no axis lines, no readable axis labels, and a legend printed *inside*
+    the plot, so neither the plot box nor the y scale can be recovered. What can be
+    followed is the pair of curves: the tracking starts at the first column where twelve
+    consecutive columns carry exactly two thin ink runs (left of the legend, where the two
+    curves are unambiguous), then takes from each column the run nearest the previous
+    position, rejecting a jump of more than 40 rows as text rather than a curve.
+
+    Reading the top two runs per column instead was tried and is wrong: the legend's text
+    runs replace the curves where it sits, which produced a post-1987 path 60% below the
+    1987 peak against 4% for this tracker (REVIEW_NOTES section 38).
+
+    Returns 474 rows of month, upper, lower on a pixel scale, each shifted to start at 1
+    so that growth paths, which is all the figure supports, are comparable.
+    """
+    from PIL import Image
+
+    a = np.asarray(Image.open(path).convert("L")).astype(int)
+    dark = a < 160
+    height, width = dark.shape
+    thin: dict[int, list[float]] = {}
+    for c in range(width):
+        col = np.flatnonzero(dark[:, c])
+        col = col[(col > 8) & (col < height - 52)]
+        thin[c] = [(_r[0] + _r[1]) / 2.0 for _r in _runs(col) if _r[1] - _r[0] <= 6]
+    start = next((c for c in range(20, width - 20)
+                  if all(len(thin[c + k]) == 2 for k in range(12))), None)
+    if start is None:
+        raise SystemExit("Figure 3: no column run of twelve with exactly two curves")
+    tracks: dict[int, list[float]] = {0: [], 1: []}
+    xs: list[int] = []
+    prev = list(thin[start])
+    for c in range(start, width):
+        runs = thin[c]
+        if len(runs) >= 2:
+            chosen = []
+            for guess in prev:
+                cand = min(runs, key=lambda v: abs(v - guess))
+                chosen.append(cand if abs(cand - guess) <= 40 else np.nan)
+            if chosen[0] == chosen[1]:
+                others = [v for v in runs if v != chosen[0]]
+                if others:
+                    chosen[1] = min(others, key=lambda v: abs(v - chosen[0]))
+            prev = [chosen[0] if np.isfinite(chosen[0]) else prev[0],
+                    chosen[1] if np.isfinite(chosen[1]) else prev[1]]
+            for k in range(2):
+                tracks[k].append(chosen[k])
+            xs.append(c)
+        else:
+            for k in range(2):
+                tracks[k].append(np.nan)
+            xs.append(c)
+    xs = np.asarray(xs, dtype=float)
+    edges = np.linspace(xs.min(), xs.max() + 1, MONTHS + 1)
+    months = pd.period_range(FIRST_MONTH, periods=MONTHS, freq="M")
+    out = {"month": months.astype(str)}
+    for name, values in zip(("upper", "lower"), tracks.values()):
+        v = pd.Series(values, dtype=float).interpolate(limit_direction="both")
+        v = v.rolling(7, center=True, min_periods=1).median().to_numpy()
+        level = -v                                   # a lower row is a higher level
+        monthly = []
+        for i in range(MONTHS):
+            sel = (xs >= edges[i]) & (xs < edges[i + 1])
+            monthly.append(float(np.nanmean(level[sel])) if sel.any() else np.nan)
+        series = pd.Series(monthly, dtype=float).interpolate(limit_direction="both")
+        out[name] = series - series.iloc[0] + 1.0    # each track starts at 1
+    frame = pd.DataFrame(out)
+    rise = {k: float(frame[k].iloc[-1] - 1.0) for k in ("upper", "lower")}
+    print(f"  Figure 3: tracked from column {start} to {int(xs.max())}; both tracks start at 1 "
+          f"and rise {rise['upper']:.0f} and {rise['lower']:.0f} pixel units")
+    return frame
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--pdf", type=Path, default=PDF)
@@ -138,8 +228,10 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         files = extract_images(args.pdf, Path(tmp))
         f2 = figure2(files[0])
+        f3 = figure3_curves(files[1])
     f2.to_csv(args.out / "figure2_bars.csv", index=False)
-    print(f"wrote {args.out / 'figure2_bars.csv'}")
+    f3.to_csv(args.out / "figure3_curves.csv", index=False)
+    print(f"wrote {args.out / 'figure2_bars.csv'} and {args.out / 'figure3_curves.csv'}")
     return 0
 
 

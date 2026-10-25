@@ -30,7 +30,7 @@ Status words used below:
 | Table 9 | robustness: top-three-decile universe (A), short recalls on high volume (B) | measured (A), not replicated (B) | 44 + 44 | OPEN_QUESTIONS, cross-checks round two |
 | Figure 1 | Kennecott and Uniroyal, trading August 1963 to January 1964 | scored pass/fail | 3 | check, `figure1.json` |
 | Figure 2 | monthly excess returns of the top 20, drawn as bars | printed (read back from the image), unscored | 8 rows | check, `figure2_bars.csv` |
-| Figure 3 | cumulative excess return of the top 20 against the S&P 500 | not recoverable from the image (REVIEW_NOTES 38) | - | - |
+| Figure 3 | cumulative excess return of the top 20 against the S&P 500 | printed (shape only, both curves), unscored | 3 rows | check, `figure3_curves.csv` |
 | Figure 4 | rolling 24-month correlation of the top 20 and 101-120 risk-adjusted returns | printed, unscored (its six correlations are in the paper's text) | 5 rows | check |
 
 ## The tables the check does not print, one by one
@@ -102,14 +102,18 @@ November-December 1974 at 13.30%) - which is Q2. The figure's caption says the s
 1963; its own axis and Table 1 say July. It is also the no-wait series, although the caption text
 describes the waiting rule (round six).
 
-**Figure 3 is not compared, and that is a result rather than an omission.** It draws two
-unlabelled curves across in-plot labels and its axis carries no machine-readable numbers. Two
-independent readings of the same pixels - a topmost-ink envelope and a two-track tracker - agreed
-on the rise through 1987 (both gave a shape correlation of about 0.95 against our cumulative path)
-and disagreed about everything after it: one said the curve ends 60% below its 1987 level, the other
-that it ends within 4% of it. Neither can be trusted, the figure prints no numbers to check either
-against, and what it plots is the same monthly returns as Table 1 Panel A - which the check already
-scores cell by cell. Reading it back would add no information and could add a wrong one.
+**Figure 3 is compared by shape, which is all it carries.** It has no axis lines and no
+readable axis labels (no OCR here), and its legend is printed inside the plot, so neither the level
+nor the scale is recoverable and the two curves are not labelled on the chart. Two earlier readings
+of it were wrong and are withdrawn: a topmost-ink envelope said the curve ends 60% below its 1987
+peak, and a reader that took the top two ink runs per column said the same of the other direction —
+both were reading the legend's text as a curve. A continuity tracker (start where twelve consecutive
+columns carry exactly two runs, then take the run nearest the previous position, rejecting jumps of
+more than 40 rows) gives a stable reading: **both of the paper's curves correlate 0.997 with our
+cumulative path**, and 15% / 17% of their total rise happens after 1987 against our 19% — which is
+the same 15% the paper's own Table 8 implies (0.375% a month for 168 months out of 0.895% for 474).
+The numbers do not move across 18 settings of the jump guard, the smoothing window and the start
+rule.
 
 **Figure 4's** six correlations are printed in the paper's text rather than on the chart, so no image
 work is needed: the check computes ours from the cached one-day-wait series and prints them beside

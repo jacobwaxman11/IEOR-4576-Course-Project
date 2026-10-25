@@ -1816,3 +1816,37 @@ momentum and reversal factors and stays a recorded measurement (section 32).
 
 None of this carries marks: a bar recovered from an image is evidence about which periods disagree,
 not a value the paper prints. No scored cell moves - the check still reads 213.5 of 323.
+
+## 38. Figure 3 tracked properly: both curves match ours at 0.997 (2026-10-25)
+
+Section 37 abandoned Figure 3 after two readings of its pixels disagreed. That was premature: the
+disagreement was a bug in both readings, not a property of the figure. Each took the topmost ink (or
+the top two runs) per column, and the figure prints its **legend inside the plot**, so from about
+column 400 the text's runs replace the curves'. One reading therefore followed a legend line to a
+"60% give-back" and the other followed the same text in the opposite direction.
+
+The fix is a tracker rather than a per-column rule: find the first column where twelve consecutive
+columns carry exactly two thin ink runs (left of the legend, where the two curves are unambiguous),
+then walk right taking from each column the run nearest the previous position, rejecting a jump of
+more than 40 rows as text. Both curves can then be followed to the right edge of the raster, and the
+months are mapped across the *curves'* columns instead of the raster's, which is what put the
+earlier readings' endpoint in the tick-label margin.
+
+With that, Figure 3 is usable, and it agrees with us:
+
+| | ours | paper, track 1 | paper, track 2 |
+|---|---|---|---|
+| shape correlation of the cumulative paths | 1 by definition | 0.997 | 0.997 |
+| share of the total rise made after 1987 | 19% | 15% | 17% |
+
+Three checks say the reading is stable rather than lucky. The post-1987 share does not move across
+18 settings of the jump guard (25 / 40 / 60 rows), the smoothing window (5 / 7 / 11 columns) and the
+start rule (8 or 12 clean columns). It matches the paper's own Table 8 arithmetic independently:
+0.375% a month for the 168 months after 1988 is 15% of 0.895% a month for all 474. And the two
+tracks stay distinct to the end (their rises are 166 and 114 pixel units), so the tracker is not
+following one curve twice.
+
+None of the level is recoverable - the axis carries no numbers - so the figure stays a shape
+comparison and is not scored. What it now supports is the statement Section 37 could not make: the
+paper's cumulative curve and ours rise in the same way, with about a sixth of the total made after
+1987 on all three. The earlier "61% give-back" is withdrawn here and in `COVERAGE.md`.

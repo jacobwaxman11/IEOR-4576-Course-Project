@@ -237,11 +237,22 @@ is compared from the cached series; Figure 3 is not compared at all (see below).
 | rolling 24-month average, before 1989 | 0.38 | the paper plots this curve without printing its average |
 | rolling 24-month average, after 1988 | 0.06 | - |
 
-**Figure 3 is not compared.** It draws two unlabelled curves over in-plot labels and its axis
-carries no machine-readable numbers, so two attempts to read it back (a topmost-ink
-envelope and a two-track tracker) disagreed with each other about the post-1987 path
-(-60% and -4% from the same pixels). Its content is the same monthly returns as Table 1
-Panel A, which are scored, so nothing is lost by leaving the picture alone.
+| Figure 3, cumulative top 20 | ours | paper, track 1 | paper, track 2 |
+|---|---|---|---|
+| shape correlation of the cumulative paths | 1 by definition | 0.997 | 0.997 |
+| share of the total rise made after 1987 | 19% | 15% | 17% |
+
+Figure 3 has no axis lines, no readable axis labels and a legend printed inside the plot, so neither
+its level nor its scale is recoverable and the two curves are not labelled on the chart. What
+the picture does carry is shape, and both of its curves agree with ours on it: 0.997, and
+15-17% of the total rise made after 1987 against our 19%, which is the same 15% the
+paper's own Table 8 implies (0.375% a month for 168 months out of 0.895% for 474). Two
+earlier readings of this figure were wrong and are withdrawn: a topmost-ink envelope said the
+curve ends 60% below its 1987 peak, and a two-run reader said the same of the other direction -
+both were picking up the legend text. The tracker used here starts from a column where twelve
+consecutive columns carry exactly two runs, and its numbers do not move when the jump
+guard, the smoothing window or the start rule are perturbed (18 settings, the same
+answer to the last point).
 
 Not scored, and not resolvable below a year: a bar recovered from a 640-pixel image is evidence about
 which periods disagree, not a value the paper prints.
