@@ -882,8 +882,9 @@ def _mark(ours: float, paper: float) -> str:
     return "✓" if gap <= 0.10 else ("~" if gap <= 0.25 else "✗")
 
 
-def _cell(ours: float, paper: float, pct: bool, tally: list, show_mark: bool = True) -> str:
-    fmt = (lambda v: f"{100 * v:.2f}%") if pct else (lambda v: f"{v:.3g}")
+def _cell(ours: float, paper: float, pct: bool, tally: list, show_mark: bool = True,
+          digits: int = 2) -> str:
+    fmt = (lambda v: f"{100 * v:.{digits}f}%") if pct else (lambda v: f"{v:.3g}")
     mark = _mark(ours, paper)
     tally.append(mark)
     if not np.isfinite(ours):
@@ -892,13 +893,13 @@ def _cell(ours: float, paper: float, pct: bool, tally: list, show_mark: bool = T
 
 
 def _portfolio_table(frame: pd.DataFrame, paper_tab: dict, title: str, pct: set,
-                     tally: list, show_mark: bool = True) -> list[str]:
+                     tally: list, show_mark: bool = True, digits: int = 2) -> list[str]:
     """A check block with one row per paper statistic and one column per portfolio."""
     lines = [f"## {title}", "", "| statistic | " + " | ".join(PORTFOLIOS) + " |",
              "|---|" + "---|" * len(PORTFOLIOS)]
     for stat in paper_tab["top5"]:
         cells = [_cell(float(frame.loc[stat, p]), paper_tab[p][stat], stat in pct, tally,
-                       show_mark) for p in PORTFOLIOS]
+                       show_mark, digits) for p in PORTFOLIOS]
         lines.append(f"| {stat} | " + " | ".join(cells) + " |")
     return lines
 
@@ -1089,7 +1090,9 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         "Panel B. They are printed to help explain Table 1-3 cells and are not in the",
         "score. Percentiles are linearly interpolated (pandas' default); serial",
         "correlation is the lag-1 correlation of calendar-adjacent months. The paper",
-        "states neither estimator.",
+        "states neither estimator. The within-10%/25% counts are ratios, so they read",
+        "harshly where the paper's value is near zero (a 25th percentile of +0.054%",
+        "for top20).",
         "",
     ]
     diag = []
@@ -1106,7 +1109,7 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         frame = pd.read_csv(out_dir / fname, index_col=0)
         lines += _portfolio_table(frame, paper_tab, title,
                                   {"var_1", "var_5", "var_10", "var_25", "pre_mean", "pre_std",
-                                   "post_mean", "post_std"}, tally, show_mark=False)
+                                   "post_mean", "post_std"}, tally, show_mark=False, digits=3)
         n = sum(m != "" for m in tally)
         diag.append(f"{name} {n} cells, {tally.count('✓')} within 10%, "
                     f"{tally.count('~')} within 25%")

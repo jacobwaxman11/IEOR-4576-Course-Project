@@ -197,17 +197,19 @@ Table 5 Panel A and Table 8 describe the same one-day-wait series as Table 1
 Panel B. They are printed to help explain Table 1-3 cells and are not in the
 score. Percentiles are linearly interpolated (pandas' default); serial
 correlation is the lag-1 correlation of calendar-adjacent months. The paper
-states neither estimator.
+states neither estimator. The within-10%/25% counts are ratios, so they read
+harshly where the paper's value is near zero (a 25th percentile of +0.054%
+for top20).
 
 ## Table 5 Panel A (monthly value at risk)
 
 | statistic | top5 | top20 | 101-120 | all |
 |---|---|---|---|---|
 | serial_correlation | 0.114 / 0.14 | 0.243 / 0.24 | 0.0722 / 0.19 | 0.179 / 0.12 |
-| var_1 | -3.67% / -4.32% | -2.24% / -1.94% | -2.81% / -2.24% | -2.22% / -1.99% |
-| var_5 | -2.21% / -2.14% | -1.10% / -1.00% | -1.46% / -1.29% | -1.27% / -0.88% |
-| var_10 | -1.50% / -1.52% | -0.62% / -0.58% | -0.98% / -0.76% | -0.83% / -0.61% |
-| var_25 | -0.43% / -0.46% | -0.05% / 0.05% | -0.14% / -0.14% | -0.27% / -0.15% |
+| var_1 | -3.671% / -4.320% | -2.238% / -1.943% | -2.812% / -2.236% | -2.225% / -1.994% |
+| var_5 | -2.213% / -2.142% | -1.096% / -1.002% | -1.458% / -1.293% | -1.265% / -0.877% |
+| var_10 | -1.503% / -1.516% | -0.617% / -0.577% | -0.976% / -0.756% | -0.833% / -0.614% |
+| var_25 | -0.432% / -0.460% | -0.055% / 0.054% | -0.137% / -0.145% | -0.274% / -0.146% |
 
 Not scored: Table 5 Panel A 20 cells, 7 within 10%, 5 within 25%.
 
@@ -215,9 +217,9 @@ Not scored: Table 5 Panel A 20 cells, 7 within 10%, 5 within 25%.
 
 | statistic | top5 | top20 | 101-120 | all |
 |---|---|---|---|---|
-| pre_mean | 0.93% / 1.03% | 1.16% / 1.18% | 0.88% / 1.05% | 0.87% / 0.99% |
-| pre_std | 2.25% / 2.26% | 1.63% / 1.69% | 1.47% / 1.53% | 1.36% / 1.65% |
-| post_mean | 0.26% / 0.22% | 0.37% / 0.38% | 0.51% / 0.33% | 0.12% / 0.21% |
-| post_std | 1.49% / 1.66% | 0.99% / 0.99% | 1.36% / 1.12% | 1.57% / 1.29% |
+| pre_mean | 0.930% / 1.034% | 1.159% / 1.181% | 0.880% / 1.052% | 0.870% / 0.992% |
+| pre_std | 2.254% / 2.259% | 1.625% / 1.689% | 1.469% / 1.527% | 1.365% / 1.651% |
+| post_mean | 0.256% / 0.217% | 0.369% / 0.375% | 0.509% / 0.327% | 0.117% / 0.212% |
+| post_std | 1.485% / 1.660% | 0.993% / 0.987% | 1.356% / 1.121% | 1.573% / 1.295% |
 
 Not scored: Table 8 16 cells, 6 within 10%, 8 within 25%.

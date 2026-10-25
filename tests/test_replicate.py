@@ -245,7 +245,7 @@ def test_check_prints_tables_5_and_8_without_scoring_them(tmp_path):
     assert f"- Score: {n:.1f} of {n} compared cells" in text
     assert "## Diagnostics (not scored)" in text
     block = text.split("## Table 5 Panel A")[1]
-    assert "| var_5 | -6.43% / -2.14% |" in block
+    assert "| var_5 | -6.426% / -2.142% |" in block
     assert "✓" not in block and "~" not in block and "✗" not in block
     assert "Diagnostics, not scored: Table 5 Panel A 20 cells, 0 within 10%" in text
 
