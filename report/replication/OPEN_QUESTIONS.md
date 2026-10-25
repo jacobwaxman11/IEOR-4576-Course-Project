@@ -704,6 +704,17 @@ tail cells the Q2 story predicts (Table 1 Panel B 101-120 maximum 5.85% -> 8.86%
 them with level cells (top 5 t-statistic 6.22 -> 7.29 against the paper's 6.26, Financials
 101-120 kurtosis 18.6 -> 35.9), which is the same trade section 19.5 measured at 0.50 and 0.75.
 
+**One convention is not the paper's, and it is worth three points.** Table 1 equals Table 7's
+long book minus its short book to 1 bp in every column (0.00745 / 0.00895 / 0.00795 / 0.00715), an
+identity only a build that compounds each leg to a monthly return and then subtracts can satisfy.
+The engine compounds the daily difference instead, which reports 0.69% where its own books differ
+by 0.75% for the top 5 and 0.60% where they differ by 0.74% for "all". Measured on a full rebuild,
+the paper's arithmetic scores **184.0** against the shipped 187.0: it gains on the means and the
+minimum cells, loses on the maximum and kurtosis cells, and gives up 3.5 points in Table 3 because
+the sector means are already at or above the paper's. So ~3 points of the shipped score are the
+convention, not the replication; REVIEW_NOTES section 33 has the cell-by-cell account and records
+what switching would cost beyond the score (header line, cache format, manifest pin, SCORE_LOG row).
+
 ## Evidence per question
 
 **Q1 (narrowed).** Located in section 19.3-19.4. Pre-1989 every portfolio matches Table 8; post-1988

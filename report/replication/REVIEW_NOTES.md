@@ -1603,3 +1603,54 @@ either side of the shipped value.
 score changed, and the check still reads 187.0 of 291. Table 7 and Table 4 are candidates for the
 diagnostic block that already holds Tables 5 Panel A and 8; that needs the long and short monthly
 series in the cohort cache (a format bump and a rebuild), so it is left as a separate change.
+
+## 33. The paper's Table 1 = Table 7 identity, and the convention that breaks it (2026-10-25)
+
+Table 7 prints the long and the short book of each portfolio, and Table 1 prints the portfolio.
+In the RFS text layer the two agree to the last digit in three of four columns and to 1 bp in the
+fourth:
+
+| | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| Table 7 long - short | 0.01245 - 0.00501 = 0.00744 | 0.01330 - 0.00435 = 0.00895 | 0.01458 - 0.00663 = 0.00795 | 0.01623 - 0.00908 = 0.00715 |
+| Table 1 Panel B | 0.00745 | 0.00895 | 0.00795 | 0.00715 |
+
+That identity is not a coincidence of rounding, and it pins down an implementation detail the text
+leaves implicit. A net return built by compounding the *difference* of the two daily leg returns
+cannot differ from the difference of the two compounded books by less than the legs' covariance
+term, which here is large: our shipped build reports 0.691% for the top 5 where its own two books
+differ by 0.747%, and 0.603% for "all" where they differ by 0.742%. For the identity to hold at
+1 bp, the paper must compound each leg to a monthly return first (eq. 2 on the long book, eq. 2 on
+the short book, "the daily returns are compounded to obtain monthly returns") and subtract the two
+monthly returns.
+
+**What that costs.** The engine compounds the daily difference (`portfolio_daily` returns one
+series, `cohort_monthly` compounds it). Reading the paper's way - compound the long book and the
+short book separately, then subtract - was implemented behind a temporary switch and measured on a
+full 474-cohort rebuild: **184.0 of 291, three points below the shipped 187.0**.
+
+| | shipped (daily difference) | paper's way (monthly legs) | paper |
+|---|---|---|---|
+| Table 1 Panel B mean, top 5 | 0.69% | 0.72% | 0.74% |
+| Table 1 Panel B mean, all | 0.60% | 0.63% | 0.71% |
+| Table 1 cells | ✓ 43 / ~ 22 / ✗ 23 = 54.0 | ✓ 46 / ~ 17 / ✗ 25 = 54.5 | |
+| Table 3 cells | ✓ 64 / ~ 39 / ✗ 36 = 83.5 | ✓ 58 / ~ 44 / ✗ 37 = 80.0 | |
+
+The faithful reading closes about a third of the mean gap in every Table 1 column and repairs the
+minimum cells it should (top 5 Panel A minimum -14.94% -> -13.11% against the paper's -10.57%,
+Panel B -15.29% -> -13.56% against -12.63%, both now within 25%) and one kurtosis cell (top 5
+Panel A 9.38 -> 7.61 against 7.81, now within 10%). It loses more elsewhere: the maximum cells fall
+further away (top 20 Panel A 10.23% -> 9.34% against 13.30%, 101-120 9.98% -> 8.05% against
+12.68%, two cells from ~ to ✗), two kurtosis cells go from ~ to ✗, and Table 3 as a whole gives up
+3.5 points because the sector portfolios' means are already at or above the paper's (Q6) and the
+faithful reading lifts them again.
+
+**Where this leaves the score.** The shipped 187.0 therefore carries about three points of
+convention: it is the higher of the two readings, not the one the paper's own arithmetic implies.
+The deviation is invisible in the check header, which lists the other conventions that are "our
+reading of the paper, not its words" but not this one. Recording it is the point of this section;
+choosing between 187.0 with the convention stated and 184.0 on the paper's arithmetic is a
+decision for the replication's owner, because the two readings differ in which cells they match,
+not in how carefully they were measured. Shipping the faithful reading also means listing the
+convention in the generated header, bumping `CACHE_FORMAT`, re-pinning `rebuild_manifest.json`
+and adding a `SCORE_LOG.md` row, which is why it is not bundled into this documentation change.
