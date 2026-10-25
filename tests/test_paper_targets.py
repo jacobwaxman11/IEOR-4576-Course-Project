@@ -32,6 +32,9 @@ EXPECTED = {
     "Table 3 Transportation": 27,
     "Table 3 Financials": 36,
     "Table 3 Industrials": 36,
+    "Table 5 Panel A": 20,
+    "Table 8 Panel A": 8,
+    "Table 8 Panel B": 8,
 }
 TABLE2_VALUES = 16 * 4
 
@@ -47,7 +50,7 @@ def test_typed_targets_match_the_published_article() -> None:
     assert "all typed paper values agree" in out.stdout
     for name, count in EXPECTED.items():
         assert f"{name}: {count} values compared" in out.stdout, name
-    assert sum(EXPECTED.values()) + TABLE2_VALUES == 287
+    assert sum(EXPECTED.values()) + TABLE2_VALUES == 323
 
 
 def test_the_guard_fails_when_the_tables_are_not_where_it_expects() -> None:
@@ -61,5 +64,15 @@ def test_the_guard_fails_when_the_tables_are_not_where_it_expects() -> None:
     out = _run(OTHER)
     assert out.returncode == 1
     combined = out.stdout + out.stderr
-    assert "does not hold the expected table" in combined or "no line starting with" in combined
+    # it is rejected as the wrong edition before any parsing happens, and if someone
+    # strips that guard it still fails loudly on the layout rather than passing empty
+    assert "is not the published article" in combined \
+        or "does not hold the expected table" in combined or "no line starting with" in combined
     assert "all typed paper values agree" not in combined
+
+
+def test_the_target_is_the_published_article() -> None:
+    """The published RFS 19(3) 2006 file is final, so its identity is asserted, not assumed."""
+    out = _run()
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert "The Review of Financial Studies 19(3) 2006 (doi:10.1093/rfs/hhj020)" in out.stdout

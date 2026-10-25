@@ -224,6 +224,33 @@ PAPER_TABLE3: dict[str, dict[str, list[float]]] = {
 PAPER_TABLE3_ROWS = [
     "mean", "t_stat", "median", "std", "skew", "kurtosis", "min", "max", "share_negative",
 ]
+# Paper Table 5 Panel A (monthly value at risk, "wait one day") and Table 8 (the
+# same series split at 1988-12). The check prints both as diagnostics beside
+# Tables 1-3; they are not in the score. Table 5's mean and standard deviation rows
+# repeat Table 1 Panel B and are left out.
+PAPER_TABLE5: dict[str, dict[str, float]] = {
+    "top5": {"serial_correlation": 0.14, "var_1": -0.04320, "var_5": -0.02142,
+             "var_10": -0.01516, "var_25": -0.00460},
+    "top20": {"serial_correlation": 0.24, "var_1": -0.01943, "var_5": -0.01002,
+              "var_10": -0.00577, "var_25": 0.00054},
+    "101-120": {"serial_correlation": 0.19, "var_1": -0.02236, "var_5": -0.01293,
+                "var_10": -0.00756, "var_25": -0.00145},
+    "all": {"serial_correlation": 0.12, "var_1": -0.01994, "var_5": -0.00877,
+            "var_10": -0.00614, "var_25": -0.00146},
+}
+PAPER_TABLE8: dict[str, dict[str, float]] = {
+    "top5": {"pre_mean": 0.01034, "pre_std": 0.02259, "post_mean": 0.00217,
+             "post_std": 0.01660},
+    "top20": {"pre_mean": 0.01181, "pre_std": 0.01689, "post_mean": 0.00375,
+              "post_std": 0.00987},
+    "101-120": {"pre_mean": 0.01052, "pre_std": 0.01527, "post_mean": 0.00327,
+                "post_std": 0.01121},
+    "all": {"pre_mean": 0.00992, "pre_std": 0.01651, "post_mean": 0.00212,
+            "post_std": 0.01295},
+}
+SUBPERIOD_SPLIT = (1988, 12)
+DIAGNOSTIC_FILES = ("table5_var.csv", "table8_subperiod.csv")
+
 PAPER_SECTOR_COUNTS = {"Utilities": 156, "Transportation": 61, "Financials": 371, "Industrials": 1729}
 TABLE3_PORTFOLIOS = {
     "top5": range(1, 6), "top20": range(1, 21), "101-120": range(101, 121), "all": None,
@@ -649,6 +676,33 @@ def write_outputs(
         table1.index.name = "metric"
         table1.to_csv(out_dir / "table1.csv")
 
+        # Diagnostics (not scored): Table 5 Panel A's serial correlation and
+        # percentiles, and Table 8's split at 1988-12, of the one-day-wait series.
+        # An earlier run's files go first, so a run without wait 1 prints "Not run".
+        for fname in DIAGNOSTIC_FILES:
+            (out_dir / fname).unlink(missing_ok=True)
+        if 1 in waits:
+            var_rows, sub_rows = {}, {}
+            split = pd.Timestamp(*SUBPERIOD_SPLIT, 1) + pd.offsets.MonthEnd(0)
+            for pname in PORTFOLIOS:
+                s = strategy[1][pname]["employed"].dropna()
+                # lag-1 pairs are calendar-adjacent months, also in a strided sample
+                months = s.reindex(pd.date_range(s.index.min(), s.index.max(), freq="ME")) \
+                    if len(s) else s
+                var_rows[pname] = pd.Series({
+                    "serial_correlation": float(months.autocorr(lag=1)) if len(s) > 2 else np.nan,
+                    **{f"var_{q}": float(s.quantile(q / 100)) for q in (1, 5, 10, 25)},
+                })
+                pre, post = s[s.index <= split], s[s.index > split]
+                sub_rows[pname] = pd.Series({
+                    "pre_mean": float(pre.mean()), "pre_std": float(pre.std(ddof=1)),
+                    "post_mean": float(post.mean()), "post_std": float(post.std(ddof=1)),
+                })
+            for fname, rows in zip(DIAGNOSTIC_FILES, (var_rows, sub_rows)):
+                frame = pd.DataFrame(rows)
+                frame.index.name = "statistic"
+                frame.to_csv(out_dir / fname)
+
     if trading:
         t2 = pd.DataFrame(trading)
         t2.index.name = "statistic"
@@ -828,11 +882,26 @@ def _mark(ours: float, paper: float) -> str:
     return "✓" if gap <= 0.10 else ("~" if gap <= 0.25 else "✗")
 
 
-def _cell(ours: float, paper: float, pct: bool, tally: list) -> str:
-    fmt = (lambda v: f"{100 * v:.2f}%") if pct else (lambda v: f"{v:.3g}")
+def _cell(ours: float, paper: float, pct: bool, tally: list, show_mark: bool = True,
+          digits: int = 2) -> str:
+    fmt = (lambda v: f"{100 * v:.{digits}f}%") if pct else (lambda v: f"{v:.3g}")
     mark = _mark(ours, paper)
     tally.append(mark)
-    return f"{fmt(ours)} / {fmt(paper)} {mark}" if np.isfinite(ours) else f"NA / {fmt(paper)}"
+    if not np.isfinite(ours):
+        return f"NA / {fmt(paper)}"
+    return f"{fmt(ours)} / {fmt(paper)} {mark}" if show_mark else f"{fmt(ours)} / {fmt(paper)}"
+
+
+def _portfolio_table(frame: pd.DataFrame, paper_tab: dict, title: str, pct: set,
+                     tally: list, show_mark: bool = True, digits: int = 2) -> list[str]:
+    """A check block with one row per paper statistic and one column per portfolio."""
+    lines = [f"## {title}", "", "| statistic | " + " | ".join(PORTFOLIOS) + " |",
+             "|---|" + "---|" * len(PORTFOLIOS)]
+    for stat in paper_tab["top5"]:
+        cells = [_cell(float(frame.loc[stat, p]), paper_tab[p][stat], stat in pct, tally,
+                       show_mark, digits) for p in PORTFOLIOS]
+        lines.append(f"| {stat} | " + " | ".join(cells) + " |")
+    return lines
 
 
 def _tally_line(tally: list) -> str:
@@ -957,7 +1026,11 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
     if (out_dir / "table1.csv").exists():
         t1 = pd.read_csv(out_dir / "table1.csv", header=[0, 1], index_col=0)
         tally: list = []
-        for panel, title in (("A", "no wait"), ("B", "one-day wait")):
+        for (wait, panel), title in zip(PANEL_OF_WAIT.items(), ("no wait", "one-day wait")):
+            if panel not in t1.columns.get_level_values(0):
+                lines += [f"## Table 1 Panel {panel} ({title})", "",
+                          f"Not run (needs `--wait {wait}`).", ""]
+                continue
             lines += [f"## Table 1 Panel {panel} ({title})", "",
                       "| statistic | " + " | ".join(PORTFOLIOS) + " |",
                       "|---|" + "---|" * len(PORTFOLIOS)]
@@ -979,12 +1052,7 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
             continue
         t2 = pd.read_csv(out_dir / fname, index_col=0)
         tally = []
-        lines += [f"## {title}", "", "| statistic | " + " | ".join(PORTFOLIOS) + " |",
-                  "|---|" + "---|" * len(PORTFOLIOS)]
-        for stat in paper_tab["top5"]:
-            cells = [_cell(float(t2.loc[stat, p]), paper_tab[p][stat], False, tally)
-                     for p in PORTFOLIOS]
-            lines.append(f"| {stat} | " + " | ".join(cells) + " |")
+        lines += _portfolio_table(t2, paper_tab, title, set(), tally)
         lines += ["", _tally_line(tally), ""]
         summary.append(f"{title.split(' (')[0]}: " + _tally_line(tally))
         marks += tally
@@ -1014,6 +1082,40 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
 
     if any(marks):
         summary.append(_score_line(marks))
+
+    lines += [
+        "## Diagnostics (not scored)",
+        "",
+        "Table 5 Panel A and Table 8 describe the same one-day-wait series as Table 1",
+        "Panel B. They are printed to help explain Table 1-3 cells and are not in the",
+        "score. Percentiles are linearly interpolated (pandas' default); serial",
+        "correlation is the lag-1 correlation of calendar-adjacent months. The paper",
+        "states neither estimator. The within-10%/25% counts are ratios, so they read",
+        "harshly where the paper's value is near zero (a 25th percentile of +0.054%",
+        "for top20).",
+        "",
+    ]
+    diag = []
+    for fname, paper_tab, title in zip(
+        DIAGNOSTIC_FILES, (PAPER_TABLE5, PAPER_TABLE8),
+        ("Table 5 Panel A (monthly value at risk)", "Table 8 (subperiod analysis)"),
+    ):
+        name = title.split(" (")[0]
+        if not (out_dir / fname).exists():
+            lines += [f"## {title}", "", "Not run (needs the one-day-wait series from the",
+                      "`tables` step with `--wait 1`).", ""]
+            continue
+        tally = []
+        frame = pd.read_csv(out_dir / fname, index_col=0)
+        lines += _portfolio_table(frame, paper_tab, title,
+                                  {"var_1", "var_5", "var_10", "var_25", "pre_mean", "pre_std",
+                                   "post_mean", "post_std"}, tally, show_mark=False, digits=3)
+        n = sum(m != "" for m in tally)
+        diag.append(f"{name} {n} cells, {tally.count('✓')} within 10%, "
+                    f"{tally.count('~')} within 25%")
+        lines += ["", f"Not scored: {diag[-1]}.", ""]
+    if diag:
+        summary.append("Diagnostics, not scored: " + "; ".join(diag) + ".")
     lines[header_len:header_len] = ["## Summary", ""] + [f"- {s}" for s in summary] + [""]
     path = out_dir / "replication_check.md"
     path.write_text("\n".join(lines))

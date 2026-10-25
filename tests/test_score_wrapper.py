@@ -6,8 +6,11 @@ guarantees the improvement loop's score rests on."""
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
@@ -71,3 +74,20 @@ class TestParseAndScore:
         result = _scored("\n".join(lines) + "\n", tmp_path)
         assert result["valid"] is False
         assert result["fail_class"] == "paper_tampered"
+
+
+class TestPinnedManifest:
+    """The pin is the shared cache's generation (see ``formation_changed``)."""
+
+    def test_the_two_copies_agree(self):
+        manifest = json.loads((REPO / "scripts" / "rebuild_manifest.json").read_text())
+        assert manifest == score_wrapper.PINNED_MANIFEST
+        assert set(score_wrapper.REBUILD_FILES) <= set(manifest)
+
+    def test_the_pin_matches_the_code_or_says_what_moved(self):
+        stale = sorted(rel for rel, want in score_wrapper.PINNED_MANIFEST.items()
+                       if not (REPO / rel).exists() or score_wrapper.sha(REPO / rel) != want)
+        if stale:
+            pytest.skip("the shared cache predates " + ", ".join(stale)
+                        + "; rebuild it with this code, then re-pin both copies")
+

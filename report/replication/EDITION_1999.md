@@ -10,7 +10,7 @@ measurement of the same rules.
 | file | what it is | role |
 |---|---|---|
 | `Pairs_Trading_RV_Arbitrage_Rule.pdf` | Yale ICF working paper 08-03, "This Version: February 2006" (47 pages) | the paper; same tables and numbers as the RFS article |
-| `pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf` | RFS 19(3), 2006, typeset (31 pages) | the paper; the target of `REPLICATION_CHECK.md` |
+| `pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf` | RFS 19(3), 2006, typeset (31 pages), doi:10.1093/rfs/hhj020 — the final published version | the paper; the target of `REPLICATION_CHECK.md`. `make verify-targets` checks this file's identity (running head and DOI) as well as every typed target, so it cannot be scored against the working paper by mistake |
 | `report/replication/reference/NBER_w7032_1999_draft.pdf` | NBER Working Paper 7032, March 1999 (35 pages) | helper only: second opinion, as below |
 
 The first two are the same paper (every table value agrees; checked 2026-10-21). Only the NBER draft

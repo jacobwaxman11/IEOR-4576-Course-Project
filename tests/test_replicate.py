@@ -219,3 +219,43 @@ def test_check_header_describes_the_short_weight_it_was_run_with(tmp_path):
     assert "a short by the shorted stock's value" in val and "1.60-1.90" in val
     assert "this run uses --short-weights\nvalue" in val
     assert "1.61-2.02" not in val and "floored at zero" not in val
+
+
+def _paper_table1(out: Path, panels=("A", "B")) -> None:
+    cols, data = [], {}
+    for panel in panels:
+        for p in rep.PORTFOLIOS:
+            cols.append((panel, p))
+            data[(panel, p)] = dict(rep.PAPER_TABLE1[panel][p])
+    table = pd.DataFrame(data)
+    table.columns = pd.MultiIndex.from_tuples(cols, names=["panel", "portfolio"])
+    table.to_csv(out / "table1.csv")
+
+
+def test_check_prints_tables_5_and_8_without_scoring_them(tmp_path):
+    out = tmp_path / "tab"
+    out.mkdir()
+    _paper_table1(out)
+    for fname, paper in zip(rep.DIAGNOSTIC_FILES, (rep.PAPER_TABLE5, rep.PAPER_TABLE8)):
+        frame = pd.DataFrame(paper) * 3.0
+        frame.index.name = "statistic"
+        frame.to_csv(out / fname)
+    text = rep.write_replication_check(out, tmp_path / "fig", "vol_common", "position").read_text()
+    n = 2 * len(rep.PORTFOLIOS) * len(rep.PAPER_TABLE1["A"]["top5"])
+    assert f"- Score: {n:.1f} of {n} compared cells" in text
+    assert "## Diagnostics (not scored)" in text
+    block = text.split("## Table 5 Panel A")[1]
+    assert "| var_5 | -6.426% / -2.142% |" in block
+    assert "✓" not in block and "~" not in block and "✗" not in block
+    assert "Diagnostics, not scored: Table 5 Panel A 20 cells, 0 within 10%" in text
+
+
+def test_check_reports_a_missing_table1_panel_as_not_run(tmp_path):
+    out = tmp_path / "tab"
+    out.mkdir()
+    _paper_table1(out, panels=("A",))
+    text = rep.write_replication_check(out, tmp_path / "fig", "vol_common", "position").read_text()
+    n = len(rep.PORTFOLIOS) * len(rep.PAPER_TABLE1["A"]["top5"])
+    assert "Not run (needs `--wait 1`)." in text
+    assert f"- Score: {n:.1f} of {n} compared cells" in text
+    assert text.count("Not run (needs the one-day-wait series") == 2

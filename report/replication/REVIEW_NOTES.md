@@ -1458,3 +1458,31 @@ columns, the ones that gained most; in the Table 3 runs it wipes 354 of 1,410,47
 them in a sector portfolio. And the draft scorer's fall is not "the means": by statistic the
 9.5 points are medians -3.0, means -2.5, share negative -2.5, maxima -2.0, minima -0.5 and
 skewness +1.0, a downward shift of the whole Table I distribution.
+
+## 30. Table 5 Panel A and Table 8 are printed as diagnostics, not scored (2026-10-24)
+
+The check replicated two more of the paper's tables without showing them: Table 5 Panel A
+(the one-day-wait monthly series' serial correlation and its 1/5/10/25 percentiles; its mean
+and standard deviation rows repeat Table 1 Panel B) and Table 8 (the same series' mean and
+standard deviation before and after 1988-12). Both are properties of the series Table 1 Panel
+B already reports, so neither needs a rebuild. They are printed after Table 3 under
+"Diagnostics (not scored)", without marks, and the score stays the 291 Table 1-3 cells: the
+goal is Tables 1-3, and these tables earn their place only where they explain one of those
+cells. Every typed target in both is verified against the article by
+`scripts/verify_paper_targets.py`, which now also asserts the file is the published RFS 19(3)
+2006 article (running head and DOI) before parsing it.
+
+Of the 36 comparisons, 13 are within 10% and 13 within 25%. What they say about Tables 1-3:
+
+- **Q9 (101-120 after 1988).** Table 8 isolates it: the pre-1989 standard deviations match to
+  1-4% in every portfolio, and the post-1988 101-120 mean is 0.51% against 0.33% (sd 1.36%
+  against 1.12%). The 101-120 serial correlation is 0.072 against 0.19.
+- **Q12 (the "all" tail).** The "all" column's left tail is still fatter than the paper's
+  (5th percentile -1.27% against -0.88%, post-1988 sd 1.57% against 1.29%), the same gap
+  section 29 narrowed.
+- The tight portfolios' percentiles match (top 5: 5th -2.21% against -2.14%, 10th -1.50%
+  against -1.52%, 25th -0.43% against -0.46%).
+
+Two estimators are our reading and are stated in the check: percentiles are linearly
+interpolated, and serial correlation is the lag-1 correlation of calendar-adjacent months
+(in the strided smoke sample, months that are not adjacent do not pair).

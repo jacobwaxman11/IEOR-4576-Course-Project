@@ -78,6 +78,13 @@ def formation_changed() -> bool:
     and would leave the formation change unscored, so a touched manifest
     counts as changed.  After a deliberate formation change, update the
     manifest AND ``PINNED_MANIFEST`` here together.
+
+    The pin records the code that built the shared cache (its generation), not
+    the code at HEAD. Re-pin only after rebuilding the shared cache with that
+    code: until then a stale pin is the correct state, and it sends every
+    evaluation to the rebuild tier instead of scoring a cache the engine did not
+    produce. ``tests/test_score_wrapper.py`` keeps the two copies equal and
+    names the files that have moved since the cache was built.
     """
     manifest = json.loads((VERIFY / "rebuild_manifest.json").read_text())
     if manifest != PINNED_MANIFEST:
