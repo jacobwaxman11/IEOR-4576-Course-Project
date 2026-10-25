@@ -103,11 +103,11 @@ PINNED_MANIFEST = {
     "src/project/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "src/project/data.py": "94b7b3af4d608da97dbb68cd36dead23d3777eb276875b402d334083bc4443aa",
     "src/project/features.py": "8aa0e64772d555b9eba6cf8ac4f5352b5560f713abf698fc5d369a8b73e854e1",
-    "src/project/models.py": "5459f2572145e282949256f97525ea4327ded723278f0d5d44efeef81d939eed",
+    "src/project/models.py": "e26b1f731a9908503cdb59a29df8284052d9fbf727a1ac1350491e33dd6d5f2e",
     "src/project/paths.py": "4461b6b6de941cf47189f5804b8617de49107c1ce28677a2eb3bacf992fa920a",
     "src/project/plotting.py": "d994d58e2b7a83b6ae230c1c8bcffd0d9cb7853fb80ae16fbd698a571ed869c3",
-    "src/project/sectors.py": "cdc825a725d6cb38a92d3d4a45797175aa091b951d094a733fceb70cbb23b87e",
-    "scripts/03_replicate.py": "9eeb851dc46d8bfc4f064217f84da297842b468452853ca8eae3d34297b703b2"
+    "src/project/sectors.py": "0049eeddf906fcc19001be5e3b025ec3100181e1d3770f0729da8c1ed6bffbe8",
+    "scripts/03_replicate.py": "6b277a4e7396192162fc8e96cd7f81bc882ba658f0a36592538fdd773c857b7e"
 }
 
 

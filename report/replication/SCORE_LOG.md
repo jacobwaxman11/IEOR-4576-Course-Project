@@ -82,12 +82,13 @@ scores are what-if results, not entries in this log.
   engine or reporting change invalidates it: `--aggregate-only` then refuses it by name
   ("cache was built with no `short_weights` stamp, this run uses `short_weights=position`"), so
   `make benchmark` fails until `scripts/03_replicate.py --force` rebuilds it. Rows 12-13 changed
-  both the sector map and the short-position weight, so **the shared cache must be rebuilt once
-  before either total can be reproduced from it**. `scripts/rebuild_manifest.json` and the copy of
-  the pinned hashes in `scripts/score_wrapper.py` are deliberately left one generation behind until
-  that rebuild happens: a manifest that does not match the working tree makes the wrapper take its
-  rebuild tier, which is the safe direction, whereas re-pinning to the new code would let it score
-  a candidate against a cache built by the old code.
+  both the sector map and the short-position weight, so the cache was rebuilt once: `--force` was
+  run, `--aggregate-only` accepts it again, and the rebuilt check is byte-identical to the committed
+  one at 187.0 of 291. `scripts/rebuild_manifest.json` and the copy of the pinned hashes in
+  `scripts/score_wrapper.py` were re-pinned to the code that built it in the same change, so
+  `score_wrapper.formation_changed()` reports no change and the fast aggregate tier works again.
+  Re-pin **after** the rebuild, never before: a manifest that matches new code while the cache was
+  built by old code is the one combination the pin exists to prevent.
 
 ## When a PR changes the score
 

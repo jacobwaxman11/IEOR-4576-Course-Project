@@ -1535,11 +1535,12 @@ mark counts and cell set in `SCORE_LOG.md` still equal `REPLICATION_CHECK.md` an
 `tests/replication_conformance.json` (`test_score_log.py`); and no other numeric table is duplicated
 across documents (checked line by line: two shared prose lines, both from the paragraph above).
 
-**One staleness is deliberate, and is now written down.** The shared cohort cache predates rows 12
-and 13 — it carries no `short_weights` stamp, so `--aggregate-only` (and therefore `make benchmark`)
-refuses it by name until it is rebuilt with `--force`; that is recorded under "Where the number is
-enforced" in `SCORE_LOG.md`. For the same reason `scripts/rebuild_manifest.json` and the pinned copy
-in `scripts/score_wrapper.py` still carry the pre-row-12 hashes of `models.py`, `sectors.py` and
-`03_replicate.py`. They are correct to be stale: matching them to the new code without rebuilding the
-cache would let the wrapper's fast tier score a candidate against a cache the old code produced. The
-manifest should be re-pinned immediately after the `--force` rebuild, not before it.
+**One staleness was operational rather than editorial, and is closed here.** The shared cohort cache
+predated rows 12 and 13 — no `short_weights` stamp, so `--aggregate-only` (and with it
+`make benchmark`) refused it by name — and `scripts/rebuild_manifest.json` plus the pinned copy in
+`scripts/score_wrapper.py` still carried the pre-row-12 hashes of `models.py`, `sectors.py` and
+`03_replicate.py`. The cache was rebuilt with `--force`, the rebuilt check came out byte-identical to
+the committed one (187.0 of 291), `--aggregate-only` accepts it again, and both copies of the hashes
+were re-pinned to the code that built it, so `formation_changed()` now reports no change. The order
+matters and is recorded under "Where the number is enforced" in `SCORE_LOG.md`: re-pin after the
+rebuild, never before.
