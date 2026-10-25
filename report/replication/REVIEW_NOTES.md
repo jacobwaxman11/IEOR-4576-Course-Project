@@ -1654,3 +1654,40 @@ decision for the replication's owner, because the two readings differ in which c
 not in how carefully they were measured. Shipping the faithful reading also means listing the
 convention in the generated header, bumping `CACHE_FORMAT`, re-pinning `rebuild_manifest.json`
 and adding a `SCORE_LOG.md` row, which is why it is not bundled into this documentation change.
+
+## 34. Table 2's decile-difference row: answered from the paper's prose, and a bug behind it (2026-10-25)
+
+Q4 has been parked since section 15 because a mean of integer decile gaps *among mixed pairs*
+cannot be below one, and the paper prints 0.97. The paper's own text settles it without any
+guessing: "About two-thirds of the pairs combine stocks from different size deciles (i.e., 'size
+mixed pairs'), and the stocks in mixed pairs differ on average by a single decile." So the row is
+the mean |decile difference| conditional on the pair being mixed, and 0.97 says that in the paper
+almost every mixed pair is exactly one CRSP size decile apart. The sub-one value is then just the
+handful of pairs their decile assignment put in the same bucket after the fact - not evidence of an
+exotic definition.
+
+Measured on our pairs, with the same CRSP breakpoints and the same deciles the neighbouring rows
+already match on (`avg_size_decile`, `weight_top3_deciles` and `weight_top5_deciles` are all within
+6%, so the decile variable itself is not in question):
+
+| reading (conditional on mixed pairs) | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| ours, mean absolute gap | 1.66 | 1.68 | 2.33 | 2.67 |
+| ours, share of mixed pairs one decile apart | 50% | 53% | 39% | 33% |
+| ours, deciles recomputed inside each sector | 2.43 | 2.44 | 2.58 | 2.58 |
+| paper, mean absolute gap | 0.97 | 0.97 | 0.97 | 0.98 |
+
+Two conclusions. First, the row is a composition fact about our pair pool, not a formula we failed
+to guess: our mixed pairs are as likely to be two, three or four deciles apart as one, while the
+paper's are almost always neighbours. That is the same population difference Q2 and Q5 keep
+turning up, now measured in a place where the paper prints a single number. Second, and worth
+fixing on its own account, `composition_stats` has a bug: `avg_decile_diff_mixed_pairs` is set to
+`diff[ok].mean()` - the mean over *every* pair - exactly like `avg_decile_diff_all_pairs` below it,
+so the check prints the all-pairs number under the mixed-pairs label and scores it against a
+mixed-only target. The all-pairs mean is 1.12 / 1.22 / 1.61 / 2.15 (what the check shows); the
+quantity the paper reports is 1.66 / 1.68 / 2.33 / 2.67. Correcting it would move the top 5 cell
+from ~ to ✗, i.e. cost half a point, and is not bundled into this documentation change.
+
+The other Panel B rows in the same cohort run: `share_mixed_decile_pairs` 0.714 / 0.696 / 0.746 /
+0.814 against the paper's 0.66 / 0.69 / 0.75 / 0.82 (the top 5 is the one that is off, 8% high),
+consistent with a pool that mixes size more than the paper's.
