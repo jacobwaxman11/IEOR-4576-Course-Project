@@ -178,7 +178,7 @@ def test_check_reports_figure1_reproduced_within_tolerance(tmp_path):
     trades = [[8, 35], [46, 56], [76, 83], [85, 99], [108, 125]]
     _figure1_json(tmp_path / "fig", trades)
     (tmp_path / "tab").mkdir()
-    text = rep.write_replication_check(tmp_path / "tab", tmp_path / "fig", "vol_common").read_text()
+    text = rep.write_replication_check(tmp_path / "tab", tmp_path / "fig", "vol_common", "position").read_text()
     assert "Figure 1: reproduced" in text
     assert "| pair formed (rank) | 4 | top 5 | ✓ |" in text
 
@@ -186,7 +186,7 @@ def test_check_reports_figure1_reproduced_within_tolerance(tmp_path):
 def test_check_flags_figure1_with_a_missing_trade(tmp_path):
     _figure1_json(tmp_path / "fig", [[8, 35], [46, 56], [76, 83], [85, 99]])
     (tmp_path / "tab").mkdir()
-    text = rep.write_replication_check(tmp_path / "tab", tmp_path / "fig", "vol_common").read_text()
+    text = rep.write_replication_check(tmp_path / "tab", tmp_path / "fig", "vol_common", "position").read_text()
     assert "Figure 1: not reproduced" in text
 
 
@@ -202,8 +202,20 @@ def test_check_scores_table1_cells_against_the_paper(tmp_path):
     table.columns = pd.MultiIndex.from_tuples(cols, names=["panel", "portfolio"])
     table.loc["mean", ("A", "top5")] *= 2.0
     table.to_csv(out / "table1.csv")
-    text = rep.write_replication_check(out, tmp_path / "fig", "vol_common").read_text()
+    text = rep.write_replication_check(out, tmp_path / "fig", "vol_common", "position").read_text()
     n = 2 * len(rep.PORTFOLIOS) * len(rep.PAPER_TABLE1["A"]["top5"])
     assert f"Table 1: Cells: {n}; ✓ {n - 1} (within 10%), ~ 0 (within 25%), ✗ 1." in text
     assert "Figure 1 (Kennecott vs Uniroyal" in text and "Not run" in text
     assert f"- Score: {n - 1:.1f} of {n} compared cells" in text
+
+
+def test_check_header_describes_the_short_weight_it_was_run_with(tmp_path):
+    (tmp_path / "tab").mkdir()
+    pos = rep.write_replication_check(tmp_path / "tab", tmp_path / "fig", "vol_common",
+                                      "position").read_text()
+    val = rep.write_replication_check(tmp_path / "tab", tmp_path / "fig", "vol_common",
+                                      "value").read_text()
+    assert "a short by prod(1 - r)" in pos and "1.61-2.02" in pos and "floored at zero" in pos
+    assert "a short by the shorted stock's value" in val and "1.60-1.90" in val
+    assert "this run uses --short-weights\nvalue" in val
+    assert "1.61-2.02" not in val and "floored at zero" not in val

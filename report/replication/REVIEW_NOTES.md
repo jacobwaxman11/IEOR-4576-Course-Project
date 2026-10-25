@@ -1441,5 +1441,20 @@ eq. (3) weights a short. Scoring the draft by that stated count measure gives 82
 scored on; its numbers fit value weighting a little better than its own description, which is
 why the fall is recorded rather than dismissed.
 
-Drivers for every number here: the option is `--short-weights position` (shipped separately);
-the Table 5, 7 and 8 measurements compound the engine's per-leg values outside the cache.
+Drivers for every number here: the option is `--short-weights position`; the Table 5, 7 and 8
+measurements compound the engine's per-leg values outside the cache.
+
+**Shipped (SCORE_LOG row 13, 183.5 -> 187.0).** The support is independent of the scored cells
+(Tables 5 and 7, the February 2000 tail) and the reading is one of the two the formula allows, so
+it meets the bar of section 18. The objections above stand and are disclosed in the check header;
+`--short-weights value` restores 183.5, and the check header then describes that reading. The
+per-question ✗ counts in `OPEN_QUESTIONS.md` predate it (Table 1 now 23 ✗, Table 3 36 ✗).
+
+Two corrections to the section above, from review. The zero floor is not only an edge case: it
+wipes 780 of the 2,968,816 Table 1 positions (both waits; 0.026%) on a day the shorted stock
+doubles, and from then on the leg carries no weight while it still counts in `n_t`. None of
+them is in the top 5, top 20 or 101-120 portfolios, so the floor acts only on the "all"
+columns, the ones that gained most; in the Table 3 runs it wipes 354 of 1,410,477, three of
+them in a sector portfolio. And the draft scorer's fall is not "the means": by statistic the
+9.5 points are medians -3.0, means -2.5, share negative -2.5, maxima -2.0, minima -0.5 and
+skewness +1.0, a downward shift of the whole Table I distribution.
