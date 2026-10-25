@@ -207,7 +207,7 @@ Cells: 139; ✓ 64 (within 10%), ~ 39 (within 25%), ✗ 36.
 
 Cells: 32; ✓ 23 (within 10%), ~ 7 (within 25%), ✗ 2.
 
-## Figures 2 and 4 (Figure 2 read back from its image; Figure 3 not compared)
+## Figures 2, 3 and 4 (read back from the paper's images, not scored)
 
 Figure 2 is a 150-dpi raster inside the PDF. `scripts/digitize_figures.py` reads it once and writes
 `report/replication/reference/figure2_bars.csv`; the numbers below are that reading against the
@@ -216,7 +216,8 @@ the bars rank the top 20 first, and the month offset scan below peaks at zero. T
 fixed so the tallest bar equals Table 1 Panel A's top-20 maximum (13.295%) and the baseline
 is where the bars end. A raster carries 1.19 columns per bar, so the annual sums are the
 finest comparison it supports. Figure 4 prints its correlations in the paper's text, so it
-is compared from the cached series; Figure 3 is not compared at all (see below).
+is compared from the cached series. Figure 3 is compared by shape only: it has no readable axis
+numbers and its legend sits inside the plot.
 
 | Figure 2, monthly bars | ours | paper, digitised |
 |---|---|---|
