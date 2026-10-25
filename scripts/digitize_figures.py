@@ -1,4 +1,4 @@
-"""Digitize Figure 2 (monthly bars) and Figure 3 (cumulative curves) of the RFS article.
+"""Digitize Figure 2 (monthly bars) of the RFS article.
 
 The two figures are embedded as 150-dpi rasters, so the only way to compare them with
 our series is to read them back. This script does that once and writes the result to
@@ -11,8 +11,14 @@ stated in the output so the reading can be checked.
 
     python scripts/digitize_figures.py [--pdf PATH] [--out DIR]
 
-Writes ``figure2_bars.csv`` (474 rows: month, value) and ``figure3_upper.csv`` (474 rows:
-month, index level, normalised to end at 1).
+Writes ``figure2_bars.csv`` (474 rows: month, up, down).
+
+Figure 3 is deliberately not digitised: it draws two unlabelled curves across in-plot labels
+and its axis carries no machine-readable numbers, and two different readings of it (a
+topmost-ink envelope and a two-track tracker) disagreed about the post-1987 path by more than
+fifty percentage points. What it plots is the same monthly returns as Table 1 Panel A, which
+the check scores, so nothing is lost by leaving the picture alone. Figure 4 prints its six
+correlations in the paper's text, and the check compares those directly.
 """
 from __future__ import annotations
 
@@ -20,6 +26,7 @@ import argparse
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -63,7 +70,17 @@ def frame_and_axis(a: np.ndarray) -> tuple[int, int, int, int, float]:
     inner = [int(r) for r in wide if y_top < r < y_bot]
     if len(inner) < 2:
         raise SystemExit("could not find the zero rule inside the frame")
-    zero = float(np.mean(inner))
+    # The rule is 3 px thick and the bars sit *on* its lower edge: most columns end
+    # exactly there, which is the baseline the extents must be measured from.
+    region = (inner[0] - 4, inner[-1] + 4)
+    bottom = Counter()
+    for c in range(x0 + 2, x1 - 1):
+        col = np.flatnonzero(a[:, c] < 160)
+        col = col[(col > y_top + 1) & (col < y_bot - 1)]
+        if 0 < len(col) <= 0.6 * (y_bot - y_top):
+            bottom[int(col.max())] += 1
+    near = {r: n for r, n in bottom.items() if region[0] <= r <= region[1]}
+    zero = float(max(near, key=near.get)) if near else float(np.mean(inner))
     return x0, x1, y_top, y_bot, zero
 
 
@@ -112,54 +129,6 @@ def figure2(path: Path) -> pd.DataFrame:
     return frame
 
 
-def figure3(path: Path) -> pd.DataFrame:
-    """The upper of the two curves, as a level normalised to end at 1.
-
-    Figure 3 has no boxed frame and its axis labels are pixels, not text, so neither
-    the level nor the y scale is recoverable. What is usable is the shape: the topmost
-    ink in each column is the higher of the two cumulative curves, and normalising it
-    to its last value compares growth paths.
-    """
-    from PIL import Image
-
-    a = np.asarray(Image.open(path).convert("L")).astype(int)
-    dark = a < 160
-    rows = dark.sum(axis=1)
-    cols = dark.sum(axis=0)
-    top = int(np.flatnonzero(rows > 0.6 * a.shape[1]).min())          # the top rule
-    x_lo = int(np.flatnonzero(cols > 0)[0]) + 60                      # past the tick labels
-    x_hi = int(np.flatnonzero(cols > 0)[-1])
-    y_lo, y_hi = top + 3, int(np.flatnonzero(rows > 0)[-1]) - 40      # above the x labels
-    upper = []
-    for c in range(x_lo, x_hi + 1):
-        col = np.flatnonzero(dark[:, c])
-        col = col[(col > y_lo) & (col < y_hi)]
-        upper.append(float(col.min()) if len(col) else np.nan)
-    xs = np.arange(x_lo, x_hi + 1, dtype=float)
-    ys = np.array(upper)
-    ok = np.isfinite(ys)
-    if ok.sum() < 50:
-        raise SystemExit("Figure 3: too few columns with ink to digitise")
-    ys = np.interp(xs, xs[ok], ys[ok])
-    height = (ys.max() + 1.0) - ys
-    # median-smooth over five columns: the line is two pixels thick and the raster is
-    # anti-aliased, so single-column readings jump; a legend inside the plot sits below
-    # the curve and never becomes the topmost ink
-    height = pd.Series(height).rolling(5, center=True, min_periods=1).median().to_numpy()
-    level = height / height[-1]
-    edges = np.linspace(xs.min(), xs.max() + 1, MONTHS + 1)
-    months = pd.period_range(FIRST_MONTH, periods=MONTHS, freq="M")
-    out = []
-    for i in range(MONTHS):
-        lo, hi = edges[i], edges[i + 1]
-        sel = (xs >= lo) & (xs < hi)
-        out.append(float(level[sel].mean()) if sel.any() else np.nan)
-    frame = pd.DataFrame({"month": months.astype(str), "level": out})
-    print(f"  Figure 3: plot box x {x_lo}-{x_hi}, y {y_lo}-{y_hi}; upper curve from row "
-          f"{ys[0]:.0f} to {ys[-1]:.0f}, normalised to end at 1 (no axis labels to read)")
-    return frame
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--pdf", type=Path, default=PDF)
@@ -169,10 +138,8 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         files = extract_images(args.pdf, Path(tmp))
         f2 = figure2(files[0])
-        f3 = figure3(files[1])
     f2.to_csv(args.out / "figure2_bars.csv", index=False)
-    f3.to_csv(args.out / "figure3_upper.csv", index=False)
-    print(f"wrote {args.out / 'figure2_bars.csv'} and {args.out / 'figure3_upper.csv'}")
+    print(f"wrote {args.out / 'figure2_bars.csv'}")
     return 0
 
 

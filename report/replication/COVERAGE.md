@@ -29,9 +29,9 @@ Status words used below:
 | Table 8 | mean and standard deviation before 1989 and after 1988 | diagnostic | 16 | check, `table8_subperiod.csv` |
 | Table 9 | robustness: top-three-decile universe (A), short recalls on high volume (B) | measured (A), not replicated (B) | 44 + 44 | OPEN_QUESTIONS, cross-checks round two |
 | Figure 1 | Kennecott and Uniroyal, trading August 1963 to January 1964 | scored pass/fail | 3 | check, `figure1.json` |
-| Figure 2 | monthly excess returns of the top 20, drawn as bars | printed (read back from the image), unscored | 7 rows | check, `figure2_bars.csv` |
-| Figure 3 | cumulative excess return of the top 20 against the S&P 500 | printed (shape only), unscored | 3 rows | check, `figure3_upper.csv` |
-| Figure 4 | rolling 24-month correlation of the top 20 and 101-120 risk-adjusted returns | measured | 6 | REVIEW_NOTES 32 |
+| Figure 2 | monthly excess returns of the top 20, drawn as bars | printed (read back from the image), unscored | 8 rows | check, `figure2_bars.csv` |
+| Figure 3 | cumulative excess return of the top 20 against the S&P 500 | not recoverable from the image (REVIEW_NOTES 38) | - | - |
+| Figure 4 | rolling 24-month correlation of the top 20 and 101-120 risk-adjusted returns | printed, unscored (its six correlations are in the paper's text) | 5 rows | check |
 
 ## The tables the check does not print, one by one
 
@@ -102,19 +102,20 @@ November-December 1974 at 13.30%) - which is Q2. The figure's caption says the s
 1963; its own axis and Table 1 say July. It is also the no-wait series, although the caption text
 describes the waiting rule (round six).
 
-**Figure 3** draws two unlabelled curves and carries no readable axis labels, so only shapes are
-comparable: the digitizer follows the upper of the two curves and normalises it to its own end. The
-two cumulative paths correlate 0.95, but they peak in different places - ours keeps rising to
-December 2002, the digitized curve peaks in February 1987 and ends 61% below that peak. If the upper
-curve is the pairs line, that conflicts with the paper's own Table 8, whose post-1988 means are all
-positive (0.21-0.38% a month); if the two curves cross, the envelope switches between them. Either
-way the figure cannot be used as a target, and the earlier reading (an endpoint near 40 against
-about 66 implied by Table 1, and increments correlating 0.22) said the same thing from the level side.
+**Figure 3 is not compared, and that is a result rather than an omission.** It draws two
+unlabelled curves across in-plot labels and its axis carries no machine-readable numbers. Two
+independent readings of the same pixels - a topmost-ink envelope and a two-track tracker - agreed
+on the rise through 1987 (both gave a shape correlation of about 0.95 against our cumulative path)
+and disagreed about everything after it: one said the curve ends 60% below its 1987 level, the other
+that it ends within 4% of it. Neither can be trusted, the figure prints no numbers to check either
+against, and what it plots is the same monthly returns as Table 1 Panel A - which the check already
+scores cell by cell. Reading it back would add no information and could add a wrong one.
 
-**Figure 4**'s correlations are printed in the text rather than on the chart (0.48 full sample, 0.51
-before 1989, 0.18 after; 0.41 / 0.42 / 0.20 on five-factor residuals). Ours are 0.32 / 0.39 / 0.04
-and 0.28 / 0.33 / 0.08: the paper's story - a common component that goes quiet after 1988 - is
-visible in the same shape at about two thirds the level.
+**Figure 4's** six correlations are printed in the paper's text rather than on the chart, so no image
+work is needed: the check computes ours from the cached one-day-wait series and prints them beside
+the paper's (0.48 full sample, 0.51 before 1989, 0.18 after) - ours are 0.32 / 0.39 / 0.04, with
+rolling 24-month averages of 0.38 and 0.06. The residual version of the comparison (0.41 / 0.42 /
+0.20 in the paper) needs the Fama-French, momentum and reversal factors and stays in REVIEW_NOTES 32.
 
 ## Where the published version contradicts itself
 

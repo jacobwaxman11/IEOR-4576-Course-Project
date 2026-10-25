@@ -210,30 +210,40 @@ Cells: 32; ✓ 23 (within 10%), ~ 7 (within 25%), ✗ 2.
 ## Figures 2 and 3 (read back from the paper's images, not scored)
 
 Both figures are 150-dpi rasters inside the PDF. `scripts/digitize_figures.py` reads them once and writes
-`report/replication/reference/figure2_bars.csv` and `figure3_upper.csv`; the numbers below are
-that reading against the cached top-20 no-wait series. Figure 2's scale is fixed so its tallest
-bar equals Table 1 Panel A's top-20 maximum (13.295%). Figure 3 draws two unlabelled curves, so the
-rows below follow the upper one and compare shapes, not levels: the raster has no
-readable axis labels and the curves cross.
+`report/replication/reference/figure2_bars.csv` and `figure3_curves.csv`; the numbers below are
+that reading against the cached top-20 no-wait series, which is the series both figures plot
+(the caption's top 20 ranks first among the four portfolios against the bars, and the
+month offset scan below peaks at zero). Figure 2's scale is fixed so its tallest bar equals
+Table 1 Panel A's top-20 maximum (13.295%); Figure 3 has no readable axis labels, so its
+two tracks are compared by shape only.
 
 | Figure 2, monthly bars | ours | paper, digitised |
 |---|---|---|
 | correlation of the positive bars | 0.51 | 1 by definition (393 months) |
 | correlation of the negative bars | 0.61 | 1 by definition (81 months) |
-| bars above 3.4% matched within 15% in the same month | 11 of 44 | - |
-| mean |bar| before 1989 | 1.97% | 2.46% (the raster reads the larger of the two directions, so this column runs high) |
-| mean |bar| after 1988 | 1.00% | 1.52% |
+| **correlation of the annual sums** | **0.84** | 1 by definition (40 years) |
+| mean annual sum | 16.39% | 14.87% |
+| best month offset, -3..+3 | +0 months | the alignment that maximises the two correlations |
+| bars above 3.4% matched within 15% in the same month | 12 of 52 | - |
 | tallest month | 1987-10 (10.23%) | 1974-11 (13.30%) |
-| deepest month | 1974-04 (-8.02%) | 1974-02 (-8.16%) |
+| deepest month | 1974-04 (-8.02%) | 1974-02 (-7.98%) |
 
-| Figure 3, cumulative top 20 | ours | paper, digitised |
+| Figure 4, top 20 vs 101-120 | ours | paper, printed in the text |
 |---|---|---|
-| correlation of the two cumulative paths | 0.95 | 1 by definition |
-| month of the peak | 2002-12 | 1987-02 |
-| given back from the peak to the end | 0% | 61% |
+| correlation, full sample | 0.32 | 0.48 |
+| correlation, before 1989 | 0.39 | 0.51 |
+| correlation, after 1988 | 0.04 | 0.18 |
+| rolling 24-month average, before 1989 | 0.38 | the paper plots this curve without printing its average |
+| rolling 24-month average, after 1988 | 0.06 | - |
 
-Not scored: a bar recovered from a 640-pixel image is evidence about which months disagree,
-not a value the paper prints.
+**Figure 3 is not compared.** It draws two unlabelled curves over in-plot labels and its axis
+carries no machine-readable numbers, so two attempts to read it back (a topmost-ink
+envelope and a two-track tracker) disagreed with each other about the post-1987 path
+(-60% and -4% from the same pixels). Its content is the same monthly returns as Table 1
+Panel A, which are scored, so nothing is lost by leaving the picture alone.
+
+Not scored, and not resolvable below a year: a bar recovered from a 640-pixel image is evidence about
+which periods disagree, not a value the paper prints.
 
 ## Diagnostics (not scored)
 

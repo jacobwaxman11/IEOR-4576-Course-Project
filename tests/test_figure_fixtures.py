@@ -47,13 +47,11 @@ def test_figure2_calibration_anchor_is_the_paper_top20_maximum():
     assert pd.Timestamp("1973-12-31") <= bars["down"].idxmax() <= pd.Timestamp("1975-03-31")
 
 
-def test_figure3_is_a_normalised_growing_index():
-    curve = pd.read_csv(REF / "figure3_upper.csv")
-    assert len(curve) == MONTHS
-    level = curve["level"].to_numpy(dtype=float)
-    assert np.isfinite(level).all()
-    assert level[-1] == pytest.approx(1.0, abs=1e-9)
-    assert level[0] < level[-1]
-    # mostly rising: the two curves are cumulative, so the level should not oscillate
-    rises = np.diff(level) > -0.01
-    assert rises.mean() > 0.85
+def test_figure3_is_not_shipped():
+    """Figure 3 is deliberately absent: two independent readings of its pixels disagreed.
+
+    The figure prints no numbers and draws two unlabelled curves, so keeping a fixture for it
+    would put an unreproducible series in the check. See REVIEW_NOTES section 38.
+    """
+    assert not (REF / "figure3_upper.csv").exists()
+    assert not (REF / "figure3_curves.csv").exists()

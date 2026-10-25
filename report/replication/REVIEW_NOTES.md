@@ -1771,37 +1771,48 @@ the 1999 draft is a second opinion with its own 136 scored cells that may veto b
 Where the draft has been decisive - the trigger's sigma as the root mean square about zero, and the
 by-sector matching - it is recorded in sections 21 and 27.
 
-## 37. Figures 2 and 3 are read back from the paper's images and printed (2026-10-25)
+## 37. Figure 2 is aligned; Figure 3 is not recoverable, and that is recorded (2026-10-25)
 
-Both figures are 150-dpi rasters inside the PDF, so a comparison with them had lived in prose:
-"correlates 0.68 and 0.76", "ends near 40". Prose cannot be re-run, and the reading was the weakest
-link in the whole replication. `scripts/digitize_figures.py` now does it once and writes two
-fixtures under `report/replication/reference/`, and the check prints the comparison every run:
+The figures are 150-dpi rasters inside the PDF, so comparing them with our series had lived in
+prose: "correlates 0.68 and 0.76", "ends near 40". Prose cannot be re-run. `scripts/digitize_figures.py`
+now reads Figure 2 once and commits `report/replication/reference/figure2_bars.csv`, and the check
+prints the comparison every run. Figure 3 was attempted and abandoned; the reasons are below.
 
-- `figure2_bars.csv` - 474 months, with the positive and the negative extent read for each one.
-  The scale is not free-hand: the tallest bar is set equal to the paper's own Table 1 Panel A
-  top-20 maximum (13.295%), which is the one anchor the figure shares with a printed number.
-- `figure3_upper.csv` - 474 months of the upper of the two curves, normalised to its own end.
-  Figure 3 has no readable axis labels (no OCR is available here) and its two curves cross, so
-  only its shape is usable.
+**Figure 2, aligned.** The scale is anchored on the paper's own Table 1 Panel A top-20 maximum
+(13.295%), the only number the figure shares with a table, and the bars' baseline is measured from
+where they end (row 199 of the raster, not the middle of the three-pixel axis rule). Four checks
+show the alignment is right rather than assumed:
 
-**Figure 2.** The tallest bar lands in November 1974 and is smeared across December 1974 and January
-1975 - the raster gives 1.19 columns per bar, so three months read the same 13.295%. Against our
-top-20 no-wait series the correlation is 0.51 over the 393 positive months and 0.61 over the 81
-negative ones, 11 of the 44 bars above 3.4% match within 15% in the same month, and the deepest
-month is in the same place (ours April 1974, -8.02%; the paper's February 1974, -8.16%). The
-tallest month is not: ours is October 1987 (10.23%), the paper's is the 1974-75 peak (13.30%),
-which is Q2 in one line. The per-month numbers are lower than the pixel-level reading recorded in
-`OPEN_QUESTIONS.md` (0.68 / 0.76) because a month aggregates over columns it shares with its
-neighbours; both readings say the same thing, and the printed one can be re-run.
+- **the bucket**: against the four portfolios the bars correlate best with the top 20 (0.51 / 0.61
+  monthly; the next best is the top 5 at 0.38 / 0.44, and 101-120 and all are near zero), which is
+  what the caption says;
+- **the offset**: scanning -3..+3 months, the two correlations peak at **zero** (1.015 against
+  0.999 at minus one and 0.48 at plus one), so the month mapping is not slid;
+- **the annual sums**: 0.84 across 40 years, with mean annual returns of 16.4% (ours) against 14.9%
+  (bars) - a 640-pixel raster carries 1.19 columns per bar and cannot resolve months, but it does
+  carry years;
+- **the extremes**: the tallest bar is the January 1975 month, smeared by the raster across
+  November 1974 - January 1975, which is the month Q2 and Table 1 both point at; the deepest is the
+  1974 bear market (ours April, the paper's February).
 
-**Figure 3.** The two cumulative paths correlate 0.95, but they peak in different places: ours rises
-to the last month, the digitized curve peaks in February 1987 and ends 61% below that peak. If the
-upper curve is the pairs line, that contradicts Table 8, whose post-1988 means are all positive -
-one more place where the paper disagrees with itself, and the reason the figure stays unscored. The
-earlier level-side reading (an endpoint near 40 against about 66 implied by Table 1) said the same.
+What still disagrees is the tallest *month*: ours is October 1987 (10.23%), the paper's is that
+1974-75 bar (13.30%). That is Q2 in one line, and it is the same gap the prose recorded before.
 
-Neither figure carries marks: a value recovered from a 640-pixel image is evidence about *which*
-months disagree, not a number the paper prints. Adding the block changed no scored cell - the check
-still reads 213.5 of 323 - and the two fixtures are committed so the comparison does not depend on
-the PDF being present.
+**Figure 3, abandoned with evidence.** Two independent readings of the same pixels were tried: a
+topmost-ink envelope, and a tracker that follows the two ink runs per column. They agree on the rise
+through 1987 (both correlate about 0.95 with our cumulative path) and disagree completely about
+afterwards - the envelope says the curve ends 60% below its 1987 level, the tracker says within 4%.
+The figure has no readable axis labels (no OCR here), draws its legend inside the plot, and its two
+curves cross, so nothing in it can be checked against a printed number. What it plots is the same
+monthly returns as Table 1 Panel A, which the check scores cell by cell: reading it back adds no
+information and risks a wrong one. `tests/test_figure_fixtures.py` asserts that no Figure 3 fixture
+is shipped, so the abandoned reading cannot creep back in.
+
+**Figure 4 needs no image work.** Its six correlations are printed in the paper's text (0.48 full
+sample, 0.51 before 1989, 0.18 after; 0.41 / 0.42 / 0.20 on five-factor residuals), so the check
+computes ours from the cached one-day-wait series and prints them beside the paper's: 0.32 / 0.39 /
+0.04, with rolling 24-month averages of 0.38 and 0.06. The residual version needs the Fama-French,
+momentum and reversal factors and stays a recorded measurement (section 32).
+
+None of this carries marks: a bar recovered from an image is evidence about which periods disagree,
+not a value the paper prints. No scored cell moves - the check still reads 213.5 of 323.
