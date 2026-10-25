@@ -474,7 +474,7 @@ def test_position_short_weights_hand_calc():
     res = _legs_stub([[0.0, 0.0], [0.0, 0.0]], [[1.0, 1.0], [1.0, 1.0]],
                      [[0.0, 0.0], [0.3, -0.02]], [[1.0, 1.0], [3.0, 1.0]], idx,
                      short_pos=[[1.0, 1.0], [0.4, 1.0]])
-    value = portfolio_daily(res, [1, 2], "employed")
+    value = portfolio_daily(res, [1, 2], "employed", short_weights="value")
     position = portfolio_daily(res, [1, 2], "employed", short_weights="position")
     assert np.isclose(value.iloc[1], -(0.3 - 0.02) / 4.0)
     assert np.isclose(position.iloc[1], -(0.4 * 0.10 + 1.0 * -0.02) / 1.4)

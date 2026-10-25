@@ -267,7 +267,11 @@ def portfolio_daily(result, ranks, capital: str, short_weights: str = "value") -
 
     short_weights : one of ``SHORT_WEIGHTS``
         The eq. (3) weight of a short position in "employed" and "committed"
-        (see ``_vw_legs``); the other capitals ignore it.
+        (see ``_vw_legs``); the other capitals ignore it. The default "value"
+        works on any CohortResult, including one built without
+        ``short_position_values``. It does not track the driver's
+        ``--short-weights`` default: ``03_replicate.py`` always passes the
+        setting, and a caller that means the pipeline's reading must too.
 
     Returns
     -------
