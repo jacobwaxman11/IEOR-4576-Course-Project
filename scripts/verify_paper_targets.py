@@ -1,12 +1,18 @@
 """Verify the paper targets typed into ``03_replicate.py`` against the PDF itself.
 
+The target is the published article: ``The Review of Financial Studies`` 19(3), 2006,
+typeset by Oxford University Press, doi:10.1093/rfs/hhj020. That file is final, so the
+layout the parsers below depend on does not move; ``identify()`` rejects anything else
+(the Yale ICF working paper in the same repository carries the same numbers in a
+different layout and is used only as a negative control by the tests).
+
     python scripts/verify_paper_targets.py [--pdf PATH]
 
 The check compares our engine with numbers that were typed from the published
 article by hand. This script re-reads those numbers out of the PDF (layout text
 via ``pdftotext``), parses Tables 1-3 positionally and compares them with
-``PAPER_TABLE1``, ``PAPER_TABLE2A``, ``PAPER_TABLE2B``, ``PAPER_TABLE3`` and
-``PAPER_SECTOR_COUNTS``. It prints every value that differs by more than 0.2%
+``PAPER_TABLE1``, ``PAPER_TABLE2A``, ``PAPER_TABLE2B``, ``PAPER_TABLE3``,
+``PAPER_TABLE5``, ``PAPER_TABLE8`` and ``PAPER_SECTOR_COUNTS``. It prints every value that differs by more than 0.2%
 and exits non-zero if there is one, so a mis-typed target cannot silently
 become an unreachable cell.
 
@@ -43,6 +49,25 @@ T3_ROWS = ["mean", "t_stat", "median", "std", "skew", "kurtosis", "min", "max",
 T3_SECTIONS = {"Utilities": "Utilities", "Transportation": "Transportation",
                "Financials": "Financials", "Industrial": "Industrials"}
 PORTS = ["top5", "top20", "101-120", "all"]
+
+
+#: What the published article's text layer must contain. The running head and the DOI
+#: are on its first two pages; the Yale working paper has neither.
+IDENTITY = ("The Review of Financial Studies / v 19 n 3 2006", "doi:10.1093/rfs/hhj020")
+
+
+def identify(lines: list[str], pdf: Path) -> None:
+    """Refuse to score against anything but the published article."""
+    text = "\n".join(lines)
+    missing = [m for m in IDENTITY if m not in text]
+    if missing:
+        raise SystemExit(
+            f"{pdf.name} is not the published article: missing {missing[0]!r}. "
+            "The target is The Review of Financial Studies 19(3) 2006 "
+            "(doi:10.1093/rfs/hhj020); the Yale working paper is a negative control only, "
+            "so no line starting with its table headers may be trusted"
+        )
+    print("  target: The Review of Financial Studies 19(3) 2006 (doi:10.1093/rfs/hhj020)")
 
 
 def layout_text(pdf: Path) -> list[str]:
@@ -178,13 +203,85 @@ def table3(lines: list[str], mod) -> int:
     return bad
 
 
+def table5(lines: list[str], mod) -> int:
+    """Table 5 Panel A: serial correlation and the 1/5/10/25 percentiles.
+
+    The percentile rows begin with their own label ("1%", "25%"), so the four
+    portfolio values are the last four numbers on the line. Only the monthly panel
+    is read; the daily panel below it repeats the same row labels.
+    """
+    labels = {"serial_correlation": "serial correlation"}
+    labels.update({f"var_{pct}": f"{pct}%" for pct in (1, 5, 10, 25)})
+    start = next((i for i, l in enumerate(lines) if l.startswith("Table 5")), None)
+    if start is None:
+        raise SystemExit("no line starting with 'Table 5' in the text layer")
+    rows, monthly = {}, False
+    for line in lines[start:]:
+        s = line.strip()
+        if s.startswith("B. Daily"):
+            break
+        if s.startswith("A. Monthly"):
+            monthly = True
+            continue
+        if not monthly:
+            continue
+        for key, label in labels.items():
+            if s.lower().startswith(label):
+                vals = tokens(s)
+                if len(vals) < 4:
+                    raise SystemExit(f"Table 5 Panel A: {label!r} parsed {len(vals)} values")
+                rows[key] = vals[-4:]
+    missing = set(labels) - set(rows)
+    if missing:
+        raise SystemExit(f"Table 5 Panel A: no row for {sorted(missing)}")
+    keys = list(labels)
+    typed = [[mod.PAPER_TABLE5[p][k] for p in PORTS] for k in keys]
+    return report("Table 5 Panel A", typed, [rows[k] for k in keys], rows=len(keys), cols=4)
+
+
+def table8(lines: list[str], mod) -> int:
+    """Table 8: mean and standard deviation in each subperiod panel."""
+    start = next((i for i, l in enumerate(lines) if l.startswith("Table 8")), None)
+    if start is None:
+        raise SystemExit("no line starting with 'Table 8' in the text layer")
+    panels = {"A. Pre": {}, "B. Post": {}}
+    current = None
+    for line in lines[start:]:
+        s = line.strip()
+        if s.startswith("Table 9"):
+            break
+        for marker in panels:
+            if s.startswith(marker):
+                current = marker
+        if current is None:
+            continue
+        low = s.lower()
+        if low.startswith("mean excess return") and "mean" not in panels[current]:
+            panels[current]["mean"] = tokens(s)
+        elif low.startswith("standard deviation") and "std" not in panels[current]:
+            panels[current]["std"] = tokens(s)
+    bad = 0
+    for marker, prefix in (("A. Pre", "pre"), ("B. Post", "post")):
+        rows = panels[marker]
+        if set(rows) != {"mean", "std"} or any(len(v) != 4 for v in rows.values()):
+            raise SystemExit(f"Table 8 Panel {marker}: parsed "
+                             f"{ {k: len(v) for k, v in rows.items()} }, expected two rows of four")
+        typed = [[mod.PAPER_TABLE8[p][f"{prefix}_{kind}"] for p in PORTS]
+                 for kind in ("mean", "std")]
+        bad += report(f"Table 8 Panel {marker[0]}", typed, [rows["mean"], rows["std"]],
+                      rows=2, cols=4)
+    return bad
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--pdf", type=Path, default=PDF)
     args = ap.parse_args()
     lines = layout_text(args.pdf)
+    identify(lines, args.pdf)
     mod = constants()
-    bad = table1(lines, mod) + table2(lines, mod) + table3(lines, mod)
+    bad = (table1(lines, mod) + table2(lines, mod) + table3(lines, mod)
+           + table5(lines, mod) + table8(lines, mod))
     counts = " ".join(f"{k} {v}" for k, v in mod.PAPER_SECTOR_COUNTS.items())
     print(f"  sector counts (Table 3 caption): {counts}; sum "
           f"{sum(mod.PAPER_SECTOR_COUNTS.values())}")

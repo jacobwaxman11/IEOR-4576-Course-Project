@@ -48,6 +48,7 @@ in EDITION_1999.md.
 - Table 2 Panel B: Cells: 40; ✓ 28 (within 10%), ~ 2 (within 25%), ✗ 10.
 - Table 3: Cells: 139; ✓ 64 (within 10%), ~ 39 (within 25%), ✗ 36.
 - Score: 187.0 of 291 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
+- Diagnostics, not scored: Table 5 Panel A 20 cells, 7 within 10%, 5 within 25%; Table 8 16 cells, 6 within 10%, 8 within 25%.
 
 ## Figure 1 (Kennecott vs Uniroyal, trading Aug 1963 - Jan 1964, no wait)
 
@@ -189,3 +190,34 @@ Cells: 40; ✓ 28 (within 10%), ~ 2 (within 25%), ✗ 10.
 | share_negative | 0.38 / 0.42 ✓ | 0.34 / 0.36 ✓ | 0.333 / 0.35 ✓ | 0.384 / 0.34 ~ |
 
 Cells: 139; ✓ 64 (within 10%), ~ 39 (within 25%), ✗ 36.
+
+## Diagnostics (not scored)
+
+Table 5 Panel A and Table 8 describe the same one-day-wait series as Table 1
+Panel B. They are printed to help explain Table 1-3 cells and are not in the
+score. Percentiles are linearly interpolated (pandas' default); serial
+correlation is the lag-1 correlation of calendar-adjacent months. The paper
+states neither estimator.
+
+## Table 5 Panel A (monthly value at risk)
+
+| statistic | top5 | top20 | 101-120 | all |
+|---|---|---|---|---|
+| serial_correlation | 0.114 / 0.14 | 0.243 / 0.24 | 0.0722 / 0.19 | 0.179 / 0.12 |
+| var_1 | -3.67% / -4.32% | -2.24% / -1.94% | -2.81% / -2.24% | -2.22% / -1.99% |
+| var_5 | -2.21% / -2.14% | -1.10% / -1.00% | -1.46% / -1.29% | -1.27% / -0.88% |
+| var_10 | -1.50% / -1.52% | -0.62% / -0.58% | -0.98% / -0.76% | -0.83% / -0.61% |
+| var_25 | -0.43% / -0.46% | -0.05% / 0.05% | -0.14% / -0.14% | -0.27% / -0.15% |
+
+Not scored: Table 5 Panel A 20 cells, 7 within 10%, 5 within 25%.
+
+## Table 8 (subperiod analysis)
+
+| statistic | top5 | top20 | 101-120 | all |
+|---|---|---|---|---|
+| pre_mean | 0.93% / 1.03% | 1.16% / 1.18% | 0.88% / 1.05% | 0.87% / 0.99% |
+| pre_std | 2.25% / 2.26% | 1.63% / 1.69% | 1.47% / 1.53% | 1.36% / 1.65% |
+| post_mean | 0.26% / 0.22% | 0.37% / 0.38% | 0.51% / 0.33% | 0.12% / 0.21% |
+| post_std | 1.49% / 1.66% | 0.99% / 0.99% | 1.36% / 1.12% | 1.57% / 1.29% |
+
+Not scored: Table 8 16 cells, 6 within 10%, 8 within 25%.

@@ -13,7 +13,8 @@ Table 3 36. By mark: ✓ 152, ~ 70, ✗ 69.
 
 - A cell is one ours / paper comparison in `REPLICATION_CHECK.md`: Table 1 (88), Table 2
   Panel A (24), Table 2 Panel B (40), Table 3 (139) = 291. Figure 1 is pass or fail and is not
-  counted.
+  counted. Table 5 Panel A and Table 8, printed after Table 3 under "Diagnostics (not scored)",
+  carry no marks and are not counted either: the goal is Tables 1-3.
 - ✓ (within 10% of the paper) = 1, ~ (within 25%) = ½, ✗ = 0. Score = ✓ + ½·~.
 - The same rule is written in three places that must agree: the `Score:` line that
   `scripts/03_replicate.py` prints in the check summary, `scripts/replication_score.py`
@@ -43,8 +44,8 @@ cells outside 25%: Table 1 / Table 2 A / Table 2 B / Table 3.
 | 12 | 2026-10-24 | #32 | 183.5 | 149 / 69 / 73 | 22 / 0 / 10 / 41 | waste management (SIC 4950-4959) moved from Utilities to Industrials, as GICS classifies it: the Utilities 101-120 band gains five cells (REVIEW_NOTES 24) |
 | 13 | 2026-10-24 | #38, #39 | 187.0 | 152 / 70 / 69 | 23 / 0 / 10 / 36 | eq. (3) weights a short position by its own compounded return, prod(1 - r), not by the shorted stock's value: Table 3 +8.5, Table 1 -5.0 (REVIEW_NOTES 29) |
 
-Other merged PRs (#5, #6, #14, #18 to #21: notes, harness, ledger, tracker, the 1999 scorer) did not
-change the score. #9 and #17 are the merges that landed rows 3 and 7 on `main`; #22 landed the notes.
+Other merged PRs (#5, #6, #14, #18 to #21: notes, harness, ledger, tracker, the 1999 scorer; #41,
+Table 5 Panel A and Table 8 as unscored diagnostics) did not change the score. #9 and #17 are the merges that landed rows 3 and 7 on `main`; #22 landed the notes.
 
 Row 7 is the first row that rests on a convention the paper does not state. Its evidence and the
 score without it (165.0, row 6) are in `REVIEW_NOTES.md` section 18; the disclosure is in the

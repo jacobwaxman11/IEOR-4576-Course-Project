@@ -780,6 +780,11 @@ the paper's largest month (January 1975 on its Figure 2, where its top-20 pairs 
 ours 3.6%, because our top ranks are filled by quote-only Nasdaq names - Q2), and that needs
 CRSP as it stood when the paper was written rather than the file we hold.
 
+**Diagnostics added (2026-10-24).** The check now prints Table 5 Panel A and Table 8 after
+Table 3, unscored (REVIEW_NOTES section 30). Table 8 is Q9's direct measurement (101-120 post-1988
+mean 0.51% against 0.33%, pre-1989 standard deviations within 1-4%) and Table 5's "all" percentiles
+are Q12's (5th percentile -1.27% against -0.88%). The score remains the 291 Table 1-3 cells.
+
 ## Readings settled by measurement (2026-10-24)
 
 Two ambiguities in the paper's text had never been scored against the check. Both are now
