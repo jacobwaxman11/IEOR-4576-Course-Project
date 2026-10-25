@@ -78,6 +78,17 @@ scores are what-if results, not entries in this log.
 - `tests/test_score_log.py`: the "Current shipped score" line above must equal the committed
   check's score and that threshold. A PR that changes the score fails until this file, the
   threshold and the check agree.
+- The cohort cache, not the code, decides whether a score can be reproduced cheaply. A formation,
+  engine or reporting change invalidates it: `--aggregate-only` then refuses it by name
+  ("cache was built with no `short_weights` stamp, this run uses `short_weights=position`"), so
+  `make benchmark` fails until `scripts/03_replicate.py --force` rebuilds it. Rows 12-13 changed
+  both the sector map and the short-position weight, so the cache was rebuilt once: `--force` was
+  run, `--aggregate-only` accepts it again, and the rebuilt check is byte-identical to the committed
+  one at 187.0 of 291. `scripts/rebuild_manifest.json` and the copy of the pinned hashes in
+  `scripts/score_wrapper.py` were re-pinned to the code that built it in the same change, so
+  `score_wrapper.formation_changed()` reports no change and the fast aggregate tier works again.
+  Re-pin **after** the rebuild, never before: a manifest that matches new code while the cache was
+  built by old code is the one combination the pin exists to prevent.
 
 ## When a PR changes the score
 

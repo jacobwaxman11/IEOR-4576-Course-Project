@@ -214,15 +214,21 @@ score):
 
 | map | top-20 Utilities | Industrials | mixed | Utilities stocks | Industrials stocks |
 |---|---|---|---|---|---|
-| shipped (49xx and telephone 481x) | 0.793 | 0.074 | 0.129 | 161 | 1,704 |
+| as shipped then (49xx and telephone 481x) | 0.793 | 0.074 | 0.129 | 161 | 1,704 |
 | no telephone (4900-4999) | 0.751 | 0.116 | 0.164 | 136 | 1,729 |
 | all 48xx and 49xx | 0.793 | 0.074 | 0.129 | 186 | 1,679 |
 | electric, gas, water only (4900-4949) | 0.751 | 0.116 | 0.164 | 129 | 1,736 |
 
 Taking telephone out of Utilities moves the top-20 mix toward the paper but cuts the Utilities count
-13% below the paper's 156, while the shipped map is 3% above. The count is the independent check, so
-the shipped map stays. The "all" column agrees with the paper under the shipped map (Utilities 0.091
-against 0.08, Financials 0.148 against 0.16, Industrials 0.731 against 0.73).
+13% below the paper's 156, while the map shipped then was 3% above it. The count is the independent
+check, so that map stayed. The "all" column agrees with the paper under it (Utilities 0.091 against
+0.08, Financials 0.148 against 0.16, Industrials 0.731 against 0.73).
+
+Since this was measured the map moved twice: telephone narrowed from 481x to 4811 (row 8) and waste
+management (495x) went to Industrials (row 12). The shipped counts are now Utilities 137,
+Transportation 61, Financials 347, Industrials 1,750 against the paper's 156 / 61 / 371 / 1,729, so
+Utilities is 12% **below** the paper rather than 3% above — the one number in this section that the
+sector rulings changed (see the Table 3 stock-count row of `REPLICATION_CHECK.md`).
 
 **3. Ours reproduces the 1999 draft, not the RFS.** On the 1999 window (68 cohorts, July 1963 to
 January 1997) against the 1999 draft's Table II:
@@ -286,7 +292,7 @@ whether the RFS used a different CRSP vintage for 1997-2002.
 
 ## Attempt at 180 (2026-10-21): where the remaining points are
 
-The shipped check scores 169.5. Reaching 180 needs 10.5 more points. A search for a principled change
+The shipped check then scored 169.5. Reaching 180 needed 10.5 more points. A search for a principled change
 that gets there found none. What was measured:
 
 **1. Where the failures are.** Across Tables 1 and 3, by statistic (✓ / ~ / ✗):
@@ -337,7 +343,7 @@ payoff from the dot-com months alone (about 6 points) would not reach 180.
 
 ## Cross-checks, round two (2026-10-21): what the paper's other numbers say about the monthly series
 
-Nothing here changes the shipped check (169.5). Each check uses a number the paper reports that is not
+Nothing here changes the check that was shipped then (169.5). Each check uses a number the paper reports that is not
 a Table 1-3 cell, or a Table 1-3 number read another way, and asks whether our series is the same
 object. Experiments are in the scratch area, not in the repo.
 
@@ -468,7 +474,7 @@ selected, which neither edition describes (round three).
 
 ## Cross-checks, round five (2026-10-22): share types, monthly weights and January 1975
 
-Second attempt at 180. Nothing is shipped; the shipped check stays at 169.5. Every run rebuilds
+Second attempt at 180. Nothing is shipped; the check stayed at 169.5. Every run rebuilds
 all 474 cohorts (about 50 seconds with 16 workers). "Error" is a smooth measure used beside the
 score: the sum over cells of min(|ours / paper - 1|, 1), lower is better (shipped 64.0). It shows
 the direction of a change when the score only moves by cells crossing the 10% and 25% lines.
@@ -743,9 +749,11 @@ but the five-source sweep (section 15) moved Table 3 by at most 6 of 135 points 
 The three questions that were still open when this round began (Q5, Q6, Q9, all narrowed
 now) are not worth 16.5 points between them, so this
 section records what the check can and cannot reach. Measurements are in `REVIEW_NOTES.md`
-section 26; the numbers below come from the shipped check.
+section 26; the numbers below come from the check as it stood at 183.5 (SCORE_LOG row 12).
+At the shipped 187.0 (row 13) the gap is **13.0 points**, not 16.5.
 
-**Where the last 16.5 points would have to come from.** Marks against distance from the paper:
+**Where the last 16.5 points of the 183.5 check would have to come from.** Marks against
+distance from the paper:
 
 | band | ✓ | ~ | ✗ |
 |---|---|---|---|
@@ -755,11 +763,9 @@ section 26; the numbers below come from the shipped check.
 | 25-40% | | | 25 |
 | beyond 40% | | | 48 |
 
-Across all 69 ~ cells the signed gap averages +2.9% (40 high, 29 low), so no single
-nudge moves them as a block; 13 of the 69 are in the Utilities sector, which is also 12%
-short of the paper's stock count. 200 needs 33 cells to move a full grade, and 48 of the 73 ✗
-cells are more than 40% off, in statistics that move together (skewness, kurtosis, median,
-extremes).
+The signed-gap and Utilities-concentration argument is in `REVIEW_NOTES.md` section 26.6.
+200 needs 33 cells to move a full grade, and 48 of the 73 ✗ cells are more than 40% off, in
+statistics that move together (skewness, kurtosis, median, extremes).
 
 **The shape gap is distributed, not a few months.** Replacing our three worst months with the
 paper's minimum and our best month with the paper's maximum leaves skewness at 2.79 (paper

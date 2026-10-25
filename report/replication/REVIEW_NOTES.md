@@ -133,6 +133,11 @@ The paper divides payoffs by a pair count (§2.3, PDF p. 14), as Rubesam's
 independent implementation also does. `portfolio_daily` now uses counts;
 the old reading survives as `committed_account` / `employed_account`.
 
+**Superseded on 2026-10-19.** Section 15 replaced the counts with the value-weighted long and
+short books of eq. (2)-(3), which is what ships; `employed_count` / `committed_count` remain
+only for comparison and for scoring the 1999 draft by the measure it states. The account
+denominator this section removed has never come back.
+
 ## 9. Continued normalization, n̄ denominator and Figure 1 (2026-10-16/17)
 
 - **Trading prices continue the formation normalization.** GGR Figure 1 (RFS 2006, p. 804)
@@ -368,7 +373,7 @@ position. A short leg that has run up 3-5× now weighs in the short book instead
 | value-weighted / N | 163.5 | 47/18/23 | 45/38/56 | 1.95 / 1.99 |
 | **value-weighted / scaled by n_t / N (shipped)** | **164.0** | 48/17/23 | 45/38/56 | **1.80 / 1.83** |
 
-Ratios for the shipped pair: 1.71/1.70/1.54/1.80 no wait and 1.70/1.70/1.53/1.83 one-day wait
+Ratios for the pair shipped then (164.0): 1.71/1.70/1.54/1.80 no wait and 1.70/1.70/1.53/1.83 one-day wait
 (paper 1.67/1.78/1.59/1.80 and 1.61/1.72/1.58/1.81). Industrials "all" February 2000 improves
 from −20.4% to −13.8% (paper min −3.4%) and its skew from −0.29 to +1.04 (paper 2.97). Table 1
 loses some tail cells it had matched ("all" kurtosis 23.4 -> 16.1, paper 25.2). Figure 1 and
@@ -1043,11 +1048,15 @@ Two reasons it loses, both raised in review of the PR that proposed it:
 
 - **The paper's own consistency check.** Its fully-invested/committed ratios are
   the only internal test it offers. The shipped book reading gives
-  1.69 / 1.71 / 1.60 / 1.86 (no wait) and 1.64 / 1.70 / 1.61 / 1.90 (one-day wait)
+  1.68 / 1.71 / 1.60 / 1.88 (no wait) and 1.64 / 1.69 / 1.61 / 1.90 (one-day wait)
   against the paper's 1.67 / 1.78 / 1.59 / 1.80 and 1.61 / 1.72 / 1.58 / 1.81;
   the payoff counts give 1.69 / 1.71 / 1.61 / **1.92** and 1.65 / 1.69 / 1.62 /
-  **1.96**. The gap on the "all" column widens from 3.5% and 5.0% to 6.7% and
-  8.8%, and "all" is exactly the column the +1.0 comes from.
+  **1.96**. The gap on the "all" column widens from 4.2% and 5.2% to 6.7% and
+  8.3%, and "all" is exactly the column the +1.0 comes from. Section 29 re-measured
+  all sixteen ratios and this paragraph has been corrected to them: it first read
+  1.69 / 1.86 and 1.70 / 1.90 for the shipped set, 3.5% and 5.0% for the shipped gap,
+  and 8.8% for the payoff-count gap, which divided by the no-wait paper value in both
+  panels.
 - **One artifact, one capital definition.** Table 3 keeps the book reading
   (`TABLE3_CAPITALS`), so adopting counts for Table 1 alone would make the two
   tables incomparable inside a single check, and the check's own header text
@@ -1178,9 +1187,11 @@ still ~) and kurtosis 18.4 (25.25, 27% off, still ✗). The shape gap is distrib
 whole series, not concentrated in the months we know are wrong, so no correction of known
 months can close the skewness and kurtosis rows of the "all" columns.
 
-### 6. Census: where the last 16.5 points would have to come from
+### 6. Census: where the last 16.5 points of the 183.5 check would have to come from
 
-Marks against the distance from the paper, from the shipped check:
+Marks against the distance from the paper, from the check as it stood at 183.5
+(SCORE_LOG row 12). The shipped 187.0 moves three cells to ✓, so the bands below are that
+census, not the current one; the argument they support is unchanged.
 
 | band | ✓ | ~ | ✗ |
 |---|---|---|---|
@@ -1486,3 +1497,50 @@ Of the 36 comparisons, 13 are within 10% and 13 within 25%. What they say about 
 Two estimators are our reading and are stated in the check: percentiles are linearly
 interpolated, and serial correlation is the lag-1 correlation of calendar-adjacent months
 (in the strided smoke sample, months that are not adjacent do not pair).
+
+## 31. Documentation cleanup (2026-10-24)
+
+No measurement changed and no code changed. Nine places said something that was true when it was
+written and is not true of the shipped check now; each is corrected in place, and the two paragraphs
+that existed twice are now one.
+
+- **`PAIR_FORMATION.md`'s sector map** listed Utilities as "4900–4999 and telephone 4811". Waste
+  management (4950–4959) has been Industrials since SCORE_LOG row 12, so the row now says so.
+- **§8** ended "`portfolio_daily` now uses counts". §15 replaced the counts with the value-weighted
+  books three days later and that is what ships, so §8 now records the supersession.
+- **§25** quoted the shipped fully-invested/committed ratios as 1.69 / 1.71 / 1.60 / 1.86 and
+  1.64 / 1.70 / 1.61 / 1.90. §29 re-measured all sixteen ratios; §25 now carries those values
+  (1.68 / 1.71 / 1.60 / 1.88 and 1.64 / 1.69 / 1.61 / 1.90), its gap percentages move with them
+  (4.2% / 5.2% and 6.7% / 8.3%, not 3.5% / 5.0% and 6.7% / 8.8% — the last divided by the no-wait
+  paper value in both panels), and the paragraph says what it first read.
+- **§15** called the 164.0 pair "shipped"; it says "shipped then", since 183.5 and 187.0 came later.
+- **§26.6's census** is the 183.5 check. It says so, and the "16.5 points" framing is scoped to that
+  check everywhere it appears; at the shipped 187.0 the gap to 200 is 13.0.
+- **`OPEN_QUESTIONS.md`'s four-map table** labelled the 481x + 49xx map "shipped". It is "as shipped
+  then", the paragraph after it says which two sector rulings moved it, and the shipped counts are
+  now stated (Utilities 137 / Transportation 61 / Financials 347 / Industrials 1,750 against
+  156 / 61 / 371 / 1,729, so Utilities is 12% below the paper rather than 3% above).
+- **Three dated sections** in `OPEN_QUESTIONS.md` ("Attempt at 180", "Cross-checks round two",
+  "Cross-checks round five") read "the shipped check scores 169.5" in the present tense. They are
+  past tense now; the ledger is the only place that says what the shipped score is.
+- **One paragraph was duplicated** between `OPEN_QUESTIONS.md`'s attainability section and §26.6
+  (the signed-gap average and the Utilities concentration). `OPEN_QUESTIONS.md` now points at §26.6.
+- **`PAIR_FORMATION.md`'s audit block** still said the one-day wait and delisting fixes were "to come
+  in a separate PR". Both shipped, with tests; the block names the file, the test and, for delisting,
+  the 61,540 trades that now close on one.
+
+What was checked and left alone: every "section N" reference resolves (sections 1-31, no gaps); no
+document quotes a shipped score other than `SCORE_LOG.md` except in a dated section; the score,
+mark counts and cell set in `SCORE_LOG.md` still equal `REPLICATION_CHECK.md` and
+`tests/replication_conformance.json` (`test_score_log.py`); and no other numeric table is duplicated
+across documents (checked line by line: two shared prose lines, both from the paragraph above).
+
+**One staleness was operational rather than editorial, and is closed here.** The shared cohort cache
+predated rows 12 and 13 — no `short_weights` stamp, so `--aggregate-only` (and with it
+`make benchmark`) refused it by name — and `scripts/rebuild_manifest.json` plus the pinned copy in
+`scripts/score_wrapper.py` still carried the pre-row-12 hashes of `models.py`, `sectors.py` and
+`03_replicate.py`. The cache was rebuilt with `--force`, the rebuilt check came out byte-identical to
+the committed one (187.0 of 291), `--aggregate-only` accepts it again, and both copies of the hashes
+were re-pinned to the code that built it, so `formation_changed()` now reports no change. The order
+matters and is recorded under "Where the number is enforced" in `SCORE_LOG.md`: re-pin after the
+rebuild, never before.
