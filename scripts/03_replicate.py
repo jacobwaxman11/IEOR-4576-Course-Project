@@ -305,7 +305,8 @@ def verify_cache(universe: str, continued: bool) -> None:
             f"{universe} cache was built with {meta.get('normalization')} normalization; "
             f"pass --normalization {meta.get('normalization')} or rebuild with --force"
         )
-    for key in ("exclude_same_issuer", "max_stale_share", "telephone_sic", "trigger_sigma"):
+    for key in ("exclude_same_issuer", "max_stale_share", "telephone_sic", "trigger_sigma",
+                "short_weights"):
         if meta.get(key) != want.get(key):
             built = f"{key}={meta[key]}" if key in meta else f"no {key} stamp"
             now = f"{key}={want[key]}" if key in want else f"no {key}"
@@ -366,6 +367,7 @@ class Job:
     max_stale_share: float | None = None
     telephone_sic: str = "4811"
     trigger_sigma: str = "rms"
+    short_weights: str = "value"
 
 
 def init_worker(fallbacks: tuple[pd.Series, ...]) -> None:
@@ -468,7 +470,7 @@ def build_cohort(job: Job) -> tuple[int, int]:
         result.opened.rename("opened").to_frame().to_parquet(coh_dir / f"w{wait}_opened.parquet")
         for pname, ranks in PORTFOLIOS.items():
             for capital in T1_CAPITALS:
-                monthly = cohort_monthly(portfolio_daily(result, ranks, capital))
+                monthly = cohort_monthly(portfolio_daily(result, ranks, capital, job.short_weights))
                 rows += _monthly_rows("t1", "", wait, pname, capital, monthly)
             if wait == 1:
                 summary["trading"][pname] = trading_components(result, sigma, ranks)
@@ -497,7 +499,7 @@ def build_cohort(job: Job) -> tuple[int, int]:
             if ranks is not None and len(sp) < max(ranks):
                 continue
             for capital in TABLE3_CAPITALS:
-                monthly = cohort_monthly(portfolio_daily(result, ranks, capital))
+                monthly = cohort_monthly(portfolio_daily(result, ranks, capital, job.short_weights))
                 rows += _monthly_rows("t3", sector, 1, pname, capital, monthly)
 
     pd.DataFrame(rows, columns=["table", "sector", "wait", "portfolio", "capital",
@@ -1075,6 +1077,12 @@ def main() -> None:
              "zero, sqrt(SSD/N) (default), or its standard deviation about its mean",
     )
     parser.add_argument(
+        "--short-weights", choices=("value", "position"), default="value",
+        help="eq. (3) weight of a short position in the value-weighted books: the shorted "
+             "stock's value since the trade opened (default), or the position's own "
+             "compounded return, prod(1 - r), floored at zero",
+    )
+    parser.add_argument(
         "--aggregate-only", action="store_true",
         help="regenerate Tables 1 and 2 from the cohort cache; error if any cohort is missing",
     )
@@ -1115,6 +1123,8 @@ def main() -> None:
         FORMATION_OPTIONS["telephone_sic"] = "4811"
     if args.trigger_sigma == "rms":
         FORMATION_OPTIONS["trigger_sigma"] = "rms"
+    if args.short_weights == "position":
+        FORMATION_OPTIONS["short_weights"] = "position"
     cohorts_root = None
     if args.cache_root:
         CACHE_ROOT_OVERRIDE = Path(args.cache_root).resolve()
@@ -1149,7 +1159,7 @@ def main() -> None:
             jobs = [
                 Job(y, m, end, waits, args.universe, continued, args.cohorts_root,
                     exclude_same_issuer, args.max_stale_share, args.telephone_sic,
-                    args.trigger_sigma)
+                    args.trigger_sigma, args.short_weights)
                 for y, m in cohorts
                 if args.force or not cohort_cache_complete(y, m, waits, args.universe)
             ]

@@ -15,9 +15,11 @@ Conventions (see ``report/replication/INTERFACES.md``):
   value-weighted return of all long positions minus that of all short
   positions, each weighted by its value since the trade opened (paper §2.3,
   PDF p. 14). "committed" scales it by the share of selected pairs holding a
-  position that day. Both reproduce the paper's own fully-invested/committed
-  ratios (ours 1.53-1.83 vs paper 1.58-1.81, "all" 1.80 and 1.83 vs 1.80 and
-  1.81). The count-based readings survive for comparison: "employed_count"
+  position that day. ``short_weights`` picks the eq. (3) weight of a short
+  position: "value", the shorted stock's value since the trade opened, or
+  "position", the position's own compounded return, prod (1 - r). Both
+  reproduce the paper's own fully-invested/committed ratios (ours 1.53-1.83 vs
+  paper 1.58-1.81, "all" 1.80 and 1.83 vs 1.80 and 1.81). The count-based readings survive for comparison: "employed_count"
   and "committed_count" (payoffs over the pairs open that day or over all
   selected pairs), "employed_nbar" (period-average count),
   "employed_literal", "committed_account" and "employed_account".
@@ -152,6 +154,7 @@ CAPITAL_CHOICES = (
     "employed_account",
 )
 VW_CAPITALS = frozenset({"employed", "committed"})
+SHORT_WEIGHTS = ("value", "position")
 MASK_CAPITALS = frozenset({"employed_count", "employed_nbar", "employed_account"})
 
 
@@ -171,14 +174,23 @@ def _payoffs_and_accounts(result, sel: list, T: int) -> tuple[np.ndarray, np.nda
     return w_prev * r, w_prev
 
 
-def _vw_legs(result, sel: list, index: pd.Index) -> tuple[np.ndarray, np.ndarray]:
+def _vw_legs(
+    result, sel: list, index: pd.Index, short_weights: str = "value",
+) -> tuple[np.ndarray, np.ndarray]:
     """Value-weighted long-book minus short-book daily return, and the open count.
 
     Eq. (2): r_P,t = sum_i w_i,t r_i,t / sum_i w_i,t over the long (short)
-    positions of the portfolio, w_i,t the position's value since it opened.
+    positions of the portfolio, with eq. (3)'s w_i,t = prod (1 + r_i) since the
+    position opened. For a long position that is its value. For a short
+    position ``short_weights`` reads r_i as the shorted stock's return
+    ("value": the stock's value since the trade opened) or as the position's
+    own return, -r ("position": ``result.short_position_values``, which
+    shrinks as the shorted stock rises and is floored at zero).
     Returns (excess, n_open) per day; excess is NaN on a day with no position.
     A position counts as open while either leg has value, and a book whose
-    value has fallen to zero contributes no return.
+    value has fallen to zero contributes no return. Under "position" a short
+    floored at zero therefore still counts in ``n_open`` (and so in
+    "committed"'s ``n_t / N``) while it carries no weight in the short book.
     """
     T = len(index)
     if not sel:
@@ -190,7 +202,17 @@ def _vw_legs(result, sel: list, index: pd.Index) -> tuple[np.ndarray, np.ndarray
     sp = result.short_payoffs[sel].to_numpy(dtype=float).sum(axis=1)
     sv = result.short_values[sel].to_numpy(dtype=float)
     n_open = ((lv > 0) | (sv > 0)).sum(axis=1).astype(float)
-    lv, sv = lv.sum(axis=1), sv.sum(axis=1)
+    if short_weights == "position":
+        spv = getattr(result, "short_position_values", None)
+        if spv is None or not set(sel) <= set(spv.columns):
+            raise ValueError("short_weights='position' needs the engine's short_position_values")
+        spos = result.short_position_values[sel].to_numpy(dtype=float)
+        stock_ret = result.short_payoffs[sel].to_numpy(dtype=float) / np.where(sv > 0, sv, 1.0)
+        sp = (spos * stock_ret).sum(axis=1)
+        sv = spos.sum(axis=1)
+    else:
+        sv = sv.sum(axis=1)
+    lv = lv.sum(axis=1)
     with np.errstate(invalid="ignore", divide="ignore"):
         long_ret = np.where(lv > 0, lp / lv, 0.0)
         short_ret = np.where(sv > 0, sp / sv, 0.0)
@@ -198,7 +220,7 @@ def _vw_legs(result, sel: list, index: pd.Index) -> tuple[np.ndarray, np.ndarray
     return excess, n_open
 
 
-def portfolio_daily(result, ranks, capital: str) -> pd.Series:
+def portfolio_daily(result, ranks, capital: str, short_weights: str = "value") -> pd.Series:
     """Daily portfolio excess return, GGR (2006) §2.3 (PDF p. 14).
 
     Each trade holds $1 long and $1 short, bought and held (eqs. 2-3 weight the
@@ -246,18 +268,28 @@ def portfolio_daily(result, ranks, capital: str) -> pd.Series:
           capital account. Accounts can reach zero or go negative after a
           short leg multiplies, so these can explode; kept for comparison.
 
+    short_weights : one of ``SHORT_WEIGHTS``
+        The eq. (3) weight of a short position in "employed" and "committed"
+        (see ``_vw_legs``); the other capitals ignore it. The default "value"
+        works on any CohortResult, including one built without
+        ``short_position_values``. It does not track the driver's
+        ``--short-weights`` default: ``03_replicate.py`` always passes the
+        setting, and a caller that means the pipeline's reading must too.
+
     Returns
     -------
     pd.Series indexed like ``result.pair_returns``.
     """
     if capital not in CAPITAL_CHOICES:
         raise ValueError(f"capital must be one of {CAPITAL_CHOICES}, got {capital!r}")
+    if short_weights not in SHORT_WEIGHTS:
+        raise ValueError(f"short_weights must be one of {SHORT_WEIGHTS}, got {short_weights!r}")
     pr = result.pair_returns
     index = pr.index
     sel = _resolve_ranks(pr, ranks)
     nan = pd.Series(np.nan, index=index)
     if capital in VW_CAPITALS:
-        excess, n_open = _vw_legs(result, sel, index)
+        excess, n_open = _vw_legs(result, sel, index, short_weights)
         if capital == "committed":
             excess = np.nan_to_num(excess) * n_open / len(sel) if sel else excess
         return pd.Series(excess, index=index)

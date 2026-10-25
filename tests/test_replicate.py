@@ -69,6 +69,9 @@ def test_verify_names_an_unstamped_option(tmp_path, monkeypatch):
     monkeypatch.setattr(rep, "FORMATION_OPTIONS", {"trigger_sigma": "rms"})
     with pytest.raises(SystemExit, match="no trigger_sigma stamp"):
         rep.verify_cache("u", continued=True)
+    monkeypatch.setattr(rep, "FORMATION_OPTIONS", {"short_weights": "position"})
+    with pytest.raises(SystemExit, match="no short_weights stamp"):
+        rep.verify_cache("u", continued=True)
 
 
 def test_share_argument_is_a_unit_interval_value():
