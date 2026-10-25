@@ -64,8 +64,10 @@ directly, matches ours exactly at top 5 (0.0399 against the draft's 0.0399) and 
 top 20 (0.0453 against 0.0449). REVIEW_NOTES section 21 therefore records the fall as an
 objection, not a veto; SCORE_LOG row 9 carries the shipped decision.
 
-Row 13 lowers the draft score 86.5 -> 77.0, all in Table I (41.5 -> 32.0): the short weight
-lowers every mean, and the draft's means were already low. It is recorded as an objection, not
+Row 13 lowers the draft score 86.5 -> 77.0, all in Table I (41.5 -> 32.0). The short weight
+shifts the whole monthly distribution down, not only the means: by statistic the 9.5 points
+are medians -3.0, means -2.5, share negative -2.5, maxima -2.0 and minima -0.5, offset by
+skewness +1.0, and the draft's locations were already low. It is recorded as an objection, not
 a veto. The draft describes its committed return as "the sum of the payoffs over all pairs ...
 divided by the number of pairs", a payoff count with no value weighting, so it cannot measure how
 eq. (3) weights a short; scored by that stated measure (`committed_count`) the draft gives 82.0 to

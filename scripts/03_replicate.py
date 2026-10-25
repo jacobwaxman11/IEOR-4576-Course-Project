@@ -851,8 +851,44 @@ def _score_line(marks: list) -> str:
 PCT_STATS = {"mean", "nw_se", "median", "std", "min", "max", "committed_mean"}
 
 
-def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path:
+def _short_weight_header(short_weights: str) -> tuple[list[str], list[str]]:
+    """The check header's description of the eq. (3) short weight, matching the run's setting."""
+    if short_weights == "position":
+        portfolio = [
+            "positions minus that of the short positions, each position weighted by eq. (3)",
+            "applied to its own return (a long by its value, a short by prod(1 - r), which",
+            "shrinks as the shorted stock rises), and committed returns scale it by the",
+            "share of selected pairs holding a position (fully-invested/committed ratios",
+            "1.61-2.02 against the paper's 1.58-1.81, the \"all\" column furthest off);",
+        ]
+        disclosure = [
+            "The short-position weight is also our reading: weighting a short by the",
+            "shorted stock's value instead (--short-weights value) gives SCORE_LOG.md row",
+            "12. The weight is floored at zero; 780 of the 2,968,816 Table 1 positions",
+            "carry zero weight after their shorted stock doubles in a day, none of them in",
+            "the top 5, top 20 or 101-120 portfolios, so the floor acts on the \"all\"",
+            "columns. REVIEW_NOTES section 29 gives the evidence and the objections (Table",
+            "8 before 1989 and the 1999 draft).",
+        ]
+    else:
+        portfolio = [
+            "positions minus that of the short positions, each position weighted by its",
+            "value since it opened (a short by the shorted stock's value), and committed",
+            "returns scale it by the share of selected pairs holding a position",
+            "(fully-invested/committed ratios 1.60-1.90 against the paper's 1.58-1.81);",
+        ]
+        disclosure = [
+            "The short-position weight is also our reading: this run uses --short-weights",
+            "value, SCORE_LOG.md row 12's convention; the default since row 13 weights a",
+            "short by prod(1 - r), and REVIEW_NOTES section 29 compares the two.",
+        ]
+    return portfolio, disclosure
+
+
+def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
+                            short_weights: str) -> Path:
     """Compare Figure 1 and Tables 1, 2 and 3 with the paper; writes replication_check.md."""
+    portfolio, disclosure = _short_weight_header(short_weights)
     lines = [
         f"# Replication check: GGR (2006) Figure 1 and Tables 1-3 ({universe})",
         "",
@@ -860,11 +896,7 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path
         "",
         "Conventions that are our reading of the paper, not its words: fully invested",
         "returns are eq. (2) across the portfolio, the value-weighted return of the long",
-        "positions minus that of the short positions, each position weighted by eq. (3)",
-        "applied to its own return (a long by its value, a short by prod(1 - r), which",
-        "shrinks as the shorted stock rises), and committed returns scale it by the",
-        "share of selected pairs holding a position (fully-invested/committed ratios",
-        "1.61-2.02 against the paper's 1.58-1.81, the \"all\" column furthest off);",
+        *portfolio,
         "trading prices continue the",
         "formation normalization (GGR Figure 1); a no-trade day is a day with recorded",
         "zero volume, a stock whose price never moves in the formation window is",
@@ -883,10 +915,8 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str) -> Path
         "24). The trigger's sigma is the",
         "formation spread's root mean square about zero, sqrt(SSD/N), not its standard",
         "deviation about its mean; the paper says \"historical standard deviations\",",
-        "and REVIEW_NOTES section 21 gives the evidence. The short-position weight is",
-        "also our reading: weighting a short by the shorted stock's value instead gives",
-        "SCORE_LOG.md row 12, and REVIEW_NOTES section 29 gives the evidence and the",
-        "objections (Table 8 before 1989 and the 1999 draft).",
+        "and REVIEW_NOTES section 21 gives the evidence.",
+        *disclosure,
         "",
         "The score total, its history and how it is counted live in SCORE_LOG.md. The",
         "open gaps are in OPEN_QUESTIONS.md; the 1999 NBER draft is scored separately",
@@ -1192,7 +1222,7 @@ def main() -> None:
         print(f"Figure 1: rank {info['rank']}, trades {info['trades']}, saved {info['png']}")
 
     if "check" in steps:
-        path = write_replication_check(out_dir, fig_dir, args.universe)
+        path = write_replication_check(out_dir, fig_dir, args.universe, args.short_weights)
         print(f"Replication check written to {path}")
 
 

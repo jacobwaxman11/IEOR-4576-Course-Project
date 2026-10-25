@@ -27,10 +27,14 @@ choice worth five cells in the Utilities 101-120 band (REVIEW_NOTES section
 24). The trigger's sigma is the
 formation spread's root mean square about zero, sqrt(SSD/N), not its standard
 deviation about its mean; the paper says "historical standard deviations",
-and REVIEW_NOTES section 21 gives the evidence. The short-position weight is
-also our reading: weighting a short by the shorted stock's value instead gives
-SCORE_LOG.md row 12, and REVIEW_NOTES section 29 gives the evidence and the
-objections (Table 8 before 1989 and the 1999 draft).
+and REVIEW_NOTES section 21 gives the evidence.
+The short-position weight is also our reading: weighting a short by the
+shorted stock's value instead (--short-weights value) gives SCORE_LOG.md row
+12. The weight is floored at zero; 780 of the 2,968,816 Table 1 positions
+carry zero weight after their shorted stock doubles in a day, none of them in
+the top 5, top 20 or 101-120 portfolios, so the floor acts on the "all"
+columns. REVIEW_NOTES section 29 gives the evidence and the objections (Table
+8 before 1989 and the 1999 draft).
 
 The score total, its history and how it is counted live in SCORE_LOG.md. The
 open gaps are in OPEN_QUESTIONS.md; the 1999 NBER draft is scored separately
