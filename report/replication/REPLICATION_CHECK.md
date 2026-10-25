@@ -1,4 +1,4 @@
-# Replication check: GGR (2006) Figure 1 and Tables 1-3 (vol_common)
+# Replication check: GGR (2006) Figure 1 and Tables 1-3, 7 (vol_common)
 
 Cells show ours / paper. ✓ within 10% of the paper, ~ within 25%, ✗ further.
 
@@ -47,7 +47,8 @@ in EDITION_1999.md.
 - Table 2 Panel A: Cells: 24; ✓ 17 (within 10%), ~ 7 (within 25%), ✗ 0.
 - Table 2 Panel B: Cells: 40; ✓ 28 (within 10%), ~ 2 (within 25%), ✗ 10.
 - Table 3: Cells: 139; ✓ 64 (within 10%), ~ 39 (within 25%), ✗ 36.
-- Score: 187.0 of 291 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
+- Table 7: Cells: 32; ✓ 23 (within 10%), ~ 7 (within 25%), ✗ 2.
+- Score: 213.5 of 323 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
 - Diagnostics, not scored: Table 5 Panel A 20 cells, 7 within 10%, 5 within 25%; Table 8 16 cells, 6 within 10%, 8 within 25%.
 
 ## Figure 1 (Kennecott vs Uniroyal, trading Aug 1963 - Jan 1964, no wait)
@@ -191,11 +192,27 @@ Cells: 40; ✓ 28 (within 10%), ~ 2 (within 25%), ✗ 10.
 
 Cells: 139; ✓ 64 (within 10%), ~ 39 (within 25%), ✗ 36.
 
+## Table 7 (long and short books, one-day wait)
+
+| statistic | top5 | top20 | 101-120 | all |
+|---|---|---|---|---|
+| long: mean monthly return | 1.25% / 1.24% ✓ | 1.36% / 1.33% ✓ | 1.48% / 1.46% ✓ | 1.51% / 1.62% ✓ |
+| long: standard error (Newey-West) | 0.19% / 0.18% ✓ | 0.18% / 0.18% ✓ | 0.19% / 0.17% ~ | 0.27% / 0.25% ✓ |
+| long: standard deviation | 3.87% / 3.88% ✓ | 3.70% / 3.65% ✓ | 3.80% / 3.44% ~ | 5.66% / 5.16% ✓ |
+| long: monthly serial correlation | 0.0837 / 0.06 ✗ | 0.0889 / 0.09 ✓ | 0.133 / 0.13 ✓ | 0.16 / 0.17 ✓ |
+| short: mean monthly return | 0.52% / 0.50% ✓ | 0.47% / 0.43% ✓ | 0.72% / 0.66% ✓ | 0.88% / 0.91% ✓ |
+| short: standard error (Newey-West) | 0.20% / 0.18% ~ | 0.19% / 0.17% ✓ | 0.17% / 0.17% ✓ | 0.24% / 0.23% ✓ |
+| short: standard deviation | 3.55% / 3.26% ✓ | 3.40% / 3.16% ✓ | 3.50% / 3.15% ~ | 4.98% / 4.60% ✓ |
+| short: monthly serial correlation | 0.132 / 0.11 ~ | 0.106 / 0.12 ~ | 0.0799 / 0.12 ✗ | 0.136 / 0.16 ~ |
+
+Cells: 32; ✓ 23 (within 10%), ~ 7 (within 25%), ✗ 2.
+
 ## Diagnostics (not scored)
 
 Table 5 Panel A and Table 8 describe the same one-day-wait series as Table 1
-Panel B. They are printed to help explain Table 1-3 cells and are not in the
-score. Percentiles are linearly interpolated (pandas' default); serial
+Panel B. They are printed to help explain the scored cells and are not in the
+score, unlike Table 7, whose two books the fully-invested return is the
+difference of. Percentiles are linearly interpolated (pandas' default); serial
 correlation is the lag-1 correlation of calendar-adjacent months. The paper
 states neither estimator. The within-10%/25% counts are ratios, so they read
 harshly where the paper's value is near zero (a 25th percentile of +0.054%

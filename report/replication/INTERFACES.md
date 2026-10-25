@@ -251,8 +251,10 @@ One script produces every replication output; `--steps` picks a subset of
 - Figure 1 reads the cached wait-0 trades of the 1963-08 cohort for Kennecott (12706) and
   Uniroyal (14912); the indicator is up from the opening day to the closing day.
 - The check compares Figure 1 (rank, trade days within ±3, formation-end levels within 2% of
-  1.10) and every cell of Tables 1, 2 and 3 with the paper: ✓ within 10%, ~ within 25%, ✗
-  further. It states the conventions that are our reading of the paper (n̄, continued
+  1.10) and every cell of Tables 1, 2, 3 and 7 with the paper: ✓ within 10%, ~ within 25%, ✗
+  further. Table 7's cells are the long and the short book of each portfolio (mean, Newey-West
+  standard error, standard deviation, serial correlation), computed by `portfolio_legs` and
+  cached as the `long_book` / `short_book` capitals; Table 5 Panel A and Table 8 stay unscored. It states the conventions that are our reading of the paper (n̄, continued
   normalization, the zero-volume no-trade rule).
 - **Cache stamp** `cache_meta.json` = `{"normalization", "format": 2}`. Building stamps the cache
   first and refuses to build into a cache stamped differently unless `--force`; reading

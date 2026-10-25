@@ -45,6 +45,7 @@ from project.evaluation import (
     composition_stats,
     overlap_average,
     portfolio_daily,
+    portfolio_legs,
     summary_stats,
     trading_components,
     trading_stats_from_components,
@@ -248,6 +249,65 @@ PAPER_TABLE8: dict[str, dict[str, float]] = {
     "all": {"pre_mean": 0.00992, "pre_std": 0.01651, "post_mean": 0.00212,
             "post_std": 0.01295},
 }
+# Table 7 ("Returns to long and short components of pairs", wait one day): the
+# two books Table 1's fully-invested return is the difference of. Scored since
+# 2026-10-25 (SCORE_LOG row 14); the rows below are the four printed for each
+# book. The paper's regression block needs Fama-French, momentum and reversal
+# factors and is not reproduced by the driver.
+LEG_CAPITALS = ("long_book", "short_book")
+TABLE7_ROWS = [
+    "long: mean monthly return",
+    "long: standard error (Newey-West)",
+    "long: standard deviation",
+    "long: monthly serial correlation",
+    "short: mean monthly return",
+    "short: standard error (Newey-West)",
+    "short: standard deviation",
+    "short: monthly serial correlation",
+]
+TABLE7_PCT = {r for r in TABLE7_ROWS if not r.endswith("serial correlation")}
+PAPER_TABLE7: dict[str, dict[str, float]] = {
+    "top5": {
+        "long: mean monthly return": 0.01245,
+        "long: standard error (Newey-West)": 0.00183,
+        "long: standard deviation": 0.03875,
+        "long: monthly serial correlation": 0.06,
+        "short: mean monthly return": 0.00501,
+        "short: standard error (Newey-West)": 0.00177,
+        "short: standard deviation": 0.03259,
+        "short: monthly serial correlation": 0.11,
+    },
+    "top20": {
+        "long: mean monthly return": 0.0133,
+        "long: standard error (Newey-West)": 0.00179,
+        "long: standard deviation": 0.03653,
+        "long: monthly serial correlation": 0.09,
+        "short: mean monthly return": 0.00435,
+        "short: standard error (Newey-West)": 0.00174,
+        "short: standard deviation": 0.03161,
+        "short: monthly serial correlation": 0.12,
+    },
+    "101-120": {
+        "long: mean monthly return": 0.01458,
+        "long: standard error (Newey-West)": 0.0017,
+        "long: standard deviation": 0.03437,
+        "long: monthly serial correlation": 0.13,
+        "short: mean monthly return": 0.00663,
+        "short: standard error (Newey-West)": 0.00165,
+        "short: standard deviation": 0.03146,
+        "short: monthly serial correlation": 0.12,
+    },
+    "all": {
+        "long: mean monthly return": 0.01623,
+        "long: standard error (Newey-West)": 0.00254,
+        "long: standard deviation": 0.05157,
+        "long: monthly serial correlation": 0.17,
+        "short: mean monthly return": 0.00908,
+        "short: standard error (Newey-West)": 0.00231,
+        "short: standard deviation": 0.04601,
+        "short: monthly serial correlation": 0.16,
+    },
+}
 SUBPERIOD_SPLIT = (1988, 12)
 DIAGNOSTIC_FILES = ("table5_var.csv", "table8_subperiod.csv")
 
@@ -296,7 +356,7 @@ def figures_dir(universe: str) -> Path:
     return base if universe == PRIMARY_UNIVERSE else base / universe
 
 
-CACHE_FORMAT = 4
+CACHE_FORMAT = 5
 T1_CAPITALS = ("committed", "employed", "committed_count", "employed_count", "employed_literal")
 
 
@@ -499,6 +559,9 @@ def build_cohort(job: Job) -> tuple[int, int]:
             for capital in T1_CAPITALS:
                 monthly = cohort_monthly(portfolio_daily(result, ranks, capital, job.short_weights))
                 rows += _monthly_rows("t1", "", wait, pname, capital, monthly)
+            long_daily, short_daily = portfolio_legs(result, ranks, job.short_weights)
+            for name, daily in zip(LEG_CAPITALS, (long_daily, short_daily)):
+                rows += _monthly_rows("t1", "", wait, pname, name, cohort_monthly(daily))
             if wait == 1:
                 summary["trading"][pname] = trading_components(result, sigma, ranks)
         if wait == 1:
@@ -583,7 +646,7 @@ def aggregate(
         w: {
             p: {
                 c: _strategy_series(groups[(w, p, c)], end_ts) if (w, p, c) in groups else empty
-                for c in T1_CAPITALS
+                for c in (*T1_CAPITALS, *LEG_CAPITALS)
             }
             for p in PORTFOLIOS
         }
@@ -675,6 +738,31 @@ def write_outputs(
         table1.columns = pd.MultiIndex.from_tuples(table1.columns, names=["panel", "portfolio"])
         table1.index.name = "metric"
         table1.to_csv(out_dir / "table1.csv")
+
+        # Table 7 (scored since 2026-10-25): the two books the fully-invested
+        # return is the difference of, summarised the way the paper prints them.
+        if 1 in waits:
+            t7 = {}
+            for pname in PORTFOLIOS:
+                legs = {"long": strategy[1][pname]["long_book"],
+                        "short": strategy[1][pname]["short_book"]}
+                t7[pname] = pd.Series({
+                    f"{side}: {label}": value
+                    for side, series in legs.items()
+                    for label, value in {
+                        "mean monthly return": summary_stats(series)["mean"],
+                        "standard error (Newey-West)": summary_stats(series)["nw_se"],
+                        "standard deviation": summary_stats(series)["std"],
+                        "monthly serial correlation": (
+                            float(series.dropna().autocorr(1)) if series.notna().sum() > 2
+                            else float("nan")),
+                    }.items()
+                })
+            table7 = pd.DataFrame(t7)
+            table7.index.name = "metric"
+            table7.to_csv(out_dir / "table7.csv")
+        else:
+            (out_dir / "table7.csv").unlink(missing_ok=True)
 
         # Diagnostics (not scored): Table 5 Panel A's serial correlation and
         # percentiles, and Table 8's split at 1988-12, of the one-day-wait series.
@@ -959,7 +1047,7 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
     """Compare Figure 1 and Tables 1, 2 and 3 with the paper; writes replication_check.md."""
     portfolio, disclosure = _short_weight_header(short_weights)
     lines = [
-        f"# Replication check: GGR (2006) Figure 1 and Tables 1-3 ({universe})",
+        f"# Replication check: GGR (2006) Figure 1 and Tables 1-3, 7 ({universe})",
         "",
         "Cells show ours / paper. ✓ within 10% of the paper, ~ within 25%, ✗ further.",
         "",
@@ -1080,6 +1168,15 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         summary.append("Table 3: " + _tally_line(tally))
         marks += tally
 
+    if (out_dir / "table7.csv").exists():
+        t7 = pd.read_csv(out_dir / "table7.csv", index_col=0)
+        tally = []
+        title = "Table 7 (long and short books, one-day wait)"
+        lines += _portfolio_table(t7, PAPER_TABLE7, title, TABLE7_PCT, tally)
+        lines += ["", _tally_line(tally), ""]
+        summary.append("Table 7: " + _tally_line(tally))
+        marks += tally
+
     if any(marks):
         summary.append(_score_line(marks))
 
@@ -1087,8 +1184,9 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         "## Diagnostics (not scored)",
         "",
         "Table 5 Panel A and Table 8 describe the same one-day-wait series as Table 1",
-        "Panel B. They are printed to help explain Table 1-3 cells and are not in the",
-        "score. Percentiles are linearly interpolated (pandas' default); serial",
+        "Panel B. They are printed to help explain the scored cells and are not in the",
+        "score, unlike Table 7, whose two books the fully-invested return is the",
+        "difference of. Percentiles are linearly interpolated (pandas' default); serial",
         "correlation is the lag-1 correlation of calendar-adjacent months. The paper",
         "states neither estimator. The within-10%/25% counts are ratios, so they read",
         "harshly where the paper's value is near zero (a 25th percentile of +0.054%",

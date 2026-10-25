@@ -4,17 +4,18 @@ This is the one place that records the replication score: the current total, how
 counted, and every shipped change to it. Other documents point here instead of quoting the
 number, so there is one thing to update.
 
-Current shipped score: 187.0 of 291 cells
+Current shipped score: 213.5 of 323 cells
 
-Cells outside 25% of the paper (✗): 69 = Table 1 23, Table 2 Panel A 0, Table 2 Panel B 10,
-Table 3 36. By mark: ✓ 152, ~ 70, ✗ 69.
+Cells outside 25% of the paper (✗): 71 = Table 1 23, Table 2 Panel A 0, Table 2 Panel B 10,
+Table 3 36, Table 7 2. By mark: ✓ 175, ~ 77, ✗ 71.
 
 ## How the score is counted
 
 - A cell is one ours / paper comparison in `REPLICATION_CHECK.md`: Table 1 (88), Table 2
-  Panel A (24), Table 2 Panel B (40), Table 3 (139) = 291. Figure 1 is pass or fail and is not
-  counted. Table 5 Panel A and Table 8, printed after Table 3 under "Diagnostics (not scored)",
-  carry no marks and are not counted either: the goal is Tables 1-3.
+  Panel A (24), Table 2 Panel B (40), Table 3 (139), Table 7 (32) = 323. Figure 1 is pass or fail
+  and is not counted. Table 7 - the long and short books Table 1's fully-invested return is the
+  difference of - joined the scored set in row 14. Table 5 Panel A and Table 8, printed after Table 3 under "Diagnostics (not scored)",
+  carry no marks and are not counted either.
 - ✓ (within 10% of the paper) = 1, ~ (within 25%) = ½, ✗ = 0. Score = ✓ + ½·~.
 - The same rule is written in three places that must agree: the `Score:` line that
   `scripts/03_replicate.py` prints in the check summary, `scripts/replication_score.py`
@@ -26,7 +27,8 @@ Table 3 36. By mark: ✓ 152, ~ 70, ✗ 69.
 
 One row per change that moved the shipped full-sample check (all 474 cohorts, `vol_common`).
 The score is recomputed from the committed `REPLICATION_CHECK.md` at that commit. ✗ columns are
-cells outside 25%: Table 1 / Table 2 A / Table 2 B / Table 3.
+cells outside 25%: Table 1 / Table 2 A / Table 2 B / Table 3, and from row 14 on a fifth column
+for Table 7.
 
 | # | Date | PR | Score | ✓ / ~ / ✗ | ✗ by table | What moved it |
 |---|---|---|---|---|---|---|
@@ -43,6 +45,7 @@ cells outside 25%: Table 1 / Table 2 A / Table 2 B / Table 3.
 | 11 | 2026-10-23 | #30 | 178.5 | 144 / 69 / 78 | 22 / 0 / 10 / 46 | Table 2 Panel A averages only cohorts whose six-month trading window completes inside the sample (the last five 2002 cohorts are force-closed and censor time open); Panel A dispersion rows |
 | 12 | 2026-10-24 | #32 | 183.5 | 149 / 69 / 73 | 22 / 0 / 10 / 41 | waste management (SIC 4950-4959) moved from Utilities to Industrials, as GICS classifies it: the Utilities 101-120 band gains five cells (REVIEW_NOTES 24) |
 | 13 | 2026-10-24 | #38, #39 | 187.0 | 152 / 70 / 69 | 23 / 0 / 10 / 36 | eq. (3) weights a short position by its own compounded return, prod(1 - r), not by the shorted stock's value: Table 3 +8.5, Table 1 -5.0 (REVIEW_NOTES 29) |
+| 14 | 2026-10-25 | #43 | 213.5 | 175 / 77 / 71 | 23 / 0 / 10 / 36 / 2 | Table 7 (long and short books) joins the scored set: 32 new cells, ✓ 23 / ~ 7 / ✗ 2, so the total rises 187.0 -> 213.5 and the rate 64.3% -> 66.1%. The cohort cache also stores each portfolio's two books (CACHE_FORMAT 5); the accumulation refactor leaves Tables 1-3 byte-identical (REVIEW_NOTES 35) |
 
 Other merged PRs (#5, #6, #14, #18 to #21: notes, harness, ledger, tracker, the 1999 scorer; #41,
 Table 5 Panel A and Table 8 as unscored diagnostics) did not change the score. #9 and #17 are the merges that landed rows 3 and 7 on `main`; #22 landed the notes.

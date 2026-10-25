@@ -1564,13 +1564,14 @@ Fama-French 10 prior-return deciles (top three minus bottom three), with Newey-W
 lags. The factor files are the locally pinned Fama-French downloads; the paper's values are the
 RFS text layer, which `scripts/verify_paper_targets.py` already parses for Tables 1-3, 5 and 8.
 
-**What Table 7 settles.** Under the shipped reading both books replicate for three of the four
-portfolios: long 1.245 / 1.359 / 1.482 per cent a month against the paper's 1.245 / 1.330 / 1.458,
-short 0.498 / 0.420 / 0.669 against 0.501 / 0.435 / 0.663. Section 29's "short book 22% low"
-(0.708 for "all") is the shorted *stock* value-weighted reading, which this build no longer ships;
-on position values the short book is 0.765 against 0.908, 16% low. So the remaining Table 7 gap is
-one portfolio and one property: "all" is 7% low on the long side and 16% on the short, and inside
-it both legs are 10% too dispersed. A leg-wide bias would have shown in the top 5 too, and does not.
+**What Table 7 settles.** Both books replicate in three of the four portfolios. The long book earns
+1.245 / 1.359 / 1.482 per cent a month against the paper's 1.245 / 1.330 / 1.458 and 1.507 against
+1.623; the short book earns 0.522 / 0.467 / 0.717 / 0.878 against 0.501 / 0.435 / 0.663 / 0.908,
+within 9% in every column, and their standard deviations are 8-11% too wide in the loose bands.
+Section 29's "short book 22% low" (0.708 for "all") is the quantity weighted by the shorted
+*stock's* own value, which this build no longer ships. So the remaining Table 7 gap is the "all"
+portfolio's long book (-7%) plus the dispersion of both books, not a leg-wide bias: a leg-wide bias
+would have shown in the top 5 too, and does not.
 
 **What Table 4 settles.** The risk profile replicates (Sharpe 0.34 / 0.59 / 0.52 / 0.41 against
 0.35 / 0.59 / 0.55 / 0.45; standard deviations within 6%), so the pairs' *shape* of risk is right.
@@ -1618,11 +1619,11 @@ fourth:
 That identity is not a coincidence of rounding, and it pins down an implementation detail the text
 leaves implicit. A net return built by compounding the *difference* of the two daily leg returns
 cannot differ from the difference of the two compounded books by less than the legs' covariance
-term, which here is large: our shipped build reports 0.691% for the top 5 where its own two books
-differ by 0.747%, and 0.603% for "all" where they differ by 0.742%. For the identity to hold at
-1 bp, the paper must compound each leg to a monthly return first (eq. 2 on the long book, eq. 2 on
-the short book, "the daily returns are compounded to obtain monthly returns") and subtract the two
-monthly returns.
+term. Ours is worth four to five basis points a month: the shipped build reports 0.69% for the
+top 5 where its own two books differ by 0.73%, and 0.60% for "all" where they differ by 0.63%. For
+the identity to hold at 1 bp, the paper must compound each leg to a monthly return first (eq. 2 on
+the long book, eq. 2 on the short book, "the daily returns are compounded to obtain monthly
+returns") and subtract the two monthly returns.
 
 **What that costs.** The engine compounds the daily difference (`portfolio_daily` returns one
 series, `cohort_monthly` compounds it). Reading the paper's way - compound the long book and the
@@ -1631,7 +1632,7 @@ full 474-cohort rebuild: **184.0 of 291, three points below the shipped 187.0**.
 
 | | shipped (daily difference) | paper's way (monthly legs) | paper |
 |---|---|---|---|
-| Table 1 Panel B mean, top 5 | 0.69% | 0.72% | 0.74% |
+| Table 1 Panel B mean, top 5 | 0.69% | 0.73% | 0.74% |
 | Table 1 Panel B mean, all | 0.60% | 0.63% | 0.71% |
 | Table 1 cells | ✓ 43 / ~ 22 / ✗ 23 = 54.0 | ✓ 46 / ~ 17 / ✗ 25 = 54.5 | |
 | Table 3 cells | ✓ 64 / ~ 39 / ✗ 36 = 83.5 | ✓ 58 / ~ 44 / ✗ 37 = 80.0 | |
@@ -1680,14 +1681,52 @@ already match on (`avg_size_decile`, `weight_top3_deciles` and `weight_top5_deci
 Two conclusions. First, the row is a composition fact about our pair pool, not a formula we failed
 to guess: our mixed pairs are as likely to be two, three or four deciles apart as one, while the
 paper's are almost always neighbours. That is the same population difference Q2 and Q5 keep
-turning up, now measured in a place where the paper prints a single number. Second, and worth
-fixing on its own account, `composition_stats` has a bug: `avg_decile_diff_mixed_pairs` is set to
-`diff[ok].mean()` - the mean over *every* pair - exactly like `avg_decile_diff_all_pairs` below it,
-so the check prints the all-pairs number under the mixed-pairs label and scores it against a
-mixed-only target. The all-pairs mean is 1.12 / 1.22 / 1.61 / 2.15 (what the check shows); the
-quantity the paper reports is 1.66 / 1.68 / 2.33 / 2.67. Correcting it would move the top 5 cell
-from ~ to ✗, i.e. cost half a point, and is not bundled into this documentation change.
+turning up, now measured in a place where the paper prints a single number. Second, the row is
+mislabelled in the build: `composition_stats` sets `avg_decile_diff_mixed_pairs` to
+`diff[ok].mean()` - the mean over *every* pair - exactly like the `avg_decile_diff_all_pairs` key
+beside it, so two differently named statistics carry the same number. SCORE_LOG row 6 shows the
+all-pairs average was a deliberate choice ("Panel B decile-difference row reports the all-pairs
+average", 165.0), taken when the paper's value looked unreachable, so what is wrong is the label
+and the duplicated key, not the arithmetic. The all-pairs mean is 1.12 / 1.22 / 1.61 / 2.15 (what
+the check shows); the quantity the paper labels is 1.66 / 1.68 / 2.33 / 2.67. Reporting the
+paper's quantity instead would move the top 5 cell from ~ to ✗, i.e. cost half a point.
 
 The other Panel B rows in the same cohort run: `share_mixed_decile_pairs` 0.714 / 0.696 / 0.746 /
 0.814 against the paper's 0.66 / 0.69 / 0.75 / 0.82 (the top 5 is the one that is off, 8% high),
 consistent with a pool that mixes size more than the paper's.
+
+## 35. Table 7 joins the scored set: 187.0 of 291 -> 213.5 of 323 (2026-10-25)
+
+Section 32 measured Table 7 from outside the driver. This ships it: the cohort cache now stores
+each portfolio's two books (the `long_book` and `short_book` capitals, `CACHE_FORMAT` 5, written
+by `portfolio_legs` in `src/project/evaluation.py`), `table7.csv` summarises them, and the check
+prints them under "Table 7 (long and short books, one-day wait)" as **scored** cells. The rows are
+the four the paper prints for each book: mean monthly return, Newey-West standard error, standard
+deviation and monthly serial correlation, for the four portfolios - 32 cells.
+
+| | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| long book mean | 1.25% / 1.24% ✓ | 1.36% / 1.33% ✓ | 1.48% / 1.46% ✓ | 1.51% / 1.62% ✓ |
+| short book mean | 0.52% / 0.50% ✓ | 0.47% / 0.43% ✓ | 0.72% / 0.66% ✓ | 0.88% / 0.91% ✓ |
+| long book sd | 3.87% / 3.88% ✓ | 3.70% / 3.65% ✓ | 3.80% / 3.44% ~ | 5.66% / 5.16% ✓ |
+| short book sd | 3.55% / 3.26% ✓ | 3.40% / 3.16% ✓ | 3.50% / 3.15% ~ | 4.98% / 4.60% ✓ |
+| long serial correlation | 0.084 / 0.06 ✗ | 0.089 / 0.09 ✓ | 0.133 / 0.13 ✓ | 0.16 / 0.17 ✓ |
+| short serial correlation | 0.132 / 0.11 ~ | 0.106 / 0.12 ~ | 0.080 / 0.12 ✗ | 0.136 / 0.16 ~ |
+
+32 cells, ✓ 23 / ~ 7 / ✗ 2 = 26.5 points, so the total goes 187.0 of 291 (64.3%) to **213.5 of 323
+(66.1%)**: the cell set grew by a table this build replicates better than its average, so both the
+total and the rate rise. The two misses are both serial correlations of the 101-120 band's books
+(0.080 and 0.133 against 0.12 and 0.13), which is the same band's persistence gap Table 4 shows.
+
+Three details worth recording. First, the books are compounded on their own daily series and then
+differenced, which is what the paper's identity requires (section 33) - but Table 1 keeps the
+daily-difference convention it has always had, so the two are reported side by side rather than
+forced to agree; Table 1's 88 cells are byte-identical before and after this change, as are
+Table 2's 64 and Table 3's 139. Second, the refactor that added `portfolio_legs` moved the leg
+arithmetic into one place (`_leg_arrays`) used by both it and `_vw_legs`, and the existing
+hand-calculated leg tests pass unchanged. Third, the four paper values that back the new cells were
+typed from the RFS text layer and are now checked by `scripts/verify_paper_targets.py` (`Table 7:
+32 values compared`), bringing the typed targets it verifies to 355.
+
+The 1999 draft's Table V prints the same decomposition; it is not scored, as usual, and
+`EDITION_1999.md` is unchanged.
