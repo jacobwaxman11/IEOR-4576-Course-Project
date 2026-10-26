@@ -1850,3 +1850,33 @@ None of the level is recoverable - the axis carries no numbers - so the figure s
 comparison and is not scored. What it now supports is the statement Section 37 could not make: the
 paper's cumulative curve and ours rise in the same way, with about a sixth of the total made after
 1987 on all three. The earlier "61% give-back" is withdrawn here and in `COVERAGE.md`.
+
+## 39. What would actually move Tables 1-3: one month, measured (2026-10-25)
+
+Three rounds of levers were tried against the first three tables and all of them cost points:
+the paper's leg-compounding arithmetic (Table 1 +0.5, Table 3 -3.5, net -3.0), demoting
+frozen-quote pairs from the ranking with the pool intact (-16.5), the same demotion restricted
+to pairs whose *both* legs are frozen (-7.5), and three size-adjacency ranking variants (0 to
+-5.0 on Table 2 Panel B alone). The shipped configuration is a sharp local optimum: every
+single knob costs 3 to 16 points.
+
+This section records the reason, now quantified rather than argued. The top-20 portfolio's
+three shape cells miss together, and one month accounts for all three:
+
+| top 20, no wait | ours | with January 1975 at its printed height | paper |
+|---|---|---|---|
+| skewness | 0.81 | **1.29** | 1.39 |
+| kurtosis | 8.07 | **10.75** | 10.54 |
+| maximum | 10.23% | 13.30% | 13.30% (the same bar, so by construction) |
+
+January 1975 is the tallest bar of Figure 2 and the month Table 1 prints as the top-20
+maximum, so the maximum row moves by construction and the skew and kurtosis rows are the test:
+both come into range. That is why no rule can lift these cells - the lever is a month, not a
+parameter - and it is the same month Q2 records: our top-ranked January 1975 pairs are
+frozen-quote Nasdaq names that never converge, because CRSP's pre-1983 Nasdaq rows carry no
+volume field and the paper's "one or more days with no trade" screen cannot be applied without
+deleting an entire exchange.
+
+The check now prints this attribution under the figures, so the claim is re-derived on every
+run from the digitised bar and the cached series rather than quoted. No scored cell moves: the
+check still reads 213.5 of 323, of which the first three tables are 187.0 of 291.

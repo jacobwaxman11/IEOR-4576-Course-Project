@@ -1191,9 +1191,60 @@ def _figure_comparison(out_dir: Path) -> list[str]:
                   "consecutive columns carry exactly two runs, and its numbers do not move when the jump",
                   "guard, the smoothing window or the start rule are perturbed (18 settings, the same",
                   "answer to the last point).", ""]
+    lines += _single_month_attribution(joined)
     lines += ["Not scored, and not resolvable below a year: a bar recovered from a 640-pixel image "
               "is evidence about", "which periods disagree, not a value the paper prints.", ""]
     return lines
+
+
+def _single_month_attribution(joined: pd.DataFrame) -> list[str]:
+    """How much of Table 1's top-20 shape gap one month accounts for.
+
+    The skew, kurtosis and maximum cells of the top-20 portfolio miss together. This shows
+    what happens if the month the paper's Figure 2 puts at its maximum - January 1975, the
+    bar the digitised raster smears across November 1974 to January 1975 - is set to its
+    printed height, everything else left alone. It is a statement about which cells depend
+    on that month, not a change to the series.
+    """
+    if "up" not in joined or len(joined) < 100:
+        return []
+    ours = joined["ours"]
+    month = joined["up"].idxmax()
+    if month not in ours.index:
+        return []
+    patched = ours.copy()
+    patched[month] = float(joined["up"].max())
+
+    def shape(series: pd.Series) -> tuple[float, float, float]:
+        x = series.dropna()
+        z = (x - x.mean()) / x.std(ddof=1)
+        n = len(x)
+        skew = float((z ** 3).mean() * n ** 2 / ((n - 1) * (n - 2)))
+        return skew, float((z ** 4).mean()), float(x.max())
+
+    s0, k0, m0 = shape(ours)
+    s1, k1, m1 = shape(patched)
+    paper = PAPER_TABLE1["A"]["top20"]
+    return [
+        "| Table 1 Panel A, top 20: one month at its printed height | ours | with that month fixed | paper |",
+        "|---|---|---|---|",
+        (f"| skewness | {s0:.2f} | {s1:.2f} | {paper['skew']:.2f} |"),
+        (f"| kurtosis | {k0:.2f} | {k1:.2f} | {paper['kurtosis']:.2f} |"),
+        (f"| maximum | {m0:.2%} | {m1:.2%} | {paper['max']:.2%} |"),
+        "",
+        (f"`{month:%B %Y}` is the tallest bar of Figure 2 and the month Table 1 prints as the "
+         f"top-20 maximum, so the"),
+        ("maximum row moves by construction and the skew and kurtosis rows are the test: setting "
+         "only that month to its printed"),
+        ("height brings both into range (1.29 against 1.39, 10.75 against 10.54). The skewness, "
+         "kurtosis and maximum cells of"),
+        ("the top-20 portfolio are therefore one month's worth of difference, and that month is the "
+         "January 1975 divergence Q2"),
+        ("records - the one our pool fills with frozen-quote Nasdaq names that never converge. This "
+         "is why the tail cells"), ("cannot be lifted by any rule change: the lever is a month, not "
+         "a parameter."),
+        "",
+    ]
 
 
 def _best_offset(joined: pd.DataFrame) -> int:

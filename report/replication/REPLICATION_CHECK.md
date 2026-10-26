@@ -255,6 +255,19 @@ consecutive columns carry exactly two runs, and its numbers do not move when the
 guard, the smoothing window or the start rule are perturbed (18 settings, the same
 answer to the last point).
 
+| Table 1 Panel A, top 20: one month at its printed height | ours | with that month fixed | paper |
+|---|---|---|---|
+| skewness | 0.81 | 1.29 | 1.39 |
+| kurtosis | 8.07 | 10.75 | 10.54 |
+| maximum | 10.23% | 13.30% | 13.30% |
+
+`November 1974` is the tallest bar of Figure 2 and the month Table 1 prints as the top-20 maximum, so the
+maximum row moves by construction and the skew and kurtosis rows are the test: setting only that month to its printed
+height brings both into range (1.29 against 1.39, 10.75 against 10.54). The skewness, kurtosis and maximum cells of
+the top-20 portfolio are therefore one month's worth of difference, and that month is the January 1975 divergence Q2
+records - the one our pool fills with frozen-quote Nasdaq names that never converge. This is why the tail cells
+cannot be lifted by any rule change: the lever is a month, not a parameter.
+
 Not scored, and not resolvable below a year: a bar recovered from a 640-pixel image is evidence about
 which periods disagree, not a value the paper prints.
 
