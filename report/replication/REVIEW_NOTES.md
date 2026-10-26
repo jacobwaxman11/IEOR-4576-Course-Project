@@ -1880,3 +1880,37 @@ deleting an entire exchange.
 The check now prints this attribution under the figures, so the claim is re-derived on every
 run from the digitised bar and the cached series rather than quoted. No scored cell moves: the
 check still reads 213.5 of 323, of which the first three tables are 187.0 of 291.
+
+## 40. Eight levers measured against Tables 1-3, and the one that cannot be pulled (2026-10-26)
+
+The first three tables have been at 187.0 of 291 since Table 7 joined the scored set. Four rounds
+of work asked whether that is a plateau or an unfinished job, and measured every lever the paper's
+other tables and figures suggest. The answer is a plateau, and the reason is one month.
+
+| lever | what it changes | full-sample score |
+|---|---|---|
+| shipped | - | **213.5 of 323** (Tables 1-3: 187.0 of 291) |
+| the paper's leg-compounding arithmetic (Table 1 = Table 7) | Table 1 becomes the difference of the books | 184.0 earlier; Table 1 +0.5, Table 3 -3.5 |
+| demote frozen-quote pairs from the ranking, pool intact | top ranks hold tradeable pairs | 197.0 (Table 1 54.0 -> 45.5) |
+| the same, both legs frozen | a much smaller demotion | 206.0 (Table 1 54.0 -> 51.0) |
+| three size-adjacency ranking variants | sizes like the paper's pairs | Panel B alone: 13.0 / 10.5 / 8.0 of 40, no gain |
+| **trigger at 2.33 sigma instead of 2.00** | matches the paper's printed average trigger | **203.5** (Table 2 A 20.5 -> 22.0, Table 1 54.0 -> 46.0, Figure 1 lost) |
+| stale screen 0.85 / 0.90 / 0.99 | the frozen-quote population | 180.5 / 182.0 / 173.0 |
+| short weights `value` | eq. (3) read on the shorted stock | 183.5 |
+
+The trigger test is the instructive one. The paper's own Table 2 prints an average trigger of
+0.0476 / 0.0528 where our sigma produces 0.0409 / 0.0467, so entering 16% deeper is exactly what
+the paper's numbers ask for - and it does fix what it should (Table 2 Panel A 20.5 -> 22.0, and
+Table 7 stays at 26.5) while costing 8 points in Table 1 and 3.5 in Table 3, because fewer, deeper
+positions make the monthly series lumpier. Even the sign of that trade is against us.
+
+Two conventions were also checked and closed. Every interior month averages exactly six cohorts
+(469 of 474 months; the rest are the sample's edge months), so no "flat trader" is being dropped
+from the overlap average. And extreme daily returns, up to +1595% in a day at 0.01% of rows, cannot
+move the "all" bucket: a single such leg is capped near 1/1940 of the book.
+
+What is left is the attribution in section 39: the top-20 shape cells are one month's worth of
+difference - January 1975, the tallest bar of Figure 2 - and that month is the frozen-quote
+divergence whose stocks our CRSP vintage cannot screen out, because pre-1983 Nasdaq rows carry no
+volume field. That is a data limit, not a parameter. Any future attempt needs a 2002-vintage CRSP
+extract, or a decision to score a different cell set rather than to tune this one.
