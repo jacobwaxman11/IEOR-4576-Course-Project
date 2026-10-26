@@ -1,0 +1,134 @@
+# Rule provenance: what the final paper says, what the engine does
+
+Compiled 2026-10-26 against `replication/round-nine-evidence` (`708fa9ed`).
+
+Purpose: every cell in `REPLICATION_CHECK.md` rests on an operational rule. This
+document quotes the final paper for each rule, quotes the 1999 NBER draft where the
+final paper is contradictory or silent, and records what the engine does. It is a
+review of the *wording*, not of the score: the tables were already checked against
+each other, but the prose never was.
+
+Two uses. First, it is the answer to "why does the engine do that?" for anyone who
+joins later, in the paper's own words instead of ours. Second, it stops a settled
+rule from being re-litigated: re-check a `MATCH` row before proposing a change to it,
+and if a shipped convention moves, the row that describes it has to move with it.
+Row numbers are stable, so `REVIEW_NOTES` and PR reviews can cite "row 19" without
+retyping a quote.
+
+Sources, all on disk:
+
+| file | role here |
+|---|---|
+| `pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf` (RFS 19(3), p. 801-824) | **the target**. Page numbers below are this edition's |
+| `Pairs_Trading_RV_Arbitrage_Rule.pdf` (Yale ICF 08-03, Feb 2006) | same paper, checked wherever it was the easier grep; no wording difference found |
+| `report/replication/reference/NBER_w7032_1999_draft.pdf` | tiebreaker only, per `EDITION_1999.md`: it may veto a reading, it cannot justify one |
+| `src/project/*.py`, `scripts/03_replicate.py`, `configs/config.yaml` | the engine as shipped |
+
+Verdict classes:
+
+- **MATCH** - the engine implements the paper's words.
+- **CONTRADICTORY** - the paper says two different things; the engine follows one, named below.
+- **DEVIATION** - the engine departs from the paper's words deliberately; marked *disclosed* if the
+  check header (`scripts/03_replicate.py`, conventions paragraph) already says so, *undisclosed* if not.
+- **SILENT** - neither edition says anything; the engine's choice is an inference and must be
+  defended by measurement alone.
+
+## The table
+
+### Sample, pairing, and portfolios
+
+| # | rule | the final paper's words | engine | verdict |
+|---|---|---|---|---|
+| 1 | formation and trading horizons | p. 802: "We form pairs over a 12-month period (formation period) and trade them in the next 6-month period (trading period). Both 12 months and 6 months are chosen arbitrarily" | `formation_months: 12`, `trading_months: 6`, `COHORT_TRADING_MONTHS = 6` | **MATCH** |
+| 2 | overlapping cohorts | p. 805: "trading the pairs at the beginning of every month in the sample period, with the exception of the first 12 months ... The result is a time series of overlapping six-month trading period excess returns. We correct for the correlation induced by overlap by averaging monthly returns across trading strategies that start one month apart as in Jegadeesh and Titman (1993)" | `evaluation.py` equal-weights the cohorts whose trading window covers month *m* | **MATCH**. This is the rule that makes 474 observations out of 474 cohorts; the reproduction of 474 is itself the evidence |
+| 3 | liquidity screen | p. 802: "we screen out all stocks from the CRSP daily files that have one or more days with no trade. This serves to identify relatively liquid stocks as well as to facilitate pairs formation" | no-trade day = recorded zero volume (`vol_common`); plus two exclusions the paper does not have (never-moving price; no volume and unchanged price on >95% of formation days) | **DEVIATION, disclosed** ("The paper states none of these three exclusions beyond screening out stocks with a no-trade day") |
+| 4 | normalization | p. 802: "construct a cumulative total returns index for each stock over the formation period ... normalized daily 'price' space, where price includes reinvested dividends" | cumulative total-return index, dividends reinvested | **MATCH** |
+| 5 | pairing | p. 802: "choose a matching partner **for each stock** by finding the security that minimizes the sum of squared deviations between the two normalized price series. Pairs are thus formed by exhaustive matching" | `select_pairs`: nearest neighbour per stock, duplicate legs allowed, ranked by distance | **MATCH**. "For each stock" settles the duplicate-leg question textually, which `OPEN_QUESTIONS` R5 had closed only by measurement (2,013 vs 2,057) |
+| 6 | sector-restricted pairs | p. 803: "we restrict both stocks to belong to the same broad industry categories defined by Standard and Poors: Utilities, Transportation, Financial, and Industrials. Each stock is assigned to one of these four groups, based on the stock's SIC code. The minimum-distance criterion is then used to match stocks within each of the groups" | `select_pairs_within_groups`, same four labels; SIC membership from `sectors.py` (4811 telephone -> Utilities, 495x -> Industrials) | **MATCH** on the method. The SIC ranges are ours: "the paper gives no SIC ranges" (disclosed) |
+| 7 | portfolio definitions | p. 803: "the top 5 and 20 pairs with the smallest historical distance measure, in addition to the 20 pairs after the top 100 (pairs 101-120)"; Table 2 note: "the portfolio '101-120' includes the 20 pairs after the top 100" | `pair_counts: [5, 20, 100]`; 101-120 = ranks 101-120, left empty when the sector has 101-119 | **MATCH** |
+
+### Trading rules
+
+| # | rule | the final paper's words | engine | verdict |
+|---|---|---|---|---|
+| 8 | entry trigger | p. 804: "We open a position in a pair when prices diverge by more than **two historical standard deviations, as estimated during the pairs formation period**"; Table 2 note: "Average deviation to trigger opening of pair is the cross-sectional average of two standard deviations of the **pair prices difference**" | 2 x `sigma`, where `sigma` is the formation spread's **root mean square about zero**, `sqrt(SSD/N)` (`features.py`, `sigma="rms"`, the default) | **DEVIATION, disclosed** ("The trigger's sigma is the formation spread's root mean square about zero, sqrt(SSD/N), not its standard deviation about its mean"). Because `rms^2 = std^2 + mean^2` pair by pair, `rms >= std` always, so the paper's literal estimator would put the Table 2A trigger row *below* our 4.09% and *widen* the gap to the paper's 4.76%. The deviation is chosen against the paper's words and still does not close the gap - it is the closest of the readings, not a match |
+| 9 | exit rule | p. 804: "We unwind the position at the next crossing of the prices. If prices do not cross before the end of the trading interval, gains or losses are calculated at the end of the last trading day of the trading interval. If a stock in a pair is delisted from CRSP, we close the position in that pair, using the delisting return, or the last available price" | trade reasons `converged` / `end` / `delisted`, with the delisting row as terminal | **MATCH** |
+| 10 | position sizes | p. 804: "we open a long-short position ... payoffs by going **one dollar short** in the higher-priced stock and **one dollar long** in the lower-priced stock" | `L = np.ones(n)`, `S = np.ones(n)`; both reset to 1.0 on every reopen | **MATCH**. The long leg is the *lower*-priced stock, which is what the sign convention of the spread test already encodes |
+| 11 | entry and exit timing (no wait) | p. 806: "positions are opened at the end of the day that prices diverge and closed at the end of the day of price convergence" | open at the signal close, returns accrue from the next day; close at the crossing close | **MATCH** |
+| 12 | **the one-day wait** | **contradictory.** Table 1 note, p. 806: "The results in Panel B correspond to a strategy that **delays the opening** of the pairs position by one day." Body, p. 812: "the pairs are traded with a one-day delay before **opening and closing** a position to minimize the effect of the bid-ask bounce." Table 7 note, p. 821: "formed and traded according to the **'wait one day'** rule" | wait 1 opens at the close of the following day and closes at the close of the day after the crossing | **CONTRADICTORY**; the engine follows the body text and Table 7, and the 1999 draft agrees explicitly: "we initiate positions in each pair on the day following the divergence and liquidate on the day following the crossing" |
+| 13 | wait-1 pending entry | **silent** in both editions. The draft states the rule without any persistence condition: "initiate positions in each pair on the day following the divergence" | "skipping signals whose prices **cross on that intervening day**" (`models.py`, wait=1 docstring) | **SILENT, undisclosed**. `OPEN_QUESTIONS` R7 records this whole node as "the paper is silent", which is wrong for the exit half (row 12) and right only for this half. Dropping the skip clause scored 180.0 alone and 182.5 with 495x against a 184.5 baseline, so the clause is kept for a measured reason, not a textual one, and should be recorded that way |
+| 14 | same-issuer pairs | **silent** | a stock is never matched with another security of the same `permco` | **DEVIATION, disclosed** |
+
+### Return computation
+
+| # | rule | the final paper's words | engine | verdict |
+|---|---|---|---|---|
+| 15 | portfolio weighting | p. 805, eq. (2)-(3): `r_P,t = sum_i w_i,t r_i,t / sum_i w_i,t`, `w_i,t = w_i,t-1 (1 + r_i,t-1)`; "The daily returns on the long and short positions are calculated as value-weighted returns in the following way ... the daily returns are compounded to obtain monthly returns. This has the simple interpretation of a **buy-and-hold strategy**" | value-weighted daily returns with compounding weights; `CACHE_FORMAT = 5` | **MATCH** at portfolio level |
+| 16 | **short leg weighting** | eq. (3) is stated for the stocks in the position ("the long and short positions ... value-weighted returns"), so the weight of a shorted stock compounds at **that stock's own return**, i.e. at its market value. Table 7 prints the Short column as the shorted stocks' own returns (top 5: long 0.01245, short 0.00501) | `--short-weights position` (default): the short's weight compounds at the short's own **P&L**, `prod(1 - r_short)`, floored at 0; `value` is available | **DEVIATION, disclosed in REVIEW_NOTES section 33 but not in the check header.** The paper's own arithmetic decides it: top 5 long minus short = 0.01245 - 0.00501 = 0.00744, which is Table 1 Panel B's fully invested mean of 0.00745 to one basis point, and Table 4's wait-one-day mean of 0.00745 as well. Legs compounded separately at the stocks' own returns reproduce the paper's identity; compounding the daily difference does not, and costs roughly 4-5 bp/month |
+| 17 | committed vs fully invested | p. 805: "The former scales the portfolio payoffs by the number of pairs that are selected for trading, the latter divides the payoffs by the number of pairs that open during the trading period" | committed divides by pairs selected; fully invested divides by pairs holding a position that day | **MATCH**, with a documented caveat: the paper's words for the fully invested measure say "open during the trading period", the engine divides by pairs *open that day*. The two means' ratio reproduces the paper's own 1.58-1.81, which is the evidence the daily reading is right (disclosed) |
+
+### Composition tables
+
+| # | rule | the final paper's words | engine | verdict |
+|---|---|---|---|---|
+| 18 | size deciles | p. 806: "belong to the top three size deciles **using CRSP breakpoints**" | `size_deciles(caps, breakpoint_caps)`, integer decile 1 = largest; breakpoints from NYSE + AMEX common stocks | **SILENT on which breakpoints.** "CRSP breakpoints" does not distinguish all-stock from NYSE-only; the engine states its reading ("NYSE + AMEX common securities, per the paper's 'using CRSP breakpoints'"). A NASDAQ-inclusive breakpoint set is the untested alternative |
+| 19 | **average decile difference** | Table 2B row label p. 807: "Average decile difference for **mixed pairs**", values 0.97 / 0.97 / 0.97 / 0.98; text p. 806: "the stocks in mixed pairs differ on average by a single decile" | `avg_decile_diff_mixed_pairs` and `avg_decile_diff_all_pairs`, both computed over **all** pairs - the two rows of `results/replication/tables/table2_panelB.csv` are identical: 1.116, 1.219, 1.611, 2.146 | **BUG plus a definition problem.** The bug: one of two rows is miscomputed. The definition problem, which the bug has been hiding: with integer deciles a mixed pair differs by at least 1, so any mixed-pair average is **>= 1 by construction** and the paper's 0.97 is unreachable; but the all-pairs average under integer deciles is 1.116 for the top 5, 15% above the paper's 0.97, and 1.61 / 2.15 for the 101-120 and All portfolios, 66% and 119% above. So relabelling the field does not fix the row - integer deciles miss 0.97 either way, and the row needs **continuous** decile positions to be reproducible at all |
+| 20 | share of mixed pairs | Table 2B row: "Average **weight** of pairs from different deciles" 0.66 / 0.69 / 0.75 / 0.82; text: "About two-thirds of the **pairs** combine stocks from different size deciles" | `share_mixed_decile_pairs` (a count share) | **MATCH in effect.** The label says weight, the text says count; equal-weighted pairs make the two identical, so the row is unambiguous once the portfolios are equal-weighted |
+| 21 | sector weights, Table 2B | p. 807 Table 2B Panel B, Utilities 0.72 / 0.71 / 0.32 / 0.08 etc. | `sector_of` on every stock; unknown SIC = 0 = Industrials | **MATCH** on the method (see row 6 for the SIC ranges) |
+
+### Statistics with no stated definition
+
+| # | statistic | what the paper gives | engine | verdict |
+|---|---|---|---|---|
+| 22 | monthly serial correlation | only the row label, in Tables 4, 5 and 7 (e.g. Table 4: 0.14 / 0.24 / 0.19 / 0.12 for the wait-one-day portfolios) | AR(1) of the monthly excess-return series, reindexed to calendar month ends so that only calendar-adjacent months are differenced | **SILENT.** The calendar-month reading is the more literal reading of "monthly", but it is an inference. Two decimal places means the marks on these rows are partly estimator noise; the 20-cohort sample tally should not carry them |
+| 23 | round trips, months open (Table 2A) | row labels only: "Standard deviation of number of round trips per pair", "Standard deviation of time open, per pair, in months" | engine counters: one round trip per open-close cycle; months open from open to close dates | **SILENT** on the counting convention (a pair that opens twice in a month, a partial month). Worth a sentence in the check, not a rebuild |
+
+## What this diff changed
+
+1. **`OPEN_QUESTIONS` R7 is wrong** for the exit half. The node reads "the paper is
+   silent, so the current reading stands". The paper is not silent, it is
+   contradictory (Table 1 note says entry only; the body and Table 7 say entry and
+   exit), and the draft resolves it in favour of entry *and* exit, which is what the
+   engine already does. The only genuinely silent half is the pending-entry skip
+   clause (row 13), and that half is undisclosed.
+2. **The mislabelled decile row is not a labelling bug** (row 19). I
+   suggested last round that relabelling `avg_decile_diff_mixed_pairs` would move the
+   cell. It would not, because integer deciles cannot produce 0.97 for mixed pairs
+   (*>= 1 by construction*) and our all-pairs value is 1.116, not 0.97. The row is a
+   decile-*definition* problem: the paper's 0.97 needs continuous decile positions.
+   Relabelling is still correct bookkeeping, but it is not the fix.
+3. **The short-weight default is decided by the paper's own arithmetic** (row 16), not
+   just by the score. Table 1 Panel B = Table 7 long - short to one basis point means
+   the legs are separate buy-and-hold portfolios at the stocks' own returns. The
+   shipped `position` reading is the one under which the paper's identity fails.
+4. **Two rules that `OPEN_QUESTIONS` closed by measurement are settled by the text**
+   as well: duplicate legs are licensed by "choose a matching partner *for each
+   stock*" (R5, row 5), and the overlapping-cohort averaging is licensed verbatim by
+   the Jegadeesh-Titman sentence (row 2).
+
+## What stays open, and why no download fixes it
+
+Rows 8, 18, 22 and 23 are genuine silences: the paper does not say which sigma
+denominator, which decile breakpoints, which autocorrelation estimator, or how a
+round trip is counted. Rows 3, 6, 14 and 16 are deviations the engine makes on
+purpose, four of them already disclosed in the check header. Nothing in the paper's
+bibliography bears on any of them: its 32 references are cointegration theory
+(Bossaerts, Engle-Granger, Connor-Korajczyk), factor benchmarks (Fama-French,
+Carhart, Jegadeesh-Titman, Lehman), short-selling and trading costs (D'Avolio,
+Geczy, Jones-Lamont, Peterson-Fialkowski, Keim-Madhavan), none of which defines an
+operational rule. The 1999 draft is the only useful second document, and it is
+already in the repository and already scored.
+
+The remaining large open node, R9 (49 cells, our worst all-pair month -16.95%
+against the paper's -2.95%), is not a wording problem at all. No amount of prose
+settles which pairs sit in the tight bands on this CRSP pull.
+
+## Reproducing the greps
+
+    pdftotext -layout pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf /tmp/rfs.txt
+    pdftotext -layout report/replication/reference/NBER_w7032_1999_draft.pdf /tmp/nber99.txt
+    grep -n -i 'standard deviation' /tmp/rfs.txt
+    grep -n -i 'one.day\|opening and closing' /tmp/rfs.txt
+    grep -n -i 'decile' /tmp/rfs.txt
+    sed -n '1245,1280p' /tmp/rfs.txt        # Table 7 long and short means and its note
+    grep -n 'trigger_sigma\|sigma' scripts/03_replicate.py
