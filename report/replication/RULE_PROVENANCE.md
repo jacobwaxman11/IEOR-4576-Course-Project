@@ -72,7 +72,7 @@ Verdict classes:
 | # | rule | the final paper's words | engine | verdict |
 |---|---|---|---|---|
 | 18 | size deciles | p. 806: "belong to the top three size deciles **using CRSP breakpoints**" | `size_deciles(caps, breakpoint_caps)`, integer decile 1 = largest; breakpoints from NYSE + AMEX common stocks | **SILENT on which breakpoints.** "CRSP breakpoints" does not distinguish all-stock from NYSE-only; the engine states its reading ("NYSE + AMEX common securities, per the paper's 'using CRSP breakpoints'"). A NASDAQ-inclusive breakpoint set is the untested alternative |
-| 19 | **average decile difference** | Table 2B row label p. 807: "Average decile difference for **mixed pairs**", values 0.97 / 0.97 / 0.97 / 0.98; text p. 806: "the stocks in mixed pairs differ on average by a single decile" | `avg_decile_diff_mixed_pairs` and `avg_decile_diff_all_pairs`, both computed over **all** pairs - the two rows of `results/replication/tables/table2_panelB.csv` are identical: 1.116, 1.219, 1.611, 2.146 | **BUG plus a definition problem.** The bug: one of two rows is miscomputed. The definition problem, which the bug has been hiding: with integer deciles a mixed pair differs by at least 1, so any mixed-pair average is **>= 1 by construction** and the paper's 0.97 is unreachable; but the all-pairs average under integer deciles is 1.116 for the top 5, 15% above the paper's 0.97, and 1.61 / 2.15 for the 101-120 and All portfolios, 66% and 119% above. So relabelling the field does not fix the row - integer deciles miss 0.97 either way, and the row needs **continuous** decile positions to be reproducible at all |
+| 19 | **average decile difference** | Table 2B row label p. 807: "Average decile difference for **mixed pairs**", values 0.97 / 0.97 / 0.97 / 0.98; text p. 806: "the stocks in mixed pairs differ on average by a single decile" | `avg_decile_diff_mixed_pairs` and `avg_decile_diff_all_pairs`, both computed over **all** pairs - the two rows of `results/replication/tables/table2_panelB.csv` are identical: 1.116, 1.219, 1.611, 2.146 | **BUG, and a composition gap that no decile definition closes.** The bug: one of two rows is miscomputed (the duplicate assignment). Measured against every reading, 2026-10-26 (see `DECILE_PROBE` below): integer all-pairs 1.116 / 1.219 / 1.611 / 2.146, integer mixed-only 1.671 / 1.744 / 2.168 / 2.635, continuous mixed-only 1.570 / 1.653 / 2.141 / 2.603, continuous all-pairs 1.145 / 1.250 / 1.673 / 2.181. The paper's 0.97 / 0.97 / 0.97 / 0.98 is reachable under none of them, and continuous positions also move `avg_size_decile` from 2.65 to 2.13 against the paper's 2.54, i.e. from ✓ to ✗. So the row is not a decile-definition artifact: **our pairs span more size deciles than the paper's do**, which is the same pair-selection gap that shows up in the sector weights of rows 21 and in the tail moments. Relabelling the field is correct bookkeeping, not a fix |
 | 20 | share of mixed pairs | Table 2B row: "Average **weight** of pairs from different deciles" 0.66 / 0.69 / 0.75 / 0.82; text: "About two-thirds of the **pairs** combine stocks from different size deciles" | `share_mixed_decile_pairs` (a count share) | **MATCH in effect.** The label says weight, the text says count; equal-weighted pairs make the two identical, so the row is unambiguous once the portfolios are equal-weighted |
 | 21 | sector weights, Table 2B | p. 807 Table 2B Panel B, Utilities 0.72 / 0.71 / 0.32 / 0.08 etc. | `sector_of` on every stock; unknown SIC = 0 = Industrials | **MATCH** on the method (see row 6 for the SIC ranges) |
 
@@ -91,12 +91,17 @@ Verdict classes:
    exit), and the draft resolves it in favour of entry *and* exit, which is what the
    engine already does. The only genuinely silent half is the pending-entry skip
    clause (row 13), and that half is undisclosed.
-2. **The mislabelled decile row is not a labelling bug** (row 19). I
+2. **The mislabelled decile row is a labelling bug only** (row 19). I
    suggested last round that relabelling `avg_decile_diff_mixed_pairs` would move the
-   cell. It would not, because integer deciles cannot produce 0.97 for mixed pairs
-   (*>= 1 by construction*) and our all-pairs value is 1.116, not 0.97. The row is a
-   decile-*definition* problem: the paper's 0.97 needs continuous decile positions.
-   Relabelling is still correct bookkeeping, but it is not the fix.
+   cell; it would not, and the natural follow-up - "then the paper's 0.97 must need
+   continuous decile positions" - is **false**, measured. Four readings were computed
+   for all 474 cohorts from the cached pair selections: integer all-pairs (shipped),
+   integer mixed-only, continuous mixed-only and continuous all-pairs. They give
+   1.12 / 1.67 / 1.57 / 1.14 at the top 5, against the paper's 0.97; continuous
+   positions also move `avg_size_decile` away from the paper (2.65 -> 2.13 against
+   2.54), breaking a row that passes today. The gap is in the pairs, not the deciles.
+   Relabelling is still correct bookkeeping, but it is not the fix and the decile
+   definition is not either.
 3. **The short-weight default is decided by the paper's own arithmetic** (row 16), not
    just by the score. Table 1 Panel B = Table 7 long - short to one basis point means
    the legs are separate buy-and-hold portfolios at the stocks' own returns. The
@@ -122,6 +127,35 @@ already in the repository and already scored.
 The remaining large open node, R9 (49 cells, our worst all-pair month -16.95%
 against the paper's -2.95%), is not a wording problem at all. No amount of prose
 settles which pairs sit in the tight bands on this CRSP pull.
+
+## DECILE_PROBE: the four readings of the decile-difference row
+
+Measured 2026-10-26 over all 474 cached cohorts, recomputing Table 2B's decile rows
+from the cached `pairs.parquet` selections plus the formation-end caps. The control
+reproduces the committed `table2_panelB.csv` to four decimals, so the variants are
+comparable with it.
+
+| reading | top 5 | top 20 | 101-120 | all | marks vs 0.97 / 0.97 / 0.97 / 0.98 |
+|---|---|---|---|---|---|
+| A. integer deciles, all pairs (**shipped**) | 1.116 | 1.219 | 1.611 | 2.146 | 0.5 of 4 |
+| B. integer deciles, mixed pairs only | 1.671 | 1.744 | 2.168 | 2.635 | 0.0 of 4 |
+| C. continuous positions, mixed only | 1.570 | 1.653 | 2.141 | 2.603 | 0.0 of 4 |
+| D. continuous positions, all pairs | 1.145 | 1.250 | 1.673 | 2.181 | 0.5 of 4 |
+| paper | 0.97 | 0.97 | 0.97 | 0.98 | |
+
+Supporting rows under the two decile definitions:
+
+| row | integer | continuous | paper |
+|---|---|---|---|
+| `avg_size_decile` top 5 | 2.649 | 2.131 | 2.54 |
+| `avg_size_decile` all | 4.632 | 4.122 | 4.57 |
+| `share_mixed_decile_pairs` top 5 | 0.664 | 0.664 | 0.66 |
+
+Bucket membership is unchanged by the continuous definition (so `weight_top3` /
+`weight_top5` / `share_mixed` are identical), which is why C and D differ from B and A
+only in the difference itself. Conclusion: no decile definition reproduces 0.97; the
+paper's pairs are more size-adjacent than ours, the same selection gap that drives the
+sector-weight misses and the tail moments.
 
 ## Reproducing the greps
 
