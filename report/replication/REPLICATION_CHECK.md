@@ -209,26 +209,25 @@ Cells: 32; ✓ 23 (within 10%), ~ 7 (within 25%), ✗ 2.
 
 ## Figures 2, 3 and 4 (read back from the paper's images, not scored)
 
-Figure 2 is a 150-dpi raster inside the PDF. `scripts/digitize_figures.py` reads it once and writes
-`report/replication/reference/figure2_bars.csv`; the numbers below are that reading against the
-cached top-20 no-wait series, which is the series the figure plots: against the four portfolios
-the bars rank the top 20 first, and the month offset scan below peaks at zero. The scale is
-fixed so the tallest bar equals Table 1 Panel A's top-20 maximum (13.295%) and the baseline
-is where the bars end. A raster carries 1.19 columns per bar, so the annual sums are the
-finest comparison it supports. Figure 4 prints its correlations in the paper's text, so it
-is compared from the cached series. Figure 3 is compared by shape only: it has no readable axis
-numbers and its legend sits inside the plot.
+Figures 2 and 3 are 150-dpi rasters inside the PDF. `scripts/digitize_figures.py` reads them once and
+writes `report/replication/reference/`; the numbers below are those readings against the cached
+top-20 no-wait series. Figure 2's scale is fixed so its tallest bar equals Table 1 Panel A's top-20
+maximum (13.295%), and the month offset scan below peaks at +0. The raster carries 1.19 columns per month
+and draws each bar about three columns wide, so a bar is placed to within a month either side and
+the annual sums (one signed reading per month) are the finest comparison it supports. Figure 3
+is a log scale whose decades are drawn as rules, so its curves are read as levels. Figure 4
+prints its correlations in the paper's text, so it is compared from the cached series.
 
 | Figure 2, monthly bars | ours | paper, digitised |
 |---|---|---|
 | correlation of the positive bars | 0.51 | 1 by definition (393 months) |
 | correlation of the negative bars | 0.61 | 1 by definition (81 months) |
-| **correlation of the annual sums** | **0.84** | 1 by definition (40 years) |
-| mean annual sum | 16.39% | 14.87% |
+| **correlation of the annual sums** | **0.75** | 1 by definition (40 years) |
+| mean annual sum | 16.39% | 15.49% |
 | best month offset, -3..+3 | +0 months | the alignment that maximises the two correlations |
 | bars above 3.4% matched within 15% in the same month | 12 of 52 | - |
-| tallest month | 1987-10 (10.23%) | 1974-11 (13.30%) |
-| deepest month | 1974-04 (-8.02%) | 1974-02 (-7.98%) |
+| tallest month | 1987-10 (10.23%) | 1974-12 (13.30%) |
+| deepest month | 1974-04 (-8.02%) | 1974-03 (-7.98%) |
 
 | Figure 4, top 20 vs 101-120 | ours | paper, printed in the text |
 |---|---|---|
@@ -238,38 +237,34 @@ numbers and its legend sits inside the plot.
 | rolling 24-month average, before 1989 | 0.38 | the paper plots this curve without printing its average |
 | rolling 24-month average, after 1988 | 0.06 | - |
 
-| Figure 3, cumulative top 20 | ours | paper, track 1 | paper, track 2 |
-|---|---|---|---|
-| shape correlation of the cumulative paths | 1 by definition | 0.997 | 0.997 |
-| share of the total rise made after 1987 | 19% | 15% | 17% |
+| Figure 3, cumulative top 20, one-day wait | fully invested, ours | paper's figure | paper's Table 1 B mean, compounded | committed, ours | paper's figure | paper's Table 1 B mean, compounded |
+|---|---|---|---|---|---|---|
+| end level, 2002-12 | 72.1 | 39.7 | 72.5 | 11.6 | 11.5 | 11.5 |
+| level at 1987-12 | 36.7 | 20.9 | - | 7.8 | 7.5 | - |
+| peak (month) | 72.4 (2001-12) | 40.4 (2001-04) | - | 11.6 (2001-12) | 11.6 (2002-11) | - |
+| share of the log rise made after 1987 | 16% | 18% | - | 16% | 18% | - |
+| correlation of the log paths | 0.998 | 1 by definition | - | 0.998 | 1 by definition | - |
 
-Figure 3 has no axis lines, no readable axis labels and a legend printed inside the plot, so neither
-its level nor its scale is recoverable and the two curves are not labelled on the chart. What
-the picture does carry is shape, and both of its curves agree with ours on it: 0.997, and
-15-17% of the total rise made after 1987 against our 19%, which is the same 15% the
-paper's own Table 8 implies (0.375% a month for 168 months out of 0.895% for 474). Two
-earlier readings of this figure were wrong and are withdrawn: a topmost-ink envelope said the
-curve ends 60% below its 1987 peak, and a two-run reader said the same of the other direction -
-both were picking up the legend text. The tracker used here starts from a column where twelve
-consecutive columns carry exactly two runs, and its numbers do not move when the jump
-guard, the smoothing window or the start rule are perturbed (18 settings, the same
-answer to the last point).
+The curves are read from 1964-07, where the tracker first separates them; ours and the compounded
+means start at the paper's level in that month. The compounded means ignore volatility drag, which
+is under a basis point a month at these standard deviations. The S&P 500, the figure's third curve,
+is not read.
 
-| Table 1 Panel A, top 20: one month at its printed height | ours | with that month fixed | paper |
-|---|---|---|---|
-| skewness | 0.81 | 1.29 | 1.39 |
-| kurtosis | 8.07 | 10.75 | 10.54 |
-| maximum | 10.23% | 13.30% | 13.30% |
+| Table 1 Panel A, top 20: one month at the printed maximum | ours | 1975-01 set | control: 1987-10 set | paper |
+|---|---|---|---|---|
+| skewness | 0.81 | 1.30 | 1.15 | 1.39 |
+| kurtosis | 8.10 | 10.93 | 10.64 | 10.54 |
+| maximum | 10.23% | 13.30% | 13.30% | 13.30% |
 
-`November 1974` is the tallest bar of Figure 2 and the month Table 1 prints as the top-20 maximum, so the
-maximum row moves by construction and the skew and kurtosis rows are the test: setting only that month to its printed
-height brings both into range (1.29 against 1.39, 10.75 against 10.54). The skewness, kurtosis and maximum cells of
-the top-20 portfolio are therefore one month's worth of difference, and that month is the January 1975 divergence Q2
-records - the one our pool fills with frozen-quote Nasdaq names that never converge. This is why the tail cells
-cannot be lifted by any rule change: the lever is a month, not a parameter.
+Figure 2's tallest bar covers 1974-11 to 1975-01; the raster cannot split it further, so the
+month set is the one of those where our return is highest (1975-01, 4.49%). Raising it to the printed
+maximum moves skewness from 0.81 to 1.30 and kurtosis from 8.10 to 10.93 (paper
+1.39 and 10.54); the control moves them to 1.15 and 10.64. The table measures the
+size of the top-20 shape gap - about one month at the paper's maximum - and the window says where
+the paper puts that month; it does not by itself show which month ours is missing.
 
-Not scored, and not resolvable below a year: a bar recovered from a 640-pixel image is evidence about
-which periods disagree, not a value the paper prints.
+Not scored: a value recovered from a 640-pixel image is evidence about which periods disagree, not a
+value the paper prints.
 
 ## Diagnostics (not scored)
 

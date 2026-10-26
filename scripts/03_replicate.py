@@ -311,9 +311,9 @@ PAPER_TABLE7: dict[str, dict[str, float]] = {
 SUBPERIOD_SPLIT = (1988, 12)
 DIAGNOSTIC_FILES = ("table5_var.csv", "table8_subperiod.csv")
 #: Digitised from the embedded rasters by ``scripts/digitize_figures.py``: Figure 2's
-#: monthly bars (industry ``value``, calibrated so the tallest bar is Table 1 Panel A's
-#: top-20 maximum) and Figure 3's upper cumulative curve (``level``, no axis labels so
-#: only its shape is recoverable).
+#: monthly bars (``up`` / ``down`` / ``signed``, calibrated so the tallest bar is Table 1
+#: Panel A's top-20 maximum) and Figure 3's two pairs curves (``fully_invested`` /
+#: ``committed``, cumulative levels read off its log scale).
 FIGURE_FIXTURES = ("figure2_bars.csv", "figure3_curves.csv")
 
 PAPER_SECTOR_COUNTS = {"Utilities": 156, "Transportation": 61, "Financials": 371, "Industrials": 1729}
@@ -1053,19 +1053,26 @@ def _short_weight_header(short_weights: str) -> tuple[list[str], list[str]]:
     return portfolio, disclosure
 
 
+def _monthly_series(frame: pd.DataFrame, wait: int, portfolio: str, capital: str) -> pd.Series:
+    sel = frame[(frame["wait"] == wait) & (frame["portfolio"] == portfolio)
+                & (frame["capital"] == capital)]
+    return pd.Series(sel["monthly_return"].to_numpy(),
+                     index=pd.DatetimeIndex(sel["month_end"])).sort_index()
+
+
 def _figure_comparison(out_dir: Path) -> list[str]:
-    """Figures 2 and 3 against the fixtures digitised from the paper's rasters.
+    """Figures 2, 3 and 4 against the paper: two digitised images and the text's numbers.
 
-    Both figures are images in the published PDF, so the comparison has to go through a
+    Figures 2 and 3 are images in the published PDF, so their comparison goes through a
     reading of those images; ``scripts/digitize_figures.py`` writes the two files this
-    reads, and the calibration each one relies on is printed beside the numbers - Figure
-    2's tallest bar is set equal to Table 1 Panel A's top-20 maximum, Figure 3's tracks
-    are normalised to their own ends. The month alignment is checked rather than
-    assumed: the offset scan prints the best lag, and the annual sums are reported
-    because a 640-pixel raster cannot resolve 474 bars (1.19 columns each).
+    reads. Figure 2's scale is set by its tallest bar equal to Table 1 Panel A's top-20
+    maximum, and the month alignment is checked rather than assumed (the offset scan
+    prints the best lag). Figure 3's log scale is read off its four decade rules, so its
+    curves are levels. Figure 4 prints its correlations in the text.
 
-    No marks: a bar read off the image is evidence about which months disagree, not a
-    value the paper prints.
+    No marks: a value read off an image is evidence about which periods disagree, not a
+    number the paper prints. Every number in the prose is computed here, so the text
+    cannot drift from the tables beside it.
     """
     ref = ROOT / "report" / "replication" / "reference"
     monthly = out_dir / "monthly_returns.parquet"
@@ -1073,32 +1080,31 @@ def _figure_comparison(out_dir: Path) -> list[str]:
     if not monthly.exists() or not bars_path.exists():
         return []
     frame = pd.read_parquet(monthly)
-    sel = frame[(frame["wait"] == 0) & (frame["portfolio"] == "top20")
-                & (frame["capital"] == "employed")]
-    if sel.empty:
+    ours = _monthly_series(frame, 0, "top20", "employed")
+    if ours.empty:
         return []
-    ours = pd.Series(sel["monthly_return"].to_numpy(),
-                     index=pd.DatetimeIndex(sel["month_end"])).sort_index()
     bars = pd.read_csv(bars_path)
     bars.index = pd.DatetimeIndex(pd.to_datetime(bars["month"]) + pd.offsets.MonthEnd(0))
-    joined = pd.concat([ours.rename("ours"), bars[["up", "down"]]], axis=1).dropna()
+    joined = pd.concat([ours.rename("ours"), bars[["up", "down", "signed"]]], axis=1).dropna()
     if len(joined) < 100:
         return []
+    offset = _best_offset(joined)
     lines = ["## Figures 2, 3 and 4 (read back from the paper's images, not scored)", "",
-             "Figure 2 is a 150-dpi raster inside the PDF. `scripts/digitize_figures.py` reads it once "
-             "and writes", "`report/replication/reference/figure2_bars.csv`; the numbers below are "
-             "that reading against the", "cached top-20 no-wait series, which is the series the figure "
-             "plots: against the four portfolios", "the bars rank the top 20 first, and the month "
-             "offset scan below peaks at zero. The scale is", "fixed so the tallest bar equals Table 1 "
-             "Panel A's top-20 maximum (13.295%) and the baseline", "is where the bars end. A raster "
-             "carries 1.19 columns per bar, so the annual sums are the", "finest comparison it "
-             "supports. Figure 4 prints its correlations in the paper's text, so it", "is compared "
-             "from the cached series. Figure 3 is compared by shape only: it has no readable axis", "numbers and its legend sits inside the plot.", ""]
+             "Figures 2 and 3 are 150-dpi rasters inside the PDF. `scripts/digitize_figures.py` "
+             "reads them once and", "writes `report/replication/reference/`; the numbers below "
+             "are those readings against the cached", "top-20 no-wait series. Figure 2's scale is "
+             "fixed so its tallest bar equals Table 1 Panel A's top-20", f"maximum "
+             f"({PAPER_TABLE1['A']['top20']['max']:.3%}), and the month offset scan below peaks at "
+             f"{offset:+d}. The raster carries 1.19 columns per month", "and draws each bar about "
+             "three columns wide, so a bar is placed to within a month either side and", "the "
+             "annual sums (one signed reading per month) are the finest comparison it supports. "
+             "Figure 3", "is a log scale whose decades are drawn as rules, so its curves are read "
+             "as levels. Figure 4", "prints its correlations in the paper's text, so it is compared "
+             "from the cached series.", ""]
     pos, neg = joined[joined["ours"] > 0], joined[joined["ours"] < 0]
     big = joined[joined["up"] > 0.034]
     same = ((big["ours"] - big["up"]).abs() / big["up"] <= 0.15).sum()
-    annual = joined.groupby(joined.index.year)[["ours", "up", "down"]].sum()
-    annual["bars"] = annual["up"] - annual["down"]
+    annual = joined.groupby(joined.index.year)[["ours", "signed"]].sum()
     lines += [
         "| Figure 2, monthly bars | ours | paper, digitised |",
         "|---|---|---|",
@@ -1106,31 +1112,23 @@ def _figure_comparison(out_dir: Path) -> list[str]:
          f"| 1 by definition ({len(pos)} months) |"),
         (f"| correlation of the negative bars | {neg['ours'].abs().corr(neg['down']):.2f} "
          f"| 1 by definition ({len(neg)} months) |"),
-        (f"| **correlation of the annual sums** | **{annual['ours'].corr(annual['bars']):.2f}** "
+        (f"| **correlation of the annual sums** | **{annual['ours'].corr(annual['signed']):.2f}** "
          f"| 1 by definition ({len(annual)} years) |"),
-        (f"| mean annual sum | {annual['ours'].mean():.2%} | {annual['bars'].mean():.2%} |"),
-        (f"| best month offset, -3..+3 | "
-         f"{_best_offset(joined):+d} months "
+        (f"| mean annual sum | {annual['ours'].mean():.2%} | {annual['signed'].mean():.2%} |"),
+        (f"| best month offset, -3..+3 | {offset:+d} months "
          f"| the alignment that maximises the two correlations |"),
         (f"| bars above 3.4% matched within 15% in the same month | {same} of {len(big)} | - |"),
         (f"| tallest month | {joined['ours'].idxmax():%Y-%m} ({joined['ours'].max():.2%}) "
-         f"| {joined['up'].idxmax():%Y-%m} ({joined['up'].max():.2%}) |"),
+         f"| {joined['signed'].idxmax():%Y-%m} ({joined['signed'].max():.2%}) |"),
         (f"| deepest month | {joined['ours'].idxmin():%Y-%m} ({joined['ours'].min():.2%}) "
-         f"| {joined['down'].idxmax():%Y-%m} (-{joined['down'].max():.2%}) |"),
+         f"| {joined['signed'].idxmin():%Y-%m} ({joined['signed'].min():.2%}) |"),
         "",
     ]
     # Figure 4 prints its numbers in the text (0.48 full sample, 0.51 before 1989, 0.18
     # after; 0.41 / 0.42 / 0.20 on five-factor residuals), so it is compared from the
     # cached series and needs no image reading.
-    w1 = frame[(frame["wait"] == 1) & (frame["capital"] == "employed")]
-    pair = {}
-    for pname in ("top20", "101-120"):
-        sel = w1[w1["portfolio"] == pname]
-        if sel.empty:
-            break
-        pair[pname] = pd.Series(sel["monthly_return"].to_numpy(),
-                                index=pd.DatetimeIndex(sel["month_end"])).sort_index()
-    if len(pair) == 2:
+    pair = {p: _monthly_series(frame, 1, p, "employed") for p in ("top20", "101-120")}
+    if all(not s.empty for s in pair.values()):
         both = pd.concat([pair["top20"].rename("top20"), pair["101-120"].rename("101-120")],
                          axis=1).dropna()
         split = pd.Timestamp("1988-12-31")
@@ -1147,104 +1145,115 @@ def _figure_comparison(out_dir: Path) -> list[str]:
             (f"| rolling 24-month average, after 1988 | {roll[roll.index > split].mean():.2f} | - |"),
             "",
         ]
-    curves_path = ref / FIGURE_FIXTURES[1]
-    if curves_path.exists():
-        curves = pd.read_csv(curves_path)
-        curves.index = pd.DatetimeIndex(pd.to_datetime(curves["month"]) + pd.offsets.MonthEnd(0))
-        path = ours.cumsum()
-        path = path - path.iloc[0]
-        path = path / path.iloc[-1]
-        split = pd.Timestamp("1987-12-31")
-        lines += [
-            "| Figure 3, cumulative top 20 | ours | paper, track 1 | paper, track 2 |",
-            "|---|---|---|---|",
-        ]
-        row = ["| shape correlation of the cumulative paths | 1 by definition "]
-        for name in ("upper", "lower"):
-            if name in curves:
-                q = curves[name] - curves[name].iloc[0]
-                q = q / q.iloc[-1]
-                j = pd.concat([path, q], axis=1).dropna()
-                row.append(f"| {j.iloc[:, 0].corr(j.iloc[:, 1]):.3f} ")
-            else:
-                row.append("| - ")
-        lines.append("".join(row) + "|")
-        row = [f"| share of the total rise made after 1987 | {1.0 - path.asof(split):.0%} "]
-        for name in ("upper", "lower"):
-            if name in curves:
-                q = curves[name]
-                after = q.iloc[-1] - q.asof(split)
-                row.append(f"| {after / (q.iloc[-1] - q.iloc[0]):.0%} ")
-            else:
-                row.append("| - ")
-        lines.append("".join(row) + "|")
-        lines.append("")
-        lines += ["Figure 3 has no axis lines, no readable axis labels and a legend printed inside the "
-                  "plot, so neither", "its level nor its scale is recoverable and the two curves are "
-                  "not labelled on the chart. What", "the picture does carry is shape, and both of its "
-                  "curves agree with ours on it: 0.997, and", "15-17% of the total rise made after 1987 "
-                  "against our 19%, which is the same 15% the", "paper's own Table 8 implies (0.375% a "
-                  "month for 168 months out of 0.895% for 474). Two", "earlier readings of this figure "
-                  "were wrong and are withdrawn: a topmost-ink envelope said the", "curve ends 60% below "
-                  "its 1987 peak, and a two-run reader said the same of the other direction -", "both "
-                  "were picking up the legend text. The tracker used here starts from a column where twelve",
-                  "consecutive columns carry exactly two runs, and its numbers do not move when the jump",
-                  "guard, the smoothing window or the start rule are perturbed (18 settings, the same",
-                  "answer to the last point).", ""]
+    lines += _figure3_comparison(frame, ref / FIGURE_FIXTURES[1])
     lines += _single_month_attribution(joined)
-    lines += ["Not scored, and not resolvable below a year: a bar recovered from a 640-pixel image "
-              "is evidence about", "which periods disagree, not a value the paper prints.", ""]
+    lines += ["Not scored: a value recovered from a 640-pixel image is evidence about which "
+              "periods disagree, not a", "value the paper prints.", ""]
+    return lines
+
+
+def _figure3_comparison(frame: pd.DataFrame, curves_path: Path) -> list[str]:
+    """Figure 3's two pairs curves, as levels, against our compounded top-20 series.
+
+    The paper's text says the figure is "the top 20 one-day-waiting strategy", so the
+    comparison is with Table 1 Panel B's series. A third column per curve compounds the
+    paper's own Panel B mean over the same months, which tests the figure against its table.
+    """
+    if not curves_path.exists():
+        return []
+    curves = pd.read_csv(curves_path)
+    curves.index = pd.DatetimeIndex(pd.to_datetime(curves["month"]) + pd.offsets.MonthEnd(0))
+    split = pd.Timestamp("1987-12-31")
+    table = PAPER_TABLE1["B"]["top20"]
+    rows = {"end level, 2002-12": [], "level at 1987-12": [], "peak (month)": [],
+            "share of the log rise made after 1987": [], "correlation of the log paths": []}
+    for name, capital, mean in (("fully_invested", "employed", table["mean"]),
+                                ("committed", "committed", table["committed_mean"])):
+        r = _monthly_series(frame, 1, "top20", capital)
+        paper = curves[name].dropna()
+        if r.empty or paper.empty:
+            return []
+        # ours is set to the paper's level at its first read month, so the two paths
+        # start together and only what happens after that month is compared
+        level = (1.0 + r.fillna(0.0)).cumprod()
+        level = level / level.asof(paper.index[0]) * paper.iloc[0]
+        level = level[level.index >= paper.index[0]]
+        logs = pd.concat([np.log(level), np.log(paper)], axis=1).dropna()
+        for s in (level, paper):
+            rise = np.log(s.iloc[-1] / s.iloc[0])
+            rows["end level, 2002-12"].append(f"{s.iloc[-1]:.1f}")
+            rows["level at 1987-12"].append(f"{s.asof(split):.1f}")
+            rows["peak (month)"].append(f"{s.max():.1f} ({s.idxmax():%Y-%m})")
+            rows["share of the log rise made after 1987"].append(
+                f"{np.log(s.iloc[-1] / s.asof(split)) / rise:.0%}")
+        # a full-sample mean says where the path ends, not how it gets there
+        rows["end level, 2002-12"].append(f"{paper.iloc[0] * (1.0 + mean) ** (len(paper) - 1):.1f}")
+        for label in ("level at 1987-12", "peak (month)", "share of the log rise made after 1987"):
+            rows[label].append("-")
+        rows["correlation of the log paths"] += [
+            f"{logs.iloc[:, 0].corr(logs.iloc[:, 1]):.3f}", "1 by definition", "-"]
+    start = curves["fully_invested"].first_valid_index()
+    lines = ["| Figure 3, cumulative top 20, one-day wait | fully invested, ours | paper's figure "
+             "| paper's Table 1 B mean, compounded | committed, ours | paper's figure "
+             "| paper's Table 1 B mean, compounded |", "|---|---|---|---|---|---|---|"]
+    lines += [f"| {label} | " + " | ".join(cells) + " |" for label, cells in rows.items()]
+    lines += ["", f"The curves are read from {start:%Y-%m}, where the tracker first separates "
+              "them; ours and the compounded", "means start at the paper's level in that month. "
+              "The compounded means ignore volatility drag, which", "is under a basis point a "
+              "month at these standard deviations. The S&P 500, the figure's third curve,",
+              "is not read.", ""]
     return lines
 
 
 def _single_month_attribution(joined: pd.DataFrame) -> list[str]:
-    """How much of Table 1's top-20 shape gap one month accounts for.
+    """How much of Table 1's top-20 shape gap one month at the paper's maximum accounts for.
 
-    The skew, kurtosis and maximum cells of the top-20 portfolio miss together. This shows
-    what happens if the month the paper's Figure 2 puts at its maximum - January 1975, the
-    bar the digitised raster smears across November 1974 to January 1975 - is set to its
-    printed height, everything else left alone. It is a statement about which cells depend
-    on that month, not a change to the series.
+    The skew, kurtosis and maximum cells of the top-20 portfolio miss together. Figure 2's
+    tallest bar places the paper's maximum month to within the months its columns cover;
+    this sets the month of that window where our own return is highest to the printed
+    maximum, everything else left alone. A control places the same height on our own
+    tallest month instead: if the control moves the cells as much, the table says how big
+    the gap is, not where it sits.
     """
     if "up" not in joined or len(joined) < 100:
         return []
     ours = joined["ours"]
-    month = joined["up"].idxmax()
-    if month not in ours.index:
-        return []
-    patched = ours.copy()
-    patched[month] = float(joined["up"].max())
-
-    def shape(series: pd.Series) -> tuple[float, float, float]:
-        x = series.dropna()
-        z = (x - x.mean()) / x.std(ddof=1)
-        n = len(x)
-        skew = float((z ** 3).mean() * n ** 2 / ((n - 1) * (n - 2)))
-        return skew, float((z ** 4).mean()), float(x.max())
-
-    s0, k0, m0 = shape(ours)
-    s1, k1, m1 = shape(patched)
+    top = float(joined["up"].max())
+    window = joined.index[joined["up"] >= top - 1e-12]
+    month = ours[window].idxmax()
     paper = PAPER_TABLE1["A"]["top20"]
-    return [
-        "| Table 1 Panel A, top 20: one month at its printed height | ours | with that month fixed | paper |",
-        "|---|---|---|---|",
-        (f"| skewness | {s0:.2f} | {s1:.2f} | {paper['skew']:.2f} |"),
-        (f"| kurtosis | {k0:.2f} | {k1:.2f} | {paper['kurtosis']:.2f} |"),
-        (f"| maximum | {m0:.2%} | {m1:.2%} | {paper['max']:.2%} |"),
+
+    def patched(at: pd.Timestamp) -> pd.Series:
+        s = ours.copy()
+        s[at] = paper["max"]
+        return summary_stats(s)
+
+    base, fixed, control = summary_stats(ours), patched(month), patched(ours.idxmax())
+    lines = [
+        "| Table 1 Panel A, top 20: one month at the printed maximum | ours "
+        f"| {month:%Y-%m} set | control: {ours.idxmax():%Y-%m} set | paper |",
+        "|---|---|---|---|---|",
+    ]
+    for key, label, fmt in (("skew", "skewness", "{:.2f}"), ("kurtosis", "kurtosis", "{:.2f}"),
+                            ("max", "maximum", "{:.2%}")):
+        lines.append(f"| {label} | " + " | ".join(
+            fmt.format(x[key]) for x in (base, fixed, control, paper)) + " |")
+    lines += [
         "",
-        (f"`{month:%B %Y}` is the tallest bar of Figure 2 and the month Table 1 prints as the "
-         f"top-20 maximum, so the"),
-        ("maximum row moves by construction and the skew and kurtosis rows are the test: setting "
-         "only that month to its printed"),
-        ("height brings both into range (1.29 against 1.39, 10.75 against 10.54). The skewness, "
-         "kurtosis and maximum cells of"),
-        ("the top-20 portfolio are therefore one month's worth of difference, and that month is the "
-         "January 1975 divergence Q2"),
-        ("records - the one our pool fills with frozen-quote Nasdaq names that never converge. This "
-         "is why the tail cells"), ("cannot be lifted by any rule change: the lever is a month, not "
-         "a parameter."),
+        (f"Figure 2's tallest bar covers {window[0]:%Y-%m} to {window[-1]:%Y-%m}; the raster "
+         f"cannot split it further, so the"),
+        (f"month set is the one of those where our return is highest ({month:%Y-%m}, "
+         f"{ours[month]:.2%}). Raising it to the printed"),
+        (f"maximum moves skewness from {base['skew']:.2f} to {fixed['skew']:.2f} and kurtosis "
+         f"from {base['kurtosis']:.2f} to {fixed['kurtosis']:.2f} (paper"),
+        (f"{paper['skew']:.2f} and {paper['kurtosis']:.2f}); the control moves them to "
+         f"{control['skew']:.2f} and {control['kurtosis']:.2f}. The table measures the"),
+        ("size of the top-20 shape gap - about one month at the paper's maximum - and the "
+         "window says where"),
+        "the paper puts that month; it does not by itself show which month ours is missing.",
         "",
     ]
+    return lines
 
 
 def _best_offset(joined: pd.DataFrame) -> int:

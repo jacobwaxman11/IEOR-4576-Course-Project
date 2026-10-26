@@ -1,4 +1,4 @@
-"""Digitize Figure 2 (monthly bars) of the RFS article.
+"""Digitize Figures 2 (monthly bars) and 3 (cumulative returns) of the RFS article.
 
 The two figures are embedded as 150-dpi rasters, so the only way to compare them with
 our series is to read them back. This script does that once and writes the result to
@@ -6,19 +6,19 @@ our series is to read them back. This script does that once and writes the resul
 
 Calibration, and why it is not free-hand: the figures carry no machine-readable axis
 labels, so Figure 2's scale is fixed by the paper's own Table 1 Panel A top-20 maximum
-(the tallest bar) and Figure 3's is fixed by its last point (an index level). Both are
-stated in the output so the reading can be checked.
+(the tallest bar). Figure 3 is a log scale labelled 0.1 / 1 / 10 / 100 whose four decades are
+drawn as horizontal rules (the frame top, a dashed rule at 10, a rule at 1 and the x axis), so
+its scale is read off those rules. Both calibrations are printed so the reading can be checked.
 
     python scripts/digitize_figures.py [--pdf PATH] [--out DIR]
 
-Writes ``figure2_bars.csv`` (474 rows: month, up, down).
+Writes ``figure2_bars.csv`` (474 rows: month, up, down, signed) and ``figure3_curves.csv``
+(474 rows: month, fully_invested, committed, as cumulative levels starting near 1).
 
-Figure 3 is deliberately not digitised: it draws two unlabelled curves across in-plot labels
-and its axis carries no machine-readable numbers, and two different readings of it (a
-topmost-ink envelope and a two-track tracker) disagreed about the post-1987 path by more than
-fifty percentage points. What it plots is the same monthly returns as Table 1 Panel A, which
-the check scores, so nothing is lost by leaving the picture alone. Figure 4 prints its six
-correlations in the paper's text, and the check compares those directly.
+Figure 3 draws three labelled curves - Fully Invested Pairs, Committed Capital Pairs and the
+Equity Premium. The two pairs curves are read; the equity premium is a market series, not a
+result of the strategy, and is left alone. Figure 4 prints its six correlations in the
+paper's text, and the check compares those directly.
 """
 from __future__ import annotations
 
@@ -38,9 +38,8 @@ OUT = ROOT / "report" / "replication" / "reference"
 
 #: Table 1 Panel A, top 20, maximum: the tallest bar of Figure 2.
 PAPER_TOP20_MAX = 0.13295
-#: Table 1 Panel A, top 20, mean and median: what the digitised bars should average.
+#: Table 1 Panel A, top 20, mean: what the digitised bars should average.
 PAPER_TOP20_MEAN = 0.01436
-PAPER_TOP20_MEDIAN = 0.01235
 MONTHS = 474
 FIRST_MONTH = "1963-07"
 
@@ -90,38 +89,39 @@ def figure2(path: Path) -> pd.DataFrame:
     a = np.asarray(Image.open(path).convert("L")).astype(int)
     x0, x1, y_top, y_bot, zero = frame_and_axis(a)
     dark = a < 160
-    up, down = {}, {}
-    for c in range(x0 + 2, x1 - 1):
+    cols = np.arange(x0 + 2, x1 - 1)
+    ups, downs = np.zeros(len(cols)), np.zeros(len(cols))
+    for i, c in enumerate(cols):
         col = np.flatnonzero(dark[:, c])
         col = col[(col > y_top + 1) & (col < y_bot - 1)]
         if len(col) == 0 or len(col) > 0.6 * (y_bot - y_top):
-            continue  # blank, or part of a rule rather than a bar
-        up[c] = max(zero - col.min(), 0.0)
-        down[c] = max(col.max() - zero, 0.0)
-    tallest = max(up.values())
+            continue  # blank (a zero month), or part of a rule rather than a bar
+        ups[i] = max(zero - col.min(), 0.0)
+        downs[i] = max(col.max() - zero, 0.0)
+    tallest = ups.max()
     scale = tallest / PAPER_TOP20_MAX
-    values = {c: (up[c] if up[c] >= down[c] else -down[c]) / scale for c in up}
-    cols = np.array(sorted(up))
-    ups = np.array([up[c] for c in cols]) / scale
-    downs = np.array([down[c] for c in cols]) / scale
-    # 474 months across the plot. The raster gives 1.19 columns per bar, so a month's
-    # columns are shared with its neighbours; the largest extent of each direction is
-    # the honest per-month reading, and both directions are kept because a column can
-    # carry a tall positive bar and a small negative one at once.
-    edges = np.linspace(cols.min(), cols.max() + 1, MONTHS + 1)
+    ups, downs = ups / scale, downs / scale
+    # 474 months across the plot frame (not across the inked columns, so a blank first or
+    # last month cannot stretch the bins). The raster gives 1.19 columns per month and
+    # draws each bar about three columns wide, so a month's columns are shared with its
+    # neighbours: ``up`` and ``down`` are the largest extent of each direction in the
+    # month's columns, and ``signed`` is the one reading at the column nearest the month's
+    # centre, a single signed value per month for sums.
+    edges = np.linspace(x0 + 2, x1 - 1, MONTHS + 1)
     months = pd.period_range(FIRST_MONTH, periods=MONTHS, freq="M")
+    signed_cols = np.where(ups >= downs, ups, -downs)
     rows = []
     for i in range(MONTHS):
         lo, hi = edges[i], edges[i + 1]
         sel = (cols >= lo) & (cols < hi)
+        centre = int(np.argmin(np.abs(cols + 0.5 - (lo + hi) / 2)))
         rows.append((float(ups[sel].max()) if sel.any() else np.nan,
-                     float(downs[sel].max()) if sel.any() else np.nan))
-    out_up = [r[0] for r in rows]
-    out_down = [r[1] for r in rows]
-    frame = pd.DataFrame({"month": months.astype(str), "up": out_up, "down": out_down})
+                     float(downs[sel].max()) if sel.any() else np.nan,
+                     float(signed_cols[centre])))
+    frame = pd.DataFrame(rows, columns=["up", "down", "signed"])
+    frame.insert(0, "month", months.astype(str))
     print(f"  Figure 2: x {x0}-{x1}, zero row {zero:.1f}, {tallest:.1f}px = "
           f"{PAPER_TOP20_MAX:.3%} (Table 1 Panel A top-20 maximum)")
-    big = frame[frame["up"] > frame["down"]]
     print(f"  digitised bars: tallest {frame['up'].max():.3%} in "
           f"{frame.loc[frame['up'].idxmax(), 'month']}, deepest {frame['down'].max():.3%} in "
           f"{frame.loc[frame['down'].idxmax(), 'month']}; mean |bar| "
@@ -144,78 +144,97 @@ def _runs(rows: np.ndarray) -> list[tuple[int, int]]:
     return out
 
 
+def log_axis(a: np.ndarray) -> tuple[float, float, list[float]]:
+    """Figure 3's log scale: (slope, intercept) of log10(level) on the pixel row.
+
+    The decades 100 / 10 / 1 / 0.1 are drawn as full-width rules (the frame top, a dashed
+    rule, a solid rule and the x axis); the fit through the four is exact to a fraction of
+    a pixel, which the caller prints.
+    """
+    height, width = a.shape
+    ink = (a < 230).sum(axis=1)
+    rows = np.flatnonzero(ink > 0.4 * width)
+    groups = np.split(rows, np.flatnonzero(np.diff(rows) > 3) + 1)
+    rules = [float(g.mean()) for g in groups if g.size and g.mean() < 0.9 * height][:4]
+    if len(rules) != 4:
+        raise SystemExit(f"Figure 3: expected four decade rules, found {len(rules)}")
+    slope, intercept = np.polyfit(rules, [2.0, 1.0, 0.0, -1.0], 1)
+    return float(slope), float(intercept), rules
+
+
 def figure3_curves(path: Path) -> pd.DataFrame:
-    """Figure 3's two curves, followed by continuity from a stable start column.
+    """Figure 3's two pairs curves, followed by continuity, as cumulative levels.
 
-    The figure has no axis lines, no readable axis labels, and a legend printed *inside*
-    the plot, so neither the plot box nor the y scale can be recovered. What can be
-    followed is the pair of curves: the tracking starts at the first column where twelve
-    consecutive columns carry exactly two thin ink runs (left of the legend, where the two
-    curves are unambiguous), then takes from each column the run nearest the previous
-    position, rejecting a jump of more than 40 rows as text rather than a curve.
+    The curves overlap near 1 at the start and the in-plot labels sit beside them, so the
+    tracking starts at the first column where twelve consecutive columns carry exactly two
+    thin ink runs, then takes from each column the run nearest the previous position,
+    rejecting a jump of more than 40 rows as text rather than a curve. The two tracks end
+    at the levels of the Fully Invested (about 40) and the Committed Capital (about 11.5)
+    curves, which is how they are named; the equity premium's thinner, lower line is not
+    followed.
 
-    Reading the top two runs per column instead was tried and is wrong: the legend's text
-    runs replace the curves where it sits, which produced a post-1987 path 60% below the
-    1987 peak against 4% for this tracker (REVIEW_NOTES section 38).
+    Reading the top two runs per column instead was tried and is wrong: the label text
+    replaces the curves where it sits (REVIEW_NOTES section 38).
 
-    Returns 474 rows of month, upper, lower on a pixel scale, each shifted to start at 1
-    so that growth paths, which is all the figure supports, are comparable.
+    Returns 474 rows of month, fully_invested, committed: the mean level over each month's
+    columns of the plot frame, NaN for the months before the tracking starts.
     """
     from PIL import Image
 
     a = np.asarray(Image.open(path).convert("L")).astype(int)
     dark = a < 160
     height, width = dark.shape
+    slope, intercept, rules = log_axis(a)
+    tall = np.flatnonzero((a < 200).sum(axis=0) > 0.4 * height)
+    left = int(max(t for t in tall if t < width / 2))
+    right = int(min(t for t in tall if t > width / 2))
     thin: dict[int, list[float]] = {}
     for c in range(width):
         col = np.flatnonzero(dark[:, c])
         col = col[(col > 8) & (col < height - 52)]
         thin[c] = [(_r[0] + _r[1]) / 2.0 for _r in _runs(col) if _r[1] - _r[0] <= 6]
-    start = next((c for c in range(20, width - 20)
+    start = next((c for c in range(left + 1, right - 12)
                   if all(len(thin[c + k]) == 2 for k in range(12))), None)
     if start is None:
         raise SystemExit("Figure 3: no column run of twelve with exactly two curves")
-    tracks: dict[int, list[float]] = {0: [], 1: []}
-    xs: list[int] = []
+    xs = np.arange(left + 1, right)
+    tracks = np.full((2, len(xs)), np.nan)
     prev = list(thin[start])
-    for c in range(start, width):
+    for i, c in enumerate(xs):
         runs = thin[c]
-        if len(runs) >= 2:
-            chosen = []
-            for guess in prev:
-                cand = min(runs, key=lambda v: abs(v - guess))
-                chosen.append(cand if abs(cand - guess) <= 40 else np.nan)
-            if chosen[0] == chosen[1]:
-                others = [v for v in runs if v != chosen[0]]
-                if others:
-                    chosen[1] = min(others, key=lambda v: abs(v - chosen[0]))
-            prev = [chosen[0] if np.isfinite(chosen[0]) else prev[0],
-                    chosen[1] if np.isfinite(chosen[1]) else prev[1]]
-            for k in range(2):
-                tracks[k].append(chosen[k])
-            xs.append(c)
-        else:
-            for k in range(2):
-                tracks[k].append(np.nan)
-            xs.append(c)
-    xs = np.asarray(xs, dtype=float)
-    edges = np.linspace(xs.min(), xs.max() + 1, MONTHS + 1)
+        if c < start or len(runs) < 2:
+            continue
+        chosen = []
+        for guess in prev:
+            cand = min(runs, key=lambda v: abs(v - guess))
+            chosen.append(cand if abs(cand - guess) <= 40 else np.nan)
+        if chosen[0] == chosen[1]:
+            others = [v for v in runs if v != chosen[0]]
+            if others:
+                chosen[1] = min(others, key=lambda v: abs(v - chosen[0]))
+        prev = [chosen[0] if np.isfinite(chosen[0]) else prev[0],
+                chosen[1] if np.isfinite(chosen[1]) else prev[1]]
+        tracks[:, i] = chosen
+    edges = np.linspace(left + 1, right, MONTHS + 1)
     months = pd.period_range(FIRST_MONTH, periods=MONTHS, freq="M")
+    first = int(np.searchsorted(edges, start, side="right")) - 1
     out = {"month": months.astype(str)}
-    for name, values in zip(("upper", "lower"), tracks.values()):
-        v = pd.Series(values, dtype=float).interpolate(limit_direction="both")
+    for name, values in zip(("fully_invested", "committed"), tracks):
+        tracked = xs >= start
+        v = pd.Series(values[tracked]).interpolate(limit_direction="both")
         v = v.rolling(7, center=True, min_periods=1).median().to_numpy()
-        level = -v                                   # a lower row is a higher level
-        monthly = []
-        for i in range(MONTHS):
-            sel = (xs >= edges[i]) & (xs < edges[i + 1])
-            monthly.append(float(np.nanmean(level[sel])) if sel.any() else np.nan)
-        series = pd.Series(monthly, dtype=float).interpolate(limit_direction="both")
-        out[name] = series - series.iloc[0] + 1.0    # each track starts at 1
+        level = 10.0 ** (slope * v + intercept)      # a lower row is a higher level
+        monthly = np.full(MONTHS, np.nan)
+        for m in range(first + 1, MONTHS):
+            sel = (xs[tracked] >= edges[m]) & (xs[tracked] < edges[m + 1])
+            if sel.any():
+                monthly[m] = float(level[sel].mean())
+        out[name] = pd.Series(monthly).interpolate(limit_area="inside").to_numpy()
     frame = pd.DataFrame(out)
-    rise = {k: float(frame[k].iloc[-1] - 1.0) for k in ("upper", "lower")}
-    print(f"  Figure 3: tracked from column {start} to {int(xs.max())}; both tracks start at 1 "
-          f"and rise {rise['upper']:.0f} and {rise['lower']:.0f} pixel units")
+    print(f"  Figure 3: decade rules at rows {', '.join(f'{r:.1f}' for r in rules)} "
+          f"({-1 / slope:.1f} px a decade), frame x {left}-{right}, tracked from column {start} "
+          f"({months[first + 1]}); ends at {frame['fully_invested'].iloc[-1]:.1f} and "
+          f"{frame['committed'].iloc[-1]:.1f}")
     return frame
 
 

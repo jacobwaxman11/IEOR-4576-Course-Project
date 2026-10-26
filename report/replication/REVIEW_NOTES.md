@@ -1819,6 +1819,9 @@ not a value the paper prints. No scored cell moves - the check still reads 213.5
 
 ## 38. Figure 3 tracked properly: both curves match ours at 0.997 (2026-10-25)
 
+*Superseded in part by Section 42: the figure has a readable log scale and labelled curves, and
+it plots the one-day-wait series.*
+
 Section 37 abandoned Figure 3 after two readings of its pixels disagreed. That was premature: the
 disagreement was a bug in both readings, not a property of the figure. Each took the topmost ink (or
 the top two runs) per column, and the figure prints its **legend inside the plot**, so from about
@@ -1852,6 +1855,8 @@ paper's cumulative curve and ours rise in the same way, with about a sixth of th
 1987 on all three. The earlier "61% give-back" is withdrawn here and in `COVERAGE.md`.
 
 ## 39. What would actually move Tables 1-3: one month, measured (2026-10-25)
+
+*The single-month table is recomputed in Section 42 with Table 1's estimator and a control.*
 
 Three rounds of levers were tried against the first three tables and all of them cost points:
 the paper's leg-compounding arithmetic (Table 1 +0.5, Table 3 -3.5, net -3.0), demoting
@@ -1944,3 +1949,52 @@ counted, not a minority it excluded.
 What remains is the one-month attribution of section 39: January 1975 is worth the top-20 skew,
 kurtosis and maximum cells, and it needs returns for quote-only Nasdaq names that neither our
 vintage nor a fresh WRDS pull can supply.
+
+## 42. Review fixes to Figures 2 and 3 (2026-10-26)
+
+A code review of #44 found five problems in the figure readings; each is fixed and the numbers
+below replace those of Sections 37-39 where they differ.
+
+**Figure 3 has a scale, labelled curves, and a stated series.** Section 38 said the figure has no
+readable axis labels and two unlabelled curves. It has a log axis labelled 0.1 / 1 / 10 / 100 whose
+decades are full-width rules (rows 5, 114, 223 and 331.5 of the raster, 108.9 pixels a decade, a
+linear fit exact to under 0.002 of a decade), and three labelled curves: Fully Invested Pairs,
+Committed Capital Pairs and the Equity Premium. The paper's text names the series: "the cumulative
+excess returns of the top 20 one-day-waiting strategy". The digitizer now writes levels, and the
+check compares Table 1 Panel B's series:
+
+| top 20, one-day wait | fully invested: ours / figure / Table 1 B compounded | committed: ours / figure / Table 1 B compounded |
+|---|---|---|
+| end level, 2002-12 | 72.1 / 39.7 / 72.5 | 11.6 / 11.5 / 11.5 |
+| correlation of the log paths | 0.998 | 0.998 |
+
+The committed curve agrees three ways. The fully invested curve agrees with neither our series nor
+the paper's own Table 1, which is the contradiction COVERAGE lists; it is not a scale error, because
+the same scale reads the committed curve exactly. Months are binned across the plot frame (columns
+55-630) rather than the tracked columns.
+
+**Figure 2's annual sums used up minus down.** A month whose columns hold a neighbour's bar carries
+both a positive and a negative extent, so the sum mixed directions. The fixture now has a `signed`
+column, the reading at the column nearest each month's centre, and the annual sums use it: the
+correlation is 0.75 (not 0.84) and the paper's mean annual sum 15.5% (not 14.9%). Month bins now
+span the plot frame rather than the inked columns; on this raster the two coincide (columns
+66-629), so `up` and `down` are unchanged.
+
+**The tallest bar is a window, not a month.** It is three columns wide (229-231), centred on
+December 1974, and covers November 1974 to January 1975. The single-month table now sets the month
+of that window where our return is highest (January 1975, 4.49%) to the printed maximum, uses
+Table 1's estimator (`summary_stats`, raw moments) rather than a separate one, and adds a control
+that sets our own tallest month (October 1987) instead:
+
+| top 20, no wait | ours | 1975-01 set | control: 1987-10 set | paper |
+|---|---|---|---|---|
+| skewness | 0.81 | 1.30 | 1.15 | 1.39 |
+| kurtosis | 8.10 | 10.93 | 10.64 | 10.54 |
+
+The control moves the cells almost as far, so the table measures the size of the shape gap (about
+one month at the paper's maximum) and does not by itself locate the month; Section 39's "the lever
+is a month, not a parameter" rests on Q2's evidence, not on this table.
+
+**The check's prose is computed.** Every number in the figure section is now formatted from the
+values in the tables beside it.
+

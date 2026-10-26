@@ -388,9 +388,10 @@ January 1975, the dot-com months).**
 
 **New observations worth a follow-up.**
 
-1. The paper's Figure 3 curve ends near 40, but compounding its own Table 1 B top-20 mean (0.895%,
-   sd 1.53%) over 474 months gives about 66, so Figure 3 is not the compounded fully-invested series
-   either (digitization, ±0.15 pp per month).
+1. The paper's Figure 3 fully invested curve ends at 39.7 on its calibrated log scale, but
+   compounding its own Table 1 B top-20 mean from the figure's first read month gives 72.5 (ours
+   72.1), so that curve is not the compounded fully-invested series. The committed curve is: 11.5
+   on the figure, 11.5 from Table 1 B, 11.6 ours (REVIEW_NOTES 42).
 2. January 1975 is the one month where all of Figure 2's disagreement sits for the top 20 (a 10-point
    gap); the paper's no-wait maxima are similar across portfolios (14.7, 13.3, 12.7, 17.2%); if they are the
    same month, a month in which every portfolio gains 13-17% regardless of size looks like a data event,
