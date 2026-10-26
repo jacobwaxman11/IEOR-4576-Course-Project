@@ -887,6 +887,39 @@ Table 3, unscored (REVIEW_NOTES section 30). Table 8 is Q9's direct measurement 
 mean 0.51% against 0.33%, pre-1989 standard deviations within 1-4%) and Table 5's "all" percentiles
 are Q12's (5th percentile -1.27% against -0.88%). The score was the 291 Table 1-3 cells when this was written; Table 7's 32 cells joined it in row 14 (REVIEW_NOTES section 35).
 
+### Update, 2026-10-26: the margins per cell, and two more conventions gone
+
+The block above argued from bands; `REVIEW_NOTES.md` section 42 now reads the actual margin of
+every one of the 291 cells (`|ours/paper - 1|` minus the grade boundary), from the built tables
+rather than from rounded text. The result is sharper and less hopeful than the band table:
+
+- 11 cells are within 1% of a boundary, 24 within 3%, 42 within 6%. Flipping every cell within
+  3% scores 199.0 - the target of 200 needs the cells within 6%, and they are not independent:
+  they are one residual repeated across portfolios, a level 12 to 25% too low in the 101-120 and
+  "all" columns with dispersion already within 7%.
+- 92 of the 291 cells are skewness, kurtosis, minimum or maximum, and they carry 28.5 of the
+  187.0 points (31%, against 81% for everything else). The tail statistics are where the score is
+  lost, and they are the one family that a parameter cannot move.
+- Two conventions the paper is silent about, never measured before because each needs a full
+  474-cohort rebuild, are now measured and rejected: rebasing the trading prices
+  (`--normalization rebased`) scores 143.5, and allowing two securities of one issuer to pair
+  (`--same-issuer allow`) scores 182.5, against 187.0. Section 45.
+- The pair-distance scale is closed too: variance-normalised distances fix the top-5 industrial
+  share but take the formation sigma to ten times the paper's, and the halfway point is still 1.8x
+  (section 45). The top-5 population gap is a property of a price-unit distance on low-volatility
+  series, and tightening the stale screen makes it worse, not better (section 46).
+
+Section 44 revises the attribution above, using the signed Figure 2 reading that section 42 of
+the notes introduced. The downside is already right - the paper's deepest month is -7.98%
+(1974-03) against our -8.02% (1974-04) - and the whole of the extreme gap is the upside: the
+paper's tallest month is 13.30% (1974-12, a bar the raster cannot separate from 1975-01 and
+1975-02) against our 10.23% in 1987-10. The positive residuals in that three-month window are
++10.16, +8.81 and +11.55 percentage points, the largest in the sample. One month is genuinely
+opposite in sign: 1974-03, where the paper loses 7.98% and we earn 2.14%. The 1974-02 sign flip
+claimed in the previous version of this paragraph was an artefact of the old `up - down` columns
+and is withdrawn. A portfolio whose largest month is ours in 1987 and the paper's in 1974-12 is
+holding different pairs at different times, which is the same reading Table 4's market beta gives.
+
 ## Readings settled by measurement (2026-10-24)
 
 Two ambiguities in the paper's text had never been scored against the check. Both are now
