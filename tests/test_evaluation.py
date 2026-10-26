@@ -484,6 +484,19 @@ def test_position_short_weights_hand_calc():
                        portfolio_daily(res, [1, 2], "committed_count"))
 
 
+def test_a_floored_short_still_counts_as_open():
+    # Pair 1's long leg is worthless and its short position is floored at zero,
+    # but the trade is still open: committed's n_t/N must stay 2/2.
+    idx = pd.bdate_range("2020-01-06", periods=2)
+    res = _legs_stub([[0.0, 0.0], [0.0, 0.01]], [[1.0, 1.0], [0.0, 1.0]],
+                     [[0.0, 0.0], [0.0, 0.0]], [[1.0, 1.0], [2.5, 1.0]], idx,
+                     short_pos=[[1.0, 1.0], [0.0, 1.0]])
+    employed = portfolio_daily(res, [1, 2], "employed", short_weights="position")
+    committed = portfolio_daily(res, [1, 2], "committed", short_weights="position")
+    assert np.isclose(employed.iloc[1], 0.01 / 1.0)
+    assert np.isclose(committed.iloc[1], employed.iloc[1])
+
+
 def test_position_short_weights_need_the_engine_values():
     idx = pd.bdate_range("2020-01-06", periods=2)
     res = _legs_stub([[0.0, 0.0]] * 2, [[1.0, 1.0]] * 2, [[0.0, 0.0]] * 2, [[1.0, 1.0]] * 2, idx)

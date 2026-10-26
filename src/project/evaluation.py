@@ -199,12 +199,11 @@ def _leg_arrays(result, sel: list, short_weights: str) -> tuple[np.ndarray, np.n
         stock_ret = sp_raw / np.where(sv_raw > 0, sv_raw, 1.0)
         sp = (spos * stock_ret).sum(axis=1)
         sv = spos.sum(axis=1)
-        # a position floored at zero still counts as open
-        n_open = ((lv > 0) | (spos > 0)).sum(axis=1).astype(float)
     else:
         sp = sp_raw.sum(axis=1)
         sv = sv_raw.sum(axis=1)
-        n_open = ((lv > 0) | (sv_raw > 0)).sum(axis=1).astype(float)
+    # counted on the raw short value, so a position floored at zero still counts as open
+    n_open = ((lv > 0) | (sv_raw > 0)).sum(axis=1).astype(float)
     lv = lv.sum(axis=1)
     with np.errstate(invalid="ignore", divide="ignore"):
         long_ret = np.where(lv > 0, lp / lv, 0.0)

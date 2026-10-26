@@ -691,6 +691,19 @@ def table3_from_cache(
     return pd.DataFrame(rows), counts
 
 
+
+def _monthly_autocorr(series: pd.Series) -> float:
+    """Lag-1 autocorrelation over calendar-adjacent months.
+
+    Missing months are reindexed in rather than dropped, so a strided sample
+    (or any gap) never pairs two months that are not one month apart.
+    """
+    s = series.dropna()
+    if len(s) <= 2:
+        return float("nan")
+    months = s.reindex(pd.date_range(s.index.min(), s.index.max(), freq="ME"))
+    return float(months.autocorr(lag=1))
+
 def write_outputs(
     strategy: dict,
     trading: dict,
@@ -746,18 +759,14 @@ def write_outputs(
             for pname in PORTFOLIOS:
                 legs = {"long": strategy[1][pname]["long_book"],
                         "short": strategy[1][pname]["short_book"]}
-                t7[pname] = pd.Series({
-                    f"{side}: {label}": value
-                    for side, series in legs.items()
-                    for label, value in {
-                        "mean monthly return": summary_stats(series)["mean"],
-                        "standard error (Newey-West)": summary_stats(series)["nw_se"],
-                        "standard deviation": summary_stats(series)["std"],
-                        "monthly serial correlation": (
-                            float(series.dropna().autocorr(1)) if series.notna().sum() > 2
-                            else float("nan")),
-                    }.items()
-                })
+                rows = {}
+                for side, series in legs.items():
+                    st = summary_stats(series)
+                    rows[f"{side}: mean monthly return"] = st["mean"]
+                    rows[f"{side}: standard error (Newey-West)"] = st["nw_se"]
+                    rows[f"{side}: standard deviation"] = st["std"]
+                    rows[f"{side}: monthly serial correlation"] = _monthly_autocorr(series)
+                t7[pname] = pd.Series(rows)
             table7 = pd.DataFrame(t7)
             table7.index.name = "metric"
             table7.to_csv(out_dir / "table7.csv")
@@ -774,11 +783,8 @@ def write_outputs(
             split = pd.Timestamp(*SUBPERIOD_SPLIT, 1) + pd.offsets.MonthEnd(0)
             for pname in PORTFOLIOS:
                 s = strategy[1][pname]["employed"].dropna()
-                # lag-1 pairs are calendar-adjacent months, also in a strided sample
-                months = s.reindex(pd.date_range(s.index.min(), s.index.max(), freq="ME")) \
-                    if len(s) else s
                 var_rows[pname] = pd.Series({
-                    "serial_correlation": float(months.autocorr(lag=1)) if len(s) > 2 else np.nan,
+                    "serial_correlation": _monthly_autocorr(s),
                     **{f"var_{q}": float(s.quantile(q / 100)) for q in (1, 5, 10, 25)},
                 })
                 pre, post = s[s.index <= split], s[s.index > split]
