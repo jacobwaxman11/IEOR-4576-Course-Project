@@ -1914,3 +1914,33 @@ difference - January 1975, the tallest bar of Figure 2 - and that month is the f
 divergence whose stocks our CRSP vintage cannot screen out, because pre-1983 Nasdaq rows carry no
 volume field. That is a data limit, not a parameter. Any future attempt needs a 2002-vintage CRSP
 extract, or a decision to score a different cell set rather than to tune this one.
+
+## 41. Q2 closed from both ends: no CRSP field, and the paper's own pair count (2026-10-26)
+
+Q2 has been "narrowed, not closable with the data we hold" since section 19.5. A live WRDS probe
+settles it, and the answer is not the one the question assumed.
+
+**Nothing in CRSP separates the frozen Nasdaq names.** CRSP's new security-info history carries
+exactly the fields that could have stood in for a missing trade flag - `tradingstatusflg`,
+`exchangetier`, `securityactiveflg`, `conditionaltype`, `nasdcompno`. Pulled for forty frozen
+Nasdaq names (fewer than 25% of days moving in 1974H2) and forty liquid ones, every field agrees:
+`tradingstatusflg` "A", `exchangetier` "N/A", `securityactiveflg` "Y", `conditionaltype` "RW",
+`nasdcompno` populated for all of them. The daily files are no better: `crsp.dsf` and
+`crsp_q_stock` record **no volume and no trade count for any Nasdaq name in 1974** - the NYSE
+control has volume on all 128 days of the window while `numtrd` is null for every stock, including
+the one that trades. Re-downloading cannot help either, because both views are the current (2026)
+release: CRSP's 2003 vintage, which the paper used, is not served by WRDS.
+
+**The paper's pair count says their screen did not remove our frozen names.** Our formation
+universe for the 1974-12 cohort holds 2,626 stocks - 1,793 Nasdaq, 777 NYSE, 56 AMEX - and the
+Nasdaq names move on only 34% of days at the median, against 85% on the NYSE. Screening at 25%
+frozen days would drop 555 of them (21% of the universe) and take the pair count to about 1,590,
+where the paper reports 2,057 with our build at 2,009. So their Nasdaq population cannot have been
+screened the way ours would have to be: their 2003 file either carried volume for those names or
+did not require it. That is consistent with everything the screens measured - they buy a few tail
+cells and cost 7 to 16 points, because the frozen names are part of the population the paper
+counted, not a minority it excluded.
+
+What remains is the one-month attribution of section 39: January 1975 is worth the top-20 skew,
+kurtosis and maximum cells, and it needs returns for quote-only Nasdaq names that neither our
+vintage nor a fresh WRDS pull can supply.
