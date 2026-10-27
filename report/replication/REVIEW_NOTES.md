@@ -2430,6 +2430,21 @@ compounding each leg gives 0.0309 / 0.0646, and compounding the daily difference
 the bill give 0.0730 and +0.82 before 1989, against the paper's 0.0723 and an implied +0.81. Daily
 data therefore changes neither the long-short result nor the losers-only match.
 
+**French's file history (Wayback Machine).** ST_Rev first appears on French's data library page as
+"New! Short-Term Reversal Factor (ST Rev)" between the 2006-06-12 snapshot (absent) and the
+2006-08-27 snapshot (present). Its earliest archived file is dated 2006-10-30 and was built on the
+200609 CRSP database. UMD is already on the October 2003 page. The paper could therefore download
+momentum but had to build reversal itself, as it says ("we control for this possibility by
+constructing a short-term reversal factor"). French's construction has not changed since 2006: the
+average of the small and big low-prior-return portfolios minus the average of the two high ones,
+from a 2 x 3 sort with NYSE median and 30th/70th percentile breakpoints, value weighted. Nine
+archived vintages and the repo copy all give a pre-1989 SD of 0.0258-0.0259 and a post-1988 SD of
+0.0400-0.0403: 200609, 200612, 201005, 201209, 201406, 201705, 202005, 202212, 202509 and 202608.
+Each correlates 0.9993 or more with the 2006 file. UMD from the 200509 database (archived 2005-10-29)
+gives 0.0350 / 0.0494, the same as today's file, against the paper's 0.0351 / 0.0493. Vintage revisions
+therefore explain none of the reversal gap. French's ST_Rev is a stand-in that did not exist when the
+paper was written, not the paper's factor.
+
 **The equity premium column is French's Mkt-RF.** Table 4's last column (mean 0.410%, SD 4.509%,
 Sharpe 0.09, serial correlation 0.05) is scored here as S&P 500 minus the 30-day bill, which gives
 0.427% / 4.386% / 0.097 / 0.0002 (3 of 4). French's Mkt-RF gives 0.425% / 4.540% / 0.094 / 0.047
