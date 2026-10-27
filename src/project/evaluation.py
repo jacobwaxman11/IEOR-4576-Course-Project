@@ -94,6 +94,7 @@ COMPOSITION_ROWS = [
     "share_mixed_decile_pairs",
     "avg_decile_diff_mixed_pairs",
     "avg_decile_diff_all_pairs",
+    "avg_decile_diff_mixed_only",
     "weight_utilities",
     "weight_transportation",
     "weight_financials",
@@ -450,8 +451,11 @@ def composition_stats(pairs_info: dict, ranks) -> pd.Series:
     once per pair).  Stocks with a NaN cap are excluded from the size-decile
     rows; sector rows use ``sector_of`` on every stock (unknown SIC = 0 =
     Industrials).  The paper's "average decile difference for mixed pairs"
-    of 0.97 is below one and therefore ambiguous, so the average over *all*
-    pairs is reported as well (``avg_decile_diff_all_pairs``).
+    of 0.97 is below one, the least a mean of integer gaps between mixed pairs
+    can be, so the scored row ``avg_decile_diff_mixed_pairs`` carries the
+    average over *all* pairs (same-decile pairs count 0; SCORE_LOG row 6), as
+    does ``avg_decile_diff_all_pairs``.  The mean over mixed pairs only is
+    ``avg_decile_diff_mixed_only`` (NaN when no pair is mixed).
 
     Returns a Series indexed by ``COMPOSITION_ROWS``; empty portfolios give NaN.
     """
@@ -487,6 +491,8 @@ def composition_stats(pairs_info: dict, ranks) -> pd.Series:
                 out["share_mixed_decile_pairs"] = float(mixed.mean())
                 out["avg_decile_diff_mixed_pairs"] = float(diff[ok].mean())
                 out["avg_decile_diff_all_pairs"] = float(diff[ok].mean())
+                if mixed.any():
+                    out["avg_decile_diff_mixed_only"] = float(diff[ok][mixed].mean())
 
     if pairs_info.get("sectors") is not None:
         labels = pd.Series(pairs_info["sectors"])

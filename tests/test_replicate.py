@@ -57,6 +57,21 @@ def test_cache_stamp_records_and_checks_formation_options(tmp_path, monkeypatch)
         rep.stamp_cache("u", continued=True, force=False)
 
 
+def test_formation_options_stamp_every_value():
+    defaults = argparse.Namespace(same_issuer="exclude", max_stale_share=None, telephone_sic="4811",
+                                  trigger_sigma="rms", short_weights="position")
+    assert rep.formation_options(defaults) == {
+        "exclude_same_issuer": True, "telephone_sic": "4811", "trigger_sigma": "rms",
+        "short_weights": "position",
+    }
+    other = argparse.Namespace(same_issuer="allow", max_stale_share=0.9, telephone_sic="481x",
+                               trigger_sigma="std", short_weights="value")
+    assert rep.formation_options(other) == {
+        "exclude_same_issuer": False, "max_stale_share": 0.9, "telephone_sic": "481x",
+        "trigger_sigma": "std", "short_weights": "value",
+    }
+
+
 def test_verify_names_an_unstamped_option(tmp_path, monkeypatch):
     monkeypatch.setattr(rep, "cohort_dir", lambda universe: tmp_path / universe / "cohorts")
     rep.stamp_cache("u", continued=True, force=False)
@@ -139,8 +154,8 @@ def test_cohort_job_caches_everything_the_tables_need(tmp_path, monkeypatch):
     assert set(summary["trading"]) == set(rep.PORTFOLIOS)
 
     t1 = monthly[monthly["table"] == "t1"]
-    assert set(t1["wait"]) == {0, 1} and set(t1["capital"]) == set(
-        (*rep.T1_CAPITALS, *rep.LEG_CAPITALS))
+    assert set(t1["wait"]) == {0, 1} and set(t1["capital"]) == {
+        *rep.T1_CAPITALS, *rep.LEG_CAPITALS}
     assert len(t1[(t1.wait == 1) & (t1.portfolio == "all") & (t1.capital == "committed")]) == 6
     t3 = monthly[monthly["table"] == "t3"]
     assert set(t3["sector"]) == {"Utilities", "Financials", "Industrials"}

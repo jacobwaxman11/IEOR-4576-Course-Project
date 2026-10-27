@@ -890,8 +890,11 @@ def write_comparison(
             "on the last trading day of the formation window, 1 = largest. The",
             "`_allpanel` rows (table2_panelB.csv only) use breakpoints from every",
             "panel row on that date. The paper's 'average decile difference for",
-            "mixed pairs' (0.97 < 1) is ambiguous; `avg_decile_diff_all_pairs`",
-            "(table2_panelB.csv only) is the average over all pairs.",
+            "mixed pairs' (0.97) is below 1, the least a mean of integer gaps",
+            "between mixed pairs can be, so its row here is the average over all",
+            "pairs, same-decile pairs counting 0 (SCORE_LOG.md row 6); the mean",
+            "over mixed pairs only is `avg_decile_diff_mixed_only`",
+            "(table2_panelB.csv only), 1.67 for the top 5 (REVIEW_NOTES section 34).",
             "",
         ]
         stats = list(next(iter(PAPER_TABLE2B.values())).keys())
@@ -1301,7 +1304,12 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         "24). The trigger's sigma is the",
         "formation spread's root mean square about zero, sqrt(SSD/N), not its standard",
         "deviation about its mean; the paper says \"historical standard deviations\",",
-        "and REVIEW_NOTES section 21 gives the evidence.",
+        "and REVIEW_NOTES section 21 gives the evidence. The one-day wait skips a",
+        "signal whose prices cross back on the intervening day; the paper states no",
+        "such condition, and dropping it changes no mark (REVIEW_NOTES section 47).",
+        "Table 1 compounds the daily difference of the long and the short book,",
+        "while the paper's Table 1 = Table 7 identity implies compounding each book",
+        "first; that reading scores 184.0 of 291 (REVIEW_NOTES section 33).",
         *disclosure,
         "",
         "The score total, its history and how it is counted live in SCORE_LOG.md. The",
@@ -1509,6 +1517,18 @@ def parse_month(text: str) -> tuple[int, int]:
     return int(y), int(m)
 
 
+def formation_options(args: argparse.Namespace) -> dict:
+    """The cache stamp's formation and engine options, each recorded with its value
+    so that two builds differing in any setting never share a stamp."""
+    options: dict = {"exclude_same_issuer": args.same_issuer == "exclude"}
+    if args.max_stale_share is not None:
+        options["max_stale_share"] = args.max_stale_share
+    options["telephone_sic"] = args.telephone_sic
+    options["trigger_sigma"] = args.trigger_sigma
+    options["short_weights"] = args.short_weights
+    return options
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--start", default="1963-07", help="first cohort month YYYY-MM")
@@ -1583,17 +1603,7 @@ def main() -> None:
     continued = args.normalization == "continued"
     global CACHE_ROOT_OVERRIDE, OUT_ROOT_OVERRIDE, FORMATION_OPTIONS
     exclude_same_issuer = args.same_issuer == "exclude"
-    FORMATION_OPTIONS = {}
-    if exclude_same_issuer:
-        FORMATION_OPTIONS["exclude_same_issuer"] = True
-    if args.max_stale_share is not None:
-        FORMATION_OPTIONS["max_stale_share"] = args.max_stale_share
-    if args.telephone_sic == "4811":
-        FORMATION_OPTIONS["telephone_sic"] = "4811"
-    if args.trigger_sigma == "rms":
-        FORMATION_OPTIONS["trigger_sigma"] = "rms"
-    if args.short_weights == "position":
-        FORMATION_OPTIONS["short_weights"] = "position"
+    FORMATION_OPTIONS = formation_options(args)
     cohorts_root = None
     if args.cache_root:
         CACHE_ROOT_OVERRIDE = Path(args.cache_root).resolve()
