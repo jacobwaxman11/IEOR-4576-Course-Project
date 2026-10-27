@@ -12,7 +12,7 @@ The check compares our engine with numbers that were typed from the published
 article by hand. This script re-reads those numbers out of the PDF (layout text
 via ``pdftotext``), parses Tables 1-3 positionally and compares them with
 ``PAPER_TABLE1``, ``PAPER_TABLE2A``, ``PAPER_TABLE2B``, ``PAPER_TABLE3``,
-``PAPER_TABLE5``, ``PAPER_TABLE8`` and ``PAPER_SECTOR_COUNTS``. It prints every value that differs by more than 0.2%
+``PAPER_TABLE5``, ``PAPER_TABLE7``, ``PAPER_TABLE8`` and ``PAPER_SECTOR_COUNTS``. It prints every value that differs by more than 0.2%
 and exits non-zero if there is one, so a mis-typed target cannot silently
 become an unreachable cell.
 
@@ -273,6 +273,46 @@ def table8(lines: list[str], mod) -> int:
     return bad
 
 
+def table7(lines: list[str], mod) -> int:
+    """Table 7's portfolio-performance block: four rows for each of the two books.
+
+    Each row carries eight numbers - long and short for the top 5, the top 20,
+    101-120 and all - in that order. The regression block below repeats the row
+    labels with betas instead of moments, so parsing stops at its header.
+    """
+    labels = {
+        "mean monthly return": "mean monthly return",
+        "standard error (newey-west)": "standard error (Newey-West)",
+        "standard deviation": "standard deviation",
+        "monthly serial correlation": "monthly serial correlation",
+    }
+    start = next((i for i, l in enumerate(lines) if l.strip().startswith("Table 7")), None)
+    if start is None:
+        raise SystemExit("no line starting with 'Table 7' in the text layer")
+    found: dict[str, list[float]] = {}
+    for line in lines[start:]:
+        s = line.strip()
+        if s.startswith("Regression on"):
+            break
+        low = s.lower()
+        for key, label in labels.items():
+            if low.startswith(key) and key not in found:
+                vals = tokens(s)
+                if len(vals) < 8:
+                    raise SystemExit(f"Table 7: {label!r} parsed {len(vals)} values, want 8")
+                found[key] = vals[-8:]
+    missing = set(labels) - set(found)
+    if missing:
+        raise SystemExit(f"Table 7: no row for {sorted(missing)}")
+    keys = list(labels)
+    typed, paper = [], []
+    for key in keys:
+        for side, offset in (("long", 0), ("short", 1)):
+            typed.append([mod.PAPER_TABLE7[p][f"{side}: {labels[key]}"] for p in PORTS])
+            paper.append([found[key][2 * i + offset] for i in range(len(PORTS))])
+    return report("Table 7", typed, paper, rows=len(keys) * 2, cols=4)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--pdf", type=Path, default=PDF)
@@ -281,7 +321,7 @@ def main() -> int:
     identify(lines, args.pdf)
     mod = constants()
     bad = (table1(lines, mod) + table2(lines, mod) + table3(lines, mod)
-           + table5(lines, mod) + table8(lines, mod))
+           + table5(lines, mod) + table7(lines, mod) + table8(lines, mod))
     counts = " ".join(f"{k} {v}" for k, v in mod.PAPER_SECTOR_COUNTS.items())
     print(f"  sector counts (Table 3 caption): {counts}; sum "
           f"{sum(mod.PAPER_SECTOR_COUNTS.values())}")

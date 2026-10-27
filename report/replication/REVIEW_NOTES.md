@@ -1544,3 +1544,189 @@ the committed one (187.0 of 291), `--aggregate-only` accepts it again, and both 
 were re-pinned to the code that built it, so `formation_changed()` now reports no change. The order
 matters and is recorded under "Where the number is enforced" in `SCORE_LOG.md`: re-pin after the
 rebuild, never before.
+
+## 32. Tables 4 and 7 and Figure 4, read in the paper's own terms (2026-10-25)
+
+The check prints Tables 1-3 and, as diagnostics, Table 5 Panel A and Table 8. Three further pieces
+of the paper speak directly to the open questions and were not in it: the risk block of Table 4,
+the long/short decomposition of Table 7, and the correlations the paper prints in the Figure 4 text
+(0.48 full sample, 0.51 before 1989, 0.18 after; 0.41 / 0.42 / 0.20 on five-factor residuals).
+All three are computable from the shipped engine and the public Fama-French files, so they were
+measured on full 474-cohort runs. The numbers live in `OPEN_QUESTIONS.md` under "Cross-checks,
+round nine"; this section records what was measured and what it settles.
+
+**How it was measured.** The cohort loop of `03_replicate.py` was re-run outside the cache (same
+`vol_common` universe, RMS trigger, `--short-weights position`, wait 1) keeping, per cohort, the
+value-weighted *long* and *short* legs of each portfolio as well as their difference, then
+overlapped with the same Jegadeesh-Titman average the driver uses. Table 4's regressions use
+Fama-French Mkt-RF, SMB and HML, Carhart momentum, and the paper's reversal factor built from the
+Fama-French 10 prior-return deciles (top three minus bottom three), with Newey-West errors at six
+lags. The factor files are the locally pinned Fama-French downloads; the paper's values are the
+RFS text layer, which `scripts/verify_paper_targets.py` already parses for Tables 1-3, 5 and 8.
+
+**What Table 7 settles.** Both books replicate in three of the four portfolios. The long book earns
+1.245 / 1.359 / 1.482 per cent a month against the paper's 1.245 / 1.330 / 1.458 and 1.507 against
+1.623; the short book earns 0.522 / 0.467 / 0.717 / 0.878 against 0.501 / 0.435 / 0.663 / 0.908,
+within 9% in every column, and their standard deviations are 8-11% too wide in the loose bands.
+Section 29's "short book 22% low" (0.708 for "all") is the quantity weighted by the shorted
+*stock's* own value, which this build no longer ships. So the remaining Table 7 gap is the "all"
+portfolio's long book (-7%) plus the dispersion of both books, not a leg-wide bias: a leg-wide bias
+would have shown in the top 5 too, and does not.
+
+**What Table 4 settles.** The risk profile replicates (Sharpe 0.34 / 0.59 / 0.52 / 0.41 against
+0.35 / 0.59 / 0.55 / 0.45; standard deviations within 6%), so the pairs' *shape* of risk is right.
+Two rows do not. Persistence: the 101-120 band's monthly autocorrelation is 0.07 against the
+paper's 0.19, the only band that misses. Factor exposure: the "all" portfolio's market beta is
++0.059 (t = 4.06) where the paper reports -0.145 (t = -3.10), and its reversal loading is -0.106
+against +0.201 - the same sign once the paper's own sign convention is applied (they call a pairs
+portfolio's reversal exposure positive), but about half the size. Our broad portfolio is net long
+the market and the paper's is net short.
+
+**What Figure 4 settles.** Two portfolios with no positions in common are correlated 0.32 in our
+build against 0.48 in the paper (0.39 against 0.51 before 1989, 0.04 against 0.18 after), and
+0.28 against 0.41 on five-factor residuals. The paper's reading - a latent common factor that goes
+quiet after 1988 - is visible in ours in the same shape but at about two thirds the level, and
+factor adjustment removes a similarly small share of it in both. Our disjoint bands behave more
+independently than the paper's, which is what a more idiosyncratic pool of matches looks like.
+
+**Two cross-checks that close routes rather than open them.** First, the paper's own equity-premium
+column (S&P 500 in excess of bills, 0.410% a month with a 4.509% standard deviation) against our
+panel's value-weighted market over the same 474 months (4.564% standard deviation): the dated data
+is not noisier than the paper's at the market level, so the "all" bucket's excess dispersion is a
+property of the pairs, not of the panel. Second, the stale screen: `--max-stale-share` 0.99 / 0.95
+/ 0.90 / 0.85 scores 173.0 / 187.0 / 182.0 / 180.5, so both directions lose and the shipped 0.95 is
+a maximum of the scan. Tightening does buy the exact tail cells Q2 predicts (Table 1 Panel B
+101-120 maximum 5.85% -> 8.86%) and pays for them with level cells (top 5 t-statistic 6.22 -> 7.29
+against 6.26). That is the same trade section 19.5 measured at 0.50 and 0.75, now with the curve
+either side of the shipped value.
+
+**Not shipped.** These are measurements, not a new setting: nothing in the engine, the cache or the
+score changed, and the check still reads 187.0 of 291. Table 7 and Table 4 are candidates for the
+diagnostic block that already holds Tables 5 Panel A and 8; that needs the long and short monthly
+series in the cohort cache (a format bump and a rebuild), so it is left as a separate change.
+
+## 33. The paper's Table 1 = Table 7 identity, and the convention that breaks it (2026-10-25)
+
+Table 7 prints the long and the short book of each portfolio, and Table 1 prints the portfolio.
+In the RFS text layer the two agree to the last digit in three of four columns and to 1 bp in the
+fourth:
+
+| | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| Table 7 long - short | 0.01245 - 0.00501 = 0.00744 | 0.01330 - 0.00435 = 0.00895 | 0.01458 - 0.00663 = 0.00795 | 0.01623 - 0.00908 = 0.00715 |
+| Table 1 Panel B | 0.00745 | 0.00895 | 0.00795 | 0.00715 |
+
+That identity is not a coincidence of rounding, and it pins down an implementation detail the text
+leaves implicit. A net return built by compounding the *difference* of the two daily leg returns
+cannot differ from the difference of the two compounded books by less than the legs' covariance
+term. Ours is worth four to five basis points a month: the shipped build reports 0.69% for the
+top 5 where its own two books differ by 0.73%, and 0.60% for "all" where they differ by 0.63%. For
+the identity to hold at 1 bp, the paper must compound each leg to a monthly return first (eq. 2 on
+the long book, eq. 2 on the short book, "the daily returns are compounded to obtain monthly
+returns") and subtract the two monthly returns.
+
+**What that costs.** The engine compounds the daily difference (`portfolio_daily` returns one
+series, `cohort_monthly` compounds it). Reading the paper's way - compound the long book and the
+short book separately, then subtract - was implemented behind a temporary switch and measured on a
+full 474-cohort rebuild: **184.0 of 291, three points below the shipped 187.0**.
+
+| | shipped (daily difference) | paper's way (monthly legs) | paper |
+|---|---|---|---|
+| Table 1 Panel B mean, top 5 | 0.69% | 0.73% | 0.74% |
+| Table 1 Panel B mean, all | 0.60% | 0.63% | 0.71% |
+| Table 1 cells | ✓ 43 / ~ 22 / ✗ 23 = 54.0 | ✓ 46 / ~ 17 / ✗ 25 = 54.5 | |
+| Table 3 cells | ✓ 64 / ~ 39 / ✗ 36 = 83.5 | ✓ 58 / ~ 44 / ✗ 37 = 80.0 | |
+
+The faithful reading closes about a third of the mean gap in every Table 1 column and repairs the
+minimum cells it should (top 5 Panel A minimum -14.94% -> -13.11% against the paper's -10.57%,
+Panel B -15.29% -> -13.56% against -12.63%, both now within 25%) and one kurtosis cell (top 5
+Panel A 9.38 -> 7.61 against 7.81, now within 10%). It loses more elsewhere: the maximum cells fall
+further away (top 20 Panel A 10.23% -> 9.34% against 13.30%, 101-120 9.98% -> 8.05% against
+12.68%, two cells from ~ to ✗), two kurtosis cells go from ~ to ✗, and Table 3 as a whole gives up
+3.5 points because the sector portfolios' means are already at or above the paper's (Q6) and the
+faithful reading lifts them again.
+
+**Where this leaves the score.** The shipped 187.0 therefore carries about three points of
+convention: it is the higher of the two readings, not the one the paper's own arithmetic implies.
+The deviation is invisible in the check header, which lists the other conventions that are "our
+reading of the paper, not its words" but not this one. Recording it is the point of this section;
+choosing between 187.0 with the convention stated and 184.0 on the paper's arithmetic is a
+decision for the replication's owner, because the two readings differ in which cells they match,
+not in how carefully they were measured. Shipping the faithful reading also means listing the
+convention in the generated header, bumping `CACHE_FORMAT`, re-pinning `rebuild_manifest.json`
+and adding a `SCORE_LOG.md` row, which is why it is not bundled into this documentation change.
+
+## 34. Table 2's decile-difference row: answered from the paper's prose, and a bug behind it (2026-10-25)
+
+Q4 has been parked since section 15 because a mean of integer decile gaps *among mixed pairs*
+cannot be below one, and the paper prints 0.97. The paper's own text settles it without any
+guessing: "About two-thirds of the pairs combine stocks from different size deciles (i.e., 'size
+mixed pairs'), and the stocks in mixed pairs differ on average by a single decile." So the row is
+the mean |decile difference| conditional on the pair being mixed, and 0.97 says that in the paper
+almost every mixed pair is exactly one CRSP size decile apart. The sub-one value is then just the
+handful of pairs their decile assignment put in the same bucket after the fact - not evidence of an
+exotic definition.
+
+Measured on our pairs, with the same CRSP breakpoints and the same deciles the neighbouring rows
+already match on (`avg_size_decile`, `weight_top3_deciles` and `weight_top5_deciles` are all within
+6%, so the decile variable itself is not in question):
+
+| reading (conditional on mixed pairs) | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| ours, mean absolute gap | 1.66 | 1.68 | 2.33 | 2.67 |
+| ours, share of mixed pairs one decile apart | 50% | 53% | 39% | 33% |
+| ours, deciles recomputed inside each sector | 2.43 | 2.44 | 2.58 | 2.58 |
+| paper, mean absolute gap | 0.97 | 0.97 | 0.97 | 0.98 |
+
+Two conclusions. First, the row is a composition fact about our pair pool, not a formula we failed
+to guess: our mixed pairs are as likely to be two, three or four deciles apart as one, while the
+paper's are almost always neighbours. That is the same population difference Q2 and Q5 keep
+turning up, now measured in a place where the paper prints a single number. Second, the row is
+mislabelled in the build: `composition_stats` sets `avg_decile_diff_mixed_pairs` to
+`diff[ok].mean()` - the mean over *every* pair - exactly like the `avg_decile_diff_all_pairs` key
+beside it, so two differently named statistics carry the same number. SCORE_LOG row 6 shows the
+all-pairs average was a deliberate choice ("Panel B decile-difference row reports the all-pairs
+average", 165.0), taken when the paper's value looked unreachable, so what is wrong is the label
+and the duplicated key, not the arithmetic. The all-pairs mean is 1.12 / 1.22 / 1.61 / 2.15 (what
+the check shows); the quantity the paper labels is 1.66 / 1.68 / 2.33 / 2.67. Reporting the
+paper's quantity instead would move the top 5 cell from ~ to ✗, i.e. cost half a point.
+
+The other Panel B rows in the same cohort run: `share_mixed_decile_pairs` 0.714 / 0.696 / 0.746 /
+0.814 against the paper's 0.66 / 0.69 / 0.75 / 0.82 (the top 5 is the one that is off, 8% high),
+consistent with a pool that mixes size more than the paper's.
+
+## 35. Table 7 joins the scored set: 187.0 of 291 -> 213.5 of 323 (2026-10-25)
+
+Section 32 measured Table 7 from outside the driver. This ships it: the cohort cache now stores
+each portfolio's two books (the `long_book` and `short_book` capitals, `CACHE_FORMAT` 5, written
+by `portfolio_legs` in `src/project/evaluation.py`), `table7.csv` summarises them, and the check
+prints them under "Table 7 (long and short books, one-day wait)" as **scored** cells. The rows are
+the four the paper prints for each book: mean monthly return, Newey-West standard error, standard
+deviation and monthly serial correlation, for the four portfolios - 32 cells.
+
+| | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| long book mean | 1.25% / 1.24% ✓ | 1.36% / 1.33% ✓ | 1.48% / 1.46% ✓ | 1.51% / 1.62% ✓ |
+| short book mean | 0.52% / 0.50% ✓ | 0.47% / 0.43% ✓ | 0.72% / 0.66% ✓ | 0.88% / 0.91% ✓ |
+| long book sd | 3.87% / 3.88% ✓ | 3.70% / 3.65% ✓ | 3.80% / 3.44% ~ | 5.66% / 5.16% ✓ |
+| short book sd | 3.55% / 3.26% ✓ | 3.40% / 3.16% ✓ | 3.50% / 3.15% ~ | 4.98% / 4.60% ✓ |
+| long serial correlation | 0.084 / 0.06 ✗ | 0.089 / 0.09 ✓ | 0.133 / 0.13 ✓ | 0.16 / 0.17 ✓ |
+| short serial correlation | 0.132 / 0.11 ~ | 0.106 / 0.12 ~ | 0.080 / 0.12 ✗ | 0.136 / 0.16 ~ |
+
+32 cells, ✓ 23 / ~ 7 / ✗ 2 = 26.5 points, so the total goes 187.0 of 291 (64.3%) to **213.5 of 323
+(66.1%)**: the cell set grew by a table this build replicates better than its average, so both the
+total and the rate rise. The two misses are both serial correlations of the 101-120 band's books
+(0.080 and 0.133 against 0.12 and 0.13), which is the same band's persistence gap Table 4 shows.
+
+Three details worth recording. First, the books are compounded on their own daily series and then
+differenced, which is what the paper's identity requires (section 33) - but Table 1 keeps the
+daily-difference convention it has always had, so the two are reported side by side rather than
+forced to agree; Table 1's 88 cells are byte-identical before and after this change, as are
+Table 2's 64 and Table 3's 139. Second, the refactor that added `portfolio_legs` moved the leg
+arithmetic into one place (`_leg_arrays`) used by both it and `_vw_legs`, and the existing
+hand-calculated leg tests pass unchanged. Third, the four paper values that back the new cells were
+typed from the RFS text layer and are now checked by `scripts/verify_paper_targets.py` (`Table 7:
+32 values compared`), bringing the typed targets it verifies to 355.
+
+The 1999 draft's Table V prints the same decomposition; it is not scored, as usual, and
+`EDITION_1999.md` is unchanged.

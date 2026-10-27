@@ -139,7 +139,8 @@ def test_cohort_job_caches_everything_the_tables_need(tmp_path, monkeypatch):
     assert set(summary["trading"]) == set(rep.PORTFOLIOS)
 
     t1 = monthly[monthly["table"] == "t1"]
-    assert set(t1["wait"]) == {0, 1} and set(t1["capital"]) == set(rep.T1_CAPITALS)
+    assert set(t1["wait"]) == {0, 1} and set(t1["capital"]) == set(
+        (*rep.T1_CAPITALS, *rep.LEG_CAPITALS))
     assert len(t1[(t1.wait == 1) & (t1.portfolio == "all") & (t1.capital == "committed")]) == 6
     t3 = monthly[monthly["table"] == "t3"]
     assert set(t3["sector"]) == {"Utilities", "Financials", "Industrials"}

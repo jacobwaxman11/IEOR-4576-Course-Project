@@ -91,18 +91,18 @@ score consequence of that is in "Attainability of 200" below.
 
 | ID | Question | Cells it explains | Status | Next test |
 |---|---|---|---|---|
-| Q1 | Loosely matched pairs (ranks beyond about 500) are 2.5-4x too volatile in 1999-2002, so every "all" tail is off | Table 1 "all" column 8 ✗; Table 3 "all" columns 15 ✗ (Utilities 2, Transportation 5, Financials 5, Industrials 3). The Table 2 A std-of-time-open ✗ is resolved: censored last-five-cohort windows biased the dispersion rows, fixed by the completed-window reading (REVIEW_NOTES 23, SCORE_LOG row 11) | narrowed; the February 2000 loss is also in a large-cap-only universe (Table 9 A: minimum -6.9% against -2.7%), so it is mechanics or 1999-2000 data, not small-cap noise (cross-checks, round two); section 26 puts the whole gap in 1999-2002: without it the "all" minimum is -2.70% against the paper's -2.72% and the standard deviation 1.62% against 1.67%, while every cohort trading in 2000-02 loses 5-16% on real 22-29x Nasdaq short legs | Find what in the paper's rules or data would damp the short leg of loose pairs in 1999-2000; a -100% loss floor per trade and equal weighting were tried and rejected |
-| Q2 | Frozen-quote Nasdaq pairs (1973-82) fill our top ranks and earn almost nothing; the paper's top pairs earn more | Table 1 top-5/top-20 tails 9; Table 3 top-5/top-20 columns 21; Table 2 B top-5/top-20 sector mix; Figure 2 Jan 1975 | narrowed; not closable with the data we hold. The paths are read (evidence below): our top-ranked January 1975 pairs are quote-only Nasdaq names, its top pairs earn 15-25% that month. No threshold separates them without contradicting the paper's own pair count, so the question is which securities the 2002 CRSP carried, as in Q3 | Revisit only with the 2002 CRSP file, or with a paper statement about quote-only stocks; section 26 shows this month carries the small portfolios' skewness |
+| Q1 | Loosely matched pairs (ranks beyond about 500) are 2.5-4x too volatile in 1999-2002, so every "all" tail is off | Table 1 "all" column 8 ✗; Table 3 "all" columns 15 ✗ (Utilities 2, Transportation 5, Financials 5, Industrials 3). The Table 2 A std-of-time-open ✗ is resolved: censored last-five-cohort windows biased the dispersion rows, fixed by the completed-window reading (REVIEW_NOTES 23, SCORE_LOG row 11) | narrowed; the February 2000 loss is also in a large-cap-only universe (Table 9 A: minimum -6.9% against -2.7%), so it is mechanics or 1999-2000 data, not small-cap noise (cross-checks, round two); section 26 puts the whole gap in 1999-2002: without it the "all" minimum is -2.70% against the paper's -2.72% and the standard deviation 1.62% against 1.67%, while every cohort trading in 2000-02 loses 5-16% on real 22-29x Nasdaq short legs | Find what in the paper's rules or data would damp the short leg of loose pairs in 1999-2000; a -100% loss floor per trade and equal weighting were tried and rejected. Round nine splits it further with the paper's own Table 7 and Table 4: the concentrated portfolios replicate to 0-3% on both books, the whole defect is the "all" portfolio's long book (-7%) plus the dispersion of both books in the loose bands (+8% to +11%), and its factor profile is the mirror image of the paper's (market +0.06 against -0.15), so the loose pairs are a different population rather than a different weighting |
+| Q2 | Frozen-quote Nasdaq pairs (1973-82) fill our top ranks and earn almost nothing; the paper's top pairs earn more | Table 1 top-5/top-20 tails 9; Table 3 top-5/top-20 columns 21; Table 2 B top-5/top-20 sector mix; Figure 2 Jan 1975 | narrowed; not closable with the data we hold. The paths are read (evidence below): our top-ranked January 1975 pairs are quote-only Nasdaq names, its top pairs earn 15-25% that month. No threshold separates them without contradicting the paper's own pair count, so the question is which securities the 2002 CRSP carried, as in Q3 | Revisit only with the 2002 CRSP file, or with a paper statement about quote-only stocks; section 26 shows this month carries the small portfolios' skewness. Round nine closes the tuning route: --max-stale-share 0.99 / 0.95 / 0.90 / 0.85 score 173.0 / 187.0 / 182.0 / 180.5, so the shipped 0.95 is a measured maximum and the tail cells it would win (Table 1 Panel B 101-120 maximum 5.85% -> 8.86%) cost more level cells than they gain |
 | Q3 | Kennecott-Uniroyal is the paper's pair 5 in the cohort trading from August 1963 and our pair 4 | Figure 1 rank; every top-5 statistic | Subset not testable with the data we hold (see evidence). Revisit only if the 2002 share-code coding of funds can be found |
-| Q4 | What does "average decile difference for mixed pairs" (0.97-0.98 RFS, 1.0 in 1999, flat across portfolios) measure? | Table 2 B 3 | tested, parked. Both editions print the same flat value - 0.97/0.97/0.97/0.98 in the RFS and 1.0 in every column of the 1999 draft's Table II B - and a mean of integer gaps among mixed pairs cannot be below 1, so the row is definitional on their side, not a gap we can close by matching size deciles more tightly. Ours is 1.12 / 1.22 / 1.61 / 2.15 | Readings below all miss; revisit only with a new idea about what the row measures |
+| Q4 | What does "average decile difference for mixed pairs" (0.97-0.98 RFS, 1.0 in 1999, flat across portfolios) measure? | Table 2 B 3 | tested, parked. Both editions print the same flat value - 0.97/0.97/0.97/0.98 in the RFS and 1.0 in every column of the 1999 draft's Table II B - and a mean of integer gaps among mixed pairs cannot be below 1, so the row is definitional on their side, not a gap we can close by matching size deciles more tightly. Ours is 1.12 / 1.22 / 1.61 / 2.15 | **Answered in round nine by the paper's own prose**, which says "the stocks in mixed pairs differ on average by a single decile": the row is the mean |decile difference| *among mixed pairs*, and 0.97 means that in the paper almost every mixed pair is exactly one decile apart. Measured on our pairs with the same CRSP deciles the other rows match on: ours average 1.66 / 1.68 / 2.33 / 2.67 apart, with only 50 / 53 / 39 / 33% of mixed pairs adjacent, and recomputing the deciles inside each sector does not help (2.43 / 2.44 / 2.58 / 2.58). The row is therefore a composition fact, not a formula we have not guessed. It also exposed a bug: `composition_stats` computes `avg_decile_diff_mixed_pairs` over *all* pairs, so it prints the same number as `avg_decile_diff_all_pairs` and the check compares an all-pairs mean with a mixed-only target (top 5 would read 1.66, not 1.12, and lose the one cell it scores) |
 | Q5 | Top-5 and top-20 sector mix: our top pairs are too purely Utilities/Financials (mixed-sector 0.10 / 0.13 against 0.20 / 0.22; Industrials 0.07 / 0.08 against 0.15 / 0.14) | Table 2 B 7 (Transportation 2, Financials 1, Industrials 2, mixed-sector 2) | the editions disagree on the target itself: the 1999 draft's Table II B has 81% Utilities, 4% Financials and 13% Industrials in the top 5 against the RFS's 72 / 11 / 15, and ours (77 / 14 / 7.5) sits between them on Utilities and Financials but below both on Industrials. Under EDITION_1999.md's rule the RFS is the target and the draft can only veto, so the Industrials shortfall is the part worth chasing; narrowed; no reading of the paper's by-sector rule changes it (section 27: a same-sector subset of the unrestricted pairs scores 157.5 and loses two columns the paper prints). The 495x move of REVIEW_NOTES 24 leaves the top-mix cells untouched (weight_utilities 0.774 in both states) and fixes only the far end of the Utilities ranking; not the sector map, the stale limit, funds or post-1983 data errors (sections above and below); the RFS gap is bigger than the 1999 gap. The unknown-SIC fallback order was reversed and shipped (header SIC first, REVIEW_NOTES 22, SCORE_LOG row 10): it moves eight Table 3 cells but none of the top-mix cells, so the question stands | Find what differs between the RFS and 1999 editions' data; delisting handling and the price-sign day rule remain untried |
 | Q6 | Transportation: our top-5, top-20 and "all" means, t-stats and medians are too high (0.93% against 0.50%) | Table 3 Transportation 14 | narrowed; the membership end was tried too: 46xx pipelines out is neutral, 41xx transit out and 47xx services out each lift Transportation by half a cell and cost Industrials a full one (REVIEW_NOTES 24). Section 26: a level gap, not a tail gap -- the standard deviations match (3.93 / 2.93 / 2.96% against 3.89 / 2.94 / 2.87%), the mean is 2x in both sub-periods (1.22% before 1989, 0.48% after) and the ten largest months are only 24% of the total, so it is a selection difference of about two pairs per cohort among roughly 54 | The sector count already matches (61); check pairs and SIC 47xx, then sample noise (about 61 stocks) |
-| Q7 | Table 2 trigger: ours 0.041 / 0.047 (0.039 / 0.045 before the RMS trigger) against 0.0476 / 0.0528 | Table 2 A 2 (~ only) | narrowed: sigma as the RMS of the spread about zero gives 0.0409 / 0.0467 and the 1999 draft's 0.0399 / 0.0449 exactly (round six); shipped (REVIEW_NOTES section 21) | Explain the remaining RFS gap (top 5 / top 20 still 14% / 12% low) when the 1999 draft is matched |
+| Q7 | Table 2 trigger: ours 0.041 / 0.047 (0.039 / 0.045 before the RMS trigger) against 0.0476 / 0.0528 | Table 2 A 2 (~ only) | narrowed: sigma as the RMS of the spread about zero gives 0.0409 / 0.0467 and the 1999 draft's 0.0399 / 0.0449 exactly (round six); shipped (REVIEW_NOTES section 21) | Explain the remaining RFS gap (top 5 / top 20 still 14% / 12% low) when the 1999 draft is matched. Round nine rules out a trigger error as the cause of the tail gap: the same portfolios' Table 4 persistence is right for the top 5 and top 20 (0.11 / 0.14 and 0.24 / 0.24) and only the 101-120 band is off (0.07 / 0.19), so the depth of the trigger and the shape of the returns disagree in one band rather than everywhere |
 | Q8 | Universe size: ours 2,009 pairs against 2,057 (-4% before 1997, +5% after), Financials 349 against 371 | Indirect: Q1, Q2, Q3 | narrowed: adding shares of beneficial interest (REITs, trusts) gives 2,034 pairs and Financials 376 but scores 168.5 and leaves the era split (round five) | Explain the era split; decide whether the share filter should take beneficial-interest shares |
-| Q9 | 101-120 level is right over the full sample but the pre/post-1988 split is off (post-1988 0.59% / 1.37% against 0.33% / 1.12%) | Table 1 101-120 5; Table 3 101-120 14 | narrowed: the same post-1988 cluster as Q1, not a separate rule - the level and the dispersion are both about 1.7x the paper's (0.59% / 1.37% against 0.33% / 1.12%) and pre-1989 the same portfolio matches (0.94% / 1.52% against 1.05% / 1.53%, cross-checks round two). Section 26.9 puts the whole gap in the ranks past 120 after 1988, which Q9 shares | Nothing separate: close it with Q1 |
+| Q9 | 101-120 level is right over the full sample but the pre/post-1988 split is off (post-1988 0.59% / 1.37% against 0.33% / 1.12%) | Table 1 101-120 5; Table 3 101-120 14 | narrowed: the same post-1988 cluster as Q1, not a separate rule - the level and the dispersion are both about 1.7x the paper's (0.59% / 1.37% against 0.33% / 1.12%) and pre-1989 the same portfolio matches (0.94% / 1.52% against 1.05% / 1.53%, cross-checks round two). Section 26.9 puts the whole gap in the ranks past 120 after 1988, which Q9 shares | Nothing separate: close it with Q1. Round nine adds the band's signature: its level and dispersion match, its persistence is a third of the paper's (0.07 against 0.19) and its correlation with the top 20 is 0.39 before 1989 against the paper's 0.51, so the band holds different stocks rather than the paper's stocks with a different weight |
 | Q10 | SIC 0 (unknown) is mapped to Industrials | Table 3 counts | closed | None |
 | Q11 | Is the same-issuer exclusion supported by anything but returns and the trigger? Composition says it costs about 1.5 of 20 cells in both editions | Table 2 B top-5/top-20 Industrials and mixed-sector (3 to 4 cells); indirectly every top-5 statistic | narrowed: supported by the trigger and the round-trip spread, opposed only by composition; kept | Revisit only if a new reading of Q5 changes the composition target |
-| Q12 | The paper's Table 5 B daily "all" column (sd 0.169%, 1% -0.33%, minimum -1.07%) is about 0.7x ours in every quantile and inconsistent with its own monthly "all" (monthly mean / daily mean 26.5 against 22.5 for the others) | Not a Table 1-3 cell; it would explain how the paper built "all" | narrowed: weighting each short position by its own compounded return (eq. 3 read on the position, REVIEW_NOTES 29) gives sd 0.191%, 1% -0.40%, minimum -1.47% and mean 0.029% (paper 0.027%), about two-thirds of the gap in every quantile and before 1999 too | What is left is the "all" long book, 7% low and 10% too volatile in Table 7 (Q1) |
+| Q12 | The paper's Table 5 B daily "all" column (sd 0.169%, 1% -0.33%, minimum -1.07%) is about 0.7x ours in every quantile and inconsistent with its own monthly "all" (monthly mean / daily mean 26.5 against 22.5 for the others) | Not a Table 1-3 cell; it would explain how the paper built "all" | narrowed: weighting each short position by its own compounded return (eq. 3 read on the position, REVIEW_NOTES 29) gives sd 0.191%, 1% -0.40%, minimum -1.47% and mean 0.029% (paper 0.027%), about two-thirds of the gap in every quantile and before 1999 too | What is left is the "all" long book, 7% low and 10% too volatile in Table 7 (Q1). Round nine replicates the whole Table 7 top block on the shipped reading, so this is no longer guesswork: long 1.245 / 1.359 / 1.482 / 1.507 against 1.245 / 1.330 / 1.458 / 1.623 and short 0.522 / 0.467 / 0.717 / 0.878 against 0.501 / 0.435 / 0.663 / 0.908 - within 9% everywhere, so the short book is no longer the gap |
 
 Closed or rejected in the same period, kept so they are not repeated: the fully-invested denominator
 (open-pair-days reading, confirmed by the daily panel, section 19.2); close-date cash-flow booking
@@ -627,6 +627,95 @@ Details and every number are in REVIEW_NOTES section 29. In short:
 - The shipped "all" mean matched only because the long book (7% low) and the short book (22%
   low) cancelled: the long book of the loose pairs is the defect Q1 is left with.
 
+## Cross-checks, round nine (2026-10-25): Tables 4 and 7 and Figure 4 in the paper's own terms
+
+Open questions Q1, Q2, Q7, Q9 and Q12 were narrowed here by reading three parts of the paper
+that the check does not print: the risk block of Table 4, the long/short decomposition of
+Table 7, and the correlation in the Figure 4 text. Every number is a full 474-cohort run of the
+shipped engine (`vol_common`, RMS trigger, wait 1, `employed`, `--short-weights position`) with
+the paper's values read from the RFS text layer; the factors are Fama-French Mkt-RF/SMB/HML,
+Carhart momentum and the paper's own reversal factor (top three minus bottom three prior-month
+deciles, built from the Fama-French 10 prior-return portfolios). Newey-West, six lags.
+
+**Table 4, risk and persistence, ours / paper.**
+
+| | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| Mean excess return | 0.691% / 0.745% | 0.879% / 0.895% | 0.749% / 0.795% | 0.603% / 0.715% |
+| Standard deviation | 2.039% / 2.101% | 1.481% / 1.527% | 1.440% / 1.438% | 1.485% / 1.577% |
+| Sharpe ratio | 0.34 / 0.35 | 0.59 / 0.59 | 0.52 / 0.55 | 0.41 / 0.45 |
+| Monthly serial correlation | 0.11 / 0.14 | 0.24 / 0.24 | **0.07 / 0.19** | 0.18 / 0.12 |
+
+The risk profile replicates: the Sharpe ratio is within 0.04 in every portfolio (0.41 against
+0.45 for "all") and the standard deviation within 6%. The persistence row is not: the 101-120 band's returns are only a third as
+autocorrelated as the paper's, while its level and dispersion are right. That is the same band
+whose post-1988 split is Q9, and it points at the band's *composition*, not its level.
+
+**Table 4, five factors, ours (t) / paper (t).** Intercepts are higher than the paper's in every
+portfolio (0.72 / 0.55, 0.90 / 0.76, 0.83 / 0.71, 0.69 / 0.51), so factor exposure does not
+explain our profits either, and the momentum loading matches for the top 20 (-0.046 / -0.048) and
+for "all" (-0.198 / -0.181) with the "all" R2 at 0.56 against 0.54. What does not match is the
+market and reversal exposure of the "all" portfolio: market +0.059 (4.06) against the paper's
+-0.145 (-3.10), SMB +0.069 (3.60) against -0.071 (-1.66), reversal -0.106 (-4.96) against +0.201
+(4.34, and the paper's own text calls a pairs portfolio's exposure to its reversal factor
+positive, i.e. their factor is loser minus winner, so the sign of ours is the same and the size
+is about half). The paper's broad portfolio is net short the market and ours is net long: that is
+the one risk difference of the four, and it is the portfolio whose mean is 16% low.
+
+**Table 7, long and short books, ours / paper (mean, then standard deviation).**
+
+| | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| Long book | 1.245% / 1.245% | 1.359% / 1.330% | 1.482% / 1.458% | 1.507% / 1.623% |
+| Short book | 0.522% / 0.501% | 0.467% / 0.435% | 0.717% / 0.663% | 0.878% / 0.908% |
+| Long sd | 3.866% / 3.875% | 3.701% / 3.653% | 3.796% / 3.437% | 5.664% / 5.157% |
+| Short sd | 3.554% / 3.259% | 3.402% / 3.161% | 3.500% / 3.146% | 4.981% / 4.601% |
+
+Both books are read on position values (the shipped eq. 3 reading) and compounded on their own
+daily series, which is what the paper's identity requires (REVIEW_NOTES section 33). The long book
+is exact for the top 5 and 2% high for the next two bands; the short book is within 9% in every
+portfolio. Section 29's "short book 22% low" (0.708 for "all") is the quantity weighted by the
+shorted *stock's* own value, which is not the shipped reading. So Table 7's defect is the "all"
+portfolio's long book (-7%) plus the dispersion of both books in the loose bands (+8% to +11%),
+not a leg-wide bias. This replaces the earlier "long book 7% low, short book 22% low" framing of
+Q1.
+
+**Figure 4's correlations (the paper prints them in the text, the figure is the rolling version).**
+Correlation between the top 20 and the 101-120 monthly series, which share no positions:
+full sample 0.32 against 0.48; before 1989 0.39 against 0.51; after 1988 0.04 against 0.18. On
+five-factor residuals: 0.28 / 0.33 / 0.08 against 0.41 / 0.42 / 0.20. The rolling 24-month
+average (Figure 4's own quantity, which the paper plots but does not print) is 0.38 before 1989 and
+0.06 after, so the drop the figure shows is present in ours too. The shape of the
+paper's claim survives (a common component that weakens after 1988) but ours is weaker in both
+eras, and factors explain a similar share of it, as in the paper. Two disjoint portfolios sharing
+less than the paper's is what a pool that is more idiosyncratic - stale quotes, junk names - looks
+like, which is the same reading as Q2.
+
+**The panel's own market moments (Table 4's equity-premium column).** The paper reports the S&P
+500 in excess of bills over the same 474 months: 0.410% a month, 4.509% standard deviation,
+Sharpe 0.09, serial correlation 0.05. Our processed panel's value-weighted market over the same
+months has a 4.564% standard deviation and 0.03 serial correlation (+1.2% on dispersion), so the
+dated data is not systematically noisier than the paper's at the market level; the "all" bucket's
+excess dispersion is a property of the pairs, not of the panel.
+
+**The stale screen sits at a measured maximum.** `--max-stale-share` 0.99 / 0.95 / 0.90 / 0.85
+scores 173.0 / **187.0** / 182.0 / 180.5 on full rebuilds, so loosening and tightening both lose;
+0.95 is a maximum of the scan rather than an arbitrary default. Tightening does buy exactly the
+tail cells the Q2 story predicts (Table 1 Panel B 101-120 maximum 5.85% -> 8.86%) and pays for
+them with level cells (top 5 t-statistic 6.22 -> 7.29 against the paper's 6.26, Financials
+101-120 kurtosis 18.6 -> 35.9), which is the same trade section 19.5 measured at 0.50 and 0.75.
+
+**One convention is not the paper's, and it is worth three points.** Table 1 equals Table 7's
+long book minus its short book to 1 bp in every column (0.00745 / 0.00895 / 0.00795 / 0.00715), an
+identity only a build that compounds each leg to a monthly return and then subtracts can satisfy.
+The engine compounds the daily difference instead, which reports 0.69% where its own books differ
+by 0.75% for the top 5 and 0.60% where they differ by 0.74% for "all". Measured on a full rebuild,
+the paper's arithmetic scores **184.0** against the shipped 187.0: it gains on the means and the
+minimum cells, loses on the maximum and kurtosis cells, and gives up 3.5 points in Table 3 because
+the sector means are already at or above the paper's. So ~3 points of the shipped score are the
+convention, not the replication; REVIEW_NOTES section 33 has the cell-by-cell account and records
+what switching would cost beyond the score (header line, cache format, manifest pin, SCORE_LOG row).
+
 ## Evidence per question
 
 **Q1 (narrowed).** Located in section 19.3-19.4. Pre-1989 every portfolio matches Table 8; post-1988
@@ -750,7 +839,7 @@ The three questions that were still open when this round began (Q5, Q6, Q9, all 
 now) are not worth 16.5 points between them, so this
 section records what the check can and cannot reach. Measurements are in `REVIEW_NOTES.md`
 section 26; the numbers below come from the check as it stood at 183.5 (SCORE_LOG row 12).
-At the shipped 187.0 (row 13) the gap is **13.0 points**, not 16.5.
+At the shipped 187.0 of 291 (row 13) the gap was **13.0 points**, not 16.5. Row 14 scored Table 7 as well, so the shipped check now reads 213.5 of 323 (66.1%): the same measurement question, a wider cell set.
 
 **Where the last 16.5 points of the 183.5 check would have to come from.** Marks against
 distance from the paper:
@@ -789,7 +878,7 @@ CRSP as it stood when the paper was written rather than the file we hold.
 **Diagnostics added (2026-10-24).** The check now prints Table 5 Panel A and Table 8 after
 Table 3, unscored (REVIEW_NOTES section 30). Table 8 is Q9's direct measurement (101-120 post-1988
 mean 0.51% against 0.33%, pre-1989 standard deviations within 1-4%) and Table 5's "all" percentiles
-are Q12's (5th percentile -1.27% against -0.88%). The score remains the 291 Table 1-3 cells.
+are Q12's (5th percentile -1.27% against -0.88%). The score was the 291 Table 1-3 cells when this was written; Table 7's 32 cells joined it in row 14 (REVIEW_NOTES section 35).
 
 ## Readings settled by measurement (2026-10-24)
 

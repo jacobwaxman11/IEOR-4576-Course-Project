@@ -175,6 +175,68 @@ def _payoffs_and_accounts(result, sel: list, T: int) -> tuple[np.ndarray, np.nda
     return w_prev * r, w_prev
 
 
+def _leg_arrays(result, sel: list, short_weights: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Per-day value-weighted returns of the long and the short book, and the open count.
+
+    The single implementation behind ``portfolio_legs`` (Table 7) and
+    ``_vw_legs`` (the pair's excess return). A book whose own value is zero
+    contributes no return; ``n_open`` counts the positions still open (either
+    leg valued), so the caller can mask days with none.
+    """
+    if short_weights not in SHORT_WEIGHTS:
+        raise ValueError(f"short_weights must be one of {SHORT_WEIGHTS}, got {short_weights!r}")
+    if getattr(result, "long_values", None) is None:
+        raise ValueError("value-weighted capital needs the engine's per-leg payoffs and values")
+    lp = result.long_payoffs[sel].to_numpy(dtype=float).sum(axis=1)
+    lv = result.long_values[sel].to_numpy(dtype=float)
+    sp_raw = result.short_payoffs[sel].to_numpy(dtype=float)
+    sv_raw = result.short_values[sel].to_numpy(dtype=float)
+    if short_weights == "position":
+        spv = getattr(result, "short_position_values", None)
+        if spv is None or not set(sel) <= set(spv.columns):
+            raise ValueError("short_weights='position' needs the engine's short_position_values")
+        spos = spv[sel].to_numpy(dtype=float)
+        stock_ret = sp_raw / np.where(sv_raw > 0, sv_raw, 1.0)
+        sp = (spos * stock_ret).sum(axis=1)
+        sv = spos.sum(axis=1)
+    else:
+        sp = sp_raw.sum(axis=1)
+        sv = sv_raw.sum(axis=1)
+    # counted on the raw short value, so a position floored at zero still counts as open
+    n_open = ((lv > 0) | (sv_raw > 0)).sum(axis=1).astype(float)
+    lv = lv.sum(axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        long_ret = np.where(lv > 0, lp / lv, 0.0)
+        short_ret = np.where(sv > 0, sp / sv, 0.0)
+    return long_ret, short_ret, n_open
+
+
+def portfolio_legs(result, ranks, short_weights: str = "value") -> tuple[pd.Series, pd.Series]:
+    """The long book's and the short book's daily value-weighted returns (Table 7).
+
+    Eq. (2) applied to each leg separately: ``sum dL / sum L`` over the long
+    positions and ``sum dS / sum S`` over the short ones (or, under
+    ``short_weights="position"``, over the short positions' own values). The
+    pair's excess return is the long book minus the short book, and compounding
+    the two books separately reproduces the paper's own identity between
+    Table 1 Panel B and the difference of Table 7's two columns (REVIEW_NOTES
+    section 33).
+
+    Both series are NaN on a day with no position, so ``cohort_monthly`` skips
+    it. They are what Table 7 summarises; `portfolio_daily` returns their daily
+    difference.
+    """
+    index = result.pair_returns.index
+    sel = _resolve_ranks(result.pair_returns, ranks)
+    if not sel:
+        empty = pd.Series(np.nan, index=index)
+        return empty, empty.copy()
+    long_ret, short_ret, n_open = _leg_arrays(result, sel, short_weights)
+    live = n_open > 0
+    return (pd.Series(np.where(live, long_ret, np.nan), index=index),
+            pd.Series(np.where(live, short_ret, np.nan), index=index))
+
+
 def _vw_legs(
     result, sel: list, index: pd.Index, short_weights: str = "value",
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -193,30 +255,9 @@ def _vw_legs(
     floored at zero therefore still counts in ``n_open`` (and so in
     "committed"'s ``n_t / N``) while it carries no weight in the short book.
     """
-    T = len(index)
     if not sel:
-        return np.full(T, np.nan), np.zeros(T)
-    if getattr(result, "long_values", None) is None:
-        raise ValueError("value-weighted capital needs the engine's per-leg payoffs and values")
-    lp = result.long_payoffs[sel].to_numpy(dtype=float).sum(axis=1)
-    lv = result.long_values[sel].to_numpy(dtype=float)
-    sp = result.short_payoffs[sel].to_numpy(dtype=float).sum(axis=1)
-    sv = result.short_values[sel].to_numpy(dtype=float)
-    n_open = ((lv > 0) | (sv > 0)).sum(axis=1).astype(float)
-    if short_weights == "position":
-        spv = getattr(result, "short_position_values", None)
-        if spv is None or not set(sel) <= set(spv.columns):
-            raise ValueError("short_weights='position' needs the engine's short_position_values")
-        spos = result.short_position_values[sel].to_numpy(dtype=float)
-        stock_ret = result.short_payoffs[sel].to_numpy(dtype=float) / np.where(sv > 0, sv, 1.0)
-        sp = (spos * stock_ret).sum(axis=1)
-        sv = spos.sum(axis=1)
-    else:
-        sv = sv.sum(axis=1)
-    lv = lv.sum(axis=1)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        long_ret = np.where(lv > 0, lp / lv, 0.0)
-        short_ret = np.where(sv > 0, sp / sv, 0.0)
+        return np.full(len(index), np.nan), np.zeros(len(index))
+    long_ret, short_ret, n_open = _leg_arrays(result, sel, short_weights)
     excess = np.where(n_open > 0, long_ret - short_ret, np.nan)
     return excess, n_open
 

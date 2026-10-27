@@ -1338,5 +1338,151 @@
     "pct": false
    }
   }
+ },
+ "Table 7 (long and short books, one-day wait)": {
+  "long: mean monthly return": {
+   "1": {
+    "paper": 1.24,
+    "pct": true
+   },
+   "2": {
+    "paper": 1.33,
+    "pct": true
+   },
+   "3": {
+    "paper": 1.46,
+    "pct": true
+   },
+   "4": {
+    "paper": 1.62,
+    "pct": true
+   }
+  },
+  "long: standard error (Newey-West)": {
+   "1": {
+    "paper": 0.18,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.18,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.17,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.25,
+    "pct": true
+   }
+  },
+  "long: standard deviation": {
+   "1": {
+    "paper": 3.88,
+    "pct": true
+   },
+   "2": {
+    "paper": 3.65,
+    "pct": true
+   },
+   "3": {
+    "paper": 3.44,
+    "pct": true
+   },
+   "4": {
+    "paper": 5.16,
+    "pct": true
+   }
+  },
+  "long: monthly serial correlation": {
+   "1": {
+    "paper": 0.06,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.09,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.13,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.17,
+    "pct": false
+   }
+  },
+  "short: mean monthly return": {
+   "1": {
+    "paper": 0.5,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.43,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.66,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.91,
+    "pct": true
+   }
+  },
+  "short: standard error (Newey-West)": {
+   "1": {
+    "paper": 0.18,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.17,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.17,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.23,
+    "pct": true
+   }
+  },
+  "short: standard deviation": {
+   "1": {
+    "paper": 3.26,
+    "pct": true
+   },
+   "2": {
+    "paper": 3.16,
+    "pct": true
+   },
+   "3": {
+    "paper": 3.15,
+    "pct": true
+   },
+   "4": {
+    "paper": 4.6,
+    "pct": true
+   }
+  },
+  "short: monthly serial correlation": {
+   "1": {
+    "paper": 0.11,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.12,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.12,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.16,
+    "pct": false
+   }
+  }
  }
 }
