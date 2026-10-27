@@ -1576,7 +1576,8 @@ would have shown in the top 5 too, and does not.
 **What Table 4 settles.** The risk profile replicates (Sharpe 0.34 / 0.59 / 0.52 / 0.41 against
 0.35 / 0.59 / 0.55 / 0.45; standard deviations within 6%), so the pairs' *shape* of risk is right.
 Two rows do not. Persistence: the 101-120 band's monthly autocorrelation is 0.07 against the
-paper's 0.19, the only band that misses. Factor exposure: the "all" portfolio's market beta is
+paper's 0.19, and the "all" portfolio's is 0.18 against 0.12 (+50%); the top 5 and top 20 match
+(0.11 / 0.14 and 0.24 / 0.24). Factor exposure: the "all" portfolio's market beta is
 +0.059 (t = 4.06) where the paper reports -0.145 (t = -3.10), and its reversal loading is -0.106
 against +0.201 - the same sign once the paper's own sign convention is applied (they call a pairs
 portfolio's reversal exposure positive), but about half the size. Our broad portfolio is net long
@@ -1715,8 +1716,9 @@ deviation and monthly serial correlation, for the four portfolios - 32 cells.
 
 32 cells, ✓ 23 / ~ 7 / ✗ 2 = 26.5 points, so the total goes 187.0 of 291 (64.3%) to **213.5 of 323
 (66.1%)**: the cell set grew by a table this build replicates better than its average, so both the
-total and the rate rise. The two misses are both serial correlations of the 101-120 band's books
-(0.080 and 0.133 against 0.12 and 0.13), which is the same band's persistence gap Table 4 shows.
+total and the rate rise. The two misses are both serial correlations: the top 5 long book's (0.084
+against 0.06) and the 101-120 short book's (0.080 against 0.12), the second the same band's
+persistence gap Table 4 shows.
 
 Three details worth recording. First, the books are compounded on their own daily series and then
 differenced, which is what the paper's identity requires (section 33) - but Table 1 keeps the
@@ -2107,9 +2109,10 @@ The rebasing result is the strongest single refutation in the file. Rebasing loo
 changes no return, only the scale the spread is measured on - but the 2-sigma trigger is a level
 (`sigma` is estimated during formation, in formation units), so rebasing every pair quietly changes
 the threshold every pair must cross: pair entry timing moves for the whole sample and 43.5 points
-go. That also settles a question `PAIR_FORMATION.md` left open as "review point A": the rebasing
-day is not free to choose, because the paper's own Figure 1 anchor (day-0 levels 1.10) and the
-trigger both require the continued normalization.
+go. The *trading* rebasing day is therefore not free to choose: the paper's own Figure 1 anchor
+(day-0 levels 1.10) and the trigger both require the continued normalization. (`PAIR_FORMATION.md`'s
+"review point A" is a different question, the *formation* index's first day; section 47 measures
+it.)
 
 A third variant was screened before rebuilding: a variance-normalised pair distance (`D_ij` on
 `P_i/sd_i`), which the phrase "the two normalized price series" might permit and which would have
@@ -2166,3 +2169,57 @@ the reason the near-miss cells of section 43 cannot be collected: they are not n
 parameter, they are the observable signature of a pair-selection rule whose top ranks we do not
 reproduce. What the paper's rule is remains open - the candidates that scale the distance have
 been measured and rejected here and in section 45, and the universe screens in sections 18, 41 and 43.
+
+## 47. Three more readings of the trading rule measured, none shipped (2026-10-26)
+
+A review list (`TO_FIX`, kept outside the repository) named two readings no rebuild had tested, and
+a cohort-cache count suggested a third. All three were run as full 474-cohort rebuilds on separate
+cache roots, each changing one thing against the shipped engine (`87f645e`), and scored with the
+check's own marks.
+
+| reading | change | Tables 1-3 | total | Figure 1 |
+|---|---|---|---|---|
+| shipped | - | **187.0** of 291 | **213.5** of 323 | reproduced |
+| formation index starts at the previous close | `P_0 = 1 + r_0`: the first formation day's return enters the index | 183.5 | 211.5 | **not reproduced** |
+| no wait-1 persistence clause | a wait-1 signal opens on the following day even if the prices crossed back in between | 187.0 | 213.5 | reproduced |
+| fresh divergence | a pair opens only after its spread has been inside the 2-sigma band, so a pair already apart at the end of formation waits for a new divergence | 179.0 | 206.5 | reproduced |
+
+**The formation index's first day** (`PAIR_FORMATION.md`, review point A). `normalized_prices` sets the
+index to 1 at the close of the first formation day, so that day's return never enters the distance.
+Starting at the previous close is the more literal reading of "a cumulative total returns index ...
+over the formation period", and it shifts every stock by its own `1 + r_0`, so it reorders pairs
+rather than rescaling them. It loses 3.5 points (Table 1 +1.0, Table 2 B +0.5, Table 3 -5.0), and the
+Figure 1 pair moves from rank 4 to rank 3 with its third trade opening on day 80 against the chart's
+74 (shipped: 76), outside the three-day tolerance. The figure is the only place the paper shows a
+pair's own path, so the shipped convention has independent support, not just the score.
+
+**The wait-1 persistence clause** (`models.py`, "skipping signals whose prices cross on that intervening
+day"). Neither edition states it; the 1999 draft says only "initiate positions in each pair on the day
+following the divergence". Removing it moves values by a basis point or less (Table 1 Panel B top 20
+mean 0.88% -> 0.87%; Table 2 Panel A top 5 round trips 2.24 -> 2.26) and changes no mark. With
+neither text nor score behind it, the clause is now disclosed in the check header rather than
+changed, since the change would move every Panel B value for no measured reason. Earlier review
+comments quoted 180.0 and 182.5 for this variant; those came from a local experimental tree with
+payoff-count returns that was never shipped, not from this engine.
+
+**Fresh divergence.** On the shipped cache, 15% of the pairs that ever open do so on the first
+possible day (14.9% top 5, 15.0% top 20, 16.5% "all"): under the continued normalization a pair can
+end formation already more than two sigma apart, and the engine opens it at once. In the "all"
+portfolio those immediate trades earn 0.10% on average against 1.49% for the rest. The paper's
+"positions are opened at the end of the day that prices diverge" can be read as an event rather
+than a state, so the variant arms a pair only once its spread has been inside the band. It does
+what the count suggests for Table 1 - the one-day-wait "all" mean rises from 0.60% to 0.68%
+against the paper's 0.71% and its t-statistic from 6.95 to 7.86 against 7.92, Table 1 +2.0 - but
+Table 3 loses 10.5 points, because the sector portfolios' means are already at or above the paper's
+(Transportation "all" mean 0.45% -> 0.59% against 0.44%; Industrials top 20 t-statistic 8.63 ->
+9.16 against 6.93). The same trade appears in section 33 and in the short-weight choice
+(SCORE_LOG row 13): any change that raises the unrestricted portfolios' returns raises the sector
+portfolios' too, and ours sit on opposite sides of the paper in the two tables: below it in all
+eight Table 1 fully invested means, above it in nine of the fifteen Table 3 means.
+
+**What this leaves.** With these three, every untested reading of the trading rule that a review
+has named is now measured, and the best of them ties the shipped score. The Table 1 / Table 3
+opposition above is the clearest statement yet of why the remaining points are not a convention:
+the paper's unrestricted portfolios earn more than ours while most of its within-sector portfolios
+earn less, and a single rule applied to both moves them together.
+

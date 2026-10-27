@@ -256,7 +256,9 @@ One script produces every replication output; `--steps` picks a subset of
   standard error, standard deviation, serial correlation), computed by `portfolio_legs` and
   cached as the `long_book` / `short_book` capitals; Table 5 Panel A and Table 8 stay unscored. It states the conventions that are our reading of the paper (n̄, continued
   normalization, the zero-volume no-trade rule).
-- **Cache stamp** `cache_meta.json` = `{"normalization", "format": 2}`. Building stamps the cache
+- **Cache stamp** `cache_meta.json` = `{"normalization", "format": 5}` plus every formation and
+  engine option with its value (`exclude_same_issuer`, `max_stale_share` when set,
+  `telephone_sic`, `trigger_sigma`, `short_weights`). Building stamps the cache
   first and refuses to build into a cache stamped differently unless `--force`; reading
   (`--aggregate-only`, `figure1`) only verifies and never writes the stamp.
 - **Engine and evaluation are array code.** `simulate_cohort` runs its day loop in a numba

@@ -908,6 +908,14 @@ rather than from rounded text. The result is sharper and less hopeful than the b
   share but take the formation sigma to ten times the paper's, and the halfway point is still 1.8x
   (section 45). The top-5 population gap is a property of a price-unit distance on low-volatility
   series, and tightening the stale screen makes it worse, not better (section 46).
+- Three more readings of the trading rule, each a full rebuild (section 47): starting the
+  formation index at the previous close scores 183.5 and breaks Figure 1 (rank 4 -> 3, one trade
+  off the chart by six days); dropping the wait-1 persistence clause scores 187.0 with no mark
+  changed, so the clause is now disclosed in the check header; arming a pair only after its
+  spread has been inside the band ("fresh divergence") scores 179.0, lifting the Table 1 "all"
+  mean to 0.68% (paper 0.71%) but costing Table 3 10.5 points. Every change that raises the
+  unrestricted portfolios' returns raises the sector portfolios' too, and ours sit below the
+  paper in Table 1 and above it in most of Table 3.
 
 Section 44 revises the attribution above, using the signed Figure 2 reading that section 42 of
 the notes introduced. The downside is already right - the paper's deepest month is -7.98%
