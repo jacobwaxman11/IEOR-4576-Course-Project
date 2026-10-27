@@ -2377,6 +2377,36 @@ consistent with the paper's pre-1989 reversal factor lacking its short leg, but 
 about an error in the paper. The pre-1989 SD is its only non-fitted support, so the hypothesis is
 recorded here and not shipped.
 
+**The paper's reversal factor, identified from its own Table 8.** In-sample OLS satisfies R2 x
+sd(y)^2 = b' Sigma b exactly. Table 8 prints, for each panel, every b, R2 and sd(y) for four portfolios,
+and French's Mkt, SMB, HML and UMD match the paper's Factor SD column, which fixes their 4 x 4 block
+of Sigma. The four covariances of the reversal factor with those factors are then the solution of
+four linear equations. The method is exact: on our own unrounded regressions it returns ST_Rev's
+actual correlations to three decimals. The page image (PDF p. 822) confirms the transcribed values.
+With the paper's R2 rounded to two decimals, Table 8 implies these correlations with market / SMB /
+HML / UMD:
+- before 1989: +0.81 / +0.79 / -0.18 / -0.16 (90% band over the R2 rounding: +0.77..+0.86 /
+  +0.72..+0.86 / -0.20..-0.15 / -0.17..-0.14);
+- after 1988: +0.79 / +0.55 / -0.53 / -0.30, with wider bands because three of the four R2 are
+  0.02-0.19.
+
+French's ST_Rev correlates +0.28 / +0.26 / -0.04 / -0.40 and +0.24 / +0.05 / -0.11 / -0.30. No
+long-short reversal series tried comes near +0.8 with the market. The equal-weighted bottom three
+prior-month deciles minus the T-bill, with no short leg, do:
+- built from CRSP before 1989: SD 0.0728 and +0.82 / +0.77 / -0.18 / -0.14;
+- French's EW deciles before 1989: SD 0.0685 and +0.84 / +0.77 / -0.20 / -0.12;
+- after 1988: +0.72 / +0.52 / -0.44 / -0.35, inside the bands, but SD 0.069 against 0.0445.
+
+A regressor's scale moves only its own loading, so the SD gap affects the reversal row, not the
+market or SMB rows. With this series our pre-1989 loadings take the paper's shape: market ≈ SMB ≈
+-reversal in every column. For example, 101-120 gives -0.25 / -0.23 / +0.25 against the paper's
+-0.29 / -0.28 / +0.29, where ST_Rev gives -0.02 / +0.05 / +0.11. After 1988, "all" gives -0.07 /
+-0.10 / +0.16 against -0.07 / -0.06 / +0.19. The rest of the gap sits with our pairs portfolios, which
+load less on the factor before 1989 (top 5: +0.18 against +0.44). Rebuilding Table 4 from Table 8's two
+panels is not conclusive: the R2 rounding leaves bands that the printed values sit at the edge of. Scored
+cells: 20.5 against 14.0 of the 87 that use the factor (266.5 -> 273.0 overall), not shipped pending a
+decision, because the text describes a long-short factor.
+
 **What is still not scored.** Table 5 Panel B (needs a daily panel in the cache),
 Table 6 (needs a random-pair resampling step), Table 9 (needs a top-three-decile universe and a
 recall rule), and Figures 2 and 3 (their numbers are read off images, and Figure 3's fully
