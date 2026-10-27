@@ -2223,3 +2223,49 @@ opposition above is the clearest statement yet of why the remaining points are n
 the paper's unrestricted portfolios earn more than ours while most of its within-sector portfolios
 earn less, and a single rule applied to both moves them together.
 
+
+## 48. The quote-only Nasdaq names, measured from the data up (2026-10-26)
+
+This section takes Q2 from the raw CRSP fields rather than from the score. Every number is from the
+shipped cache or a full 474-cohort rebuild against `87f645e`.
+
+**What the data are.** Before 1983, CRSP has no Nasdaq volume and no trade prices: in 1975 every
+Nasdaq row has missing volume and a bid/ask-average price, and 62.5% of Nasdaq daily returns are
+exactly zero (NYSE 21%). The zero-volume screen cannot see these stocks, so in the cohort trading
+from January 1975 they are 2,132 of the 2,989 eligible stocks (71%), with a median share of
+unchanged-quote days of 0.71. The stalest fifth (0.8-0.95) has a median market cap of $2.2m. In that
+cohort's top 20 (cohort 1974-11), half the pairs are quote-only banks quoted unchanged on 55-94% of
+formation days (Buning Florist 0.94, Commonwealth National 0.90, Bank of Delaware 0.89), and they
+earn 0-10% in January 1975 while the NYSE utility pairs beside them move 14-41%.
+
+**January 1975, position by position.** 11,296 open positions across the six cohorts: long legs
+gain 21% and short legs 12% on average, and the tightest pairs earn least (ranks 1-20 2.6%, ranks
+past 1,000 9.2%). The "all" portfolio's 10.3% is the value-weighted reading; equal weight gives
+9.1% and payoff per pair 7.8%. The paper's "all" maximum (17.18% / 16.32%) has to fall before 1989:
+its post-1988 standard deviation of 1.295% over 168 months leaves no room for a 16% month after
+1988, so January 1975 is the likely month. No cached capital reading reaches it: payoff counts get
+the "all" mean (0.740% against 0.715%, one-day wait) and the kurtosis (23.8 against 25.7) but put
+the maximum in March 2000 (+13.0%) with skewness near zero.
+
+**Removing them (`--max-stale-share 0.5`).** Tables 1-3 fall to 157.0 of 291 (-30.0): Financials
+drop to 263 stocks per cohort (paper 371), the size-decile rows move off the paper's (all-pairs
+average decile 4.63 -> 4.19, paper 4.57), and the top-5 and top-20 means overshoot (Table 1 Panel A
+top 20 1.38% -> 1.59%, paper 1.44%). The unscored Figure 2 moves the other way: the correlation of
+annual sums with the digitised bars rises from 0.75 to 0.89 (before 1983 0.60 -> 0.83, after 1983
+unchanged), January 1975 for the top 20 rises from 4.5% to 8.5% (paper 13.3%), and 1975 as a year
+from 9.8% to 35.0% (paper 46.3%), with 1976, 1980 and 1981 overshooting.
+
+**The trigger is not this.** Removing the quote-only names leaves the top-5 trigger at 0.0416
+(shipped 0.0409, paper 0.0476). Two other readings were screened on every 24th or 12th cohort and
+are rejected: a price-only (`dlyretx`) formation index (0.0421 against 0.0423 on the same sample),
+and the spread actually observed at the wait-1 opening (0.0454 / 0.0529 / 0.0834 / 0.1969 against
+the paper's 0.0476 / 0.0528 / 0.0756 / 0.1689), which fits the top 5 and top 20 but not the other
+two columns and contradicts the table note's "two standard deviations". Idle cohort-months (no pair
+open) are under 1% of every portfolio except where a 101-120 band does not exist, so how they enter
+the overlap average is not a lever either.
+
+**What this leaves.** The paper's top ranks in 1973-82 behave like a portfolio without these names
+(Figure 2), while its stock counts and size deciles say they were in its universe. Both hold only if
+its CRSP edition quoted these stocks less statically than today's file does, which is the edition
+question Q2 already ends on, now with the paper's own figure as evidence. No rule we can state from
+the paper separates the two readings, so nothing is shipped.

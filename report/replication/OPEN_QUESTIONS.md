@@ -916,6 +916,11 @@ rather than from rounded text. The result is sharper and less hopeful than the b
   mean to 0.68% (paper 0.71%) but costing Table 3 10.5 points. Every change that raises the
   unrestricted portfolios' returns raises the sector portfolios' too, and ours sit below the
   paper in Table 1 and above it in most of Table 3.
+- Q2 from the raw fields (section 48): pre-1983 Nasdaq has no volume and no trade price, 71% of the
+  January 1975 universe is quote-only, and removing those names lifts Figure 2's annual correlation
+  from 0.75 to 0.89 (before 1983 0.60 -> 0.83) while costing 30 points through the counts and size
+  deciles. The paper's figure and its counts point to different universes, which only a different
+  CRSP edition reconciles.
 
 Section 44 revises the attribution above, using the signed Figure 2 reading that section 42 of
 the notes introduced. The downside is already right - the paper's deepest month is -7.98%
