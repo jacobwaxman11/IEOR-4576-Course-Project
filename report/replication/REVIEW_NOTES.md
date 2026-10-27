@@ -2420,6 +2420,16 @@ stocks per leg, so they cannot create a +0.8 market correlation. Stale zero retu
 +0.84 in all three eras, the first included. The paper took Mkt-RF, SMB, HML and UMD from French and
 built only the reversal factor itself, which is the one factor that does not match.
 
+**Built from the daily file, the paper's own data.** The paper's data are "the CRSP daily files", and
+its monthly returns are daily returns "compounded to obtain monthly returns" (p. 803). Its reversal
+factor's data source is not stated, so the factor was rebuilt from `daily_stocks`: legs set by the prior
+month's compounded daily return, EW. Holding each leg for the month reproduces the monthly-file
+build (0.0301 / 0.0615, which checks the two files against each other). Rebalancing daily and
+compounding each leg gives 0.0309 / 0.0646, and compounding the daily difference gives 0.0294 /
+0.0613. The market correlation stays at +0.27 to +0.30 in every version. Losers rebalanced daily minus
+the bill give 0.0730 and +0.82 before 1989, against the paper's 0.0723 and an implied +0.81. Daily
+data therefore changes neither the long-short result nor the losers-only match.
+
 **The equity premium column is French's Mkt-RF.** Table 4's last column (mean 0.410%, SD 4.509%,
 Sharpe 0.09, serial correlation 0.05) is scored here as S&P 500 minus the 30-day bill, which gives
 0.427% / 4.386% / 0.097 / 0.0002 (3 of 4). French's Mkt-RF gives 0.425% / 4.540% / 0.094 / 0.047
