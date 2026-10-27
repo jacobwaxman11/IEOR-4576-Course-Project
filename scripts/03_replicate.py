@@ -58,6 +58,7 @@ from project.factors import (
     factor_tstats,
     load_factors,
     load_ibbotson_factors,
+    load_losers_only,
 )
 from project.features import normalized_prices, select_pairs, select_pairs_within_groups
 from project.models import simulate_cohort
@@ -399,7 +400,8 @@ PAPER_TABLE7: dict[str, dict[str, float]] = {
 }
 SUBPERIOD_SPLIT = (1988, 12)
 DIAGNOSTIC_FILES = ("table5_var.csv", "table8_subperiod.csv")
-RISK_FILES = ("table4.csv", "table4_equity_premium.csv", "figure4.csv")
+RISK_FILES = ("table4.csv", "table4_equity_premium.csv", "figure4.csv",
+              "reversal_alternative.csv")
 #: Digitised from the embedded rasters by ``scripts/digitize_figures.py``: Figure 2's
 #: monthly bars (``up`` / ``down`` / ``signed``, calibrated so the tallest bar is Table 1
 #: Panel A's top-20 maximum) and Figure 3's two pairs curves (``fully_invested`` /
@@ -809,6 +811,92 @@ def _factors_or_none() -> pd.DataFrame | None:
         return None
 
 
+def _losers_only_or_none() -> pd.Series | None:
+    """The losers-only reversal series for the unscored alternative, or None while unavailable."""
+    try:
+        return load_losers_only()
+    except (FileNotFoundError, ValueError) as err:
+        print(f"warning: prior-return deciles unavailable ({err}); the reversal-factor "
+              "alternative is not computed", file=sys.stderr)
+        return None
+
+
+def write_reversal_alternative(series: dict[str, pd.Series], factors: pd.DataFrame,
+                               reversal: pd.Series, out_dir: Path) -> None:
+    """Tables 4 and 8's five-factor regressions again, with ``reversal`` as the reversal factor.
+
+    ``reversal`` is the series Table 8's own regressions imply for the paper's factor (see
+    ``load_losers_only`` and REVIEW_NOTES section 51). Written to ``reversal_alternative.csv``
+    as ``{full,pre,post}_{row}`` and reported unscored beside the scored rows, which keep
+    French's ST_Rev.
+    """
+    alt = factors.assign(reversal=reversal.reindex(factors.index)).dropna()
+    split = pd.Timestamp(*SUBPERIOD_SPLIT, 1) + pd.offsets.MonthEnd(0)
+    rows = {}
+    for pname, s in series.items():
+        out = {}
+        for half, part in (("full", s), ("pre", s[s.index <= split]), ("post", s[s.index > split])):
+            coef = factor_regression(part, alt)
+            out.update({f"{half}_{r}": float(coef[r]) for r in FACTOR_ROWS})
+        rows[pname] = pd.Series(out)
+    frame = pd.DataFrame(rows)
+    frame.index.name = "statistic"
+    frame.to_csv(out_dir / "reversal_alternative.csv")
+
+
+def _reversal_alternative_section(out_dir: Path, total: list) -> list[str]:
+    """The unscored comparison of the alternative regressions, with what they would score.
+
+    Cells read "ours vs paper mark", without the scored cells' " / ", so the scorer skips them.
+    The scored figure they are set against is recomputed from the scored rows' own tables.
+    """
+    path = out_dir / "reversal_alternative.csv"
+    if not (path.exists() and (out_dir / "table4.csv").exists()
+            and (out_dir / "table8_subperiod.csv").exists()):
+        return []
+    alt = pd.read_csv(path, index_col=0)
+    t4 = pd.read_csv(out_dir / "table4.csv", index_col=0)
+    t8 = pd.read_csv(out_dir / "table8_subperiod.csv", index_col=0)
+    lines = ["## Reversal factor: the paper's own, as Table 8 implies it (unscored)", "",
+             "The scored regressions above use French's ST_Rev, the long-short factor the paper",
+             "describes. The paper built its own reversal factor, and its Table 8 regressions are",
+             "consistent only with a factor whose standard deviation is near the printed 0.072",
+             "before 1989 and whose correlation with the market is about +0.8: the profile of a",
+             "long-only portfolio of prior-month losers, not of a long-short factor (REVIEW_NOTES",
+             "section 51, `scripts/audit_reversal_factor.py`). The rows below repeat the regressions",
+             "with that series, French's equal-weighted bottom three prior-month deciles less the",
+             "T-bill, in place of ST_Rev. They are not scored.", ""]
+    alt_marks, scored_marks = [], []
+    for half, label, paper_of, ours_of in (
+            ("full", "Table 4, full sample", lambda p, r: PAPER_TABLE4[p][r],
+             lambda p, r: t4.loc[r, p]),
+            ("pre", "Table 8, before 1989", lambda p, r: PAPER_TABLE8[p][f"pre_{r}"],
+             lambda p, r: t8.loc[f"pre_{r}", p]),
+            ("post", "Table 8, after 1988", lambda p, r: PAPER_TABLE8[p][f"post_{r}"],
+             lambda p, r: t8.loc[f"post_{r}", p])):
+        lines += [f"| {label}: ours vs paper | " + " | ".join(PORTFOLIOS) + " |",
+                  "|---|" + "---|" * len(PORTFOLIOS)]
+        for r in FACTOR_ROWS:
+            cells = []
+            for p in PORTFOLIOS:
+                ours, paper = float(alt.loc[f"{half}_{r}", p]), paper_of(p, r)
+                mark = _mark(ours, paper)
+                alt_marks.append(mark)
+                scored_marks.append(_mark(float(ours_of(p, r)), paper))
+                fmt = (lambda v: f"{100 * v:.2f}%") if r == "intercept" else (lambda v: f"{v:.3g}")
+                cells.append(f"{fmt(ours)} vs {fmt(paper)} {mark}")
+            lines.append(f"| {r} | " + " | ".join(cells) + " |")
+        lines.append("")
+    def points(m):
+        return m.count("✓") + 0.5 * m.count("~")
+    scored_total = points(total)
+    lines += [(f"With this series the {len(alt_marks)} regression cells would score "
+               f"{points(alt_marks):.1f}, against {points(scored_marks):.1f} with ST_Rev, and the "
+               f"total {scored_total - points(scored_marks) + points(alt_marks):.1f} instead of "
+               f"{scored_total:.1f}."), ""]
+    return lines
+
+
 def _ibbotson_or_none() -> pd.DataFrame | None:
     """Ibbotson's four factors, or None (with a warning) while an input is unavailable."""
     try:
@@ -971,8 +1059,11 @@ def write_outputs(
                 frame = pd.DataFrame(rows)
                 frame.index.name = "statistic"
                 frame.to_csv(out_dir / fname)
-            write_risk_tables({p: strategy[1][p]["employed"].dropna() for p in PORTFOLIOS},
-                              factors, out_dir, _ibbotson_or_none())
+            employed = {p: strategy[1][p]["employed"].dropna() for p in PORTFOLIOS}
+            write_risk_tables(employed, factors, out_dir, _ibbotson_or_none())
+            losers = _losers_only_or_none() if factors is not None else None
+            if losers is not None:
+                write_reversal_alternative(employed, factors, losers, out_dir)
 
     if trading:
         t2 = pd.DataFrame(trading)
@@ -1637,10 +1728,14 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         "the paper's). Table 4's equity-premium column is French's Mkt-RF, the regressions' market",
         "factor, which Table 8 names the \"U.S. equity risk-premium\" (REVIEW_NOTES section 50).",
         "French's reversal factor is losers minus winners, the sign",
-        "of the paper's printed loadings; the paper's own factor is about twice as volatile",
-        "before 1989 (0.072 against 0.026), so its reversal loadings are not expected to match",
-        "in size (REVIEW_NOTES section 32). Marks are ratios, so they read harshly where the",
-        "paper's value is near zero (a 25th percentile of +0.054%, an SMB loading of 0.001).",
+        "of the paper's printed loadings. The paper built its own reversal factor (French's",
+        "dates from 2006), and Table 8 identifies it as no long-short factor: its regressions",
+        "need a standard deviation near 0.072 before 1989, against ST_Rev's 0.026, and a +0.8",
+        "correlation with the market. Its loadings are therefore not expected to match; the",
+        "regressions with the series it resembles, prior-month losers less the bill, are",
+        "reported unscored at the end (REVIEW_NOTES section 51). Marks are ratios, so they read",
+        "harshly where the paper's value is near zero (a 25th percentile of +0.054%, an SMB",
+        "loading of 0.001).",
         "",
     ]
     lines += risk_note
@@ -1681,6 +1776,8 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         lines += ["", _tally_line(tally), ""]
         summary.append("Figure 4: " + _tally_line(tally))
         marks += tally
+
+    lines += _reversal_alternative_section(out_dir, marks)
 
     if any(marks):
         summary.append(_score_line(marks))

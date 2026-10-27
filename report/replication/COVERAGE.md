@@ -21,12 +21,12 @@ Status words used below:
 | Table 2 Panel A | trading statistics: trigger, pairs traded, round trips, months open | scored | 24 | check, `table2_panelA.csv` |
 | Table 2 Panel B | composition: size deciles, sector weights, mixed pairs | scored | 40 | check, `table2_panelB.csv` |
 | Table 3 | the same distribution inside each of the four sectors, plus stocks per cohort | scored | 139 | check, `table3.csv` |
-| Table 4 | systematic risk: Sharpe and persistence, then Fama-French + momentum + reversal, then Ibbotson factors | scored (Sharpe, five-factor block, Ibbotson block, equity-premium column as French's Mkt-RF); the intercepts' Newey-West t-statistics printed beside the paper's, unscored | 60 | check, `table4.csv`, `table4_equity_premium.csv`; REVIEW_NOTES 32, 49, 50 |
+| Table 4 | systematic risk: Sharpe and persistence, then Fama-French + momentum + reversal, then Ibbotson factors | scored (Sharpe, five-factor block, Ibbotson block, equity-premium column as French's Mkt-RF); the intercepts' Newey-West t-statistics printed beside the paper's, unscored; the five-factor block repeated with the reversal factor Table 8 implies, unscored | 60 | check, `table4.csv`, `table4_equity_premium.csv`, `reversal_alternative.csv`, `REVERSAL_FACTOR_AUDIT.md`; REVIEW_NOTES 32, 49, 50, 51 |
 | Table 5 Panel A | monthly value at risk: 1/5/10/25 percentiles, serial correlation | scored | 20 | check, `table5_var.csv` |
 | Table 5 Panel B | the same on daily returns | measured | 36 | OPEN_QUESTIONS, cross-checks round two |
 | Table 6 | the same rule on *random* pairs, a null distribution | not replicated | 48 | - |
 | Table 7 | the long and the short book of each portfolio, and their factor loadings | scored (books), not scored (regressions) | 32 + a 104-cell regression block | check, `table7.csv`; REVIEW_NOTES 32 |
-| Table 8 | mean and standard deviation before 1989 and after 1988, and a five-factor regression in each half | scored (factor standard deviations and t-statistics not; the intercepts' t-statistics are printed beside the paper's) | 72 | check, `table8_subperiod.csv`; REVIEW_NOTES 50 |
+| Table 8 | mean and standard deviation before 1989 and after 1988, and a five-factor regression in each half | scored (factor standard deviations and t-statistics not; the intercepts' t-statistics are printed beside the paper's; regressions repeated with the implied reversal factor, unscored) | 72 | check, `table8_subperiod.csv`, `reversal_alternative.csv`; REVIEW_NOTES 50, 51 |
 | Table 9 | robustness: top-three-decile universe (A), short recalls on high volume (B) | measured (A), not replicated (B) | 44 + 44 | OPEN_QUESTIONS, cross-checks round two |
 | Figure 1 | Kennecott and Uniroyal, trading August 1963 to January 1964 | scored pass/fail | 3 | check, `figure1.json` |
 | Figure 2 | monthly excess returns of the top 20, drawn as bars | printed (read back from the image), unscored | 8 rows | check, `figure2_bars.csv` |

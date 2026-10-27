@@ -17,6 +17,7 @@ from project.factors import (
     factor_tstats,
     load_factors,
     load_ibbotson_factors,
+    load_losers_only,
     small_company_stocks,
 )
 
@@ -72,6 +73,25 @@ def test_load_factors_reads_the_csv_member_whatever_the_entry_order(tmp_path):
             z.writestr("data.CSV", text)
         (tmp_path / name).write_bytes(buf.getvalue())
     assert load_factors(tmp_path).loc["1963-07-31", "momentum"] == pytest.approx(0.01)
+
+
+def test_load_losers_only_averages_the_equal_weighted_bottom_three_deciles(tmp_path):
+    header = ",Lo PRIOR,PRIOR 2,PRIOR 3,PRIOR 4,PRIOR 5,PRIOR 6,PRIOR 7,PRIOR 8,PRIOR 9,Hi PRIOR\n"
+    vw = "196307," + ",".join(["9.00"] * 10) + "\n"  # the value-weighted block comes first
+    ew = "196307,1.00,2.00,3.00," + ",".join(["9.00"] * 7) + "\n"
+    texts = {
+        "F-F_Research_Data_Factors_CSV.zip": FRENCH_TEXT,
+        "F-F_Momentum_Factor_CSV.zip": ",Mom   \n196307,  1.00\n",
+        "F-F_ST_Reversal_Factor_CSV.zip": ",ST_Rev\n196307, -0.50\n",
+        "10_Portfolios_Prior_1_0_CSV.zip": ("  Average Value Weighted Returns -- Monthly\n" + header + vw
+                                            + "\n  Average Equal Weighted Returns -- Monthly\n"
+                                            + header + ew),
+    }
+    for name, text in texts.items():
+        (tmp_path / name).write_bytes(_zip(text))
+    s = load_losers_only(tmp_path)
+    # mean of 1%, 2%, 3% less the July 1963 bill rate of 0.27%
+    assert s.loc["1963-07-31"] == pytest.approx(0.02 - 0.0027)
 
 
 def test_load_factors_refuses_an_lfs_pointer(tmp_path):

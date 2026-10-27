@@ -57,7 +57,7 @@ for Table 7, and from row 15 four more for Table 4 / Table 5 A / Table 8 / Figur
 | 16 | 2026-10-27 | #48 | 267.5 | 214 / 107 / 160 | 23 / 0 / 10 / 36 / 2 / 32 / 8 / 45 / 4 | Table 4's equity-premium column is French's Mkt-RF, the regressions' market factor, which Table 8 names the "U.S. equity risk-premium" and whose SDs it prints, instead of the S&P 500 less the 30-day bill: the serial-correlation cell moves 0.0002 -> 0.0465 against 0.05 (✗ -> ✓), the other three stay ✓ (REVIEW_NOTES 50). The intercepts' Newey-West t-statistics are printed beside the paper's, unscored. Every other cell is byte-identical |
 
 Other merged PRs (#5, #6, #14, #18 to #21: notes, harness, ledger, tracker, the 1999 scorer; #41,
-Table 5 Panel A and Table 8 as unscored diagnostics) did not change the score. #9 and #17 are the merges that landed rows 3 and 7 on `main`; #22 landed the notes.
+Table 5 Panel A and Table 8 as unscored diagnostics) did not change the score. #9 and #17 are the merges that landed rows 3 and 7 on `main`; #22 landed the notes. #49 (the reversal-factor audit) adds an unscored section to the check and does not change the score.
 
 Row 7 is the first row that rests on a convention the paper does not state. Its evidence and the
 score without it (165.0, row 6) are in `REVIEW_NOTES.md` section 18; the disclosure is in the
