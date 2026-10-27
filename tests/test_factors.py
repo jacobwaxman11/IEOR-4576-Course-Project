@@ -59,6 +59,20 @@ def test_load_factors_joins_the_three_files(tmp_path):
     assert frame.loc["1963-08-31", "momentum"] == pytest.approx(0.02)
 
 
+def test_load_factors_reads_the_csv_member_whatever_the_entry_order(tmp_path):
+    for name, text in {
+        "F-F_Research_Data_Factors_CSV.zip": FRENCH_TEXT,
+        "F-F_Momentum_Factor_CSV.zip": ",Mom   \n196307,  1.00\n",
+        "F-F_ST_Reversal_Factor_CSV.zip": ",ST_Rev\n196307, -0.50\n",
+    }.items():
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("README.txt", "not the data")  # listed first
+            z.writestr("data.CSV", text)
+        (tmp_path / name).write_bytes(buf.getvalue())
+    assert load_factors(tmp_path).loc["1963-07-31", "momentum"] == pytest.approx(0.01)
+
+
 def test_load_factors_refuses_an_lfs_pointer(tmp_path):
     for name in FACTOR_FILES:
         (tmp_path / name).write_text("version https://git-lfs.github.com/spec/v1\noid sha256:0\n")

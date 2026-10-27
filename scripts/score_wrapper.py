@@ -80,11 +80,12 @@ def formation_changed() -> bool:
     counts as changed.  After a deliberate formation change, update the
     manifest AND ``PINNED_MANIFEST`` here together.
 
-    The pin records the code that built the shared cache (its generation), not
-    the code at HEAD. Re-pin only after rebuilding the shared cache with that
-    code: until then a stale pin is the correct state, and it sends every
-    evaluation to the rebuild tier instead of scoring a cache the engine did not
-    produce. ``tests/test_score_wrapper.py`` keeps the two copies equal and
+    The pin records the code that produced the shipped check from a full cohort
+    cache: the code that built the cache, and the driver that aggregated it when
+    a reporting-only change re-ran ``--aggregate-only`` over a cache whose stamp
+    it accepts. It is not the code at HEAD. Re-pin only after that run: until
+    then a stale pin is the correct state, and it sends every evaluation to the
+    rebuild tier instead of scoring a cache the engine did not produce. ``tests/test_score_wrapper.py`` keeps the two copies equal and
     names the files that have moved since the cache was built.
     """
     manifest = json.loads((VERIFY / "rebuild_manifest.json").read_text())
@@ -97,9 +98,12 @@ def formation_changed() -> bool:
     return False
 
 
-#: Wrapper-side copy of the pinned formation/engine hashes.  The wrapper is a
-#: pinned evaluator input (never candidate-editable), so this copy cannot be
-#: refreshed alongside a candidate's code edit.
+#: Wrapper-side copy of the pinned formation/engine hashes, kept equal to
+#: ``rebuild_manifest.json`` by ``tests/test_score_wrapper.py``. It guards against
+#: a manifest refreshed without a rebuild only when the wrapper itself is run from
+#: a pinned copy; copies made before this pin existed, or before the cell set grew
+#: (``paper_cells.json``), reject later checks as ``structure_changed`` and must be
+#: refreshed with the release they grade.
 PINNED_MANIFEST = {
     "src/project/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "src/project/data.py": "94b7b3af4d608da97dbb68cd36dead23d3777eb276875b402d334083bc4443aa",
@@ -109,7 +113,7 @@ PINNED_MANIFEST = {
     "src/project/paths.py": "4461b6b6de941cf47189f5804b8617de49107c1ce28677a2eb3bacf992fa920a",
     "src/project/plotting.py": "d994d58e2b7a83b6ae230c1c8bcffd0d9cb7853fb80ae16fbd698a571ed869c3",
     "src/project/sectors.py": "0049eeddf906fcc19001be5e3b025ec3100181e1d3770f0729da8c1ed6bffbe8",
-    "scripts/03_replicate.py": "27405fcacf7a7c0644afe3b76acccd68f8e037423691a1d809dd542b679e55a1",
+    "scripts/03_replicate.py": "48217bb349ba9e2b1e5fa978a14c72555b482074192d0136677fa1c169bf46d7",
 }
 
 

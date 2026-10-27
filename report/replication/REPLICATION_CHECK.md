@@ -217,6 +217,8 @@ Cells: 139; ✓ 64 (within 10%), ~ 39 (within 25%), ✗ 36.
 
 Cells: 32; ✓ 23 (within 10%), ~ 7 (within 25%), ✗ 2.
 
+## Tables 4, 5 Panel A and 8 and Figure 4: conventions
+
 Tables 4, 5 Panel A and 8 and Figure 4 describe the one-day-wait series of Table 1
 Panel B; rows that repeat a scored row (means, standard deviations, Table 4's serial
 correlation, Table 5's loss probability and minimum) are left out. Percentiles are
