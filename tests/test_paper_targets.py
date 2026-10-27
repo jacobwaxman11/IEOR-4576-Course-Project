@@ -24,8 +24,8 @@ pytestmark = pytest.mark.skipif(
 )
 
 # 44 = 11 rows x 4 portfolios; Table 2 is 16 rows of 4; Table 3 is 9 rows per section
-# (27 for Transportation, which has no 101-120 column); Table 4 is 8 rows of 4 plus the
-# equity premium's 4; Table 8 is 9 rows of 4 in each panel; Figure 4 prints 6 numbers.
+# (27 for Transportation, which has no 101-120 column); Table 4 is 8 rows of 4, the
+# Ibbotson block's 6 rows of 4 and the equity premium's 4; Table 8 is 9 rows of 4 in each panel; Figure 4 prints 6 numbers.
 EXPECTED = {
     "Table 1 Panel A": 44,
     "Table 1 Panel B": 44,
@@ -34,6 +34,7 @@ EXPECTED = {
     "Table 3 Financials": 36,
     "Table 3 Industrials": 36,
     "Table 4": 32,
+    "Table 4 Ibbotson": 24,
     "Table 4 equity premium": 4,
     "Table 5 Panel A": 20,
     "Table 7": 32,
@@ -57,7 +58,7 @@ def test_typed_targets_match_the_published_article() -> None:
     for name, count in EXPECTED.items():
         assert f"{name}: {count} values compared" in out.stdout, name
     # every scored cell of the check has its paper value verified here
-    assert sum(EXPECTED.values()) + TABLE2_VALUES + SECTOR_COUNTS == 457
+    assert sum(EXPECTED.values()) + TABLE2_VALUES + SECTOR_COUNTS == 481
 
 
 def test_the_guard_fails_when_the_tables_are_not_where_it_expects() -> None:

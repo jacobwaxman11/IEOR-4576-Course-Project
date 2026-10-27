@@ -2270,25 +2270,25 @@ its CRSP edition quoted these stocks less statically than today's file does, whi
 question Q2 already ends on, now with the paper's own figure as evidence. No rule we can state from
 the paper separates the two readings, so nothing is shipped.
 
-## 49. Every table and figure with a printed number joins the score: 213.5 of 323 -> 254.5 of 457 (2026-10-27)
+## 49. Every table and figure with a printed number joins the score: 213.5 of 323 -> 266.5 of 481 (2026-10-27)
 
 **What is scored now.** Table 4 (the Sharpe ratio, the Fama-French + momentum + reversal
-regression and the equity-premium column: 36 cells), Table 5 Panel A (20), Table 8 (the subperiod
+regression, the Ibbotson-factor regression and the equity-premium column: 60 cells), Table 5 Panel A (20), Table 8 (the subperiod
 moments and a five-factor regression in each half: 72) and Figure 4 (the six correlations its text
 prints, raw and on five-factor residuals: 6). Rows that repeat a scored row are not counted twice,
 and neither are t-statistics or Table 8's factor standard deviations. Every new paper value is
-read back out of the PDF by `scripts/verify_paper_targets.py` (Table 4 36 values, Table 8 72,
+read back out of the PDF by `scripts/verify_paper_targets.py` (Table 4 60 values, Table 8 72,
 Figure 4 6), and `scripts/paper_cells.json` carries the new cells for the scorer.
 
 | block | cells | ✓ / ~ / ✗ | points |
 |---|---|---|---|
-| Table 4 | 36 | 9 / 4 / 23 | 11.0 |
+| Table 4 | 60 | 19 / 8 / 33 | 23.0 |
 | Table 5 Panel A | 20 | 7 / 5 / 8 | 9.5 |
 | Table 8 | 72 | 12 / 15 / 45 | 19.5 |
 | Figure 4 | 6 | 0 / 2 / 4 | 1.0 |
-| all new cells | 134 | 28 / 26 / 80 | 41.0 |
+| all new cells | 158 | 38 / 30 / 90 | 53.0 |
 
-The total rises 213.5 -> 254.5 and the rate falls 66.1% -> 55.7%. The new blocks split cleanly:
+The total rises 213.5 -> 266.5 and the rate falls 66.1% -> 55.4%. The new blocks split cleanly:
 what describes the series itself matches (the four Sharpe ratios within 10%, the equity premium's
 mean, standard deviation and Sharpe ratio within 10%, Table 8's top-20 moments in both halves),
 while the regressions do not (4.0 of 28 points in Table 4's, 9.5 of 56 in Table 8's). The factors
@@ -2309,8 +2309,20 @@ findings `main` already had.
 **Landing.** #44, #45 and #46 had merged into the branches they were stacked on, not into `main`;
 this change brings all three to `main` with it.
 
-**What is still not scored.** Table 4's Ibbotson block (needs long-term corporate and government
-bond returns and the SBBI small-stock series), Table 5 Panel B (needs a daily panel in the cache),
+**The Ibbotson block.** The paper's second model regresses on Ibbotson's market, small-stock,
+bond default and bond horizon premia ("the monthly geometric difference" of the underlying total
+returns, from the Ibbotson EnCorr analyzer). CRSP has the S&P 500, the 30-day bill and government
+bond indices but no corporate bond returns. Ibbotson's own long-term corporate and government bond
+returns are in Goyal and Welch's predictor data (`corpr`, `ltr`; the 2005 edition, already in
+`data/raw/goyal_welch`), so the default and horizon premia use Ibbotson's series directly. The
+small-company series is rebuilt by Ibbotson's recipe (NYSE common stocks in the bottom fifth by
+capitalization, re-formed every five years, through 1981; the DFA Small Company fund from 1982),
+which matches the published 1961-81 annual returns at a correlation of 0.999. The block scores 12.0
+of 24 (✓ 10, ~ 4, ✗ 10): three of four intercepts are within 10% (0.688% / 0.866% / 0.719%
+against 0.716% / 0.857% / 0.766%), and so are the top-5 default and horizon loadings and both
+R2 values of the broad portfolios. Reading the `.xls` needs `xlrd`, now a dependency.
+
+**What is still not scored.** Table 5 Panel B (needs a daily panel in the cache),
 Table 6 (needs a random-pair resampling step), Table 9 (needs a top-three-decile universe and a
 recall rule), and Figures 2 and 3 (their numbers are read off images, and Figure 3's fully
 invested curve contradicts the paper's own Table 1).

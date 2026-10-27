@@ -53,11 +53,11 @@ in EDITION_1999.md.
 - Table 2 Panel B: Cells: 40; ✓ 28 (within 10%), ~ 2 (within 25%), ✗ 10.
 - Table 3: Cells: 139; ✓ 64 (within 10%), ~ 39 (within 25%), ✗ 36.
 - Table 7: Cells: 32; ✓ 23 (within 10%), ~ 7 (within 25%), ✗ 2.
-- Table 4: Cells: 36; ✓ 9 (within 10%), ~ 4 (within 25%), ✗ 23.
+- Table 4: Cells: 60; ✓ 19 (within 10%), ~ 8 (within 25%), ✗ 33.
 - Table 5 Panel A: Cells: 20; ✓ 7 (within 10%), ~ 5 (within 25%), ✗ 8.
 - Table 8: Cells: 72; ✓ 12 (within 10%), ~ 15 (within 25%), ✗ 45.
 - Figure 4: Cells: 6; ✓ 0 (within 10%), ~ 2 (within 25%), ✗ 4.
-- Score: 254.5 of 457 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
+- Score: 266.5 of 481 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
 - Tables 1-3 alone: 187.0 of 291, the cell set of SCORE_LOG.md rows 1-13.
 - Tables 1-3 and 7 alone: 213.5 of 323, the cell set of SCORE_LOG.md row 14.
 
@@ -223,7 +223,9 @@ correlation, Table 5's loss probability and minimum) are left out. Percentiles a
 linearly interpolated (pandas' default) and serial correlation is the lag-1
 correlation of calendar-adjacent months; the paper states neither estimator. The
 regressions are OLS on French's market, SMB, HML, momentum and short-term reversal
-factors (coefficients and R2; the paper's Newey-West t-statistics and factor standard
+factors, and on Ibbotson's market, small-stock, default and horizon premia (Ibbotson's
+bond returns from Goyal and Welch's data, the small-stock series rebuilt from CRSP by
+its recipe; coefficients and R2; the paper's Newey-West t-statistics and factor standard
 deviations are not scored). French's reversal factor is losers minus winners, the sign
 of the paper's printed loadings; the paper's own factor is about twice as volatile
 before 1989 (0.072 against 0.026), so its reversal loadings are not expected to match
@@ -242,6 +244,12 @@ paper's value is near zero (a 25th percentile of +0.054%, an SMB loading of 0.00
 | momentum | -0.035 / -0.028 ~ | -0.0416 / -0.0482 ~ | -0.136 / -0.103 ✗ | -0.189 / -0.181 ✓ |
 | reversal | 0.0389 / 0.102 ✗ | 0.0404 / 0.0724 ✗ | 0.0682 / 0.0946 ✗ | 0.145 / 0.201 ✗ |
 | r2 | 0.0122 / 0.05 ✗ | 0.0312 / 0.09 ✗ | 0.232 / 0.18 ✗ | 0.586 / 0.54 ✓ |
+| ibbotson_intercept | 0.688% / 0.716% ✓ | 0.866% / 0.857% ✓ | 0.719% / 0.766% ✓ | 0.542% / 0.651% ~ |
+| ibbotson_market | -0.0323 / -0.00182 ✗ | -0.0133 / 0.0138 ✗ | 0.0161 / 0.0164 ✓ | 0.087 / 0.0647 ✗ |
+| ibbotson_small_premium | 0.00729 / 0.0412 ✗ | 0.0167 / 0.0523 ✗ | 0.0455 / 0.0365 ~ | 0.0685 / 0.0761 ✓ |
+| ibbotson_default_premium | 0.153 / 0.146 ✓ | 0.116 / 0.16 ✗ | 0.15 / 0.168 ~ | 0.228 / 0.306 ✗ |
+| ibbotson_horizon_premium | 0.0727 / 0.08 ✓ | 0.0727 / 0.0682 ✓ | 0.0454 / 0.0403 ~ | 0.00706 / 0.0342 ✗ |
+| ibbotson_r2 | 0.00996 / 0.02 ✗ | 0.0161 / 0.05 ✗ | 0.0398 / 0.04 ✓ | 0.16 / 0.15 ✓ |
 
 | statistic | S&P 500 less Treasury bills (ours / paper) |
 |---|---|
@@ -250,7 +258,7 @@ paper's value is near zero (a 25th percentile of +0.054%, an SMB loading of 0.00
 | equity premium: sharpe | 0.0973 / 0.09 ✓ |
 | equity premium: serial_correlation | 0.000235 / 0.05 ✗ |
 
-Cells: 36; ✓ 9 (within 10%), ~ 4 (within 25%), ✗ 23.
+Cells: 60; ✓ 19 (within 10%), ~ 8 (within 25%), ✗ 33.
 
 ## Table 5 Panel A (monthly value at risk)
 

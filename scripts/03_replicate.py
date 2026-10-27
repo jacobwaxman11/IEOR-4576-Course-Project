@@ -50,7 +50,14 @@ from project.evaluation import (
     trading_components,
     trading_stats_from_components,
 )
-from project.factors import FACTORS, factor_regression, factor_residuals, load_factors
+from project.factors import (
+    FACTORS,
+    IBBOTSON_FACTORS,
+    factor_regression,
+    factor_residuals,
+    load_factors,
+    load_ibbotson_factors,
+)
 from project.features import normalized_prices, select_pairs, select_pairs_within_groups
 from project.models import simulate_cohort
 from project.paths import ROOT, WRDS_API_DIR
@@ -273,9 +280,9 @@ TABLE8_PCT = {f"{h}_{r}" for h in ("pre", "post") for r in ("mean", "std", "inte
 # Table 4 ("Systematic risk of pairs trading strategies", wait one day). Its mean and
 # standard deviation repeat Table 1 Panel B and its serial correlation repeats Table 5
 # Panel A, so the scored rows are the Sharpe ratio and the Fama-French + momentum +
-# reversal regression (coefficients and R2; t-statistics not scored). The Ibbotson
-# block needs bond series the repository does not hold. The paper's last column, the
-# S&P 500 in excess of Treasury bills over the same months, is scored on its own.
+# reversal regression (coefficients and R2; t-statistics not scored), then the regression on
+# Ibbotson's four factors (``ibbotson_*`` rows, see ``project.factors``). The paper's last
+# column, the S&P 500 in excess of Treasury bills over the same months, is scored on its own.
 PAPER_TABLE4: dict[str, dict[str, float]] = {
     "top5": {"sharpe": 0.35, **dict(zip(FACTOR_ROWS, (0.00545, -0.06661, -0.04233, 0.05740,
                                                       -0.02804, 0.10192, 0.05)))},
@@ -286,7 +293,17 @@ PAPER_TABLE4: dict[str, dict[str, float]] = {
     "all": {"sharpe": 0.45, **dict(zip(FACTOR_ROWS, (0.00512, -0.14520, -0.07079, -0.05403,
                                                      -0.18077, 0.20077, 0.54)))},
 }
-TABLE4_PCT = {"intercept"}
+IBBOTSON_ROWS = [f"ibbotson_{r}" for r in ("intercept", *IBBOTSON_FACTORS, "r2")]
+_TABLE4_IBBOTSON = {
+    #           intercept   market    small     default   horizon    R2
+    "top5": (0.00716, -0.00182, 0.04120, 0.14593, 0.07997, 0.02),
+    "top20": (0.00857, 0.01377, 0.05227, 0.15989, 0.06818, 0.05),
+    "101-120": (0.00766, 0.01642, 0.03646, 0.16811, 0.04034, 0.04),
+    "all": (0.00651, 0.06466, 0.07608, 0.30571, 0.03422, 0.15),
+}
+for _p, _vals in _TABLE4_IBBOTSON.items():
+    PAPER_TABLE4[_p].update(dict(zip(IBBOTSON_ROWS, _vals)))
+TABLE4_PCT = {"intercept", "ibbotson_intercept"}
 PAPER_EQUITY_PREMIUM = {"mean": 0.00410, "std": 0.04509, "sharpe": 0.09,
                         "serial_correlation": 0.05}
 
@@ -769,6 +786,16 @@ def _factors_or_none() -> pd.DataFrame | None:
         return None
 
 
+def _ibbotson_or_none() -> pd.DataFrame | None:
+    """Ibbotson's four factors, or None (with a warning) while an input is unavailable."""
+    try:
+        return load_ibbotson_factors()[IBBOTSON_FACTORS]
+    except (FileNotFoundError, ImportError, ValueError, KeyError) as err:
+        print(f"warning: Ibbotson factors unavailable ({err}); Table 4's Ibbotson rows are "
+              "not computed", file=sys.stderr)
+        return None
+
+
 def _equity_premium(months: pd.DatetimeIndex) -> pd.Series:
     """The S&P 500 (CRSP total return) in excess of the 30-day Treasury bill, Table 4's last column."""
     def monthly(name: str, col: str) -> pd.Series:
@@ -780,11 +807,12 @@ def _equity_premium(months: pd.DatetimeIndex) -> pd.Series:
 
 
 def write_risk_tables(series: dict[str, pd.Series], factors: pd.DataFrame | None,
-                      out_dir: Path) -> None:
-    """Table 4 (Sharpe ratio, five-factor regression, equity premium) and Figure 4.
+                      out_dir: Path, ibbotson: pd.DataFrame | None = None) -> None:
+    """Table 4 (Sharpe ratio, both factor regressions, equity premium) and Figure 4.
 
     ``series`` maps each portfolio to its one-day-wait fully-invested monthly returns.
-    Without ``factors`` the regression rows and the residual correlations are left out.
+    Without ``factors`` the five-factor rows and the residual correlations are left out;
+    without ``ibbotson`` the Ibbotson rows are.
     """
     t4 = {}
     for pname, s in series.items():
@@ -792,6 +820,10 @@ def write_risk_tables(series: dict[str, pd.Series], factors: pd.DataFrame | None
         if factors is not None:
             coef = factor_regression(s, factors)
             row.update({r: float(coef[r]) for r in FACTOR_ROWS})
+        if ibbotson is not None:
+            coef = factor_regression(s, ibbotson)
+            row.update({f"ibbotson_{r}": float(coef[r])
+                        for r in ("intercept", *IBBOTSON_FACTORS, "r2")})
         t4[pname] = pd.Series(row)
     frame = pd.DataFrame(t4)
     frame.index.name = "statistic"
@@ -928,7 +960,7 @@ def write_outputs(
                 frame.index.name = "statistic"
                 frame.to_csv(out_dir / fname)
             write_risk_tables({p: strategy[1][p]["employed"].dropna() for p in PORTFOLIOS},
-                              factors, out_dir)
+                              factors, out_dir, _ibbotson_or_none())
 
     if trading:
         t2 = pd.DataFrame(trading)
@@ -1565,7 +1597,9 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         "linearly interpolated (pandas' default) and serial correlation is the lag-1",
         "correlation of calendar-adjacent months; the paper states neither estimator. The",
         "regressions are OLS on French's market, SMB, HML, momentum and short-term reversal",
-        "factors (coefficients and R2; the paper's Newey-West t-statistics and factor standard",
+        "factors, and on Ibbotson's market, small-stock, default and horizon premia (Ibbotson's",
+        "bond returns from Goyal and Welch's data, the small-stock series rebuilt from CRSP by",
+        "its recipe; coefficients and R2; the paper's Newey-West t-statistics and factor standard",
         "deviations are not scored). French's reversal factor is losers minus winners, the sign",
         "of the paper's printed loadings; the paper's own factor is about twice as volatile",
         "before 1989 (0.072 against 0.026), so its reversal loadings are not expected to match",

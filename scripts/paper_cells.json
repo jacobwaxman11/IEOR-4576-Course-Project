@@ -1414,6 +1414,114 @@
     "pct": false
    }
   },
+  "ibbotson_default_premium": {
+   "1": {
+    "paper": 0.146,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.16,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.168,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.306,
+    "pct": false
+   }
+  },
+  "ibbotson_horizon_premium": {
+   "1": {
+    "paper": 0.08,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.0682,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.0403,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.0342,
+    "pct": false
+   }
+  },
+  "ibbotson_intercept": {
+   "1": {
+    "paper": 0.716,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.857,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.766,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.651,
+    "pct": true
+   }
+  },
+  "ibbotson_market": {
+   "1": {
+    "paper": -0.00182,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.0138,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.0164,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.0647,
+    "pct": false
+   }
+  },
+  "ibbotson_r2": {
+   "1": {
+    "paper": 0.02,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.05,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.04,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.15,
+    "pct": false
+   }
+  },
+  "ibbotson_small_premium": {
+   "1": {
+    "paper": 0.0412,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.0523,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.0365,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.0761,
+    "pct": false
+   }
+  },
   "intercept": {
    "1": {
     "paper": 0.545,

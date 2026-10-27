@@ -54,6 +54,10 @@ T4_ROWS = [("Mean excess return", "mean"), ("Standard deviation", "std"),
            ("Sharpe Ratio", "sharpe"), ("Monthly serial correlation", "serial"),
            ("Intercept", "intercept"), ("Market", "market"), ("SMB", "smb"), ("HML", "hml"),
            ("Momentum", "momentum"), ("Reversal", "reversal"), ("R2", "r2")]
+T4_IBBOTSON_ROWS = [("Intercept", "ibbotson_intercept"), ("Market", "ibbotson_market"),
+                    ("Small stock premium", "ibbotson_small_premium"),
+                    ("Bond default premium", "ibbotson_default_premium"),
+                    ("Bond horizon premium", "ibbotson_horizon_premium"), ("R2", "ibbotson_r2")]
 T8_REGRESSION_ROWS = [("intercept", "intercept"), ("u.s. equity risk-premium", "market"),
                       ("smb:", "smb"), ("hml:", "hml"), ("momentum", "momentum"),
                       ("reversal", "reversal"), ("r2", "r2")]
@@ -298,10 +302,20 @@ def table4(lines: list[str], mod) -> int:
     if start is None:
         raise SystemExit("no line 'Table 4' in the text layer")
     found: dict[str, list[float]] = {}
+    ibbotson: dict[str, list[float]] = {}
+    in_ibbotson = False
     for line in lines[start:]:
         s = re.sub(r"\([^)]*\)", " ", line).strip()
         if s.startswith("Factor model: Ibbotson"):
+            in_ibbotson = True
+            continue
+        if s.startswith("Monthly risk exposures"):
             break
+        if in_ibbotson:
+            for prefix, key in T4_IBBOTSON_ROWS:
+                if s.startswith(prefix) and key not in ibbotson and tokens(s):
+                    ibbotson[key] = tokens(s)
+            continue
         for prefix, key in T4_ROWS:
             # the block header wraps onto a line reading just "Reversal": rows need numbers
             if s.startswith(prefix) and key not in found and tokens(s):
@@ -313,6 +327,12 @@ def table4(lines: list[str], mod) -> int:
     typed = [[mod.PAPER_TABLE4[p][k] for p in PORTS] for k in ["sharpe", *factor_keys]]
     bad = report("Table 4", typed, [found["sharpe"][:4], *(found[k] for k in factor_keys)],
                  rows=len(typed), cols=4)
+    missing = [key for _, key in T4_IBBOTSON_ROWS if key not in ibbotson]
+    if missing:
+        raise SystemExit(f"Table 4 Ibbotson block: no row for {missing}")
+    keys = [key for _, key in T4_IBBOTSON_ROWS]
+    bad += report("Table 4 Ibbotson", [[mod.PAPER_TABLE4[p][k] for p in PORTS] for k in keys],
+                  [ibbotson[k] for k in keys], rows=len(keys), cols=4)
     ep = mod.PAPER_EQUITY_PREMIUM
     typed = [[ep["mean"], ep["std"], ep["sharpe"], ep["serial_correlation"]]]
     parsed = [[found["mean"][4], found["std"][4], found["sharpe"][4], found["serial"][4]]]

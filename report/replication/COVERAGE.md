@@ -21,7 +21,7 @@ Status words used below:
 | Table 2 Panel A | trading statistics: trigger, pairs traded, round trips, months open | scored | 24 | check, `table2_panelA.csv` |
 | Table 2 Panel B | composition: size deciles, sector weights, mixed pairs | scored | 40 | check, `table2_panelB.csv` |
 | Table 3 | the same distribution inside each of the four sectors, plus stocks per cohort | scored | 139 | check, `table3.csv` |
-| Table 4 | systematic risk: Sharpe and persistence, then Fama-French + momentum + reversal, then Ibbotson factors | scored (Sharpe, five-factor block, equity-premium column); Ibbotson block not replicated | 36 scored (+24 Ibbotson) | check, `table4.csv`, `table4_equity_premium.csv`; REVIEW_NOTES 32, 49 |
+| Table 4 | systematic risk: Sharpe and persistence, then Fama-French + momentum + reversal, then Ibbotson factors | scored (Sharpe, five-factor block, Ibbotson block, equity-premium column) | 60 | check, `table4.csv`, `table4_equity_premium.csv`; REVIEW_NOTES 32, 49 |
 | Table 5 Panel A | monthly value at risk: 1/5/10/25 percentiles, serial correlation | scored | 20 | check, `table5_var.csv` |
 | Table 5 Panel B | the same on daily returns | measured | 36 | OPEN_QUESTIONS, cross-checks round two |
 | Table 6 | the same rule on *random* pairs, a null distribution | not replicated | 48 | - |
@@ -159,13 +159,13 @@ mix, which is why that row (Q5) is recorded as an edition difference rather than
 
 Since SCORE_LOG row 15 the scored set is every table and figure the paper prints a number for
 that the cached series can reproduce: Tables 1, 2 and 3 (291 cells), Table 7 (32), Table 4
-(36), Table 5 Panel A (20), Table 8 (72) and Figure 4 (6) = 457. Adding the last four raised the
-total from 213.5 to 254.5 and lowered the rate from 66.1% to 55.7%, because the regression rows
-inherit the paper's reversal factor, which cannot be rebuilt (REVIEW_NOTES 49). What remains:
+(60), Table 5 Panel A (20), Table 8 (72) and Figure 4 (6) = 481. Adding the last four raised the
+total from 213.5 to 266.5 and lowered the rate from 66.1% to 55.4%, because the five-factor
+regression rows inherit the paper's reversal factor, which cannot be rebuilt (REVIEW_NOTES 49).
+What remains:
 
 | candidate | cells | expected share matching | needs |
 |---|---|---|---|
-| Table 4, Ibbotson block | 24 | unknown | long-term corporate and government bond returns and the SBBI small-stock series |
 | Table 5 Panel B (daily VaR) | 36 | about two thirds | a daily panel in the cache |
 | Table 9 Panel A (top three deciles) | 44 | about two in five | pairing restricted to the top three deciles |
 | Table 6 (random pairs) | 48 | unknown, weakest comparison | a resampling step |

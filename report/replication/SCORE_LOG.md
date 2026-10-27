@@ -4,18 +4,18 @@ This is the one place that records the replication score: the current total, how
 counted, and every shipped change to it. Other documents point here instead of quoting the
 number, so there is one thing to update.
 
-Current shipped score: 254.5 of 457 cells
+Current shipped score: 266.5 of 481 cells
 
-Cells outside 25% of the paper (✗): 151 = Table 1 23, Table 2 Panel A 0, Table 2 Panel B 10,
-Table 3 36, Table 7 2, Table 4 23, Table 5 Panel A 8, Table 8 45, Figure 4 4. By mark: ✓ 203,
-~ 103, ✗ 151. On the earlier cell sets: Tables 1-3 187.0 of 291 (rows 1-13), Tables 1-3 and 7
+Cells outside 25% of the paper (✗): 161 = Table 1 23, Table 2 Panel A 0, Table 2 Panel B 10,
+Table 3 36, Table 7 2, Table 4 33, Table 5 Panel A 8, Table 8 45, Figure 4 4. By mark: ✓ 213,
+~ 107, ✗ 161. On the earlier cell sets: Tables 1-3 187.0 of 291 (rows 1-13), Tables 1-3 and 7
 213.5 of 323 (row 14); the check prints both.
 
 ## How the score is counted
 
 - A cell is one ours / paper comparison in `REPLICATION_CHECK.md`: Table 1 (88), Table 2
-  Panel A (24), Table 2 Panel B (40), Table 3 (139), Table 7 (32), Table 4 (36), Table 5 Panel A
-  (20), Table 8 (72) and Figure 4 (6) = 457. Figure 1 is pass or fail and is not counted;
+  Panel A (24), Table 2 Panel B (40), Table 3 (139), Table 7 (32), Table 4 (60), Table 5 Panel A
+  (20), Table 8 (72) and Figure 4 (6) = 481. Figure 1 is pass or fail and is not counted;
   Figures 2 and 3 are compared through readings of their images and carry no marks. Table 7
   joined the scored set in row 14, Tables 4, 5 Panel A and 8 and Figure 4 in row 15. Rows that
   repeat a scored row (means, standard deviations, Table 4's serial correlation, Table 5's loss
@@ -53,7 +53,7 @@ for Table 7, and from row 15 four more for Table 4 / Table 5 A / Table 8 / Figur
 | 12 | 2026-10-24 | #32 | 183.5 | 149 / 69 / 73 | 22 / 0 / 10 / 41 | waste management (SIC 4950-4959) moved from Utilities to Industrials, as GICS classifies it: the Utilities 101-120 band gains five cells (REVIEW_NOTES 24) |
 | 13 | 2026-10-24 | #38, #39 | 187.0 | 152 / 70 / 69 | 23 / 0 / 10 / 36 | eq. (3) weights a short position by its own compounded return, prod(1 - r), not by the shorted stock's value: Table 3 +8.5, Table 1 -5.0 (REVIEW_NOTES 29) |
 | 14 | 2026-10-25 | #43 | 213.5 | 175 / 77 / 71 | 23 / 0 / 10 / 36 / 2 | Table 7 (long and short books) joins the scored set: 32 new cells, ✓ 23 / ~ 7 / ✗ 2, so the total rises 187.0 -> 213.5 and the rate 64.3% -> 66.1%. The cohort cache also stores each portfolio's two books (CACHE_FORMAT 5); the accumulation refactor leaves Tables 1-3 byte-identical (REVIEW_NOTES 35) |
-| 15 | 2026-10-27 | this PR | 254.5 | 203 / 103 / 151 | 23 / 0 / 10 / 36 / 2 / 23 / 8 / 45 / 4 | every table and figure the paper prints a number for, and that the cached series can reproduce, joins the scored set: Table 4 (Sharpe ratios, the five-factor regression, the equity-premium column; 36 cells, 11.0), Table 5 Panel A (20, 9.5), Table 8 (subperiod moments and regressions; 72, 19.5) and Figure 4's six printed correlations (6, 1.0). The total rises 213.5 -> 254.5 and the rate falls 66.1% -> 55.7%: the 134 new cells score 30.6%, mostly because the paper's reversal factor cannot be rebuilt and the regressions inherit it (REVIEW_NOTES 49). Tables 1-3 and 7 are byte-identical |
+| 15 | 2026-10-27 | #47 | 266.5 | 213 / 107 / 161 | 23 / 0 / 10 / 36 / 2 / 33 / 8 / 45 / 4 | every table and figure the paper prints a number for, and that the cached series can reproduce, joins the scored set: Table 4 (Sharpe ratios, the five-factor regression, the Ibbotson-factor regression, the equity-premium column; 60 cells, 23.0), Table 5 Panel A (20, 9.5), Table 8 (subperiod moments and regressions; 72, 19.5) and Figure 4's six printed correlations (6, 1.0). The total rises 213.5 -> 266.5 and the rate falls 66.1% -> 55.4%: the 158 new cells score 33.5%, mostly because the paper's reversal factor cannot be rebuilt and the five-factor regressions inherit it; the Ibbotson regression, which has no reversal factor, scores 12.0 of 24 (REVIEW_NOTES 49). Tables 1-3 and 7 are byte-identical |
 
 Other merged PRs (#5, #6, #14, #18 to #21: notes, harness, ledger, tracker, the 1999 scorer; #41,
 Table 5 Panel A and Table 8 as unscored diagnostics) did not change the score. #9 and #17 are the merges that landed rows 3 and 7 on `main`; #22 landed the notes.

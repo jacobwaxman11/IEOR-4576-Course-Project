@@ -15,6 +15,8 @@ from project.factors import (
     factor_regression,
     factor_residuals,
     load_factors,
+    load_ibbotson_factors,
+    small_company_stocks,
 )
 
 FRENCH_TEXT = """This file was created by CMPT_ME_BEME_RETS using the 202412 CRSP database.
@@ -86,3 +88,28 @@ def test_residuals_are_orthogonal_to_the_factors_and_drop_unmatched_months():
     assert len(resid) == 120
     assert abs(np.corrcoef(resid, factors["market"])[0, 1]) < 1e-10
     assert resid.mean() == pytest.approx(0.0, abs=1e-12)
+
+
+def test_small_company_stocks_hold_the_bottom_fifth_of_nyse_then_switch_to_dfa():
+    months = pd.date_range("1961-01-31", "1961-03-31", freq="ME")
+    rows = []
+    for i in range(10):  # ten NYSE common stocks, caps 1..10; the bottom fifth is permnos 0, 1
+        for m in months:
+            rows.append(dict(permno=i, mthcaldt=m, primaryexch="N", securitytype="EQTY",
+                             sharetype="NS", mthcap=float(i + 1), mthret=0.01 * (i + 1),
+                             mthretx=0.01 * (i + 1)))
+    rows.append(dict(permno=99, mthcaldt=months[0], primaryexch="Q", securitytype="EQTY",
+                     sharetype="NS", mthcap=0.1, mthret=0.5, mthretx=0.5))  # Nasdaq: never held
+    dfa = pd.Series([0.07], index=[pd.Timestamp("1982-01-31")])
+    s = small_company_stocks(pd.DataFrame(rows), dfa)
+    # January 1961 weights are the December 1960 caps, backed out of January: cap / (1 + retx)
+    w = np.array([1 / 1.01, 2 / 1.02])
+    assert s[pd.Timestamp("1961-01-31")] == pytest.approx((w * [0.01, 0.02]).sum() / w.sum())
+    assert s[pd.Timestamp("1982-01-31")] == pytest.approx(0.07)
+
+
+def test_load_ibbotson_factors_refuses_an_lfs_pointer(tmp_path):
+    path = tmp_path / "PredictorData_original_2005.xls"
+    path.write_text("version https://git-lfs.github.com/spec/v1\noid sha256:0\n")
+    with pytest.raises(FileNotFoundError, match="git lfs pull"):
+        load_ibbotson_factors(path, tmp_path)
