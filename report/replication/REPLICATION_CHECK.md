@@ -53,11 +53,11 @@ in EDITION_1999.md.
 - Table 2 Panel B: Cells: 40; ✓ 28 (within 10%), ~ 2 (within 25%), ✗ 10.
 - Table 3: Cells: 139; ✓ 64 (within 10%), ~ 39 (within 25%), ✗ 36.
 - Table 7: Cells: 32; ✓ 23 (within 10%), ~ 7 (within 25%), ✗ 2.
-- Table 4: Cells: 60; ✓ 19 (within 10%), ~ 8 (within 25%), ✗ 33.
+- Table 4: Cells: 60; ✓ 20 (within 10%), ~ 8 (within 25%), ✗ 32.
 - Table 5 Panel A: Cells: 20; ✓ 7 (within 10%), ~ 5 (within 25%), ✗ 8.
 - Table 8: Cells: 72; ✓ 12 (within 10%), ~ 15 (within 25%), ✗ 45.
 - Figure 4: Cells: 6; ✓ 0 (within 10%), ~ 2 (within 25%), ✗ 4.
-- Score: 266.5 of 481 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
+- Score: 267.5 of 481 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
 - Tables 1-3 alone: 187.0 of 291, the cell set of SCORE_LOG.md rows 1-13.
 - Tables 1-3 and 7 alone: 213.5 of 323, the cell set of SCORE_LOG.md row 14.
 
@@ -227,12 +227,19 @@ correlation of calendar-adjacent months; the paper states neither estimator. The
 regressions are OLS on French's market, SMB, HML, momentum and short-term reversal
 factors, and on Ibbotson's market, small-stock, default and horizon premia (Ibbotson's
 bond returns from Goyal and Welch's data, the small-stock series rebuilt from CRSP by
-its recipe; coefficients and R2; the paper's Newey-West t-statistics and factor standard
-deviations are not scored). French's reversal factor is losers minus winners, the sign
-of the paper's printed loadings; the paper's own factor is about twice as volatile
-before 1989 (0.072 against 0.026), so its reversal loadings are not expected to match
-in size (REVIEW_NOTES section 32). Marks are ratios, so they read harshly where the
-paper's value is near zero (a 25th percentile of +0.054%, an SMB loading of 0.001).
+its recipe; coefficients and R2 are scored, the paper's Newey-West t-statistics and factor
+standard deviations are not; the intercepts' t-statistics, six lags, are printed beside
+the paper's). Table 4's equity-premium column is French's Mkt-RF, the regressions' market
+factor, which Table 8 names the "U.S. equity risk-premium" (REVIEW_NOTES section 50).
+French's reversal factor is losers minus winners, the sign
+of the paper's printed loadings. The paper built its own reversal factor (French's
+dates from 2006), and Table 8 identifies it as no long-short factor: its regressions
+need a standard deviation near 0.072 before 1989, against ST_Rev's 0.026, and a +0.8
+correlation with the market. Its loadings are therefore not expected to match; the
+regressions with the series it resembles, prior-month losers less the bill, are
+reported unscored at the end (REVIEW_NOTES section 51). Marks are ratios, so they read
+harshly where the paper's value is near zero (a 25th percentile of +0.054%, an SMB
+loading of 0.001).
 
 ## Table 4 (systematic risk, one-day wait)
 
@@ -252,15 +259,16 @@ paper's value is near zero (a 25th percentile of +0.054%, an SMB loading of 0.00
 | ibbotson_default_premium | 0.153 / 0.146 ✓ | 0.116 / 0.16 ✗ | 0.15 / 0.168 ~ | 0.228 / 0.306 ✗ |
 | ibbotson_horizon_premium | 0.0727 / 0.08 ✓ | 0.0727 / 0.0682 ✓ | 0.0454 / 0.0403 ~ | 0.00706 / 0.0342 ✗ |
 | ibbotson_r2 | 0.00996 / 0.02 ✗ | 0.0161 / 0.05 ✗ | 0.0398 / 0.04 ✓ | 0.16 / 0.15 ✓ |
+| alpha t-statistic, full sample (Newey-West, 6 lags; unscored) | 5.93 vs 3.81 | 8.61 vs 7.08 | 10.78 vs 8.66 | 9.77 vs 5.30 |
 
-| statistic | S&P 500 less Treasury bills (ours / paper) |
+| statistic | French's Mkt-RF (ours / paper) |
 |---|---|
-| equity premium: mean | 0.427% / 0.410% ✓ |
-| equity premium: std | 4.386% / 4.509% ✓ |
-| equity premium: sharpe | 0.0973 / 0.09 ✓ |
-| equity premium: serial_correlation | 0.000235 / 0.05 ✗ |
+| equity premium: mean | 0.425% / 0.410% ✓ |
+| equity premium: std | 4.540% / 4.509% ✓ |
+| equity premium: sharpe | 0.0936 / 0.09 ✓ |
+| equity premium: serial_correlation | 0.0465 / 0.05 ✓ |
 
-Cells: 60; ✓ 19 (within 10%), ~ 8 (within 25%), ✗ 33.
+Cells: 60; ✓ 20 (within 10%), ~ 8 (within 25%), ✗ 32.
 
 ## Table 5 Panel A (monthly value at risk)
 
@@ -296,6 +304,8 @@ Cells: 20; ✓ 7 (within 10%), ~ 5 (within 25%), ✗ 8.
 | post_momentum | 0.0157 / -0.00424 ✗ | -0.00427 / -0.0227 ✗ | -0.0936 / -0.0884 ✓ | -0.188 / -0.127 ✗ |
 | post_reversal | -0.0229 / -0.0626 ✗ | -0.0201 / -0.0173 ~ | 0.0298 / 0.024 ~ | 0.115 / 0.188 ✗ |
 | post_r2 | 0.1 / 0.02 ✗ | 0.0325 / 0.04 ~ | 0.196 / 0.19 ✓ | 0.663 / 0.64 ✓ |
+| alpha t-statistic, before 1989 (Newey-West, 6 lags; unscored) | 5.58 vs 1.72 | 7.85 vs 4.41 | 8.37 vs 6.54 | 10.14 vs 4.19 |
+| alpha t-statistic, after 1988 (Newey-West, 6 lags; unscored) | 1.35 vs 2.12 | 4.41 vs 3.77 | 7.88 vs 3.01 | 2.97 vs -0.56 |
 
 Cells: 72; ✓ 12 (within 10%), ~ 15 (within 25%), ✗ 45.
 
@@ -308,6 +318,49 @@ Cells: 72; ✓ 12 (within 10%), ~ 15 (within 25%), ✗ 45.
 | correlation, after 1988 | 0.0435 / 0.18 ✗ | 0.0912 / 0.2 ✗ |
 
 Cells: 6; ✓ 0 (within 10%), ~ 2 (within 25%), ✗ 4.
+
+## Reversal factor: the paper's own, as Table 8 implies it (unscored)
+
+The scored regressions above use French's ST_Rev, the long-short factor the paper
+describes. The paper built its own reversal factor, and its Table 8 regressions are
+consistent only with a factor whose standard deviation is near the printed 0.072
+before 1989 and whose correlation with the market is about +0.8: the profile of a
+long-only portfolio of prior-month losers, not of a long-short factor (REVIEW_NOTES
+section 51, `scripts/audit_reversal_factor.py`). The rows below repeat the regressions
+with that series, French's equal-weighted bottom three prior-month deciles less the
+T-bill, in place of ST_Rev. They are not scored.
+
+| Table 4, full sample: ours vs paper | top5 | top20 | 101-120 | all |
+|---|---|---|---|---|
+| intercept | 0.76% vs 0.55% ✗ | 0.89% vs 0.76% ~ | 0.81% vs 0.71% ~ | 0.62% vs 0.51% ~ |
+| market | 0.0174 vs -0.0666 ✗ | -0.0307 vs -0.0316 ✓ | -0.0706 vs -0.077 ✓ | -0.135 vs -0.145 ✓ |
+| smb | 0.0522 vs -0.0423 ✗ | -0.0149 vs 0.00111 ✗ | -0.0299 vs -0.0233 ✗ | -0.12 vs -0.0708 ✗ |
+| hml | 0.00102 vs 0.0574 ✗ | 0.0122 vs 0.0451 ✗ | -0.00985 vs -0.0172 ✗ | -0.0332 vs -0.054 ✗ |
+| momentum | -0.0551 vs -0.028 ✗ | -0.042 vs -0.0482 ~ | -0.13 vs -0.103 ✗ | -0.168 vs -0.181 ✓ |
+| reversal | -0.0331 vs 0.102 ✗ | 0.0349 vs 0.0724 ✗ | 0.0834 vs 0.0946 ~ | 0.201 vs 0.201 ✓ |
+| r2 | 0.0106 vs 0.05 ✗ | 0.028 vs 0.09 ✗ | 0.232 vs 0.18 ✗ | 0.605 vs 0.54 ~ |
+
+| Table 8, before 1989: ours vs paper | top5 | top20 | 101-120 | all |
+|---|---|---|---|---|
+| intercept | 0.93% vs 0.35% ✗ | 1.11% vs 0.67% ✗ | 0.89% vs 0.71% ✗ | 0.80% vs 0.45% ✗ |
+| market | -0.234 vs -0.434 ✗ | -0.208 vs -0.312 ✗ | -0.252 vs -0.289 ~ | -0.286 vs -0.434 ✗ |
+| smb | -0.245 vs -0.442 ✗ | -0.235 vs -0.332 ✗ | -0.229 vs -0.275 ~ | -0.295 vs -0.402 ✗ |
+| hml | -0.0291 vs 0.0357 ✗ | -0.0143 vs 0.0316 ✗ | -0.0698 vs -0.0684 ✓ | -0.0558 vs -0.0698 ~ |
+| momentum | -0.0682 vs 0.0129 ✗ | -0.0646 vs -0.0163 ✗ | -0.167 vs -0.0769 ✗ | -0.176 vs -0.158 ~ |
+| reversal | 0.184 vs 0.436 ✗ | 0.206 vs 0.333 ✗ | 0.249 vs 0.288 ~ | 0.342 vs 0.452 ~ |
+| r2 | 0.0518 vs 0.19 ✗ | 0.0847 vs 0.23 ✗ | 0.323 vs 0.26 ~ | 0.632 vs 0.7 ✓ |
+
+| Table 8, after 1988: ours vs paper | top5 | top20 | 101-120 | all |
+|---|---|---|---|---|
+| intercept | 0.23% vs 0.34% ✗ | 0.35% vs 0.42% ~ | 0.54% vs 0.36% ✗ | 0.18% vs -0.07% ✗ |
+| market | 0.17 vs 0.0734 ✗ | 0.0388 vs 0.048 ~ | 0.00844 vs 0.00241 ✗ | -0.0672 vs -0.0696 ✓ |
+| smb | 0.124 vs -0.004 ✗ | 0.00431 vs 0.0289 ✗ | -0.00624 vs 0.0233 ✗ | -0.1 vs -0.0606 ✗ |
+| hml | 0.0423 vs 0.0344 ~ | 0.00309 vs 0.0141 ✗ | 0.0269 vs 0.0183 ✗ | -0.0381 vs -0.082 ✗ |
+| momentum | -0.00998 vs -0.00424 ✗ | -0.000343 vs -0.0227 ✗ | -0.0788 vs -0.0884 ~ | -0.145 vs -0.127 ~ |
+| reversal | -0.0726 vs -0.0626 ~ | -0.00167 vs -0.0173 ✗ | 0.0509 vs 0.024 ✗ | 0.162 vs 0.188 ~ |
+| r2 | 0.12 vs 0.02 ✗ | 0.0267 vs 0.04 ✗ | 0.202 vs 0.19 ✓ | 0.689 vs 0.64 ✓ |
+
+With this series the 84 regression cells would score 20.0, against 13.5 with ST_Rev, and the total 274.0 instead of 267.5.
 
 ## Figures 2 and 3 (read back from the paper's images, not scored)
 

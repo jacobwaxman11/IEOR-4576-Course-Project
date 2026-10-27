@@ -8,9 +8,12 @@ committed under ``data/raw/french`` (Git LFS; ``git lfs pull`` fetches them).
 Reversal: the paper defines its factor as prior-month winners minus losers but
 expects, and prints, positive exposures for pairs portfolios, which buy losers. The
 printed signs are those of losers minus winners, French's ``ST_Rev``, which is
-used as is. The paper's own pre-1989 reversal factor has a standard deviation of
-0.072 (Table 8), about twice French's, so its reversal loadings are not expected
-to match in size (REVIEW_NOTES section 32).
+used as is. French added ST_Rev to his library in 2006, after the paper was written; the
+paper built its own factor. Table 8 identifies that factor: its regressions are consistent only
+with a standard deviation near the printed 0.072 before 1989 and a correlation of about +0.8
+with the market, the profile of a long-only portfolio of prior-month losers rather than of a
+long-short factor (REVIEW_NOTES section 51). ``load_losers_only`` returns that series for the
+check's unscored alternative; the scored regressions keep ST_Rev.
 
 Table 4's second model uses "Ibbotson factors": the market, the small-stock premium, the bond
 default premium and the bond horizon premium, each a monthly geometric difference. Ibbotson's
@@ -41,16 +44,28 @@ FACTOR_FILES = {
     "F-F_ST_Reversal_Factor_CSV.zip": {"ST_Rev": "reversal"},
 }
 FACTORS = ["market", "smb", "hml", "momentum", "reversal"]
+#: French's ten prior-month-return deciles; their equal-weighted block gives ``load_losers_only``.
+LOSERS_FILE = "10_Portfolios_Prior_1_0_CSV.zip"
 GOYAL_WELCH = ROOT / "data" / "raw" / "goyal_welch" / "PredictorData_original_2005.xls"
 IBBOTSON_FACTORS = ["market", "small_premium", "default_premium", "horizon_premium"]
 #: The small-company series switches from the CRSP rebuild to the DFA fund in January 1982.
 DFA_START = pd.Timestamp("1982-01-31")
 
 
-def _monthly_block(text: str) -> pd.DataFrame:
-    """The first block of YYYYMM rows in a French CSV (the monthly one), in decimals."""
+def _monthly_block(text: str, title: str | None = None) -> pd.DataFrame:
+    """The first block of YYYYMM rows in a French CSV (the monthly one), in decimals.
+
+    ``title`` starts the search at the first line containing it, for files that hold several
+    monthly blocks (value and equal weighted).
+    """
+    lines = text.splitlines()
+    if title is not None:
+        start = next((i for i, line in enumerate(lines) if title in line), None)
+        if start is None:
+            raise ValueError(f"no block titled {title!r}")
+        lines = lines[start:]
     cols, rows = None, []
-    for line in text.splitlines():
+    for line in lines:
         parts = [p.strip() for p in line.split(",")]
         if len(parts) > 1 and parts[0] == "" and cols is None:
             cols = parts[1:]
@@ -71,6 +86,17 @@ def _csv_member(z: zipfile.ZipFile) -> str:
     return next((n for n in names if n.lower().endswith(".csv")), names[0])
 
 
+def _french_text(path: Path) -> str:
+    """The CSV inside one of French's zip files; refuses a missing file or an LFS pointer."""
+    if not path.exists():
+        raise FileNotFoundError(f"{path} not found")
+    data = path.read_bytes()
+    if data.startswith(b"version https://git-lfs"):
+        raise FileNotFoundError(f"{path} is a Git LFS pointer; run `git lfs pull`")
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        return z.read(_csv_member(z)).decode("latin1")
+
+
 def load_factors(french_dir: Path = FRENCH_DIR) -> pd.DataFrame:
     """Monthly market, SMB, HML, momentum, reversal and the T-bill rate, indexed by month end.
 
@@ -78,18 +104,25 @@ def load_factors(french_dir: Path = FRENCH_DIR) -> pd.DataFrame:
     """
     frames = []
     for name, rename in FACTOR_FILES.items():
-        path = Path(french_dir) / name
-        if not path.exists():
-            raise FileNotFoundError(f"{path} not found")
-        data = path.read_bytes()
-        if data.startswith(b"version https://git-lfs"):
-            raise FileNotFoundError(f"{path} is a Git LFS pointer; run `git lfs pull`")
-        with zipfile.ZipFile(io.BytesIO(data)) as z:
-            text = z.read(_csv_member(z)).decode("latin1")
-        block = _monthly_block(text)
+        block = _monthly_block(_french_text(Path(french_dir) / name))
         block.columns = [c.strip() for c in block.columns]
         frames.append(block[list(rename)].rename(columns=rename))
     return pd.concat(frames, axis=1, join="inner")
+
+
+def load_losers_only(french_dir: Path = FRENCH_DIR) -> pd.Series:
+    """Equal-weighted prior-month losers (French's deciles 1-3) in excess of the T-bill.
+
+    A long-only series with no short leg: the reversal factor the paper's Table 8 regressions
+    imply (standard deviation 0.0685 before 1989 against the printed 0.0723, correlations with
+    market, SMB, HML and momentum +0.84 / +0.77 / -0.20 / -0.12 against an implied +0.81 / +0.79 /
+    -0.18 / -0.16). An unscored alternative, not the factor the paper describes.
+    """
+    deciles = _monthly_block(_french_text(Path(french_dir) / LOSERS_FILE),
+                             "Equal Weighted Returns -- Monthly")
+    rf = load_factors(french_dir)["rf"]
+    losers = deciles.iloc[:, :3].mean(axis=1)
+    return (losers - rf).dropna().rename("reversal")
 
 
 def factor_regression(y: pd.Series, factors: pd.DataFrame) -> pd.Series:
@@ -107,6 +140,30 @@ def factor_regression(y: pd.Series, factors: pd.DataFrame) -> pd.Series:
     resid = yv - X @ beta
     r2 = 1.0 - resid @ resid / ((yv - yv.mean()) @ (yv - yv.mean()))
     return pd.Series([*beta, r2], index=["intercept", *factors.columns, "r2"])
+
+
+def factor_tstats(y: pd.Series, factors: pd.DataFrame, lags: int = 6) -> pd.Series:
+    """Newey-West t-statistics of the same regression: intercept and one per loading.
+
+    The paper's estimator ("Newey-West correction with six lags", Tables 4 and 8): the
+    Bartlett-weighted sum of the score autocovariances up to ``lags``, with no small-sample
+    degrees-of-freedom correction (the paper states none).
+    """
+    data = pd.concat([pd.Series(y, name="y"), factors], axis=1, join="inner").dropna()
+    names = ["intercept", *factors.columns]
+    if len(data) <= factors.shape[1] + 1:
+        return pd.Series(np.nan, index=names)
+    X = np.column_stack([np.ones(len(data)), data[factors.columns].to_numpy()])
+    yv = data["y"].to_numpy()
+    beta, *_ = np.linalg.lstsq(X, yv, rcond=None)
+    scores = X * (yv - X @ beta)[:, None]
+    meat = scores.T @ scores
+    for lag in range(1, lags + 1):
+        cross = scores[lag:].T @ scores[:-lag]
+        meat += (1 - lag / (lags + 1)) * (cross + cross.T)
+    bread = np.linalg.inv(X.T @ X)
+    se = np.sqrt(np.diag(bread @ meat @ bread))
+    return pd.Series(beta / se, index=names)
 
 
 def factor_residuals(y: pd.Series, factors: pd.DataFrame) -> pd.Series:
