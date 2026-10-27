@@ -349,6 +349,7 @@ class TestCompositionStats:
         assert np.isclose(stats["share_mixed_decile_pairs"], 1.0)
         assert np.isclose(stats["avg_decile_diff_mixed_pairs"], 3.5)
         assert np.isclose(stats["avg_decile_diff_all_pairs"], 3.5)
+        assert np.isclose(stats["avg_decile_diff_mixed_only"], 3.5)
         assert np.isclose(stats["weight_utilities"], 0.5)
         assert np.isclose(stats["weight_transportation"], 0.25)
         assert np.isclose(stats["weight_financials"], 0.25)
@@ -370,6 +371,8 @@ class TestCompositionStats:
         # all-pairs average (see REVIEW_NOTES section 16).
         assert np.isclose(stats["avg_decile_diff_mixed_pairs"], 1.0)
         assert np.isclose(stats["avg_decile_diff_all_pairs"], 1.0)
+        # Half the pairs are mixed, so the mixed-only mean is twice the all-pairs one.
+        assert np.isclose(stats["avg_decile_diff_mixed_only"], 2.0)
         assert np.isclose(stats["weight_utilities"], 1 / 6)
         assert np.isclose(stats["weight_transportation"], 1 / 6)
         assert np.isclose(stats["weight_financials"], 1 / 6)
@@ -383,6 +386,7 @@ class TestCompositionStats:
         assert np.isclose(stats["share_mixed_decile_pairs"], 1.0)
         assert np.isclose(stats["avg_decile_diff_mixed_pairs"], 2.0)
         assert np.isclose(stats["avg_decile_diff_all_pairs"], 2.0)
+        assert np.isclose(stats["avg_decile_diff_mixed_only"], 2.0)
         assert np.isclose(stats["weight_utilities"], 0.5)
         assert np.isclose(stats["weight_transportation"], 0.5)
         assert np.isclose(stats["weight_financials"], 0.0)
@@ -401,6 +405,7 @@ class TestCompositionStats:
         assert np.isclose(stats["share_mixed_decile_pairs"], 0.0)
         assert np.isclose(stats["avg_decile_diff_mixed_pairs"], 0.0)
         assert np.isclose(stats["avg_decile_diff_all_pairs"], 0.0)
+        assert np.isnan(stats["avg_decile_diff_mixed_only"])
 
 
 def test_missing_return_keeps_the_next_days_payoff():

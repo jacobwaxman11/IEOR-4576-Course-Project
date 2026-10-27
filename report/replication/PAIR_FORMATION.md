@@ -32,6 +32,9 @@ first day* of the window, so the first day's return is not in the index (1 of
 252 formation days, 1 of ~126 trading days). The alternative is to start at
 the previous close, so `P_0 = 1 + r_0`. The paper does not say which. Changing
 it shifts every SSD slightly and requires re-running all cohorts.
+*Measured 2026-10-26 (REVIEW_NOTES section 47):* starting at the previous close
+scores 183.5 of 291 against 187.0 and moves the Figure 1 pair from rank 4 to
+rank 3 with one trade six days off the chart, so the shipped day is kept.
 
 ## 2. Distance and pairing
 

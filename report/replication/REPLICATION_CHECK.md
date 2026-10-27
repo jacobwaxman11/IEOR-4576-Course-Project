@@ -27,7 +27,12 @@ choice worth five cells in the Utilities 101-120 band (REVIEW_NOTES section
 24). The trigger's sigma is the
 formation spread's root mean square about zero, sqrt(SSD/N), not its standard
 deviation about its mean; the paper says "historical standard deviations",
-and REVIEW_NOTES section 21 gives the evidence.
+and REVIEW_NOTES section 21 gives the evidence. The one-day wait skips a
+signal whose prices cross back on the intervening day; the paper states no
+such condition, and dropping it changes no mark (REVIEW_NOTES section 47).
+Table 1 compounds the daily difference of the long and the short book,
+while the paper's Table 1 = Table 7 identity implies compounding each book
+first; that reading scores 184.0 of 291 (REVIEW_NOTES section 33).
 The short-position weight is also our reading: weighting a short by the
 shorted stock's value instead (--short-weights value) gives SCORE_LOG.md row
 12. The weight is floored at zero; 780 of the 2,968,816 Table 1 positions
