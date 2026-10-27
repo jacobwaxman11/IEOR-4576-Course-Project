@@ -42,8 +42,10 @@ EXPECTED = {
     "Table 8 Panel B": 36,
     "Figure 4": 6,
 }
-#: Unscored references printed beside ours: the intercepts' Newey-West t-statistics.
-UNSCORED = {"Table 4 alpha t": 4, "Table 8 Panel A alpha t": 4, "Table 8 Panel B alpha t": 4}
+#: Unscored references: the intercepts' Newey-West t-statistics, printed beside ours, and Table
+#: 8's factor standard deviations, which identify the factors.
+UNSCORED = {"Table 4 alpha t": 4, "Table 8 Panel A alpha t": 4, "Table 8 Panel B alpha t": 4,
+            "Table 8 Panel A factor SD": 5, "Table 8 Panel B factor SD": 5}
 TABLE2_VALUES = 16 * 4
 SECTOR_COUNTS = 4
 

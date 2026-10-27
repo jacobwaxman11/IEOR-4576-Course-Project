@@ -258,6 +258,7 @@ def table8(lines: list[str], mod) -> int:
         raise SystemExit("no line starting with 'Table 8' in the text layer")
     panels = {"A. Pre": {}, "B. Post": {}}
     alpha_t = {"A. Pre": None, "B. Post": None}
+    factor_sd = {"A. Pre": {}, "B. Post": {}}
     current, previous = None, None
     for line in lines[start:]:
         s = line.strip()
@@ -280,7 +281,10 @@ def table8(lines: list[str], mod) -> int:
             for prefix, key in T8_REGRESSION_ROWS:
                 if low.startswith(prefix) and key not in panels[current]:
                     # the fifth number on a factor row is the factor's standard deviation
-                    panels[current][key] = tokens(s)[:4]
+                    values = tokens(s)
+                    panels[current][key] = values[:4]
+                    if len(values) == 5:
+                        factor_sd[current][key] = values[4]
     bad = 0
     for marker, prefix in (("A. Pre", "pre"), ("B. Post", "post")):
         rows = panels[marker]
@@ -296,6 +300,12 @@ def table8(lines: list[str], mod) -> int:
             raise SystemExit(f"Table 8 Panel {marker}: no intercept t-statistic row")
         bad += report(f"Table 8 Panel {marker[0]} alpha t", [[mod.PAPER_ALPHA_T[prefix][p] for p in PORTS]],
                       [alpha_t[marker]], rows=1, cols=4)
+        sds = mod.PAPER_TABLE8_FACTOR_SD[prefix]
+        if set(factor_sd[marker]) != set(sds):
+            raise SystemExit(f"Table 8 Panel {marker}: factor SDs parsed for "
+                             f"{sorted(factor_sd[marker])}, expected {sorted(sds)}")
+        bad += report(f"Table 8 Panel {marker[0]} factor SD", [[sds[k] for k in sds]],
+                      [[factor_sd[marker][k] for k in sds]], rows=1, cols=len(sds))
     return bad
 
 

@@ -2492,11 +2492,26 @@ invested curve contradicts the paper's own Table 1).
 ## 50. Table 4's equity premium is Mkt-RF, and the alphas' t-statistics (2026-10-27): 266.5 -> 267.5
 
 **The change.** Table 4's last column is now French's Mkt-RF over the portfolio months, not the S&P
-500 less the 30-day bill. The evidence is in section 49 ("The equity premium column is French's
-Mkt-RF"). Table 8 calls the regressions' market factor the "U.S. equity risk-premium" and prints its
-SDs, which are Mkt-RF's. Mkt-RF reproduces all four printed statistics: 0.425% / 4.540% / 0.094 /
-0.047 against 0.410% / 4.509% / 0.09 / 0.05. The S&P series misses the serial correlation, 0.0002.
-The serial-correlation cell moves ✗ -> ✓, the score 266.5 -> 267.5, and every other cell is
+500 less the 30-day bill (section 49, "The equity premium column is French's Mkt-RF"). The evidence,
+strongest first:
+1. *Structure.* Table 8 labels the market regressor of the same five-factor model the "U.S. equity
+   risk-premium", so Table 4's equity-premium column and that regressor are one series. Its Table 8
+   SDs are Mkt-RF's.
+2. *The SD bracket.* Table 8 prints that series' SD in each half, 0.04580 (306 months) and 0.04390
+   (168). A full-sample variance is the months-weighted average of the halves' variances plus a
+   non-negative term for the gap between their means, so the series' full-sample SD is at least
+   about 4.51% (the paper's own 4.509% sits on that floor). The S&P series' 4.386% lies below both
+   halves and cannot be that series; Mkt-RF's 4.540% clears the floor and is 0.7% from 4.509%. The
+   two halves are verified against the PDF with the other paper values.
+3. *Serial correlation.* Mkt-RF gives 0.047 against the printed 0.05; the S&P series gives 0.0002.
+   With 474 months the standard error of a lag-1 autocorrelation is about 1/sqrt(474) = 0.046, so
+   the two candidates are about one standard error apart. This leg only agrees with the other two
+   and does not separate the series on its own. The mean (0.425% against 0.427%) and the Sharpe ratio
+   (0.094 against 0.097) separate them even less.
+
+The score moves 266.5 -> 267.5 through that one serial-correlation cell (✗ -> ✓), a statistic whose
+standard error exceeds the gap between the candidates. The +1.0 follows from identifying the series
+by 1 and 2; it is not independent evidence for that identification. Every other cell is
 byte-identical on a full 474-cohort rebuild. The Ibbotson block's market factor keeps the S&P,
 because the note's S&P sentence describes it.
 

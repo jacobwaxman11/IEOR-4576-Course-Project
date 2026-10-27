@@ -277,6 +277,15 @@ for _half, _ports in _TABLE8_REGRESSIONS.items():
     for _p, _vals in _ports.items():
         PAPER_TABLE8[_p].update({f"{_half}_{row}": v for row, v in zip(FACTOR_ROWS, _vals)})
 TABLE8_PCT = {f"{h}_{r}" for h in ("pre", "post") for r in ("mean", "std", "intercept")}
+# Table 8's last column, each factor's standard deviation in the panel. Not scored: it is how
+# the factors are identified (French's market, SMB, HML and momentum match it; the reversal
+# factor does not, REVIEW_NOTES sections 49-50), so it is verified against the PDF.
+PAPER_TABLE8_FACTOR_SD = {
+    "pre": {"market": 0.04580, "smb": 0.02923, "hml": 0.02597, "momentum": 0.03506,
+            "reversal": 0.07228},
+    "post": {"market": 0.04390, "smb": 0.03856, "hml": 0.03641, "momentum": 0.04926,
+             "reversal": 0.04448},
+}
 
 # Table 4 ("Systematic risk of pairs trading strategies", wait one day). Its mean and
 # standard deviation repeat Table 1 Panel B and its serial correlation repeats Table 5

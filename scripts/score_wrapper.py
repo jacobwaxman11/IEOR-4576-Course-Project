@@ -85,7 +85,8 @@ def formation_changed() -> bool:
     a reporting-only change re-ran ``--aggregate-only`` over a cache whose stamp
     it accepts. It is not the code at HEAD. Re-pin only after that run: until
     then a stale pin is the correct state, and it sends every evaluation to the
-    rebuild tier instead of scoring a cache the engine did not produce. ``tests/test_score_wrapper.py`` keeps the two copies equal and
+    rebuild tier instead of scoring a cache the engine did not produce.
+    ``tests/test_score_wrapper.py`` keeps the two copies equal and
     names the files that have moved since the cache was built.
     """
     manifest = json.loads((VERIFY / "rebuild_manifest.json").read_text())
@@ -113,7 +114,7 @@ PINNED_MANIFEST = {
     "src/project/paths.py": "4461b6b6de941cf47189f5804b8617de49107c1ce28677a2eb3bacf992fa920a",
     "src/project/plotting.py": "d994d58e2b7a83b6ae230c1c8bcffd0d9cb7853fb80ae16fbd698a571ed869c3",
     "src/project/sectors.py": "0049eeddf906fcc19001be5e3b025ec3100181e1d3770f0729da8c1ed6bffbe8",
-    "scripts/03_replicate.py": "48217bb349ba9e2b1e5fa978a14c72555b482074192d0136677fa1c169bf46d7",
+    "scripts/03_replicate.py": "059e996e5bf6c3217b1b1e11cbec2164673032a1220d55eb2084a771ddab3d57",
 }
 
 
