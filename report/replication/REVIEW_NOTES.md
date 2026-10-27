@@ -2459,6 +2459,20 @@ Our data and French's method therefore reproduce French. The paper's momentum SD
 is that same series. Its pre-1989 reversal SD (0.0723) is not produced by this recipe on this data,
 by French's own file, or by any of its archived vintages.
 
+**A bug in the factor, not a typo in the SD.** If the printed 0.0723 were a misprint for a normal
+reversal SD, Table 8's regressions would still have to be consistent with that smaller SD. Solving the
+four R2 equations for a range of assumed SDs and checking the implied 5 x 5 covariance matrix says
+otherwise. Before 1989, every assumed SD from 0.026 to 0.055, and 0.090, needs correlations above 1
+(for example +1.41 with the market at 0.0259) or a matrix that is not positive semidefinite. That holds in
+all 2,000 draws over the R2 rounding. Only 0.0723 gives a valid matrix, and it does so in every draw. The
+printed SD therefore agrees with the regressions: the factor in the pre-1989 regressions really had an
+SD of about 0.072 and a market correlation of about +0.8, so the error is in how it was built. After
+1988 the valid range is about 0.040-0.055, and the printed 0.0445 lies inside it. The implied market
+correlation there is still +0.7 to +0.85, against ST_Rev's +0.24. ST_Rev's post-1988 agreement is
+therefore in the SD only, not in the factor. The paper's post-1988 factor also looks
+market-correlated, though less volatile than the losers-only series (0.069), which falls outside the
+valid range.
+
 **The equity premium column is French's Mkt-RF.** Table 4's last column (mean 0.410%, SD 4.509%,
 Sharpe 0.09, serial correlation 0.05) is scored here as S&P 500 minus the 30-day bill, which gives
 0.427% / 4.386% / 0.097 / 0.0002 (3 of 4). French's Mkt-RF gives 0.425% / 4.540% / 0.094 / 0.047
