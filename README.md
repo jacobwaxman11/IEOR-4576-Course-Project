@@ -18,6 +18,11 @@ pip install -e ".[dev]"
 make all
 ```
 
+Re-run `pip install -e ".[dev]"` after pulling a change to `pyproject.toml`: Table 4's Ibbotson
+block reads the Goyal-Welch `.xls` through `xlrd`, and without it the check prints a warning and
+leaves those 24 cells unscored. `git lfs pull` fetches the factor files under `data/raw/french`
+and `data/raw/goyal_welch`; without them the factor-regression rows are not computed either.
+
 This repository currently contains the project scaffold. All `.py` files are
 empty placeholders. `make all` exits with an explicit message until the pipeline
 is implemented; no results are generated yet. The initial sample periods,

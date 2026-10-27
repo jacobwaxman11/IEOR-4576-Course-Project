@@ -65,6 +65,12 @@ def _monthly_block(text: str) -> pd.DataFrame:
     return frame / 100.0
 
 
+def _csv_member(z: zipfile.ZipFile) -> str:
+    """The archive's first CSV member, so the read does not depend on the entry order."""
+    names = z.namelist()
+    return next((n for n in names if n.lower().endswith(".csv")), names[0])
+
+
 def load_factors(french_dir: Path = FRENCH_DIR) -> pd.DataFrame:
     """Monthly market, SMB, HML, momentum, reversal and the T-bill rate, indexed by month end.
 
@@ -79,7 +85,7 @@ def load_factors(french_dir: Path = FRENCH_DIR) -> pd.DataFrame:
         if data.startswith(b"version https://git-lfs"):
             raise FileNotFoundError(f"{path} is a Git LFS pointer; run `git lfs pull`")
         with zipfile.ZipFile(io.BytesIO(data)) as z:
-            text = z.read(z.namelist()[0]).decode("latin1")
+            text = z.read(_csv_member(z)).decode("latin1")
         block = _monthly_block(text)
         block.columns = [c.strip() for c in block.columns]
         frames.append(block[list(rename)].rename(columns=rename))

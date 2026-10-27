@@ -1472,6 +1472,9 @@ skewness +1.0, a downward shift of the whole Table I distribution.
 
 ## 30. Table 5 Panel A and Table 8 are printed as diagnostics, not scored (2026-10-24)
 
+*Superseded: both are scored since section 49 (SCORE_LOG row 15), with the rows that repeat a scored
+row left out.*
+
 The check replicated two more of the paper's tables without showing them: Table 5 Panel A
 (the one-day-wait monthly series' serial correlation and its 1/5/10/25 percentiles; its mean
 and standard deviation rows repeat Table 1 Panel B) and Table 8 (the same series' mean and

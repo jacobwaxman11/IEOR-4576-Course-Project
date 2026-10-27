@@ -1613,6 +1613,8 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
     base323 = list(marks)
 
     risk_note = [
+        "## Tables 4, 5 Panel A and 8 and Figure 4: conventions",
+        "",
         "Tables 4, 5 Panel A and 8 and Figure 4 describe the one-day-wait series of Table 1",
         "Panel B; rows that repeat a scored row (means, standard deviations, Table 4's serial",
         "correlation, Table 5's loss probability and minimum) are left out. Percentiles are",
