@@ -1,5 +1,37 @@
 {
  "Figure 1 (Kennecott vs Uniroyal, trading Aug 1963 - Jan 1964, no wait)": {},
+ "Figure 4 (top 20 against 101-120, correlations printed in the text)": {
+  "correlation, after 1988": {
+   "1": {
+    "paper": 0.18,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.2,
+    "pct": false
+   }
+  },
+  "correlation, before 1989": {
+   "1": {
+    "paper": 0.51,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.42,
+    "pct": false
+   }
+  },
+  "correlation, full sample": {
+   "1": {
+    "paper": 0.48,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.41,
+    "pct": false
+   }
+  }
+ },
  "Summary": {},
  "Table 1 Panel A (no wait)": {
   "kurtosis": {
@@ -1339,6 +1371,268 @@
    }
   }
  },
+ "Table 4 (systematic risk, one-day wait)": {
+  "equity premium: mean": {
+   "1": {
+    "paper": 0.41,
+    "pct": true
+   }
+  },
+  "equity premium: serial_correlation": {
+   "1": {
+    "paper": 0.05,
+    "pct": false
+   }
+  },
+  "equity premium: sharpe": {
+   "1": {
+    "paper": 0.09,
+    "pct": false
+   }
+  },
+  "equity premium: std": {
+   "1": {
+    "paper": 4.509,
+    "pct": true
+   }
+  },
+  "hml": {
+   "1": {
+    "paper": 0.0574,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.0451,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.0172,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.054,
+    "pct": false
+   }
+  },
+  "intercept": {
+   "1": {
+    "paper": 0.545,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.764,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.714,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.512,
+    "pct": true
+   }
+  },
+  "market": {
+   "1": {
+    "paper": -0.0666,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.0316,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.077,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.145,
+    "pct": false
+   }
+  },
+  "momentum": {
+   "1": {
+    "paper": -0.028,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.0482,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.103,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.181,
+    "pct": false
+   }
+  },
+  "r2": {
+   "1": {
+    "paper": 0.05,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.09,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.18,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.54,
+    "pct": false
+   }
+  },
+  "reversal": {
+   "1": {
+    "paper": 0.102,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.0724,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.0946,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.201,
+    "pct": false
+   }
+  },
+  "sharpe": {
+   "1": {
+    "paper": 0.35,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.59,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.55,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.45,
+    "pct": false
+   }
+  },
+  "smb": {
+   "1": {
+    "paper": -0.0423,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.00111,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.0233,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.0708,
+    "pct": false
+   }
+  }
+ },
+ "Table 5 Panel A (monthly value at risk)": {
+  "serial_correlation": {
+   "1": {
+    "paper": 0.14,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.24,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.19,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.12,
+    "pct": false
+   }
+  },
+  "var_1": {
+   "1": {
+    "paper": -4.32,
+    "pct": true
+   },
+   "2": {
+    "paper": -1.943,
+    "pct": true
+   },
+   "3": {
+    "paper": -2.236,
+    "pct": true
+   },
+   "4": {
+    "paper": -1.994,
+    "pct": true
+   }
+  },
+  "var_10": {
+   "1": {
+    "paper": -1.516,
+    "pct": true
+   },
+   "2": {
+    "paper": -0.577,
+    "pct": true
+   },
+   "3": {
+    "paper": -0.756,
+    "pct": true
+   },
+   "4": {
+    "paper": -0.614,
+    "pct": true
+   }
+  },
+  "var_25": {
+   "1": {
+    "paper": -0.46,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.054,
+    "pct": true
+   },
+   "3": {
+    "paper": -0.145,
+    "pct": true
+   },
+   "4": {
+    "paper": -0.146,
+    "pct": true
+   }
+  },
+  "var_5": {
+   "1": {
+    "paper": -2.142,
+    "pct": true
+   },
+   "2": {
+    "paper": -1.002,
+    "pct": true
+   },
+   "3": {
+    "paper": -1.293,
+    "pct": true
+   },
+   "4": {
+    "paper": -0.877,
+    "pct": true
+   }
+  }
+ },
  "Table 7 (long and short books, one-day wait)": {
   "long: mean monthly return": {
    "1": {
@@ -1355,42 +1649,6 @@
    },
    "4": {
     "paper": 1.62,
-    "pct": true
-   }
-  },
-  "long: standard error (Newey-West)": {
-   "1": {
-    "paper": 0.18,
-    "pct": true
-   },
-   "2": {
-    "paper": 0.18,
-    "pct": true
-   },
-   "3": {
-    "paper": 0.17,
-    "pct": true
-   },
-   "4": {
-    "paper": 0.25,
-    "pct": true
-   }
-  },
-  "long: standard deviation": {
-   "1": {
-    "paper": 3.88,
-    "pct": true
-   },
-   "2": {
-    "paper": 3.65,
-    "pct": true
-   },
-   "3": {
-    "paper": 3.44,
-    "pct": true
-   },
-   "4": {
-    "paper": 5.16,
     "pct": true
    }
   },
@@ -1412,6 +1670,42 @@
     "pct": false
    }
   },
+  "long: standard deviation": {
+   "1": {
+    "paper": 3.88,
+    "pct": true
+   },
+   "2": {
+    "paper": 3.65,
+    "pct": true
+   },
+   "3": {
+    "paper": 3.44,
+    "pct": true
+   },
+   "4": {
+    "paper": 5.16,
+    "pct": true
+   }
+  },
+  "long: standard error (Newey-West)": {
+   "1": {
+    "paper": 0.18,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.18,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.17,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.25,
+    "pct": true
+   }
+  },
   "short: mean monthly return": {
    "1": {
     "paper": 0.5,
@@ -1430,22 +1724,22 @@
     "pct": true
    }
   },
-  "short: standard error (Newey-West)": {
+  "short: monthly serial correlation": {
    "1": {
-    "paper": 0.18,
-    "pct": true
+    "paper": 0.11,
+    "pct": false
    },
    "2": {
-    "paper": 0.17,
-    "pct": true
+    "paper": 0.12,
+    "pct": false
    },
    "3": {
-    "paper": 0.17,
-    "pct": true
+    "paper": 0.12,
+    "pct": false
    },
    "4": {
-    "paper": 0.23,
-    "pct": true
+    "paper": 0.16,
+    "pct": false
    }
   },
   "short: standard deviation": {
@@ -1466,22 +1760,348 @@
     "pct": true
    }
   },
-  "short: monthly serial correlation": {
+  "short: standard error (Newey-West)": {
    "1": {
-    "paper": 0.11,
+    "paper": 0.18,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.17,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.17,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.23,
+    "pct": true
+   }
+  }
+ },
+ "Table 8 (subperiod analysis)": {
+  "post_hml": {
+   "1": {
+    "paper": 0.0344,
     "pct": false
    },
    "2": {
-    "paper": 0.12,
+    "paper": 0.0141,
     "pct": false
    },
    "3": {
-    "paper": 0.12,
+    "paper": 0.0183,
     "pct": false
    },
    "4": {
-    "paper": 0.16,
+    "paper": -0.082,
     "pct": false
+   }
+  },
+  "post_intercept": {
+   "1": {
+    "paper": 0.337,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.417,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.363,
+    "pct": true
+   },
+   "4": {
+    "paper": -0.065,
+    "pct": true
+   }
+  },
+  "post_market": {
+   "1": {
+    "paper": 0.0734,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.048,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.00241,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.0696,
+    "pct": false
+   }
+  },
+  "post_mean": {
+   "1": {
+    "paper": 0.217,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.375,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.327,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.212,
+    "pct": true
+   }
+  },
+  "post_momentum": {
+   "1": {
+    "paper": -0.00424,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.0227,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.0884,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.127,
+    "pct": false
+   }
+  },
+  "post_r2": {
+   "1": {
+    "paper": 0.02,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.04,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.19,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.64,
+    "pct": false
+   }
+  },
+  "post_reversal": {
+   "1": {
+    "paper": -0.0626,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.0173,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.024,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.188,
+    "pct": false
+   }
+  },
+  "post_smb": {
+   "1": {
+    "paper": -0.004,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.0289,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.0233,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.0606,
+    "pct": false
+   }
+  },
+  "post_std": {
+   "1": {
+    "paper": 1.66,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.987,
+    "pct": true
+   },
+   "3": {
+    "paper": 1.121,
+    "pct": true
+   },
+   "4": {
+    "paper": 1.295,
+    "pct": true
+   }
+  },
+  "pre_hml": {
+   "1": {
+    "paper": 0.0357,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.0316,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.0684,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.0698,
+    "pct": false
+   }
+  },
+  "pre_intercept": {
+   "1": {
+    "paper": 0.353,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.67,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.71,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.446,
+    "pct": true
+   }
+  },
+  "pre_market": {
+   "1": {
+    "paper": -0.434,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.312,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.289,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.434,
+    "pct": false
+   }
+  },
+  "pre_mean": {
+   "1": {
+    "paper": 1.034,
+    "pct": true
+   },
+   "2": {
+    "paper": 1.181,
+    "pct": true
+   },
+   "3": {
+    "paper": 1.052,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.992,
+    "pct": true
+   }
+  },
+  "pre_momentum": {
+   "1": {
+    "paper": 0.0129,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.0163,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.0769,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.158,
+    "pct": false
+   }
+  },
+  "pre_r2": {
+   "1": {
+    "paper": 0.19,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.23,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.26,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.7,
+    "pct": false
+   }
+  },
+  "pre_reversal": {
+   "1": {
+    "paper": 0.436,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.333,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.288,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.452,
+    "pct": false
+   }
+  },
+  "pre_smb": {
+   "1": {
+    "paper": -0.442,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.332,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.275,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.402,
+    "pct": false
+   }
+  },
+  "pre_std": {
+   "1": {
+    "paper": 2.259,
+    "pct": true
+   },
+   "2": {
+    "paper": 1.689,
+    "pct": true
+   },
+   "3": {
+    "paper": 1.527,
+    "pct": true
+   },
+   "4": {
+    "paper": 1.651,
+    "pct": true
    }
   }
  }

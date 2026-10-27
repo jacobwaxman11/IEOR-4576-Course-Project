@@ -21,17 +21,17 @@ Status words used below:
 | Table 2 Panel A | trading statistics: trigger, pairs traded, round trips, months open | scored | 24 | check, `table2_panelA.csv` |
 | Table 2 Panel B | composition: size deciles, sector weights, mixed pairs | scored | 40 | check, `table2_panelB.csv` |
 | Table 3 | the same distribution inside each of the four sectors, plus stocks per cohort | scored | 139 | check, `table3.csv` |
-| Table 4 | systematic risk: Sharpe and persistence, then Fama-French + momentum + reversal | measured (both blocks, not printed) | 16 + 28 | REVIEW_NOTES 32 |
-| Table 5 Panel A | monthly value at risk: 1/5/10/25 percentiles, serial correlation | diagnostic | 20 | check, `table5_var.csv` |
+| Table 4 | systematic risk: Sharpe and persistence, then Fama-French + momentum + reversal, then Ibbotson factors | scored (Sharpe, five-factor block, equity-premium column); Ibbotson block not replicated | 36 scored (+24 Ibbotson) | check, `table4.csv`, `table4_equity_premium.csv`; REVIEW_NOTES 32, 49 |
+| Table 5 Panel A | monthly value at risk: 1/5/10/25 percentiles, serial correlation | scored | 20 | check, `table5_var.csv` |
 | Table 5 Panel B | the same on daily returns | measured | 36 | OPEN_QUESTIONS, cross-checks round two |
 | Table 6 | the same rule on *random* pairs, a null distribution | not replicated | 48 | - |
 | Table 7 | the long and the short book of each portfolio, and their factor loadings | scored (books), not scored (regressions) | 32 + a 104-cell regression block | check, `table7.csv`; REVIEW_NOTES 32 |
-| Table 8 | mean and standard deviation before 1989 and after 1988 | diagnostic | 16 | check, `table8_subperiod.csv` |
+| Table 8 | mean and standard deviation before 1989 and after 1988, and a five-factor regression in each half | scored (factor standard deviations and t-statistics not) | 72 | check, `table8_subperiod.csv` |
 | Table 9 | robustness: top-three-decile universe (A), short recalls on high volume (B) | measured (A), not replicated (B) | 44 + 44 | OPEN_QUESTIONS, cross-checks round two |
 | Figure 1 | Kennecott and Uniroyal, trading August 1963 to January 1964 | scored pass/fail | 3 | check, `figure1.json` |
 | Figure 2 | monthly excess returns of the top 20, drawn as bars | printed (read back from the image), unscored | 8 rows | check, `figure2_bars.csv` |
 | Figure 3 | cumulative excess return of the top 20 (one-day wait) against the S&P 500 | printed (both pairs curves as levels), unscored | 5 rows | check, `figure3_curves.csv`; REVIEW_NOTES 42 |
-| Figure 4 | rolling 24-month correlation of the top 20 and 101-120 risk-adjusted returns | printed, unscored (its six correlations are in the paper's text) | 5 rows | check |
+| Figure 4 | rolling 24-month correlation of the top 20 and 101-120 risk-adjusted returns | scored: the six correlations its text prints, raw and on five-factor residuals | 6 | check, `figure4.csv` |
 
 ## The tables the check does not print, one by one
 
@@ -99,8 +99,12 @@ at the raster's 1.19 columns per month. Against our top-20 no-wait series: corre
 deepest month in the same place (ours April 1974 at -8.02%, the paper's February 1974 at -8.16%),
 and the tallest month in different places (ours October 1987 at 10.23%, the paper's
 November-December 1974 at 13.30%) - which is Q2. The figure's caption says the series starts in May
-1963; its own axis and Table 1 say July. It is also the no-wait series, although the caption text
-describes the waiting rule (round six).
+1963; its own axis and Table 1 say July. It is also the no-wait series, although the body text
+says "the next-day trading rule": measured on the paper's numbers alone, the digitised bars match
+Table 1 Panel A's top-20 row on five of six statistics (mean 1.31% a month against Panel A's 1.44%
+and Panel B's 0.90%) and Panel B's only on the minimum. The check prints that test and shows our
+one-day-wait series beside the no-wait one (annual-sum correlation 0.75 for both; mean annual sum
+16.4% no-wait, 10.4% one-day wait, 15.5% digitised).
 
 **Figure 3 is read as levels.** It is a log scale labelled 0.1 / 1 / 10 / 100 with its decades drawn
 as full-width rules, so the digitizer fits the scale to those four rules (108.9 pixels a decade,
@@ -153,19 +157,19 @@ mix, which is why that row (Q5) is recorded as an edition difference rather than
 
 ## If the goal is a higher score
 
-The scored set today is Tables 1, 2 and 3 (291 cells), plus Table 7 (32). Everything else is a
-diagnostic, a measurement, or unreplicated. The additions rank like this:
+Since SCORE_LOG row 15 the scored set is every table and figure the paper prints a number for
+that the cached series can reproduce: Tables 1, 2 and 3 (291 cells), Table 7 (32), Table 4
+(36), Table 5 Panel A (20), Table 8 (72) and Figure 4 (6) = 457. Adding the last four raised the
+total from 213.5 to 254.5 and lowered the rate from 66.1% to 55.7%, because the regression rows
+inherit the paper's reversal factor, which cannot be rebuilt (REVIEW_NOTES 49). What remains:
 
 | candidate | cells | expected share matching | needs |
 |---|---|---|---|
-| Table 4, Sharpe and serial correlation only | 8 | about 5/8 | nothing new |
+| Table 4, Ibbotson block | 24 | unknown | long-term corporate and government bond returns and the SBBI small-stock series |
 | Table 5 Panel B (daily VaR) | 36 | about two thirds | a daily panel in the cache |
 | Table 9 Panel A (top three deciles) | 44 | about two in five | pairing restricted to the top three deciles |
 | Table 6 (random pairs) | 48 | unknown, weakest comparison | a resampling step |
 | Table 9 Panel B (short recalls) | 44 | unknown | a recall rule in the engine and volume in the cache |
 
-Only the first is free, and it is slightly below the current rate. The honest reading is that the
-scored set is close to complete for the parts of the paper this data can reproduce: the remaining
-cells are either the same series counted twice (Tables 4, 5 Panel A, 8), blocked on a daily or
-volume cache (5 Panel B, 9 Panel B), unreplicated and dilutive (6, 9 Panel A), or a figure the
-paper itself contradicts (Figure 3).
+Figures 2 and 3 stay unscored: their numbers are read off images, and Figure 3's fully invested
+curve contradicts the paper's own Table 1.

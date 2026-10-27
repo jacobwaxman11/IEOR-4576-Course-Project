@@ -50,9 +50,10 @@ from project.evaluation import (
     trading_components,
     trading_stats_from_components,
 )
+from project.factors import FACTORS, factor_regression, factor_residuals, load_factors
 from project.features import normalized_prices, select_pairs, select_pairs_within_groups
 from project.models import simulate_cohort
-from project.paths import ROOT
+from project.paths import ROOT, WRDS_API_DIR
 from project.plotting import plot_pair_trading_period, position_indicator
 from project.sectors import SECTORS, earliest_known_sic, header_sic, sectors_for
 
@@ -226,9 +227,12 @@ PAPER_TABLE3_ROWS = [
     "mean", "t_stat", "median", "std", "skew", "kurtosis", "min", "max", "share_negative",
 ]
 # Paper Table 5 Panel A (monthly value at risk, "wait one day") and Table 8 (the
-# same series split at 1988-12). The check prints both as diagnostics beside
-# Tables 1-3; they are not in the score. Table 5's mean and standard deviation rows
-# repeat Table 1 Panel B and are left out.
+# same series split at 1988-12, with a five-factor regression in each half). Both are
+# scored since SCORE_LOG row 15. Table 5's mean and standard deviation rows repeat
+# Table 1 Panel B, and its probability of a loss and minimum repeat Table 1 Panel B's
+# share negative and minimum, so they are left out. Table 8's factor standard
+# deviations describe the factor data, not the replication, and its t-statistics
+# derive from the coefficients, so neither is scored.
 PAPER_TABLE5: dict[str, dict[str, float]] = {
     "top5": {"serial_correlation": 0.14, "var_1": -0.04320, "var_5": -0.02142,
              "var_10": -0.01516, "var_25": -0.00460},
@@ -248,6 +252,51 @@ PAPER_TABLE8: dict[str, dict[str, float]] = {
                 "post_std": 0.01121},
     "all": {"pre_mean": 0.00992, "pre_std": 0.01651, "post_mean": 0.00212,
             "post_std": 0.01295},
+}
+FACTOR_ROWS = ["intercept", *FACTORS, "r2"]
+_TABLE8_REGRESSIONS = {
+    #          intercept   market     SMB       HML      momentum  reversal   R2
+    "pre": {"top5": (0.00353, -0.43395, -0.44181, 0.03568, 0.01291, 0.43575, 0.19),
+            "top20": (0.00670, -0.31200, -0.33193, 0.03162, -0.01630, 0.33274, 0.23),
+            "101-120": (0.00710, -0.28946, -0.27508, -0.06840, -0.07689, 0.28765, 0.26),
+            "all": (0.00446, -0.43429, -0.40184, -0.06983, -0.15848, 0.45222, 0.70)},
+    "post": {"top5": (0.00337, 0.07339, -0.00400, 0.03441, -0.00424, -0.06259, 0.02),
+             "top20": (0.00417, 0.04804, 0.02888, 0.01412, -0.02266, -0.01727, 0.04),
+             "101-120": (0.00363, 0.00241, 0.02332, 0.01830, -0.08840, 0.02404, 0.19),
+             "all": (-0.00065, -0.06958, -0.06063, -0.08202, -0.12670, 0.18808, 0.64)},
+}
+for _half, _ports in _TABLE8_REGRESSIONS.items():
+    for _p, _vals in _ports.items():
+        PAPER_TABLE8[_p].update({f"{_half}_{row}": v for row, v in zip(FACTOR_ROWS, _vals)})
+TABLE8_PCT = {f"{h}_{r}" for h in ("pre", "post") for r in ("mean", "std", "intercept")}
+
+# Table 4 ("Systematic risk of pairs trading strategies", wait one day). Its mean and
+# standard deviation repeat Table 1 Panel B and its serial correlation repeats Table 5
+# Panel A, so the scored rows are the Sharpe ratio and the Fama-French + momentum +
+# reversal regression (coefficients and R2; t-statistics not scored). The Ibbotson
+# block needs bond series the repository does not hold. The paper's last column, the
+# S&P 500 in excess of Treasury bills over the same months, is scored on its own.
+PAPER_TABLE4: dict[str, dict[str, float]] = {
+    "top5": {"sharpe": 0.35, **dict(zip(FACTOR_ROWS, (0.00545, -0.06661, -0.04233, 0.05740,
+                                                      -0.02804, 0.10192, 0.05)))},
+    "top20": {"sharpe": 0.59, **dict(zip(FACTOR_ROWS, (0.00764, -0.03155, 0.00111, 0.04514,
+                                                       -0.04817, 0.07237, 0.09)))},
+    "101-120": {"sharpe": 0.55, **dict(zip(FACTOR_ROWS, (0.00714, -0.07697, -0.02333, -0.01724,
+                                                         -0.10312, 0.09459, 0.18)))},
+    "all": {"sharpe": 0.45, **dict(zip(FACTOR_ROWS, (0.00512, -0.14520, -0.07079, -0.05403,
+                                                     -0.18077, 0.20077, 0.54)))},
+}
+TABLE4_PCT = {"intercept"}
+PAPER_EQUITY_PREMIUM = {"mean": 0.00410, "std": 0.04509, "sharpe": 0.09,
+                        "serial_correlation": 0.05}
+
+# Figure 4: the correlations of the top 20 and 101-120 one-day-wait series printed in
+# the text, raw and on five-factor residuals ("0.48 ... 0.51 ... 0.18", "0.41 ... 0.42
+# and 0.20"); the subperiods split at 1988-12 as Table 8 does.
+PAPER_FIGURE4 = {
+    "correlation, full sample": {"raw": 0.48, "residual": 0.41},
+    "correlation, before 1989": {"raw": 0.51, "residual": 0.42},
+    "correlation, after 1988": {"raw": 0.18, "residual": 0.20},
 }
 # Table 7 ("Returns to long and short components of pairs", wait one day): the
 # two books Table 1's fully-invested return is the difference of. Scored since
@@ -310,6 +359,7 @@ PAPER_TABLE7: dict[str, dict[str, float]] = {
 }
 SUBPERIOD_SPLIT = (1988, 12)
 DIAGNOSTIC_FILES = ("table5_var.csv", "table8_subperiod.csv")
+RISK_FILES = ("table4.csv", "table4_equity_premium.csv", "figure4.csv")
 #: Digitised from the embedded rasters by ``scripts/digitize_figures.py``: Figure 2's
 #: monthly bars (``up`` / ``down`` / ``signed``, calibrated so the tallest bar is Table 1
 #: Panel A's top-20 maximum) and Figure 3's two pairs curves (``fully_invested`` /
@@ -709,6 +759,76 @@ def _monthly_autocorr(series: pd.Series) -> float:
     months = s.reindex(pd.date_range(s.index.min(), s.index.max(), freq="ME"))
     return float(months.autocorr(lag=1))
 
+def _factors_or_none() -> pd.DataFrame | None:
+    """French's five factors, or None (with a warning) while the LFS files are not pulled."""
+    try:
+        return load_factors()[FACTORS]
+    except (FileNotFoundError, ValueError) as err:
+        print(f"warning: factor files unavailable ({err}); the regression rows of Tables 4 "
+              "and 8 and Figure 4's residual correlations are not computed", file=sys.stderr)
+        return None
+
+
+def _equity_premium(months: pd.DatetimeIndex) -> pd.Series:
+    """The S&P 500 (CRSP total return) in excess of the 30-day Treasury bill, Table 4's last column."""
+    def monthly(name: str, col: str) -> pd.Series:
+        frame = pd.read_parquet(WRDS_API_DIR / f"{name}.parquet", columns=["caldt", col])
+        return pd.Series(frame[col].to_numpy(),
+                         index=pd.to_datetime(frame["caldt"]) + pd.offsets.MonthEnd(0))
+    premium = monthly("sp500_monthly", "vwretd") - monthly("treasuries_monthly", "t30ret")
+    return premium.reindex(months).dropna()
+
+
+def write_risk_tables(series: dict[str, pd.Series], factors: pd.DataFrame | None,
+                      out_dir: Path) -> None:
+    """Table 4 (Sharpe ratio, five-factor regression, equity premium) and Figure 4.
+
+    ``series`` maps each portfolio to its one-day-wait fully-invested monthly returns.
+    Without ``factors`` the regression rows and the residual correlations are left out.
+    """
+    t4 = {}
+    for pname, s in series.items():
+        row = {"sharpe": float(s.mean() / s.std(ddof=1))}
+        if factors is not None:
+            coef = factor_regression(s, factors)
+            row.update({r: float(coef[r]) for r in FACTOR_ROWS})
+        t4[pname] = pd.Series(row)
+    frame = pd.DataFrame(t4)
+    frame.index.name = "statistic"
+    frame.to_csv(out_dir / "table4.csv")
+
+    months = series["top5"].index
+    try:
+        ep = _equity_premium(months)
+    except (FileNotFoundError, OSError, KeyError) as err:
+        print(f"warning: equity premium unavailable ({err})", file=sys.stderr)
+    else:
+        pd.Series({"mean": float(ep.mean()), "std": float(ep.std(ddof=1)),
+                   "sharpe": float(ep.mean() / ep.std(ddof=1)),
+                   "serial_correlation": _monthly_autocorr(ep)},
+                  name="equity_premium").rename_axis("statistic").to_csv(
+            out_dir / "table4_equity_premium.csv")
+
+    both = pd.concat([series["top20"].rename("a"), series["101-120"].rename("b")], axis=1).dropna()
+    split = pd.Timestamp(*SUBPERIOD_SPLIT, 1) + pd.offsets.MonthEnd(0)
+    resid = None
+    if factors is not None:
+        resid = pd.concat([factor_residuals(both["a"], factors).rename("a"),
+                           factor_residuals(both["b"], factors).rename("b")], axis=1).dropna()
+    rows = {}
+    for label, pick in (("correlation, full sample", lambda x: x),
+                        ("correlation, before 1989", lambda x: x[x.index <= split]),
+                        ("correlation, after 1988", lambda x: x[x.index > split])):
+        part = pick(both)
+        rows[label] = {"raw": float(part["a"].corr(part["b"]))}
+        if resid is not None:
+            rpart = pick(resid)
+            rows[label]["residual"] = float(rpart["a"].corr(rpart["b"]))
+    fig4 = pd.DataFrame(rows).T
+    fig4.index.name = "statistic"
+    fig4.to_csv(out_dir / "figure4.csv")
+
+
 def write_outputs(
     strategy: dict,
     trading: dict,
@@ -778,12 +898,13 @@ def write_outputs(
         else:
             (out_dir / "table7.csv").unlink(missing_ok=True)
 
-        # Diagnostics (not scored): Table 5 Panel A's serial correlation and
-        # percentiles, and Table 8's split at 1988-12, of the one-day-wait series.
-        # An earlier run's files go first, so a run without wait 1 prints "Not run".
-        for fname in DIAGNOSTIC_FILES:
+        # Table 5 Panel A's serial correlation and percentiles, Table 8's split at
+        # 1988-12 and Table 4 and Figure 4, all of the one-day-wait series. An earlier
+        # run's files go first, so a run without wait 1 prints "Not run".
+        for fname in DIAGNOSTIC_FILES + RISK_FILES:
             (out_dir / fname).unlink(missing_ok=True)
         if 1 in waits:
+            factors = _factors_or_none()
             var_rows, sub_rows = {}, {}
             split = pd.Timestamp(*SUBPERIOD_SPLIT, 1) + pd.offsets.MonthEnd(0)
             for pname in PORTFOLIOS:
@@ -793,14 +914,21 @@ def write_outputs(
                     **{f"var_{q}": float(s.quantile(q / 100)) for q in (1, 5, 10, 25)},
                 })
                 pre, post = s[s.index <= split], s[s.index > split]
-                sub_rows[pname] = pd.Series({
+                halves = {
                     "pre_mean": float(pre.mean()), "pre_std": float(pre.std(ddof=1)),
                     "post_mean": float(post.mean()), "post_std": float(post.std(ddof=1)),
-                })
+                }
+                if factors is not None:
+                    for half, part in (("pre", pre), ("post", post)):
+                        coef = factor_regression(part, factors)
+                        halves.update({f"{half}_{row}": float(coef[row]) for row in FACTOR_ROWS})
+                sub_rows[pname] = pd.Series(halves)
             for fname, rows in zip(DIAGNOSTIC_FILES, (var_rows, sub_rows)):
                 frame = pd.DataFrame(rows)
                 frame.index.name = "statistic"
                 frame.to_csv(out_dir / fname)
+            write_risk_tables({p: strategy[1][p]["employed"].dropna() for p in PORTFOLIOS},
+                              factors, out_dir)
 
     if trading:
         t2 = pd.DataFrame(trading)
@@ -1064,14 +1192,17 @@ def _monthly_series(frame: pd.DataFrame, wait: int, portfolio: str, capital: str
 
 
 def _figure_comparison(out_dir: Path) -> list[str]:
-    """Figures 2, 3 and 4 against the paper: two digitised images and the text's numbers.
+    """Figures 2 and 3 against the paper, through readings of their images.
 
     Figures 2 and 3 are images in the published PDF, so their comparison goes through a
     reading of those images; ``scripts/digitize_figures.py`` writes the two files this
     reads. Figure 2's scale is set by its tallest bar equal to Table 1 Panel A's top-20
     maximum, and the month alignment is checked rather than assumed (the offset scan
     prints the best lag). Figure 3's log scale is read off its four decade rules, so its
-    curves are levels. Figure 4 prints its correlations in the text.
+    curves are levels. Figure 2 is compared on the no-wait series because its bars match
+    the paper's own Table 1 Panel A row, not Panel B's (the test is printed); the one-day-
+    wait series is shown beside it. Figure 4 prints its correlations in the text and is
+    scored with the tables.
 
     No marks: a value read off an image is evidence about which periods disagree, not a
     number the paper prints. Every number in the prose is computed here, so the text
@@ -1092,66 +1223,75 @@ def _figure_comparison(out_dir: Path) -> list[str]:
     if len(joined) < 100:
         return []
     offset = _best_offset(joined)
-    lines = ["## Figures 2, 3 and 4 (read back from the paper's images, not scored)", "",
-             "Figures 2 and 3 are 150-dpi rasters inside the PDF. `scripts/digitize_figures.py` "
-             "reads them once and", "writes `report/replication/reference/`; the numbers below "
-             "are those readings against the cached", "top-20 no-wait series. Figure 2's scale is "
-             "fixed so its tallest bar equals Table 1 Panel A's top-20", f"maximum "
-             f"({PAPER_TABLE1['A']['top20']['max']:.3%}), and the month offset scan below peaks at "
-             f"{offset:+d}. The raster carries 1.19 columns per month", "and draws each bar about "
-             "three columns wide, so a bar is placed to within a month either side and", "the "
-             "annual sums (one signed reading per month) are the finest comparison it supports. "
-             "Figure 3", "is a log scale whose decades are drawn as rules, so its curves are read "
-             "as levels. Figure 4", "prints its correlations in the paper's text, so it is compared "
-             "from the cached series.", ""]
+    wait1 = _monthly_series(frame, 1, "top20", "employed").reindex(joined.index)
+    digit = joined["signed"]
+    vote = {"A": 0, "B": 0}
+    for stat, value in (("mean", digit.mean()), ("median", digit.median()), ("std", digit.std()),
+                        ("kurtosis", digit.kurt() + 3), ("min", digit.min()),
+                        ("share_negative", float((digit < 0).mean()))):
+        gaps = {k: abs(value / PAPER_TABLE1[k]["top20"][stat] - 1) for k in vote}
+        vote[min(gaps, key=gaps.get)] += 1
+    lines = [
+        "## Figures 2 and 3 (read back from the paper's images, not scored)",
+        "",
+        ("Figures 2 and 3 are 150-dpi rasters inside the PDF. `scripts/digitize_figures.py` "
+         "reads them once and"),
+        ("writes `report/replication/reference/`; the numbers below are those readings "
+         "against the cached"),
+        ("top-20 series. Figure 2's scale is fixed so its tallest bar equals Table 1 "
+         "Panel A's top-20"),
+        (f"maximum ({PAPER_TABLE1['A']['top20']['max']:.3%}), and the month offset scan "
+         f"below peaks at {offset:+d}. The raster carries 1.19 columns per month"),
+        ("and draws each bar about three columns wide, so a bar is placed to within a "
+         "month either side and"),
+        ("the annual sums (one signed reading per month) are the finest comparison it "
+         "supports. Figure 3"),
+        "is a log scale whose decades are drawn as rules, so its curves are read as levels.",
+        "",
+        ("Which series Figure 2 plots: the text says \"the next-day trading rule\", but "
+         "the bars themselves"),
+        (f"match the paper's own no-wait top-20 row (Table 1 Panel A) on {vote['A']} of 6 "
+         f"statistics and the one-day-wait row"),
+        (f"(Panel B) on {vote['B']}: their mean is {digit.mean():.2%} a month against "
+         f"Panel A's {PAPER_TABLE1['A']['top20']['mean']:.2%} and Panel B's "
+         f"{PAPER_TABLE1['B']['top20']['mean']:.2%}."),
+        ("That test uses only the paper's numbers, so the comparison below is on our no-wait "
+         "series, with the"),
+        "one-day-wait series beside it for reference.",
+        "",
+    ]
     pos, neg = joined[joined["ours"] > 0], joined[joined["ours"] < 0]
     big = joined[joined["up"] > 0.034]
     same = ((big["ours"] - big["up"]).abs() / big["up"] <= 0.15).sum()
     annual = joined.groupby(joined.index.year)[["ours", "signed"]].sum()
+    annual1 = wait1.groupby(wait1.index.year).sum()
     lines += [
-        "| Figure 2, monthly bars | ours | paper, digitised |",
-        "|---|---|---|",
+        "| Figure 2, monthly bars | ours, no wait | ours, one-day wait | paper, digitised |",
+        "|---|---|---|---|",
         (f"| correlation of the positive bars | {pos['ours'].corr(pos['up']):.2f} "
-         f"| 1 by definition ({len(pos)} months) |"),
+         f"| {wait1[pos.index].corr(pos['up']):.2f} | 1 by definition ({len(pos)} months) |"),
         (f"| correlation of the negative bars | {neg['ours'].abs().corr(neg['down']):.2f} "
+         f"| {wait1[neg.index].abs().corr(neg['down']):.2f} "
          f"| 1 by definition ({len(neg)} months) |"),
         (f"| **correlation of the annual sums** | **{annual['ours'].corr(annual['signed']):.2f}** "
-         f"| 1 by definition ({len(annual)} years) |"),
-        (f"| mean annual sum | {annual['ours'].mean():.2%} | {annual['signed'].mean():.2%} |"),
-        (f"| best month offset, -3..+3 | {offset:+d} months "
+         f"| {annual1.corr(annual['signed']):.2f} | 1 by definition ({len(annual)} years) |"),
+        (f"| mean annual sum | {annual['ours'].mean():.2%} | {annual1.mean():.2%} "
+         f"| {annual['signed'].mean():.2%} |"),
+        (f"| best month offset, -3..+3 | {offset:+d} months | - "
          f"| the alignment that maximises the two correlations |"),
-        (f"| bars above 3.4% matched within 15% in the same month | {same} of {len(big)} | - |"),
+        (f"| bars above 3.4% matched within 15% in the same month | {same} of {len(big)} | - | - |"),
         (f"| tallest month | {joined['ours'].idxmax():%Y-%m} ({joined['ours'].max():.2%}) "
+         f"| {wait1.idxmax():%Y-%m} ({wait1.max():.2%}) "
          f"| {joined['signed'].idxmax():%Y-%m} ({joined['signed'].max():.2%}) |"),
         (f"| deepest month | {joined['ours'].idxmin():%Y-%m} ({joined['ours'].min():.2%}) "
+         f"| {wait1.idxmin():%Y-%m} ({wait1.min():.2%}) "
          f"| {joined['signed'].idxmin():%Y-%m} ({joined['signed'].min():.2%}) |"),
         "",
     ]
-    # Figure 4 prints its numbers in the text (0.48 full sample, 0.51 before 1989, 0.18
-    # after; 0.41 / 0.42 / 0.20 on five-factor residuals), so it is compared from the
-    # cached series and needs no image reading.
-    pair = {p: _monthly_series(frame, 1, p, "employed") for p in ("top20", "101-120")}
-    if all(not s.empty for s in pair.values()):
-        both = pd.concat([pair["top20"].rename("top20"), pair["101-120"].rename("101-120")],
-                         axis=1).dropna()
-        split = pd.Timestamp("1988-12-31")
-        pre, post = both[both.index <= split], both[both.index > split]
-        roll = both["top20"].rolling(24).corr(both["101-120"])
-        lines += [
-            "| Figure 4, top 20 vs 101-120 | ours | paper, printed in the text |",
-            "|---|---|---|",
-            (f"| correlation, full sample | {both['top20'].corr(both['101-120']):.2f} | 0.48 |"),
-            (f"| correlation, before 1989 | {pre['top20'].corr(pre['101-120']):.2f} | 0.51 |"),
-            (f"| correlation, after 1988 | {post['top20'].corr(post['101-120']):.2f} | 0.18 |"),
-            (f"| rolling 24-month average, before 1989 | {roll[roll.index <= split].mean():.2f} "
-             f"| the paper plots this curve without printing its average |"),
-            (f"| rolling 24-month average, after 1988 | {roll[roll.index > split].mean():.2f} | - |"),
-            "",
-        ]
     lines += _figure3_comparison(frame, ref / FIGURE_FIXTURES[1])
     lines += _single_month_attribution(joined)
-    lines += ["Not scored: a value recovered from a 640-pixel image is evidence about which "
-              "periods disagree, not a", "value the paper prints.", ""]
+    lines += [("Not scored: a value recovered from a 640-pixel image is evidence about which "
+               "periods disagree, not a"), "value the paper prints.", ""]
     return lines
 
 
@@ -1196,14 +1336,16 @@ def _figure3_comparison(frame: pd.DataFrame, curves_path: Path) -> list[str]:
         rows["correlation of the log paths"] += [
             f"{logs.iloc[:, 0].corr(logs.iloc[:, 1]):.3f}", "1 by definition", "-"]
     start = curves["fully_invested"].first_valid_index()
-    lines = ["| Figure 3, cumulative top 20, one-day wait | fully invested, ours | paper's figure "
-             "| paper's Table 1 B mean, compounded | committed, ours | paper's figure "
-             "| paper's Table 1 B mean, compounded |", "|---|---|---|---|---|---|---|"]
+    lines = [("| Figure 3, cumulative top 20, one-day wait | fully invested, ours | paper's figure "
+              "| paper's Table 1 B mean, compounded | committed, ours | paper's figure "
+              "| paper's Table 1 B mean, compounded |"), "|---|---|---|---|---|---|---|"]
     lines += [f"| {label} | " + " | ".join(cells) + " |" for label, cells in rows.items()]
-    lines += ["", f"The curves are read from {start:%Y-%m}, where the tracker first separates "
-              "them; ours and the compounded", "means start at the paper's level in that month. "
-              "The compounded means ignore volatility drag, which", "is under a basis point a "
-              "month at these standard deviations. The S&P 500, the figure's third curve,",
+    lines += ["", (f"The curves are read from {start:%Y-%m}, where the tracker first "
+                   "separates them; ours and the compounded"),
+              ("means start at the paper's level in that month. The compounded means ignore "
+               "volatility drag, which"),
+              ("is under a basis point a month at these standard deviations. The S&P 500, the "
+               "figure's third curve,"),
               "is not read.", ""]
     return lines
 
@@ -1233,8 +1375,8 @@ def _single_month_attribution(joined: pd.DataFrame) -> list[str]:
 
     base, fixed, control = summary_stats(ours), patched(month), patched(ours.idxmax())
     lines = [
-        "| Table 1 Panel A, top 20: one month at the printed maximum | ours "
-        f"| {month:%Y-%m} set | control: {ours.idxmax():%Y-%m} set | paper |",
+        ("| Table 1 Panel A, top 20: one month at the printed maximum | ours "
+         f"| {month:%Y-%m} set | control: {ours.idxmax():%Y-%m} set | paper |"),
         "|---|---|---|---|---|",
     ]
     for key, label, fmt in (("skew", "skewness", "{:.2f}"), ("kurtosis", "kurtosis", "{:.2f}"),
@@ -1276,10 +1418,10 @@ def _best_offset(joined: pd.DataFrame) -> int:
 
 def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
                             short_weights: str) -> Path:
-    """Compare Figure 1 and Tables 1, 2 and 3 with the paper; writes replication_check.md."""
+    """Compare Figures 1 and 4 and Tables 1-4, 5A, 7 and 8 with the paper; writes the check."""
     portfolio, disclosure = _short_weight_header(short_weights)
     lines = [
-        f"# Replication check: GGR (2006) Figure 1 and Tables 1-3, 7 ({universe})",
+        f"# Replication check: GGR (2006) Figures 1 and 4, Tables 1-4, 5 Panel A, 7 and 8 ({universe})",
         "",
         "Cells show ours / paper. ✓ within 10% of the paper, ~ within 25%, ✗ further.",
         "",
@@ -1405,6 +1547,7 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         summary.append("Table 3: " + _tally_line(tally))
         marks += tally
 
+    base291 = list(marks)
     if (out_dir / "table7.csv").exists():
         t7 = pd.read_csv(out_dir / "table7.csv", index_col=0)
         tally = []
@@ -1413,48 +1556,73 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         lines += ["", _tally_line(tally), ""]
         summary.append("Table 7: " + _tally_line(tally))
         marks += tally
+    base323 = list(marks)
+
+    risk_note = [
+        "Tables 4, 5 Panel A and 8 and Figure 4 describe the one-day-wait series of Table 1",
+        "Panel B; rows that repeat a scored row (means, standard deviations, Table 4's serial",
+        "correlation, Table 5's loss probability and minimum) are left out. Percentiles are",
+        "linearly interpolated (pandas' default) and serial correlation is the lag-1",
+        "correlation of calendar-adjacent months; the paper states neither estimator. The",
+        "regressions are OLS on French's market, SMB, HML, momentum and short-term reversal",
+        "factors (coefficients and R2; the paper's Newey-West t-statistics and factor standard",
+        "deviations are not scored). French's reversal factor is losers minus winners, the sign",
+        "of the paper's printed loadings; the paper's own factor is about twice as volatile",
+        "before 1989 (0.072 against 0.026), so its reversal loadings are not expected to match",
+        "in size (REVIEW_NOTES section 32). Marks are ratios, so they read harshly where the",
+        "paper's value is near zero (a 25th percentile of +0.054%, an SMB loading of 0.001).",
+        "",
+    ]
+    lines += risk_note
+    for fname, paper_tab, title, pct, digits in (
+        ("table4.csv", PAPER_TABLE4, "Table 4 (systematic risk, one-day wait)", TABLE4_PCT, 3),
+        ("table5_var.csv", PAPER_TABLE5, "Table 5 Panel A (monthly value at risk)",
+         {"var_1", "var_5", "var_10", "var_25"}, 3),
+        ("table8_subperiod.csv", PAPER_TABLE8, "Table 8 (subperiod analysis)", TABLE8_PCT, 3),
+    ):
+        if not (out_dir / fname).exists():
+            lines += [f"## {title}", "", "Not run (needs the one-day-wait series from the",
+                      "`tables` step with `--wait 1`).", ""]
+            continue
+        frame = pd.read_csv(out_dir / fname, index_col=0).reindex(list(paper_tab["top5"]))
+        tally = []
+        lines += _portfolio_table(frame, paper_tab, title, pct, tally, digits=digits)
+        if title.startswith("Table 4") and (out_dir / "table4_equity_premium.csv").exists():
+            ep = pd.read_csv(out_dir / "table4_equity_premium.csv", index_col=0).iloc[:, 0]
+            lines += ["", "| statistic | S&P 500 less Treasury bills (ours / paper) |",
+                      "|---|---|"]
+            for stat, paper in PAPER_EQUITY_PREMIUM.items():
+                lines.append(f"| equity premium: {stat} | "
+                             + _cell(float(ep.get(stat, np.nan)), paper,
+                                     stat in {"mean", "std"}, tally, digits=digits) + " |")
+        lines += ["", _tally_line(tally), ""]
+        summary.append(f"{title.split(' (')[0]}: " + _tally_line(tally))
+        marks += tally
+    if (out_dir / "figure4.csv").exists():
+        f4 = pd.read_csv(out_dir / "figure4.csv", index_col=0)
+        tally = []
+        lines += ["## Figure 4 (top 20 against 101-120, correlations printed in the text)", "",
+                  "| statistic | raw | five-factor residuals |", "|---|---|---|"]
+        for stat, paper in PAPER_FIGURE4.items():
+            cells = [_cell(float(f4.loc[stat, col]) if col in f4.columns else np.nan,
+                           paper[col], False, tally) for col in ("raw", "residual")]
+            lines.append(f"| {stat} | " + " | ".join(cells) + " |")
+        lines += ["", _tally_line(tally), ""]
+        summary.append("Figure 4: " + _tally_line(tally))
+        marks += tally
 
     if any(marks):
         summary.append(_score_line(marks))
+        for label, part, rows in (("Tables 1-3", base291, "rows 1-13"),
+                                  ("Tables 1-3 and 7", base323, "row 14")):
+            n = sum(m != "" for m in part)
+            summary.append(f"{label} alone: {part.count('✓') + 0.5 * part.count('~'):.1f} "
+                           f"of {n}, the cell set of SCORE_LOG.md {rows}.")
 
     fig_lines = _figure_comparison(out_dir)
     if fig_lines:
         lines += fig_lines
 
-    lines += [
-        "## Diagnostics (not scored)",
-        "",
-        "Table 5 Panel A and Table 8 describe the same one-day-wait series as Table 1",
-        "Panel B. They are printed to help explain the scored cells and are not in the",
-        "score, unlike Table 7, whose two books the fully-invested return is the",
-        "difference of. Percentiles are linearly interpolated (pandas' default); serial",
-        "correlation is the lag-1 correlation of calendar-adjacent months. The paper",
-        "states neither estimator. The within-10%/25% counts are ratios, so they read",
-        "harshly where the paper's value is near zero (a 25th percentile of +0.054%",
-        "for top20).",
-        "",
-    ]
-    diag = []
-    for fname, paper_tab, title in zip(
-        DIAGNOSTIC_FILES, (PAPER_TABLE5, PAPER_TABLE8),
-        ("Table 5 Panel A (monthly value at risk)", "Table 8 (subperiod analysis)"),
-    ):
-        name = title.split(" (")[0]
-        if not (out_dir / fname).exists():
-            lines += [f"## {title}", "", "Not run (needs the one-day-wait series from the",
-                      "`tables` step with `--wait 1`).", ""]
-            continue
-        tally = []
-        frame = pd.read_csv(out_dir / fname, index_col=0)
-        lines += _portfolio_table(frame, paper_tab, title,
-                                  {"var_1", "var_5", "var_10", "var_25", "pre_mean", "pre_std",
-                                   "post_mean", "post_std"}, tally, show_mark=False, digits=3)
-        n = sum(m != "" for m in tally)
-        diag.append(f"{name} {n} cells, {tally.count('✓')} within 10%, "
-                    f"{tally.count('~')} within 25%")
-        lines += ["", f"Not scored: {diag[-1]}.", ""]
-    if diag:
-        summary.append("Diagnostics, not scored: " + "; ".join(diag) + ".")
     lines[header_len:header_len] = ["## Summary", ""] + [f"- {s}" for s in summary] + [""]
     path = out_dir / "replication_check.md"
     path.write_text("\n".join(lines))

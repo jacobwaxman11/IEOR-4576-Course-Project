@@ -7,11 +7,10 @@ what the digitizer wrote, because both are read by `_figure_comparison` in the d
 
 from __future__ import annotations
 
-import numpy as np
+from pathlib import Path
+
 import pandas as pd
 import pytest
-
-from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REF = ROOT / "report" / "replication" / "reference"

@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import argparse
 import subprocess
-import sys
 import tempfile
 from collections import Counter
 from pathlib import Path
@@ -46,7 +45,7 @@ FIRST_MONTH = "1963-07"
 
 def extract_images(pdf: Path, workdir: Path) -> list[Path]:
     """The two figure rasters of page 21 (Figure 2 then Figure 3), as PNGs."""
-    out = subprocess.run(
+    subprocess.run(
         ["pdfimages", "-f", "21", "-l", "21", "-png", str(pdf), str(workdir / "fig")],
         check=True, capture_output=True, text=True)
     files = sorted(workdir.glob("fig-*.png"))

@@ -16,13 +16,17 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
 
-import cell_margins  # noqa: E402
+import cell_margins
 
 TABLES = REPO / "results" / "replication" / "tables"
 
 
 @pytest.fixture(scope="module")
 def cells():
+    # The built tables are generated, not committed: a fresh clone has none until
+    # `make benchmark` (or scripts/03_replicate.py) has run.
+    if not (TABLES / "table1.csv").exists():
+        pytest.skip("needs the built tables in results/replication/tables; run `make benchmark`")
     return cell_margins.collect(TABLES)
 
 

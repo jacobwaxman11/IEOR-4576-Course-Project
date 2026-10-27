@@ -2269,3 +2269,48 @@ the overlap average is not a lever either.
 its CRSP edition quoted these stocks less statically than today's file does, which is the edition
 question Q2 already ends on, now with the paper's own figure as evidence. No rule we can state from
 the paper separates the two readings, so nothing is shipped.
+
+## 49. Every table and figure with a printed number joins the score: 213.5 of 323 -> 254.5 of 457 (2026-10-27)
+
+**What is scored now.** Table 4 (the Sharpe ratio, the Fama-French + momentum + reversal
+regression and the equity-premium column: 36 cells), Table 5 Panel A (20), Table 8 (the subperiod
+moments and a five-factor regression in each half: 72) and Figure 4 (the six correlations its text
+prints, raw and on five-factor residuals: 6). Rows that repeat a scored row are not counted twice,
+and neither are t-statistics or Table 8's factor standard deviations. Every new paper value is
+read back out of the PDF by `scripts/verify_paper_targets.py` (Table 4 36 values, Table 8 72,
+Figure 4 6), and `scripts/paper_cells.json` carries the new cells for the scorer.
+
+| block | cells | ✓ / ~ / ✗ | points |
+|---|---|---|---|
+| Table 4 | 36 | 9 / 4 / 23 | 11.0 |
+| Table 5 Panel A | 20 | 7 / 5 / 8 | 9.5 |
+| Table 8 | 72 | 12 / 15 / 45 | 19.5 |
+| Figure 4 | 6 | 0 / 2 / 4 | 1.0 |
+| all new cells | 134 | 28 / 26 / 80 | 41.0 |
+
+The total rises 213.5 -> 254.5 and the rate falls 66.1% -> 55.7%. The new blocks split cleanly:
+what describes the series itself matches (the four Sharpe ratios within 10%, the equity premium's
+mean, standard deviation and Sharpe ratio within 10%, Table 8's top-20 moments in both halves),
+while the regressions do not (4.0 of 28 points in Table 4's, 9.5 of 56 in Table 8's). The factors
+are French's and reproduce the paper's printed factor volatilities for the market, SMB, HML and
+momentum to within 0.5% before 1989, so the data are right; the reversal factor is not (0.026
+against the paper's 0.072 before 1989, section 32), and a regression shares its misfit across
+every coefficient. Our "all" market loading is +0.053 against -0.145, which is Q1's population
+difference, not the factors. Tables 1-3 and 7 are byte-identical to SCORE_LOG row 14's check.
+
+**Review findings on #44.** F1: Figure 2 stays compared on the no-wait series, now on evidence
+that uses only the paper - the digitised bars match Table 1 Panel A's top-20 row on five of six
+statistics and Panel B's on one (mean 1.31% against 1.44% and 0.90%) - and the check prints that
+test and the one-day-wait comparison beside it. F2: `tests/test_cell_margins.py` skips with a
+message when the built tables are absent, so `make test` passes on a fresh clone (210 passed, 7
+skipped). F3: the 19 ruff findings the branch added are fixed; the touched files carry only the
+findings `main` already had.
+
+**Landing.** #44, #45 and #46 had merged into the branches they were stacked on, not into `main`;
+this change brings all three to `main` with it.
+
+**What is still not scored.** Table 4's Ibbotson block (needs long-term corporate and government
+bond returns and the SBBI small-stock series), Table 5 Panel B (needs a daily panel in the cache),
+Table 6 (needs a random-pair resampling step), Table 9 (needs a top-three-decile universe and a
+recall rule), and Figures 2 and 3 (their numbers are read off images, and Figure 3's fully
+invested curve contradicts the paper's own Table 1).

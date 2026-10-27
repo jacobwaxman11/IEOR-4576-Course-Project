@@ -248,7 +248,7 @@ def _paper_table1(out: Path, panels=("A", "B")) -> None:
     table.to_csv(out / "table1.csv")
 
 
-def test_check_prints_tables_5_and_8_without_scoring_them(tmp_path):
+def test_check_scores_tables_5_and_8(tmp_path):
     out = tmp_path / "tab"
     out.mkdir()
     _paper_table1(out)
@@ -258,12 +258,13 @@ def test_check_prints_tables_5_and_8_without_scoring_them(tmp_path):
         frame.to_csv(out / fname)
     text = rep.write_replication_check(out, tmp_path / "fig", "vol_common", "position").read_text()
     n = 2 * len(rep.PORTFOLIOS) * len(rep.PAPER_TABLE1["A"]["top5"])
-    assert f"- Score: {n:.1f} of {n} compared cells" in text
-    assert "## Diagnostics (not scored)" in text
+    extra = sum(len(rep.PAPER_TABLE5[p]) + len(rep.PAPER_TABLE8[p]) for p in rep.PORTFOLIOS)
+    assert f"- Score: {n:.1f} of {n + extra} compared cells" in text
+    assert "Diagnostics" not in text
     block = text.split("## Table 5 Panel A")[1]
-    assert "| var_5 | -6.426% / -2.142% |" in block
-    assert "✓" not in block and "~" not in block and "✗" not in block
-    assert "Diagnostics, not scored: Table 5 Panel A 20 cells, 0 within 10%" in text
+    assert "| var_5 | -6.426% / -2.142% ✗ |" in block
+    assert "- Table 5 Panel A: Cells: 20; ✓ 0 (within 10%), ~ 0 (within 25%), ✗ 20." in text
+    assert "## Table 4 (systematic risk, one-day wait)\n\nNot run" in text
 
 
 def test_check_reports_a_missing_table1_panel_as_not_run(tmp_path):
@@ -274,4 +275,20 @@ def test_check_reports_a_missing_table1_panel_as_not_run(tmp_path):
     n = len(rep.PORTFOLIOS) * len(rep.PAPER_TABLE1["A"]["top5"])
     assert "Not run (needs `--wait 1`)." in text
     assert f"- Score: {n:.1f} of {n} compared cells" in text
-    assert text.count("Not run (needs the one-day-wait series") == 2
+    assert text.count("Not run (needs the one-day-wait series") == 3
+
+
+def test_risk_tables_without_factors_write_sharpe_and_raw_correlations(tmp_path):
+    idx = pd.date_range("1963-07-31", periods=60, freq="ME")
+    rng = np.random.default_rng(3)
+    base = rng.normal(0.008, 0.015, 60)
+    series = {p: pd.Series(base + rng.normal(0, 0.01, 60), index=idx) for p in rep.PORTFOLIOS}
+    rep.write_risk_tables(series, None, tmp_path)
+    t4 = pd.read_csv(tmp_path / "table4.csv", index_col=0)
+    assert list(t4.index) == ["sharpe"]
+    s = series["top5"]
+    assert t4.loc["sharpe", "top5"] == pytest.approx(s.mean() / s.std(ddof=1))
+    f4 = pd.read_csv(tmp_path / "figure4.csv", index_col=0)
+    assert list(f4.columns) == ["raw"]
+    assert f4.loc["correlation, full sample", "raw"] == pytest.approx(
+        series["top20"].corr(series["101-120"]))
