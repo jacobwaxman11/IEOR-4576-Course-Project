@@ -2333,7 +2333,11 @@ against the paper's printed 0.072 and 0.044 (common shares only: 0.030 / 0.061; 
 0.029 / 0.048). The paper's factor is more volatile in the first half and calmer in the second,
 and no construction tried reproduces that ordering. Swapped in for French's ST_Rev, it scores the
 same on Table 4's five-factor block (4.0 of 28) and lower on Table 8's regressions (8.5 against
-9.5 of 56), so French's factor stays. The text confirms the sign used: "The exposures to momentum
+9.5 of 56), so French's factor stays. Building it on the pairs universe itself (each cohort's 2,293 stocks
+on average, against the paper's 2,317) does not help either: 0.031 / 0.072 equal weighted, 0.033 /
+0.054 value weighted, 0.032 / 0.036 on NYSE and Amex only. The universe moves the post-1988 figure
+across a range that brackets the paper's 0.044, but every reasonable universe and weighting gives
+0.030-0.033 before 1989, so the paper's 0.072 there is not a sample choice. The text confirms the sign used: "The exposures to momentum
 and reversals have the predicted signs" (p. 816), i.e. positive on losers minus winners.
 
 **What is still not scored.** Table 5 Panel B (needs a daily panel in the cache),
