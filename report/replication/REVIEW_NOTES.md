@@ -2322,6 +2322,20 @@ of 24 (✓ 10, ~ 4, ✗ 10): three of four intercepts are within 10% (0.688% / 0
 against 0.716% / 0.857% / 0.766%), and so are the top-5 default and horizon loadings and both
 R2 values of the broad portfolios. Reading the `.xls` needs `xlrd`, now a dependency.
 
+**The reversal factor by Carhart's recipe.** The paper builds its reversal factor "similar to
+Carhart's (1997) momentum factor, but the performance-sorting horizon here is one month" (footnote
+7). Carhart's footnote 3 gives that recipe: "the equal-weight average of firms with the highest 30
+percent ... minus the equal-weight average of firms with the lowest 30 percent ... The portfolios
+include all NYSE, Amex, and Nasdaq stocks and are re-formed monthly" (his main text calls the
+factors value-weighted; the footnote is the construction). Built that way on CRSP monthly returns
+with a one-month sort, the factor's standard deviation is 0.030 before 1989 and 0.058 after,
+against the paper's printed 0.072 and 0.044 (common shares only: 0.030 / 0.061; price at least $1:
+0.029 / 0.048). The paper's factor is more volatile in the first half and calmer in the second,
+and no construction tried reproduces that ordering. Swapped in for French's ST_Rev, it scores the
+same on Table 4's five-factor block (4.0 of 28) and lower on Table 8's regressions (8.5 against
+9.5 of 56), so French's factor stays. The text confirms the sign used: "The exposures to momentum
+and reversals have the predicted signs" (p. 816), i.e. positive on losers minus winners.
+
 **What is still not scored.** Table 5 Panel B (needs a daily panel in the cache),
 Table 6 (needs a random-pair resampling step), Table 9 (needs a top-three-decile universe and a
 recall rule), and Figures 2 and 3 (their numbers are read off images, and Figure 3's fully
