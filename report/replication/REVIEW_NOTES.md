@@ -2445,6 +2445,20 @@ gives 0.0350 / 0.0494, the same as today's file, against the paper's 0.0351 / 0.
 therefore explain none of the reversal gap. French's ST_Rev is a stand-in that did not exist when the
 paper was written, not the paper's factor.
 
+**French's 2 x 3 recipe rebuilt from our CRSP file.** The rebuild uses common shares (EQTY / COM / NS,
+US-incorporated, issuer ACOR or CORP, the CIZ equivalent of share codes 10 and 11) on NYSE, Amex and
+Nasdaq. Size is the end of the prior month's cap split at the NYSE median, and prior return is split at
+NYSE 30th / 70th percentiles. The six portfolios are value weighted, and each factor is half small
+plus half big. Against French's published series:
+- ST_Rev: SD 0.0258 / 0.0401 against 0.0259 / 0.0403, mean 0.80% against 0.81% before 1989,
+  correlation 0.9997 / 0.9995, tracking SD 0.07 / 0.13 percentage points;
+- UMD: 0.0349 / 0.0493 against 0.0350 / 0.0494, correlation 0.9993 / 0.9997;
+- all twelve component portfolios correlate 0.9994-1.0000 with French's.
+
+Our data and French's method therefore reproduce French. The paper's momentum SD (0.0351 / 0.0493)
+is that same series. Its pre-1989 reversal SD (0.0723) is not produced by this recipe on this data,
+by French's own file, or by any of its archived vintages.
+
 **The equity premium column is French's Mkt-RF.** Table 4's last column (mean 0.410%, SD 4.509%,
 Sharpe 0.09, serial correlation 0.05) is scored here as S&P 500 minus the 30-day bill, which gives
 0.427% / 4.386% / 0.097 / 0.0002 (3 of 4). French's Mkt-RF gives 0.425% / 4.540% / 0.094 / 0.047
