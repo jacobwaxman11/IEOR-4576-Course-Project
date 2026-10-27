@@ -146,7 +146,7 @@ def small_company_stocks(monthly: pd.DataFrame, dfa: pd.Series) -> pd.Series:
         ok = ((rows["primaryexch"] == "N") & (rows["securitytype"] == "EQTY")
               & (rows["sharetype"] == "NS") & (rows["mthcap"] > 0))
         caps = rows.loc[ok, "mthcap"].sort_values()
-        small = caps.index[: int(round(len(caps) * 0.2))]
+        small = caps.index[: round(len(caps) * 0.2)]
         weight = cap.loc[start, small]
         for month in pd.date_range(start + pd.offsets.MonthEnd(1), periods=60, freq="ME"):
             if month not in ret.index:

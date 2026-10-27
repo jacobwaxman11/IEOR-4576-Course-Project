@@ -95,11 +95,12 @@ def test_small_company_stocks_hold_the_bottom_fifth_of_nyse_then_switch_to_dfa()
     rows = []
     for i in range(10):  # ten NYSE common stocks, caps 1..10; the bottom fifth is permnos 0, 1
         for m in months:
-            rows.append(dict(permno=i, mthcaldt=m, primaryexch="N", securitytype="EQTY",
-                             sharetype="NS", mthcap=float(i + 1), mthret=0.01 * (i + 1),
-                             mthretx=0.01 * (i + 1)))
-    rows.append(dict(permno=99, mthcaldt=months[0], primaryexch="Q", securitytype="EQTY",
-                     sharetype="NS", mthcap=0.1, mthret=0.5, mthretx=0.5))  # Nasdaq: never held
+            rows.append({"permno": i, "mthcaldt": m, "primaryexch": "N", "securitytype": "EQTY",
+                         "sharetype": "NS", "mthcap": float(i + 1), "mthret": 0.01 * (i + 1),
+                         "mthretx": 0.01 * (i + 1)})
+    rows.append({"permno": 99, "mthcaldt": months[0], "primaryexch": "Q",  # Nasdaq: never held
+                 "securitytype": "EQTY", "sharetype": "NS", "mthcap": 0.1, "mthret": 0.5,
+                 "mthretx": 0.5})
     dfa = pd.Series([0.07], index=[pd.Timestamp("1982-01-31")])
     s = small_company_stocks(pd.DataFrame(rows), dfa)
     # January 1961 weights are the December 1960 caps, backed out of January: cap / (1 + retx)
