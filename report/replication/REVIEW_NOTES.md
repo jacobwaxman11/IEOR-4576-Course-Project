@@ -2407,6 +2407,27 @@ panels is not conclusive: the R2 rounding leaves bands that the printed values s
 cells: 20.5 against 14.0 of the 87 that use the factor (266.5 -> 273.0 overall), not shipped pending a
 decision, because the text describes a long-short factor.
 
+**Not a pre-1983 data problem.** The pre-1989 panel splits into three eras: before Nasdaq enters
+CRSP (1963-07 to 1972-11), quote-only Nasdaq (1972-12 to 1982-12) and the Nasdaq National Market
+(1983-01 to 1988-12). Built EW losers-minus-winners has an SD of 0.024 / 0.037 / 0.024 and a market
+correlation of +0.23 / +0.33 / +0.31 in those eras. NYSE and Amex alone give 0.024 / 0.041 / 0.023,
+and Nasdaq alone gives 0.035 / 0.026 in the two eras where it exists. ST_Rev gives 0.020 / 0.032 /
+0.022. The first era has no Nasdaq data at all and is already a third of the paper's 0.072. For a
+long-short factor to average 0.072 over the panel, the later eras would need an SD near 0.09, over
+twice what Nasdaq alone produces. Bad prints are also idiosyncratic and diversify across about 700
+stocks per leg, so they cannot create a +0.8 market correlation. Stale zero returns rise only from
+3.4% to 8.2% of stocks. The losers-only series instead has a market correlation of +0.83 / +0.83 /
++0.84 in all three eras, the first included. The paper took Mkt-RF, SMB, HML and UMD from French and
+built only the reversal factor itself, which is the one factor that does not match.
+
+**The equity premium column is French's Mkt-RF.** Table 4's last column (mean 0.410%, SD 4.509%,
+Sharpe 0.09, serial correlation 0.05) is scored here as S&P 500 minus the 30-day bill, which gives
+0.427% / 4.386% / 0.097 / 0.0002 (3 of 4). French's Mkt-RF gives 0.425% / 4.540% / 0.094 / 0.047
+(4 of 4). Starting in June 1963 or using a geometric difference does not change either result. Table 8
+names its market regressor "U.S. equity risk-premium", and its SDs match Mkt-RF. The note's "S&P 500
+returns are calculated in excess of Treasury bill returns" fits the Ibbotson block's market factor,
+which the text defines as "the excess return on the S&P 500". Not shipped yet (+1.0).
+
 **What is still not scored.** Table 5 Panel B (needs a daily panel in the cache),
 Table 6 (needs a random-pair resampling step), Table 9 (needs a top-three-decile universe and a
 recall rule), and Figures 2 and 3 (their numbers are read off images, and Figure 3's fully
