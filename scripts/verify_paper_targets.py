@@ -12,7 +12,8 @@ The check compares our engine with numbers that were typed from the published
 article by hand. This script re-reads those numbers out of the PDF (layout text
 via ``pdftotext``), parses Tables 1-3 positionally and compares them with
 ``PAPER_TABLE1``, ``PAPER_TABLE2A``, ``PAPER_TABLE2B``, ``PAPER_TABLE3``,
-``PAPER_TABLE5``, ``PAPER_TABLE7``, ``PAPER_TABLE8`` and ``PAPER_SECTOR_COUNTS``. It prints every value that differs by more than 0.2%
+``PAPER_TABLE4``, ``PAPER_EQUITY_PREMIUM``, ``PAPER_TABLE5``, ``PAPER_TABLE7``,
+``PAPER_TABLE8``, ``PAPER_FIGURE4`` and ``PAPER_SECTOR_COUNTS``. It prints every value that differs by more than 0.2%
 and exits non-zero if there is one, so a mis-typed target cannot silently
 become an unreachable cell.
 
@@ -49,6 +50,17 @@ T3_ROWS = ["mean", "t_stat", "median", "std", "skew", "kurtosis", "min", "max",
 T3_SECTIONS = {"Utilities": "Utilities", "Transportation": "Transportation",
                "Financials": "Financials", "Industrial": "Industrials"}
 PORTS = ["top5", "top20", "101-120", "all"]
+T4_ROWS = [("Mean excess return", "mean"), ("Standard deviation", "std"),
+           ("Sharpe Ratio", "sharpe"), ("Monthly serial correlation", "serial"),
+           ("Intercept", "intercept"), ("Market", "market"), ("SMB", "smb"), ("HML", "hml"),
+           ("Momentum", "momentum"), ("Reversal", "reversal"), ("R2", "r2")]
+T4_IBBOTSON_ROWS = [("Intercept", "ibbotson_intercept"), ("Market", "ibbotson_market"),
+                    ("Small stock premium", "ibbotson_small_premium"),
+                    ("Bond default premium", "ibbotson_default_premium"),
+                    ("Bond horizon premium", "ibbotson_horizon_premium"), ("R2", "ibbotson_r2")]
+T8_REGRESSION_ROWS = [("intercept", "intercept"), ("u.s. equity risk-premium", "market"),
+                      ("smb:", "smb"), ("hml:", "hml"), ("momentum", "momentum"),
+                      ("reversal", "reversal"), ("r2", "r2")]
 
 
 #: What the published article's text layer must contain. The running head and the DOI
@@ -260,17 +272,96 @@ def table8(lines: list[str], mod) -> int:
             panels[current]["mean"] = tokens(s)
         elif low.startswith("standard deviation") and "std" not in panels[current]:
             panels[current]["std"] = tokens(s)
+        else:
+            for prefix, key in T8_REGRESSION_ROWS:
+                if low.startswith(prefix) and key not in panels[current]:
+                    # the fifth number on a factor row is the factor's standard deviation
+                    panels[current][key] = tokens(s)[:4]
     bad = 0
     for marker, prefix in (("A. Pre", "pre"), ("B. Post", "post")):
         rows = panels[marker]
-        if set(rows) != {"mean", "std"} or any(len(v) != 4 for v in rows.values()):
+        kinds = ["mean", "std", *(key for _, key in T8_REGRESSION_ROWS)]
+        if set(rows) != set(kinds) or any(len(v) != 4 for v in rows.values()):
             raise SystemExit(f"Table 8 Panel {marker}: parsed "
-                             f"{ {k: len(v) for k, v in rows.items()} }, expected two rows of four")
-        typed = [[mod.PAPER_TABLE8[p][f"{prefix}_{kind}"] for p in PORTS]
-                 for kind in ("mean", "std")]
-        bad += report(f"Table 8 Panel {marker[0]}", typed, [rows["mean"], rows["std"]],
-                      rows=2, cols=4)
+                             f"{ {k: len(v) for k, v in rows.items()} }, expected "
+                             f"{len(kinds)} rows of four")
+        typed = [[mod.PAPER_TABLE8[p][f"{prefix}_{kind}"] for p in PORTS] for kind in kinds]
+        bad += report(f"Table 8 Panel {marker[0]}", typed, [rows[k] for k in kinds],
+                      rows=len(kinds), cols=4)
     return bad
+
+
+def table4(lines: list[str], mod) -> int:
+    """Table 4's performance rows and its Fama-French + momentum + reversal block.
+
+    The t-statistics sit in parentheses beside each coefficient and are dropped; the
+    performance rows carry a fifth number, the equity premium column. Parsing stops at
+    the Ibbotson block, which repeats the "Intercept", "Market" and "R2" labels.
+    """
+    start = next((i for i, l in enumerate(lines) if l.strip() == "Table 4"), None)
+    if start is None:
+        raise SystemExit("no line 'Table 4' in the text layer")
+    found: dict[str, list[float]] = {}
+    ibbotson: dict[str, list[float]] = {}
+    in_ibbotson = False
+    for line in lines[start:]:
+        s = re.sub(r"\([^)]*\)", " ", line).strip()
+        if s.startswith("Factor model: Ibbotson"):
+            in_ibbotson = True
+            continue
+        if s.startswith("Monthly risk exposures"):
+            break
+        if in_ibbotson:
+            for prefix, key in T4_IBBOTSON_ROWS:
+                if s.startswith(prefix) and key not in ibbotson and tokens(s):
+                    ibbotson[key] = tokens(s)
+            continue
+        for prefix, key in T4_ROWS:
+            # the block header wraps onto a line reading just "Reversal": rows need numbers
+            if s.startswith(prefix) and key not in found and tokens(s):
+                found[key] = tokens(s)
+    missing = [key for _, key in T4_ROWS if key not in found]
+    if missing:
+        raise SystemExit(f"Table 4: no row for {missing}")
+    factor_keys = ["intercept", "market", "smb", "hml", "momentum", "reversal", "r2"]
+    typed = [[mod.PAPER_TABLE4[p][k] for p in PORTS] for k in ["sharpe", *factor_keys]]
+    bad = report("Table 4", typed, [found["sharpe"][:4], *(found[k] for k in factor_keys)],
+                 rows=len(typed), cols=4)
+    missing = [key for _, key in T4_IBBOTSON_ROWS if key not in ibbotson]
+    if missing:
+        raise SystemExit(f"Table 4 Ibbotson block: no row for {missing}")
+    keys = [key for _, key in T4_IBBOTSON_ROWS]
+    bad += report("Table 4 Ibbotson", [[mod.PAPER_TABLE4[p][k] for p in PORTS] for k in keys],
+                  [ibbotson[k] for k in keys], rows=len(keys), cols=4)
+    ep = mod.PAPER_EQUITY_PREMIUM
+    typed = [[ep["mean"], ep["std"], ep["sharpe"], ep["serial_correlation"]]]
+    parsed = [[found["mean"][4], found["std"][4], found["sharpe"][4], found["serial"][4]]]
+    return bad + report("Table 4 equity premium", typed, parsed, rows=1, cols=4)
+
+
+def figure4(lines: list[str], mod) -> int:
+    """Figure 4's six correlations, which the paper prints in its text, not on the figure."""
+    text = re.sub(r"\s+", " ", " ".join(lines))
+    patterns = {
+        ("correlation, full sample", "raw"): r"pairs portfolios is (\d\.\d+)\.",
+        ("correlation, before 1989", "raw"): r"the correlation is (\d\.\d+) over the",
+        ("correlation, after 1988", "raw"): r"much lower \((\d\.\d+)\)",
+        ("correlation, full sample", "residual"): r"FFMR residuals is (\d\.\d+)\.",
+    }
+    parsed = {}
+    for key, pat in patterns.items():
+        m = re.search(pat, text)
+        if m is None:
+            raise SystemExit(f"Figure 4: no match for {pat!r}")
+        parsed[key] = float(m.group(1))
+    m = re.search(r"subperiod FFMR correlations are (\d\.\d+) and (\d\.\d+)", text)
+    if m is None:
+        raise SystemExit("Figure 4: no subperiod residual correlations in the text")
+    parsed[("correlation, before 1989", "residual")] = float(m.group(1))
+    parsed[("correlation, after 1988", "residual")] = float(m.group(2))
+    keys = sorted(parsed)
+    return report("Figure 4", [[mod.PAPER_FIGURE4[a][b] for a, b in keys]],
+                  [[parsed[k] for k in keys]], rows=1, cols=6)
 
 
 def table7(lines: list[str], mod) -> int:
@@ -320,8 +411,8 @@ def main() -> int:
     lines = layout_text(args.pdf)
     identify(lines, args.pdf)
     mod = constants()
-    bad = (table1(lines, mod) + table2(lines, mod) + table3(lines, mod)
-           + table5(lines, mod) + table7(lines, mod) + table8(lines, mod))
+    bad = (table1(lines, mod) + table2(lines, mod) + table3(lines, mod) + table4(lines, mod)
+           + table5(lines, mod) + table7(lines, mod) + table8(lines, mod) + figure4(lines, mod))
     counts = " ".join(f"{k} {v}" for k, v in mod.PAPER_SECTOR_COUNTS.items())
     print(f"  sector counts (Table 3 caption): {counts}; sum "
           f"{sum(mod.PAPER_SECTOR_COUNTS.values())}")

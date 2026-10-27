@@ -1472,6 +1472,9 @@ skewness +1.0, a downward shift of the whole Table I distribution.
 
 ## 30. Table 5 Panel A and Table 8 are printed as diagnostics, not scored (2026-10-24)
 
+*Superseded: both are scored since section 49 (SCORE_LOG row 15), with the rows that repeat a scored
+row left out.*
+
 The check replicated two more of the paper's tables without showing them: Table 5 Panel A
 (the one-day-wait monthly series' serial correlation and its 1/5/10/25 percentiles; its mean
 and standard deviation rows repeat Table 1 Panel B) and Table 8 (the same series' mean and
@@ -1576,7 +1579,8 @@ would have shown in the top 5 too, and does not.
 **What Table 4 settles.** The risk profile replicates (Sharpe 0.34 / 0.59 / 0.52 / 0.41 against
 0.35 / 0.59 / 0.55 / 0.45; standard deviations within 6%), so the pairs' *shape* of risk is right.
 Two rows do not. Persistence: the 101-120 band's monthly autocorrelation is 0.07 against the
-paper's 0.19, the only band that misses. Factor exposure: the "all" portfolio's market beta is
+paper's 0.19, and the "all" portfolio's is 0.18 against 0.12 (+50%); the top 5 and top 20 match
+(0.11 / 0.14 and 0.24 / 0.24). Factor exposure: the "all" portfolio's market beta is
 +0.059 (t = 4.06) where the paper reports -0.145 (t = -3.10), and its reversal loading is -0.106
 against +0.201 - the same sign once the paper's own sign convention is applied (they call a pairs
 portfolio's reversal exposure positive), but about half the size. Our broad portfolio is net long
@@ -1715,8 +1719,9 @@ deviation and monthly serial correlation, for the four portfolios - 32 cells.
 
 32 cells, ✓ 23 / ~ 7 / ✗ 2 = 26.5 points, so the total goes 187.0 of 291 (64.3%) to **213.5 of 323
 (66.1%)**: the cell set grew by a table this build replicates better than its average, so both the
-total and the rate rise. The two misses are both serial correlations of the 101-120 band's books
-(0.080 and 0.133 against 0.12 and 0.13), which is the same band's persistence gap Table 4 shows.
+total and the rate rise. The two misses are both serial correlations: the top 5 long book's (0.084
+against 0.06) and the 101-120 short book's (0.080 against 0.12), the second the same band's
+persistence gap Table 4 shows.
 
 Three details worth recording. First, the books are compounded on their own daily series and then
 differenced, which is what the paper's identity requires (section 33) - but Table 1 keeps the
@@ -1730,3 +1735,756 @@ typed from the RFS text layer and are now checked by `scripts/verify_paper_targe
 
 The 1999 draft's Table V prints the same decomposition; it is not scored, as usual, and
 `EDITION_1999.md` is unchanged.
+
+## 36. The whole paper, indexed: nine tables and four figures in one place (2026-10-25)
+
+Section 35 added Table 7 and left the obvious follow-up: which parts of the paper are still not
+looked at, and what would each one cost? `COVERAGE.md` answers it with one row per table and figure
+- what it measures, whether the check scores it, how many cells it holds, and where the evidence
+lives - so the question "are we replicating the paper or three of its tables?" has a written answer
+that a reviewer can check.
+
+The inventory is nine tables and four figures. Scored: Tables 1 (88 cells), 2 Panel A (24), 2
+Panel B (40), 3 (139) and 7 (32). Diagnostic, printed without marks: Table 5 Panel A (20) and
+Table 8 (16). Measured and recorded, not printed: Table 4 (both blocks, section 32), Table 5
+Panel B (the daily panel, cross-checks round two), Table 9 Panel A (the top-three-decile universe,
+same section) and Figures 2, 3 and 4 (rounds two and six, and section 32). Unreplicated: Table 6
+(random pairs) and Table 9 Panel B (short recalls). Figure 1 is a pass/fail check.
+
+Two things the inventory settles. First, the scored set is close to what this data can score: the
+remaining tables are mostly the *same series* counted again (Table 4's mean and standard deviation
+repeat Table 1 Panel B, Table 5 Panel A and Table 8 re-measure it), which is why they are diagnostics
+- scoring them would weight one series three times. Second, of the four additions that are genuinely
+new, only Table 4's Sharpe and persistence rows are free (8 cells, about 5 of them matching), and
+the rest need new data paths: Table 5 Panel B a daily panel in the cache, Table 9 Panel A pairing
+restricted to the top three deciles, Table 9 Panel B a recall rule in the engine plus volume, Table
+6 a resampling step.
+
+The section also records the five places where the published version contradicts itself, because
+each one is a trap for anyone "fixing" a cell to match: Table 9 Panel A prints its skewness and
+kurtosis rows the wrong way round (kurtosis 0.02 beside skewness 7.01, both plausible once
+swapped); Table 1's caption says absolute kurtosis while Table 9's, read as printed, is an excess
+kurtosis; Figure 3's endpoint (about 40) cannot be the compounded series its caption describes
+(about 66 from its own Table 1); Table 5 Panel B's "all" column is inconsistent with its own monthly
+"all" (9.3 monthly units of the daily standard deviation against 4-7 elsewhere); and Figure 2's
+caption months disagree with its axis and with Table 1. None of these changes a score: they are
+reasons not to chase one.
+
+The three documents are unchanged in their roles. The published RFS article is the target; the Yale
+ICF working paper carries the same numbers (checked value by value) and is only a layout control;
+the 1999 draft is a second opinion with its own 136 scored cells that may veto but never justify.
+Where the draft has been decisive - the trigger's sigma as the root mean square about zero, and the
+by-sector matching - it is recorded in sections 21 and 27.
+
+## 37. Figure 2 is aligned; Figure 3 is not recoverable, and that is recorded (2026-10-25)
+
+The figures are 150-dpi rasters inside the PDF, so comparing them with our series had lived in
+prose: "correlates 0.68 and 0.76", "ends near 40". Prose cannot be re-run. `scripts/digitize_figures.py`
+now reads Figure 2 once and commits `report/replication/reference/figure2_bars.csv`, and the check
+prints the comparison every run. Figure 3 was attempted and abandoned; the reasons are below.
+
+**Figure 2, aligned.** The scale is anchored on the paper's own Table 1 Panel A top-20 maximum
+(13.295%), the only number the figure shares with a table, and the bars' baseline is measured from
+where they end (row 199 of the raster, not the middle of the three-pixel axis rule). Four checks
+show the alignment is right rather than assumed:
+
+- **the bucket**: against the four portfolios the bars correlate best with the top 20 (0.51 / 0.61
+  monthly; the next best is the top 5 at 0.38 / 0.44, and 101-120 and all are near zero), which is
+  what the caption says;
+- **the offset**: scanning -3..+3 months, the two correlations peak at **zero** (1.015 against
+  0.999 at minus one and 0.48 at plus one), so the month mapping is not slid;
+- **the annual sums**: 0.84 across 40 years, with mean annual returns of 16.4% (ours) against 14.9%
+  (bars) - a 640-pixel raster carries 1.19 columns per bar and cannot resolve months, but it does
+  carry years;
+- **the extremes**: the tallest bar is the January 1975 month, smeared by the raster across
+  November 1974 - January 1975, which is the month Q2 and Table 1 both point at; the deepest is the
+  1974 bear market (ours April, the paper's February).
+
+What still disagrees is the tallest *month*: ours is October 1987 (10.23%), the paper's is that
+1974-75 bar (13.30%). That is Q2 in one line, and it is the same gap the prose recorded before.
+
+**Figure 3, abandoned with evidence.** Two independent readings of the same pixels were tried: a
+topmost-ink envelope, and a tracker that follows the two ink runs per column. They agree on the rise
+through 1987 (both correlate about 0.95 with our cumulative path) and disagree completely about
+afterwards - the envelope says the curve ends 60% below its 1987 level, the tracker says within 4%.
+The figure has no readable axis labels (no OCR here), draws its legend inside the plot, and its two
+curves cross, so nothing in it can be checked against a printed number. What it plots is the same
+monthly returns as Table 1 Panel A, which the check scores cell by cell: reading it back adds no
+information and risks a wrong one. `tests/test_figure_fixtures.py` asserts that no Figure 3 fixture
+is shipped, so the abandoned reading cannot creep back in.
+
+**Figure 4 needs no image work.** Its six correlations are printed in the paper's text (0.48 full
+sample, 0.51 before 1989, 0.18 after; 0.41 / 0.42 / 0.20 on five-factor residuals), so the check
+computes ours from the cached one-day-wait series and prints them beside the paper's: 0.32 / 0.39 /
+0.04, with rolling 24-month averages of 0.38 and 0.06. The residual version needs the Fama-French,
+momentum and reversal factors and stays a recorded measurement (section 32).
+
+None of this carries marks: a bar recovered from an image is evidence about which periods disagree,
+not a value the paper prints. No scored cell moves - the check still reads 213.5 of 323.
+
+## 38. Figure 3 tracked properly: both curves match ours at 0.997 (2026-10-25)
+
+*Superseded in part by Section 42: the figure has a readable log scale and labelled curves, and
+it plots the one-day-wait series.*
+
+Section 37 abandoned Figure 3 after two readings of its pixels disagreed. That was premature: the
+disagreement was a bug in both readings, not a property of the figure. Each took the topmost ink (or
+the top two runs) per column, and the figure prints its **legend inside the plot**, so from about
+column 400 the text's runs replace the curves'. One reading therefore followed a legend line to a
+"60% give-back" and the other followed the same text in the opposite direction.
+
+The fix is a tracker rather than a per-column rule: find the first column where twelve consecutive
+columns carry exactly two thin ink runs (left of the legend, where the two curves are unambiguous),
+then walk right taking from each column the run nearest the previous position, rejecting a jump of
+more than 40 rows as text. Both curves can then be followed to the right edge of the raster, and the
+months are mapped across the *curves'* columns instead of the raster's, which is what put the
+earlier readings' endpoint in the tick-label margin.
+
+With that, Figure 3 is usable, and it agrees with us:
+
+| | ours | paper, track 1 | paper, track 2 |
+|---|---|---|---|
+| shape correlation of the cumulative paths | 1 by definition | 0.997 | 0.997 |
+| share of the total rise made after 1987 | 19% | 15% | 17% |
+
+Three checks say the reading is stable rather than lucky. The post-1987 share does not move across
+18 settings of the jump guard (25 / 40 / 60 rows), the smoothing window (5 / 7 / 11 columns) and the
+start rule (8 or 12 clean columns). It matches the paper's own Table 8 arithmetic independently:
+0.375% a month for the 168 months after 1988 is 15% of 0.895% a month for all 474. And the two
+tracks stay distinct to the end (their rises are 166 and 114 pixel units), so the tracker is not
+following one curve twice.
+
+None of the level is recoverable - the axis carries no numbers - so the figure stays a shape
+comparison and is not scored. What it now supports is the statement Section 37 could not make: the
+paper's cumulative curve and ours rise in the same way, with about a sixth of the total made after
+1987 on all three. The earlier "61% give-back" is withdrawn here and in `COVERAGE.md`.
+
+## 39. What would actually move Tables 1-3: one month, measured (2026-10-25)
+
+*The single-month table is recomputed in Section 42 with Table 1's estimator and a control.*
+
+Three rounds of levers were tried against the first three tables and all of them cost points:
+the paper's leg-compounding arithmetic (Table 1 +0.5, Table 3 -3.5, net -3.0), demoting
+frozen-quote pairs from the ranking with the pool intact (-16.5), the same demotion restricted
+to pairs whose *both* legs are frozen (-7.5), and three size-adjacency ranking variants (0 to
+-5.0 on Table 2 Panel B alone). The shipped configuration is a sharp local optimum: every
+single knob costs 3 to 16 points.
+
+This section records the reason, now quantified rather than argued. The top-20 portfolio's
+three shape cells miss together, and one month accounts for all three:
+
+| top 20, no wait | ours | with January 1975 at its printed height | paper |
+|---|---|---|---|
+| skewness | 0.81 | **1.29** | 1.39 |
+| kurtosis | 8.07 | **10.75** | 10.54 |
+| maximum | 10.23% | 13.30% | 13.30% (the same bar, so by construction) |
+
+January 1975 is the tallest bar of Figure 2 and the month Table 1 prints as the top-20
+maximum, so the maximum row moves by construction and the skew and kurtosis rows are the test:
+both come into range. That is why no rule can lift these cells - the lever is a month, not a
+parameter - and it is the same month Q2 records: our top-ranked January 1975 pairs are
+frozen-quote Nasdaq names that never converge, because CRSP's pre-1983 Nasdaq rows carry no
+volume field and the paper's "one or more days with no trade" screen cannot be applied without
+deleting an entire exchange.
+
+The check now prints this attribution under the figures, so the claim is re-derived on every
+run from the digitised bar and the cached series rather than quoted. No scored cell moves: the
+check still reads 213.5 of 323, of which the first three tables are 187.0 of 291.
+
+## 40. Eight levers measured against Tables 1-3, and the one that cannot be pulled (2026-10-26)
+
+The first three tables have been at 187.0 of 291 since Table 7 joined the scored set. Four rounds
+of work asked whether that is a plateau or an unfinished job, and measured every lever the paper's
+other tables and figures suggest. The answer is a plateau, and the reason is one month.
+
+| lever | what it changes | full-sample score |
+|---|---|---|
+| shipped | - | **213.5 of 323** (Tables 1-3: 187.0 of 291) |
+| the paper's leg-compounding arithmetic (Table 1 = Table 7) | Table 1 becomes the difference of the books | 184.0 earlier; Table 1 +0.5, Table 3 -3.5 |
+| demote frozen-quote pairs from the ranking, pool intact | top ranks hold tradeable pairs | 197.0 (Table 1 54.0 -> 45.5) |
+| the same, both legs frozen | a much smaller demotion | 206.0 (Table 1 54.0 -> 51.0) |
+| three size-adjacency ranking variants | sizes like the paper's pairs | Panel B alone: 13.0 / 10.5 / 8.0 of 40, no gain |
+| **trigger at 2.33 sigma instead of 2.00** | matches the paper's printed average trigger | **203.5** (Table 2 A 20.5 -> 22.0, Table 1 54.0 -> 46.0, Figure 1 lost) |
+| stale screen 0.85 / 0.90 / 0.99 | the frozen-quote population | 180.5 / 182.0 / 173.0 |
+| short weights `value` | eq. (3) read on the shorted stock | 183.5 |
+
+The trigger test is the instructive one. The paper's own Table 2 prints an average trigger of
+0.0476 / 0.0528 where our sigma produces 0.0409 / 0.0467, so entering 16% deeper is exactly what
+the paper's numbers ask for - and it does fix what it should (Table 2 Panel A 20.5 -> 22.0, and
+Table 7 stays at 26.5) while costing 8 points in Table 1 and 3.5 in Table 3, because fewer, deeper
+positions make the monthly series lumpier. Even the sign of that trade is against us.
+
+Two conventions were also checked and closed. Every interior month averages exactly six cohorts
+(469 of 474 months; the rest are the sample's edge months), so no "flat trader" is being dropped
+from the overlap average. And extreme daily returns, up to +1595% in a day at 0.01% of rows, cannot
+move the "all" bucket: a single such leg is capped near 1/1940 of the book.
+
+What is left is the attribution in section 39: the top-20 shape cells are one month's worth of
+difference - January 1975, the tallest bar of Figure 2 - and that month is the frozen-quote
+divergence whose stocks our CRSP vintage cannot screen out, because pre-1983 Nasdaq rows carry no
+volume field. That is a data limit, not a parameter. Any future attempt needs a 2002-vintage CRSP
+extract, or a decision to score a different cell set rather than to tune this one.
+
+## 41. Q2 closed from both ends: no CRSP field, and the paper's own pair count (2026-10-26)
+
+Q2 has been "narrowed, not closable with the data we hold" since section 19.5. A live WRDS probe
+settles it, and the answer is not the one the question assumed.
+
+**Nothing in CRSP separates the frozen Nasdaq names.** CRSP's new security-info history carries
+exactly the fields that could have stood in for a missing trade flag - `tradingstatusflg`,
+`exchangetier`, `securityactiveflg`, `conditionaltype`, `nasdcompno`. Pulled for forty frozen
+Nasdaq names (fewer than 25% of days moving in 1974H2) and forty liquid ones, every field agrees:
+`tradingstatusflg` "A", `exchangetier` "N/A", `securityactiveflg` "Y", `conditionaltype` "RW",
+`nasdcompno` populated for all of them. The daily files are no better: `crsp.dsf` and
+`crsp_q_stock` record **no volume and no trade count for any Nasdaq name in 1974** - the NYSE
+control has volume on all 128 days of the window while `numtrd` is null for every stock, including
+the one that trades. Re-downloading cannot help either, because both views are the current (2026)
+release: CRSP's 2003 vintage, which the paper used, is not served by WRDS.
+
+**The paper's pair count says their screen did not remove our frozen names.** Our formation
+universe for the 1974-12 cohort holds 2,626 stocks - 1,793 Nasdaq, 777 NYSE, 56 AMEX - and the
+Nasdaq names move on only 34% of days at the median, against 85% on the NYSE. Screening at 25%
+frozen days would drop 555 of them (21% of the universe) and take the pair count to about 1,590,
+where the paper reports 2,057 with our build at 2,009. So their Nasdaq population cannot have been
+screened the way ours would have to be: their 2003 file either carried volume for those names or
+did not require it. That is consistent with everything the screens measured - they buy a few tail
+cells and cost 7 to 16 points, because the frozen names are part of the population the paper
+counted, not a minority it excluded.
+
+What remains is the one-month attribution of section 39: January 1975 is worth the top-20 skew,
+kurtosis and maximum cells, and it needs returns for quote-only Nasdaq names that neither our
+vintage nor a fresh WRDS pull can supply.
+
+## 42. Review fixes to Figures 2 and 3 (2026-10-26)
+
+A code review of #44 found five problems in the figure readings; each is fixed and the numbers
+below replace those of Sections 37-39 where they differ.
+
+**Figure 3 has a scale, labelled curves, and a stated series.** Section 38 said the figure has no
+readable axis labels and two unlabelled curves. It has a log axis labelled 0.1 / 1 / 10 / 100 whose
+decades are full-width rules (rows 5, 114, 223 and 331.5 of the raster, 108.9 pixels a decade, a
+linear fit exact to under 0.002 of a decade), and three labelled curves: Fully Invested Pairs,
+Committed Capital Pairs and the Equity Premium. The paper's text names the series: "the cumulative
+excess returns of the top 20 one-day-waiting strategy". The digitizer now writes levels, and the
+check compares Table 1 Panel B's series:
+
+| top 20, one-day wait | fully invested: ours / figure / Table 1 B compounded | committed: ours / figure / Table 1 B compounded |
+|---|---|---|
+| end level, 2002-12 | 72.1 / 39.7 / 72.5 | 11.6 / 11.5 / 11.5 |
+| correlation of the log paths | 0.998 | 0.998 |
+
+The committed curve agrees three ways. The fully invested curve agrees with neither our series nor
+the paper's own Table 1, which is the contradiction COVERAGE lists; it is not a scale error, because
+the same scale reads the committed curve exactly. Months are binned across the plot frame (columns
+55-630) rather than the tracked columns.
+
+**Figure 2's annual sums used up minus down.** A month whose columns hold a neighbour's bar carries
+both a positive and a negative extent, so the sum mixed directions. The fixture now has a `signed`
+column, the reading at the column nearest each month's centre, and the annual sums use it: the
+correlation is 0.75 (not 0.84) and the paper's mean annual sum 15.5% (not 14.9%). Month bins now
+span the plot frame rather than the inked columns; on this raster the two coincide (columns
+66-629), so `up` and `down` are unchanged.
+
+**The tallest bar is a window, not a month.** It is three columns wide (229-231), centred on
+December 1974, and covers November 1974 to January 1975. The single-month table now sets the month
+of that window where our return is highest (January 1975, 4.49%) to the printed maximum, uses
+Table 1's estimator (`summary_stats`, raw moments) rather than a separate one, and adds a control
+that sets our own tallest month (October 1987) instead:
+
+| top 20, no wait | ours | 1975-01 set | control: 1987-10 set | paper |
+|---|---|---|---|---|
+| skewness | 0.81 | 1.30 | 1.15 | 1.39 |
+| kurtosis | 8.10 | 10.93 | 10.64 | 10.54 |
+
+The control moves the cells almost as far, so the table measures the size of the shape gap (about
+one month at the paper's maximum) and does not by itself locate the month; Section 39's "the lever
+is a month, not a parameter" rests on Q2's evidence, not on this table.
+
+**The check's prose is computed.** Every number in the figure section is now formatted from the
+values in the tables beside it.
+
+## 43. Where the 104 missing points are: a per-cell margin table (2026-10-26)
+
+The score is a sum of weights over cells, so the interesting question for a "can we do better"
+request is not which blocks are weak but how far each individual cell is from the next grade
+boundary. `scripts/03_replicate.py` marks ✓ within 10% of the paper, ~ within 25% and ✗ beyond,
+so each cell has a measurable *margin*: `|ours/paper - 1| - 0.10` for a ~ cell and
+`- 0.25` for a ✗ cell. Reading those margins off `table1.csv`, `table2_panelA.csv`,
+`table2_panelB.csv`, `table3.csv` and `table3_counts.csv` gives the whole picture.
+
+Tables 1-3: 291 cells, 187.0 points (✓ 152, ~ 70, ✗ 69). The 104 missing points split as
+Table 1 34.0, Table 2 Panel A 3.5, Panel B 11.0, Table 3 counts 0.5, Table 3 sectors 55.0.
+`scripts/cell_margins.py` prints all of this from the built tables, and its numbers are the ones
+quoted here.
+
+**By statistic, the loss is almost entirely the tails.**
+
+| family | cells | points | of |
+|---|---|---|---|
+| mean, median, nw_se, t_stat, std | 40 (Table 1) | 36.0 | 40 |
+| share_negative, mean (committed) | 16 (Table 1) | 11.0 | 16 |
+| skew, kurtosis, min, max | 32 (Table 1) | **7.0** | 32 |
+| the same four | 60 (Table 3 sectors) | **21.5** | 60 |
+| everything else (Tables 2, counts) | 199 | 158.5 | 199 |
+
+The four tail statistics are 92 of the 291 cells and carry 28.5 of the 187.0 points - they run at
+31% when the rest of the table runs at 81%. Section 39 already showed why: the paper's top-20
+series has a right tail we do not have, and one month moved at its printed height fixes skewness,
+kurtosis and the maximum together.
+
+**By margin, the near-misses are numerous but not enough.** Cells within 1%, 3% and 6% of a
+boundary, counting every flip as +0.5:
+
+| within | cells | points gained | score if every one flipped |
+|---|---|---|---|
+| 1% | 11 | +5.5 | 192.5 |
+| 3% | 24 | +12.0 | 199.0 |
+| 6% | 42 | +21.0 | 208.0 |
+| 10% | 62 | +31.0 | 218.0 |
+
+So the "hit 200" target needs more than every cell within 3% of a boundary to land - it needs the
+cells within 6%, and those are not independent near-misses. They are the same two residuals
+repeated across portfolios: a level 12 to 25% too low in the 101-120 and "all" columns (mean,
+median, nw_se, committed), and a net-of-threshold touch on three Table 2 Panel A dispersion rows.
+
+**The direction histogram says the level residual is ours being too low, not too high.** Of the
+69 ✗ and 70 ~ cells, 94 want the statistic to move up and 63 down; but in Table 1 the balance is
+36 up against 13 down, and the "all" column alone is short by 20% on every location statistic
+while its standard deviation is within 7%. A portfolio whose mean is 20% low and whose dispersion
+is right is the signature of a population difference, not of a weighting or a parameter.
+
+## 44. What the corrected Figure 2 reading says about the 1974 window (2026-10-26)
+
+Section 42 replaced the Figure 2 fixture with a signed per-month reading. The month-by-month
+comparison behind section 39 is rebuilt on it here, and it is both weaker and more specific than
+the draft of this section that preceded the correction - the earlier draft still used the
+`up - down` columns, which mixed a neighbouring bar into a month, and two of its month claims do
+not survive.
+
+The fixture's own limits first, because they bound what can be claimed. The raster carries 1.19
+columns per month and draws each bar about three columns wide, so a bar is placed to within a
+month either side, and several months share an identical reading (+13.30% for 1974-12, 1975-01 and
+1975-02; -4.79% for five months). Individual months are therefore not directly comparable; the
+check uses the annual sums (correlation 0.75) and the two extremes.
+
+| | ours | paper, digitised |
+|---|---|---|
+| tallest month | 1987-10, 10.23% | 1974-12, 13.30% |
+| deepest month | 1974-04, -8.02% | 1974-03, -7.98% |
+
+So the *downside* is right - the deepest months agree to 0.04 percentage points - and the whole
+of the extreme gap is the upside, in a window the check already names (1974-11 to 1975-01 for the
+tallest bar). Taking the three months the raster cannot separate, the positive residuals are
++10.16 (1974-12), +8.81 (1975-01) and +11.55 (1975-02) percentage points, by far the largest in
+the sample; the next largest is +5.75 in 1963-07.
+
+One sign flip survives the correction and one does not. 1974-03 is genuinely opposite: the paper's
+bar is -7.98% where we earn +2.14%, the largest negative residual in the whole comparison. The
+1974-02 sign flip claimed in the draft was an artefact of the old columns - read signed, the paper
+is +7.14% against our +2.42%, the same sign and a 4.72 point gap. And 1987-10 runs the other way
+round, +10.23% for us against +0.84% for the paper.
+
+What that leaves is narrower than "one month". A level, a weight or a threshold cannot flip 1974-03
+from +2.14% to -7.98%; a portfolio whose largest month is ours in 1987 and the paper's in 1974-12
+is holding different pairs at different times. That is the same conclusion Table 4's beta
+diagnostic reaches independently (our "all" market beta is +0.059 against the paper's -0.145).
+
+The era split of the same comparison is consistent with the vintage reading of section 41 but
+milder than it claims: mean absolute residual 1.52pp over the 234 months before 1983 against
+1.26pp over the 240 after, with correlations of 0.493 and 0.309. 1974 is worse than an average
+pre-1983 month rather than representative of one, and "fix the frozen names and 1974 comes back"
+remains unestablished.
+
+## 45. Two more conventions measured, both rejected (2026-10-26)
+
+Five conventions had already been settled by score (SCORE_LOG rows 7 to 13). Two that the paper is
+genuinely silent about had never been measured, because each needs a full 474-cohort rebuild. Both
+were run end to end on separate cache roots; Tables 1-3 scored from their own `table3.csv` and
+`table1.csv` with the same marks as the check.
+
+| convention | flag | Tables 1-3 |
+|---|---|---|
+| current | - | **187.0** of 291 |
+| trading prices rebased to 1 on the first trading day | `--normalization rebased` | 143.5 |
+| two securities of one issuer may pair | `--same-issuer allow` | 182.5 |
+
+The rebasing result is the strongest single refutation in the file. Rebasing looks harmless - it
+changes no return, only the scale the spread is measured on - but the 2-sigma trigger is a level
+(`sigma` is estimated during formation, in formation units), so rebasing every pair quietly changes
+the threshold every pair must cross: pair entry timing moves for the whole sample and 43.5 points
+go. The *trading* rebasing day is therefore not free to choose: the paper's own Figure 1 anchor
+(day-0 levels 1.10) and the trigger both require the continued normalization. (`PAIR_FORMATION.md`'s
+"review point A" is a different question, the *formation* index's first day; section 47 measures
+it.)
+
+A third variant was screened before rebuilding: a variance-normalised pair distance (`D_ij` on
+`P_i/sd_i`), which the phrase "the two normalized price series" might permit and which would have
+raised the industrial share of the tightest pairs towards the paper's 15%. It is refuted without a
+rebuild, on five cohorts spanning 1974 to 2000: the top-5 pairs' mean formation sigma goes from
+0.0209 to 0.2145, ten times the paper's 0.0238 (Table 2 Panel A's trigger row is 2 sigma). Full
+normalisation is not available; what the top five pairs need is a different population, not a
+different scale. The halfway point was then measured rather than interpolated: dividing by
+`sqrt(sd)` instead of `sd` takes the top-5 sigma to 0.0427, still 1.8x the paper's, while moving
+the industrial share only from 0.14 to 0.26. Fitting the three points (0, 0.5, 1) puts the
+paper's 0.0238 at an exponent of about 0.09, where the sector mix has moved by roughly a fifth of
+the distance it has to travel. The constraint is not closable by tuning the exponent.
+
+## 46. The top five pairs are a degenerate population, and it is not a screen (2026-10-26)
+
+Section 45 left one question open: the paper's top-5 portfolio is 72% utilities, 15% industrials
+and 20% mixed-sector, and ours is 77%, 7.5% and 10.5%. Since a price-unit distance makes the
+tightest pairs out of the least volatile stocks, the sector mix is an order statistic of the
+universe, and the natural suspects were the universe screens. All of them are now measured, on
+thirty-nine January cohorts (1964-2002):
+
+| build | utilities | industrials | financials | mixed-sector | top-5 sigma |
+|---|---|---|---|---|---|
+| current (stale limit 0.95) | 0.826 | 0.056 | 0.118 | 0.118 | 0.021 |
+| stale limit 0.85 | 0.864 | 0.041 | 0.095 | 0.092 | 0.021 |
+| stale limit 0.70 | 0.885 | 0.049 | 0.067 | 0.072 | 0.021 |
+| **paper** | **0.72** | **0.15** | **0.11** | **0.20** | **0.0238** |
+
+Tightening the stale screen makes the concentration **worse**, not better: it removes financials
+and industrials before it removes utilities, because a near-frozen price is the flattest possible
+formation series and utilities are the second flattest. The sigma is flat at 0.021 across all
+three settings, so the screen is not what the top five are made of.
+
+The era split shows the same thing from the other side. Counting one January cohort per year:
+
+| era | utilities | industrials | financials | mixed-sector |
+|---|---|---|---|---|
+| 1964-1975 | 0.800 | 0.108 | 0.092 | 0.217 |
+| 1976-1985 | 0.800 | 0.070 | 0.130 | 0.160 |
+| 1986-1995 | 0.980 | 0.000 | 0.020 | 0.040 |
+| 1996-2002 | 0.686 | 0.029 | 0.286 | 0.000 |
+
+Between 1986 and 1995 the five tightest pairs in a 2,000-pair universe are 98% utilities: five
+pairs drawn from 6% of the stocks, with only 4% of them spanning two sectors. The paper's
+full-sample mix is outside our best era as well as our average - our best decade reaches 0.108
+industrials against its 0.15, and its 0.20 mixed-sector is below only our 1964-1975 reading. So
+the difference is not a weighting of eras we could reweight, and not a screen: under a
+price-unit sum of squared deviations, low-volatility near neighbours win the top ranks in every
+period, and the paper's top five are more diverse than that at every point of its sample.
+
+That is where Tables 2 Panel B's four weakest cells (industrial, transportation and mixed-sector
+weights in top5 and top20) and Table 2 Panel A's three top-5 dispersion rows come from, and it is
+the reason the near-miss cells of section 43 cannot be collected: they are not near misses of a
+parameter, they are the observable signature of a pair-selection rule whose top ranks we do not
+reproduce. What the paper's rule is remains open - the candidates that scale the distance have
+been measured and rejected here and in section 45, and the universe screens in sections 18, 41 and 43.
+
+## 47. Three more readings of the trading rule measured, none shipped (2026-10-26)
+
+A review list (`TO_FIX`, kept outside the repository) named two readings no rebuild had tested, and
+a cohort-cache count suggested a third. All three were run as full 474-cohort rebuilds on separate
+cache roots, each changing one thing against the shipped engine (`87f645e`), and scored with the
+check's own marks.
+
+| reading | change | Tables 1-3 | total | Figure 1 |
+|---|---|---|---|---|
+| shipped | - | **187.0** of 291 | **213.5** of 323 | reproduced |
+| formation index starts at the previous close | `P_0 = 1 + r_0`: the first formation day's return enters the index | 183.5 | 211.5 | **not reproduced** |
+| no wait-1 persistence clause | a wait-1 signal opens on the following day even if the prices crossed back in between | 187.0 | 213.5 | reproduced |
+| fresh divergence | a pair opens only after its spread has been inside the 2-sigma band, so a pair already apart at the end of formation waits for a new divergence | 179.0 | 206.5 | reproduced |
+
+**The formation index's first day** (`PAIR_FORMATION.md`, review point A). `normalized_prices` sets the
+index to 1 at the close of the first formation day, so that day's return never enters the distance.
+Starting at the previous close is the more literal reading of "a cumulative total returns index ...
+over the formation period", and it shifts every stock by its own `1 + r_0`, so it reorders pairs
+rather than rescaling them. It loses 3.5 points (Table 1 +1.0, Table 2 B +0.5, Table 3 -5.0), and the
+Figure 1 pair moves from rank 4 to rank 3 with its third trade opening on day 80 against the chart's
+74 (shipped: 76), outside the three-day tolerance. The figure is the only place the paper shows a
+pair's own path, so the shipped convention has independent support, not just the score.
+
+**The wait-1 persistence clause** (`models.py`, "skipping signals whose prices cross on that intervening
+day"). Neither edition states it; the 1999 draft says only "initiate positions in each pair on the day
+following the divergence". Removing it moves values by a basis point or less (Table 1 Panel B top 20
+mean 0.88% -> 0.87%; Table 2 Panel A top 5 round trips 2.24 -> 2.26) and changes no mark. With
+neither text nor score behind it, the clause is now disclosed in the check header rather than
+changed, since the change would move every Panel B value for no measured reason. Earlier review
+comments quoted 180.0 and 182.5 for this variant; those came from a local experimental tree with
+payoff-count returns that was never shipped, not from this engine.
+
+**Fresh divergence.** On the shipped cache, 15% of the pairs that ever open do so on the first
+possible day (14.9% top 5, 15.0% top 20, 16.5% "all"): under the continued normalization a pair can
+end formation already more than two sigma apart, and the engine opens it at once. In the "all"
+portfolio those immediate trades earn 0.10% on average against 1.49% for the rest. The paper's
+"positions are opened at the end of the day that prices diverge" can be read as an event rather
+than a state, so the variant arms a pair only once its spread has been inside the band. It does
+what the count suggests for Table 1 - the one-day-wait "all" mean rises from 0.60% to 0.68%
+against the paper's 0.71% and its t-statistic from 6.95 to 7.86 against 7.92, Table 1 +2.0 - but
+Table 3 loses 10.5 points, because the sector portfolios' means are already at or above the paper's
+(Transportation "all" mean 0.45% -> 0.59% against 0.44%; Industrials top 20 t-statistic 8.63 ->
+9.16 against 6.93). The same trade appears in section 33 and in the short-weight choice
+(SCORE_LOG row 13): any change that raises the unrestricted portfolios' returns raises the sector
+portfolios' too, and ours sit on opposite sides of the paper in the two tables: below it in all
+eight Table 1 fully invested means, above it in nine of the fifteen Table 3 means.
+
+**What this leaves.** With these three, every untested reading of the trading rule that a review
+has named is now measured, and the best of them ties the shipped score. The Table 1 / Table 3
+opposition above is the clearest statement yet of why the remaining points are not a convention:
+the paper's unrestricted portfolios earn more than ours while most of its within-sector portfolios
+earn less, and a single rule applied to both moves them together.
+
+
+## 48. The quote-only Nasdaq names, measured from the data up (2026-10-26)
+
+This section takes Q2 from the raw CRSP fields rather than from the score. Every number is from the
+shipped cache or a full 474-cohort rebuild against `87f645e`.
+
+**What the data are.** Before 1983, CRSP has no Nasdaq volume and no trade prices: in 1975 every
+Nasdaq row has missing volume and a bid/ask-average price, and 62.5% of Nasdaq daily returns are
+exactly zero (NYSE 21%). The zero-volume screen cannot see these stocks, so in the cohort trading
+from January 1975 they are 2,132 of the 2,989 eligible stocks (71%), with a median share of
+unchanged-quote days of 0.71. The stalest fifth (0.8-0.95) has a median market cap of $2.2m. In that
+cohort's top 20 (cohort 1974-11), half the pairs have a quote-only leg, most of them banks, quoted
+unchanged on 55-94% of formation days (Buning Florist 0.94, Commonwealth National 0.90, Bank of Delaware 0.89), and they
+earn 0-10% in January 1975 while the NYSE utility pairs beside them move 14-41%.
+
+**January 1975, position by position.** 11,296 open positions across the six cohorts: long legs
+gain 21% and short legs 12% on average, and the tightest pairs earn least (ranks 1-20 2.6%, ranks
+past 1,000 9.2%). The "all" portfolio's 10.3% is the value-weighted reading; equal weight gives
+9.1% and payoff per pair 7.8%. The paper's "all" maximum (17.18% / 16.32%) has to fall before 1989:
+its post-1988 standard deviation of 1.295% over 168 months leaves no room for a 16% month after
+1988, so January 1975 is the likely month. No cached capital reading reaches it: payoff counts get
+the "all" mean (0.740% against 0.715%, one-day wait) and the kurtosis (23.8 against 25.7) but put
+the maximum in March 2000 (+13.0%) with skewness near zero.
+
+**Removing them (`--max-stale-share 0.5`).** Tables 1-3 fall to 157.0 of 291 (-30.0): Financials
+drop to 263 stocks per cohort (paper 371), the size-decile rows move off the paper's (all-pairs
+average decile 4.63 -> 4.19, paper 4.57), and the top-5 and top-20 means overshoot (Table 1 Panel A
+top 20 1.38% -> 1.59%, paper 1.44%). The unscored Figure 2 moves the other way: the correlation of
+annual sums with the digitised bars rises from 0.75 to 0.89 (before 1983 0.60 -> 0.83, after 1983
+unchanged), January 1975 for the top 20 rises from 4.5% to 8.5% (paper 13.3%), and 1975 as a year
+from 9.8% to 35.0% (paper 46.3%), with 1976, 1980 and 1981 overshooting.
+
+**The trigger is not this.** Removing the quote-only names leaves the top-5 trigger at 0.0416
+(shipped 0.0409, paper 0.0476). Two other readings were screened on every 24th or 12th cohort and
+are rejected: a price-only (`dlyretx`) formation index (0.0421 against 0.0423 on the same sample),
+and the spread actually observed at the wait-1 opening (0.0454 / 0.0529 / 0.0834 / 0.1969 against
+the paper's 0.0476 / 0.0528 / 0.0756 / 0.1689), which fits the top 5 and top 20 but not the other
+two columns and contradicts the table note's "two standard deviations". Idle cohort-months (no pair
+open) are under 1% of every portfolio except where a 101-120 band does not exist, so how they enter
+the overlap average is not a lever either.
+
+**What this leaves.** The paper's top ranks in 1973-82 behave like a portfolio without these names
+(Figure 2), while its stock counts and size deciles say they were in its universe. Both hold only if
+its CRSP edition quoted these stocks less statically than today's file does, which is the edition
+question Q2 already ends on, now with the paper's own figure as evidence. No rule we can state from
+the paper separates the two readings, so nothing is shipped.
+
+## 49. Every table and figure with a printed number joins the score: 213.5 of 323 -> 266.5 of 481 (2026-10-27)
+
+**What is scored now.** Table 4 (the Sharpe ratio, the Fama-French + momentum + reversal
+regression, the Ibbotson-factor regression and the equity-premium column: 60 cells), Table 5 Panel A (20), Table 8 (the subperiod
+moments and a five-factor regression in each half: 72) and Figure 4 (the six correlations its text
+prints, raw and on five-factor residuals: 6). Rows that repeat a scored row are not counted twice,
+and neither are t-statistics or Table 8's factor standard deviations. Every new paper value is
+read back out of the PDF by `scripts/verify_paper_targets.py` (Table 4 60 values, Table 8 72,
+Figure 4 6), and `scripts/paper_cells.json` carries the new cells for the scorer.
+
+| block | cells | ✓ / ~ / ✗ | points |
+|---|---|---|---|
+| Table 4 | 60 | 19 / 8 / 33 | 23.0 |
+| Table 5 Panel A | 20 | 7 / 5 / 8 | 9.5 |
+| Table 8 | 72 | 12 / 15 / 45 | 19.5 |
+| Figure 4 | 6 | 0 / 2 / 4 | 1.0 |
+| all new cells | 158 | 38 / 30 / 90 | 53.0 |
+
+The total rises 213.5 -> 266.5 and the rate falls 66.1% -> 55.4%. The new blocks split cleanly:
+what describes the series itself matches (the four Sharpe ratios within 10%, the equity premium's
+mean, standard deviation and Sharpe ratio within 10%, Table 8's top-20 moments in both halves),
+while the regressions do not (4.0 of 28 points in Table 4's, 9.5 of 56 in Table 8's). The factors
+are French's and reproduce the paper's printed factor volatilities for the market, SMB, HML and
+momentum to within 0.5% before 1989, so the data are right; the reversal factor is not (0.026
+against the paper's 0.072 before 1989, section 32), and a regression shares its misfit across
+every coefficient. Our "all" market loading is +0.053 against -0.145, which is Q1's population
+difference, not the factors. Tables 1-3 and 7 are byte-identical to SCORE_LOG row 14's check.
+
+**Review findings on #44.** F1: Figure 2 stays compared on the no-wait series, now on evidence
+that uses only the paper - the digitised bars match Table 1 Panel A's top-20 row on five of six
+statistics and Panel B's on one (mean 1.31% against 1.44% and 0.90%) - and the check prints that
+test and the one-day-wait comparison beside it. F2: `tests/test_cell_margins.py` skips with a
+message when the built tables are absent, so `make test` passes on a fresh clone (210 passed, 7
+skipped). F3: the 19 ruff findings the branch added are fixed; the touched files carry only the
+findings `main` already had.
+
+**Landing.** #44, #45 and #46 had merged into the branches they were stacked on, not into `main`;
+this change brings all three to `main` with it.
+
+**The Ibbotson block.** The paper's second model regresses on Ibbotson's market, small-stock,
+bond default and bond horizon premia ("the monthly geometric difference" of the underlying total
+returns, from the Ibbotson EnCorr analyzer). CRSP has the S&P 500, the 30-day bill and government
+bond indices but no corporate bond returns. Ibbotson's own long-term corporate and government bond
+returns are in Goyal and Welch's predictor data (`corpr`, `ltr`; the 2005 edition, already in
+`data/raw/goyal_welch`), so the default and horizon premia use Ibbotson's series directly. The
+small-company series is rebuilt by Ibbotson's recipe (NYSE common stocks in the bottom fifth by
+capitalization, re-formed every five years, through 1981; the DFA Small Company fund from 1982),
+which matches the published 1961-81 annual returns at a correlation of 0.999. The block scores 12.0
+of 24 (✓ 10, ~ 4, ✗ 10): three of four intercepts are within 10% (0.688% / 0.866% / 0.719%
+against 0.716% / 0.857% / 0.766%), and so are the top-5 default and horizon loadings and both
+R2 values of the broad portfolios. Reading the `.xls` needs `xlrd`, now a dependency.
+
+**The reversal factor by Carhart's recipe.** The paper builds its reversal factor "similar to
+Carhart's (1997) momentum factor, but the performance-sorting horizon here is one month" (footnote
+7). Carhart's footnote 3 gives that recipe: "the equal-weight average of firms with the highest 30
+percent ... minus the equal-weight average of firms with the lowest 30 percent ... The portfolios
+include all NYSE, Amex, and Nasdaq stocks and are re-formed monthly" (his main text calls the
+factors value-weighted; the footnote is the construction). Built that way on CRSP monthly returns
+with a one-month sort, the factor's standard deviation is 0.030 before 1989 and 0.058 after,
+against the paper's printed 0.072 and 0.044 (common shares only: 0.030 / 0.061; price at least $1:
+0.029 / 0.048). The paper's factor is more volatile in the first half and calmer in the second,
+and no construction tried reproduces that ordering. Swapped in for French's ST_Rev, it scores the
+same on Table 4's five-factor block (4.0 of 28) and lower on Table 8's regressions (8.5 against
+9.5 of 56), so French's factor stays. Building it on the pairs universe itself (each cohort's 2,293 stocks
+on average, against the paper's 2,317) does not help either: 0.031 / 0.072 equal weighted, 0.033 /
+0.054 value weighted, 0.032 / 0.036 on NYSE and Amex only. The universe moves the post-1988 figure
+across a range that brackets the paper's 0.044, but every reasonable universe and weighting gives
+0.030-0.033 before 1989, so the paper's 0.072 there is not a sample choice. Closing the 1% stock-count
+gap cannot change that either. Perturbing each cohort's universe gives pre-1989 standard deviations of
+0.0310 for a random 1% dropped, 0.0311 for a random 1% of other CRSP stocks added, and 0.0317 for the
+1% of other stocks with the most extreme prior-month returns added. Even 25% of those extreme stocks
+added gives only 0.0354. A bound gives the same answer: 1% is about 23 stocks against legs of about
+685 each, so the added names carry about 3% of a leg's weight. To lift 0.031 to 0.072, they would have to
+add an independent component with a standard deviation of 0.065, which means a leg spread among them of
+about 200% a month. The recipe matters more than the universe: decile 1 minus decile 10 gives 0.047 /
+0.110. The text confirms the sign used: "The exposures to momentum
+and reversals have the predicted signs" (p. 816), i.e. positive on losers minus winners.
+
+**Momentum and reversal compared, and what the paper's reversal factor looks like.** The text
+treats the two factors in parallel. Momentum is "constructed along the lines of Carhart (1997)"
+(p. 814; the Table 4 note says "Carhart's Momentum factor"). Reversal is the top three deciles of
+prior-month return minus the bottom three, and its construction "is similar to Carhart's (1997)
+momentum factor, but the performance-sorting horizon here is one month" (footnote 7). The Table 8
+factor SDs show where the factors came from. French's library matches four of the five in both
+windows: market 0.0459 / 0.0445 against 0.0458 / 0.0439, SMB 0.0292 / 0.0388 against 0.0292 /
+0.0386, HML 0.0260 / 0.0336 against 0.0260 / 0.0364, and UMD 0.0350 / 0.0494 against 0.0351 / 0.0493.
+The paper's momentum is therefore French's UMD, not a series built on the pairs universe. That build
+gives 0.042 / 0.079, and adding or removing 150 stocks keeps it between 0.041 and 0.044 before 1989.
+Carhart's own recipe on CRSP gives 0.039 / 0.067. The same reading applied to reversal is French's
+ST_Rev, the factor shipped here. It matches after 1988 (0.0403 against 0.0445) and misses before
+(0.0259 against 0.0723).
+
+The pre-1989 panel has a fingerprint. In every column the market and SMB loadings are almost exactly
+the negative of the reversal loading: -0.434 / -0.442 / +0.436, -0.312 / -0.332 / +0.333, -0.289 /
+-0.275 / +0.288 and -0.434 / -0.402 / +0.452. A long-short factor does not produce that offset.
+A reversal series that carries market and small-stock exposure, such as a long-only portfolio of
+losers, does. The equal-weighted bottom three prior-month deciles minus the T-bill, with no short
+leg, have an SD of 0.0685 (French deciles) or 0.0728 (built, bottom 30% of CRSP) against the
+paper's 0.0723. In the "all" regression this series gives -0.29 / -0.30 / +0.34 and R2 0.63,
+against the paper's -0.43 / -0.40 / +0.45 and 0.70, while ST_Rev gives +0.04 / +0.09 / +0.17. After
+1988 the same series has an SD of 0.069-0.086 against 0.0445, so it does not describe the second
+panel. Scored on the 84 regression cells of Tables 4 and 8, the losers-only series reaches 20.0,
+against 13.5 for ST_Rev. A splice of losers-only through 1988 and ST_Rev after reaches 15.5. This is
+consistent with the paper's pre-1989 reversal factor lacking its short leg, but that is a hypothesis
+about an error in the paper. The pre-1989 SD is its only non-fitted support, so the hypothesis is
+recorded here and not shipped.
+
+**The paper's reversal factor, identified from its own Table 8.** In-sample OLS satisfies R2 x
+sd(y)^2 = b' Sigma b exactly. Table 8 prints, for each panel, every b, R2 and sd(y) for four portfolios,
+and French's Mkt, SMB, HML and UMD match the paper's Factor SD column, which fixes their 4 x 4 block
+of Sigma. The four covariances of the reversal factor with those factors are then the solution of
+four linear equations. The method is exact: on our own unrounded regressions it returns ST_Rev's
+actual correlations to three decimals. The page image (PDF p. 822) confirms the transcribed values.
+With the paper's R2 rounded to two decimals, Table 8 implies these correlations with market / SMB /
+HML / UMD:
+- before 1989: +0.81 / +0.79 / -0.18 / -0.16 (90% band over the R2 rounding: +0.77..+0.86 /
+  +0.72..+0.86 / -0.20..-0.15 / -0.17..-0.14);
+- after 1988: +0.79 / +0.55 / -0.53 / -0.30, with wider bands because three of the four R2 are
+  0.02-0.19.
+
+French's ST_Rev correlates +0.28 / +0.26 / -0.04 / -0.40 and +0.24 / +0.05 / -0.11 / -0.30. No
+long-short reversal series tried comes near +0.8 with the market. The equal-weighted bottom three
+prior-month deciles minus the T-bill, with no short leg, do:
+- built from CRSP before 1989: SD 0.0728 and +0.82 / +0.77 / -0.18 / -0.14;
+- French's EW deciles before 1989: SD 0.0685 and +0.84 / +0.77 / -0.20 / -0.12;
+- after 1988: +0.72 / +0.52 / -0.44 / -0.35, inside the bands, but SD 0.069 against 0.0445.
+
+A regressor's scale moves only its own loading, so the SD gap affects the reversal row, not the
+market or SMB rows. With this series our pre-1989 loadings take the paper's shape: market ≈ SMB ≈
+-reversal in every column. For example, 101-120 gives -0.25 / -0.23 / +0.25 against the paper's
+-0.29 / -0.28 / +0.29, where ST_Rev gives -0.02 / +0.05 / +0.11. After 1988, "all" gives -0.07 /
+-0.10 / +0.16 against -0.07 / -0.06 / +0.19. The rest of the gap sits with our pairs portfolios, which
+load less on the factor before 1989 (top 5: +0.18 against +0.44). Rebuilding Table 4 from Table 8's two
+panels is not conclusive: the R2 rounding leaves bands that the printed values sit at the edge of. Scored
+cells: 20.5 against 14.0 of the 87 that use the factor (266.5 -> 273.0 overall), not shipped pending a
+decision, because the text describes a long-short factor.
+
+**Not a pre-1983 data problem.** The pre-1989 panel splits into three eras: before Nasdaq enters
+CRSP (1963-07 to 1972-11), quote-only Nasdaq (1972-12 to 1982-12) and the Nasdaq National Market
+(1983-01 to 1988-12). Built EW losers-minus-winners has an SD of 0.024 / 0.037 / 0.024 and a market
+correlation of +0.23 / +0.33 / +0.31 in those eras. NYSE and Amex alone give 0.024 / 0.041 / 0.023,
+and Nasdaq alone gives 0.035 / 0.026 in the two eras where it exists. ST_Rev gives 0.020 / 0.032 /
+0.022. The first era has no Nasdaq data at all and is already a third of the paper's 0.072. For a
+long-short factor to average 0.072 over the panel, the later eras would need an SD near 0.09, over
+twice what Nasdaq alone produces. Bad prints are also idiosyncratic and diversify across about 700
+stocks per leg, so they cannot create a +0.8 market correlation. Stale zero returns rise only from
+3.4% to 8.2% of stocks. The losers-only series instead has a market correlation of +0.83 / +0.83 /
++0.84 in all three eras, the first included. The paper took Mkt-RF, SMB, HML and UMD from French and
+built only the reversal factor itself, which is the one factor that does not match.
+
+**Built from the daily file, the paper's own data.** The paper's data are "the CRSP daily files", and
+its monthly returns are daily returns "compounded to obtain monthly returns" (p. 803). Its reversal
+factor's data source is not stated, so the factor was rebuilt from `daily_stocks`: legs set by the prior
+month's compounded daily return, EW. Holding each leg for the month reproduces the monthly-file
+build (0.0301 / 0.0615, which checks the two files against each other). Rebalancing daily and
+compounding each leg gives 0.0309 / 0.0646, and compounding the daily difference gives 0.0294 /
+0.0613. The market correlation stays at +0.27 to +0.30 in every version. Losers rebalanced daily minus
+the bill give 0.0730 and +0.82 before 1989, against the paper's 0.0723 and an implied +0.81. Daily
+data therefore changes neither the long-short result nor the losers-only match.
+
+**French's file history (Wayback Machine).** ST_Rev first appears on French's data library page as
+"New! Short-Term Reversal Factor (ST Rev)" between the 2006-06-12 snapshot (absent) and the
+2006-08-27 snapshot (present). Its earliest archived file is dated 2006-10-30 and was built on the
+200609 CRSP database. UMD is already on the October 2003 page. The paper could therefore download
+momentum but had to build reversal itself, as it says ("we control for this possibility by
+constructing a short-term reversal factor"). French's construction has not changed since 2006: the
+average of the small and big low-prior-return portfolios minus the average of the two high ones,
+from a 2 x 3 sort with NYSE median and 30th/70th percentile breakpoints, value weighted. Nine
+archived vintages and the repo copy all give a pre-1989 SD of 0.0258-0.0259 and a post-1988 SD of
+0.0400-0.0403: 200609, 200612, 201005, 201209, 201406, 201705, 202005, 202212, 202509 and 202608.
+Each correlates 0.9993 or more with the 2006 file. UMD from the 200509 database (archived 2005-10-29)
+gives 0.0350 / 0.0494, the same as today's file, against the paper's 0.0351 / 0.0493. Vintage revisions
+therefore explain none of the reversal gap. French's ST_Rev is a stand-in that did not exist when the
+paper was written, not the paper's factor.
+
+**French's 2 x 3 recipe rebuilt from our CRSP file.** The rebuild uses common shares (EQTY / COM / NS,
+US-incorporated, issuer ACOR or CORP, the CIZ equivalent of share codes 10 and 11) on NYSE, Amex and
+Nasdaq. Size is the end of the prior month's cap split at the NYSE median, and prior return is split at
+NYSE 30th / 70th percentiles. The six portfolios are value weighted, and each factor is half small
+plus half big. Against French's published series:
+- ST_Rev: SD 0.0258 / 0.0401 against 0.0259 / 0.0403, mean 0.80% against 0.81% before 1989,
+  correlation 0.9997 / 0.9995, tracking SD 0.07 / 0.13 percentage points;
+- UMD: 0.0349 / 0.0493 against 0.0350 / 0.0494, correlation 0.9993 / 0.9997;
+- all twelve component portfolios correlate 0.9994-1.0000 with French's.
+
+Our data and French's method therefore reproduce French. The paper's momentum SD (0.0351 / 0.0493)
+is that same series. Its pre-1989 reversal SD (0.0723) is not produced by this recipe on this data,
+by French's own file, or by any of its archived vintages.
+
+**A bug in the factor, not a typo in the SD.** If the printed 0.0723 were a misprint for a normal
+reversal SD, Table 8's regressions would still have to be consistent with that smaller SD. Solving the
+four R2 equations for a range of assumed SDs and checking the implied 5 x 5 covariance matrix says
+otherwise. Before 1989, every assumed SD from 0.026 to 0.055, and 0.090, needs correlations above 1
+(for example +1.41 with the market at 0.0259) or a matrix that is not positive semidefinite. That holds in
+all 2,000 draws over the R2 rounding. Only 0.0723 gives a valid matrix, and it does so in every draw. The
+printed SD therefore agrees with the regressions: the factor in the pre-1989 regressions really had an
+SD of about 0.072 and a market correlation of about +0.8, so the error is in how it was built. After
+1988 the valid range is about 0.040-0.055, and the printed 0.0445 lies inside it. The implied market
+correlation there is still +0.7 to +0.85, against ST_Rev's +0.24. ST_Rev's post-1988 agreement is
+therefore in the SD only, not in the factor. The paper's post-1988 factor also looks
+market-correlated, though less volatile than the losers-only series (0.069), which falls outside the
+valid range.
+
+**The equity premium column is French's Mkt-RF.** Table 4's last column (mean 0.410%, SD 4.509%,
+Sharpe 0.09, serial correlation 0.05) is scored here as S&P 500 minus the 30-day bill, which gives
+0.427% / 4.386% / 0.097 / 0.0002 (3 of 4). French's Mkt-RF gives 0.425% / 4.540% / 0.094 / 0.047
+(4 of 4). Starting in June 1963 or using a geometric difference does not change either result. Table 8
+names its market regressor "U.S. equity risk-premium", and its SDs match Mkt-RF. The note's "S&P 500
+returns are calculated in excess of Treasury bill returns" fits the Ibbotson block's market factor,
+which the text defines as "the excess return on the S&P 500". Not shipped yet (+1.0).
+
+**What is still not scored.** Table 5 Panel B (needs a daily panel in the cache),
+Table 6 (needs a random-pair resampling step), Table 9 (needs a top-three-decile universe and a
+recall rule), and Figures 2 and 3 (their numbers are read off images, and Figure 3's fully
+invested curve contradicts the paper's own Table 1).

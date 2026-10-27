@@ -1,0 +1,200 @@
+"""Monthly risk factors and factor regressions for GGR (2006) Tables 4 and 8 and Figure 4.
+
+The paper regresses the one-day-wait excess returns on "the three factors of Fama
+and French (1996), augmented by two additional factors": Carhart's momentum and a
+one-month reversal factor. The factors come from Kenneth French's data library,
+committed under ``data/raw/french`` (Git LFS; ``git lfs pull`` fetches them).
+
+Reversal: the paper defines its factor as prior-month winners minus losers but
+expects, and prints, positive exposures for pairs portfolios, which buy losers. The
+printed signs are those of losers minus winners, French's ``ST_Rev``, which is
+used as is. The paper's own pre-1989 reversal factor has a standard deviation of
+0.072 (Table 8), about twice French's, so its reversal loadings are not expected
+to match in size (REVIEW_NOTES section 32).
+
+Table 4's second model uses "Ibbotson factors": the market, the small-stock premium, the bond
+default premium and the bond horizon premium, each a monthly geometric difference. Ibbotson's
+long-term corporate and government bond returns are the ``corpr`` and ``ltr`` columns of Goyal
+and Welch's predictor data (``data/raw/goyal_welch``, the 2005 edition, Git LFS). Ibbotson's
+small-company series is rebuilt from CRSP by its documented recipe: NYSE common stocks in the
+bottom two capitalization deciles, re-formed every five years and value weighted, through 1981,
+then the DFA Small Company fund. The large-company series is the CRSP S&P 500 total return and
+the T-bill the CRSP 30-day bill.
+"""
+
+from __future__ import annotations
+
+import io
+import zipfile
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from project.paths import ROOT, WRDS_API_DIR
+
+FRENCH_DIR = ROOT / "data" / "raw" / "french"
+FACTOR_FILES = {
+    "F-F_Research_Data_Factors_CSV.zip": {"Mkt-RF": "market", "SMB": "smb", "HML": "hml",
+                                          "RF": "rf"},
+    "F-F_Momentum_Factor_CSV.zip": {"Mom": "momentum"},
+    "F-F_ST_Reversal_Factor_CSV.zip": {"ST_Rev": "reversal"},
+}
+FACTORS = ["market", "smb", "hml", "momentum", "reversal"]
+GOYAL_WELCH = ROOT / "data" / "raw" / "goyal_welch" / "PredictorData_original_2005.xls"
+IBBOTSON_FACTORS = ["market", "small_premium", "default_premium", "horizon_premium"]
+#: The small-company series switches from the CRSP rebuild to the DFA fund in January 1982.
+DFA_START = pd.Timestamp("1982-01-31")
+
+
+def _monthly_block(text: str) -> pd.DataFrame:
+    """The first block of YYYYMM rows in a French CSV (the monthly one), in decimals."""
+    cols, rows = None, []
+    for line in text.splitlines():
+        parts = [p.strip() for p in line.split(",")]
+        if len(parts) > 1 and parts[0] == "" and cols is None:
+            cols = parts[1:]
+        elif cols is not None and len(parts) > 1 and len(parts[0]) == 6 and parts[0].isdigit():
+            rows.append([parts[0], *[float(x) for x in parts[1:]]])
+        elif cols is not None and rows:
+            break
+    if not rows:
+        raise ValueError("no monthly rows found")
+    frame = pd.DataFrame(rows, columns=["ym", *cols])
+    frame.index = pd.to_datetime(frame.pop("ym"), format="%Y%m") + pd.offsets.MonthEnd(0)
+    return frame / 100.0
+
+
+def _csv_member(z: zipfile.ZipFile) -> str:
+    """The archive's first CSV member, so the read does not depend on the entry order."""
+    names = z.namelist()
+    return next((n for n in names if n.lower().endswith(".csv")), names[0])
+
+
+def load_factors(french_dir: Path = FRENCH_DIR) -> pd.DataFrame:
+    """Monthly market, SMB, HML, momentum, reversal and the T-bill rate, indexed by month end.
+
+    Raises ``FileNotFoundError`` when a file is missing or is still a Git LFS pointer.
+    """
+    frames = []
+    for name, rename in FACTOR_FILES.items():
+        path = Path(french_dir) / name
+        if not path.exists():
+            raise FileNotFoundError(f"{path} not found")
+        data = path.read_bytes()
+        if data.startswith(b"version https://git-lfs"):
+            raise FileNotFoundError(f"{path} is a Git LFS pointer; run `git lfs pull`")
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            text = z.read(_csv_member(z)).decode("latin1")
+        block = _monthly_block(text)
+        block.columns = [c.strip() for c in block.columns]
+        frames.append(block[list(rename)].rename(columns=rename))
+    return pd.concat(frames, axis=1, join="inner")
+
+
+def factor_regression(y: pd.Series, factors: pd.DataFrame) -> pd.Series:
+    """OLS of ``y`` on ``factors`` with an intercept: intercept, one loading per column, R2.
+
+    Months missing from either side are dropped. Coefficients only; the paper's
+    Newey-West t-statistics are not reproduced.
+    """
+    data = pd.concat([pd.Series(y, name="y"), factors], axis=1, join="inner").dropna()
+    if len(data) <= factors.shape[1] + 1:
+        return pd.Series(np.nan, index=["intercept", *factors.columns, "r2"])
+    X = np.column_stack([np.ones(len(data)), data[factors.columns].to_numpy()])
+    yv = data["y"].to_numpy()
+    beta, *_ = np.linalg.lstsq(X, yv, rcond=None)
+    resid = yv - X @ beta
+    r2 = 1.0 - resid @ resid / ((yv - yv.mean()) @ (yv - yv.mean()))
+    return pd.Series([*beta, r2], index=["intercept", *factors.columns, "r2"])
+
+
+def factor_residuals(y: pd.Series, factors: pd.DataFrame) -> pd.Series:
+    """Residuals of the same regression (intercept excluded), indexed like ``y``."""
+    coef = factor_regression(y, factors)
+    data = pd.concat([pd.Series(y, name="y"), factors], axis=1, join="inner").dropna()
+    fitted = data[factors.columns].to_numpy() @ coef[factors.columns].to_numpy()
+    return pd.Series(data["y"].to_numpy() - coef["intercept"] - fitted, index=data.index)
+
+
+def _month_end(dates) -> pd.DatetimeIndex:
+    return pd.DatetimeIndex(pd.to_datetime(dates)) + pd.offsets.MonthEnd(0)
+
+
+def small_company_stocks(monthly: pd.DataFrame, dfa: pd.Series) -> pd.Series:
+    """Ibbotson's small-company return series, rebuilt: CRSP through 1981, then the DFA fund.
+
+    ``monthly`` holds CRSP monthly stock rows (``permno``, ``mthcaldt``, ``primaryexch``,
+    ``securitytype``, ``sharetype``, ``mthcap``, ``mthret``, ``mthretx``) from January 1961.
+    Portfolios are formed at December 1960, 1965, 1970, 1975 and 1980 from the NYSE common
+    stocks in the bottom fifth by capitalization and held for five years, value weighted with
+    buy-and-hold weights; a stock that stops trading drops out. ``dfa`` is the DFA Small
+    Company fund's monthly return, used from 1982.
+    """
+    m = monthly.copy()
+    m["d"] = _month_end(m["mthcaldt"])
+    m = m[m["d"] <= pd.Timestamp("1981-12-31")]
+    # December 1960's capitalization is backed out of January 1961's.
+    jan = m[m["d"] == pd.Timestamp("1961-01-31")].copy()
+    jan["d"] = pd.Timestamp("1960-12-31")
+    jan["mthcap"] = jan["mthcap"] / (1 + jan["mthretx"])
+    jan["mthret"] = np.nan
+    m = pd.concat([jan, m]).drop_duplicates(["d", "permno"])
+    cap = m.pivot(index="d", columns="permno", values="mthcap")
+    ret = m.pivot(index="d", columns="permno", values="mthret")
+    info = m.set_index(["d", "permno"])
+    out = {}
+    for year in (1960, 1965, 1970, 1975, 1980):
+        start = pd.Timestamp(f"{year}-12-31")
+        if start not in cap.index:
+            continue
+        rows = info.loc[start]
+        ok = ((rows["primaryexch"] == "N") & (rows["securitytype"] == "EQTY")
+              & (rows["sharetype"] == "NS") & (rows["mthcap"] > 0))
+        caps = rows.loc[ok, "mthcap"].sort_values()
+        small = caps.index[: round(len(caps) * 0.2)]
+        weight = cap.loc[start, small]
+        for month in pd.date_range(start + pd.offsets.MonthEnd(1), periods=60, freq="ME"):
+            if month not in ret.index:
+                break
+            r = ret.loc[month, small]
+            live = r.notna() & weight.notna() & (weight > 0)
+            out[month] = float((weight[live] * r[live]).sum() / weight[live].sum())
+            weight = weight * (1 + r)
+    crsp = pd.Series(out, dtype=float).sort_index()
+    dfa = pd.Series(dfa, dtype=float)
+    return pd.concat([crsp[crsp.index < DFA_START], dfa[dfa.index >= DFA_START]]).dropna()
+
+
+def load_ibbotson_factors(goyal_path: Path = GOYAL_WELCH,
+                          wrds_dir: Path = WRDS_API_DIR) -> pd.DataFrame:
+    """Table 4's Ibbotson factors, monthly, as geometric differences (see the module notes).
+
+    Raises ``FileNotFoundError`` when an input is missing or still a Git LFS pointer, and
+    ``ImportError`` when no reader for the ``.xls`` file is installed.
+    """
+    goyal_path = Path(goyal_path)
+    if not goyal_path.exists():
+        raise FileNotFoundError(f"{goyal_path} not found")
+    if goyal_path.read_bytes()[:24].startswith(b"version https://git-lfs"):
+        raise FileNotFoundError(f"{goyal_path} is a Git LFS pointer; run `git lfs pull`")
+    gw = pd.read_excel(goyal_path, sheet_name="Monthly")
+    gw.index = _month_end(gw["yyyymm"].astype(int).astype(str).str.cat(["01"] * len(gw)))
+    sp = pd.read_parquet(wrds_dir / "sp500_monthly.parquet", columns=["caldt", "vwretd"])
+    tb = pd.read_parquet(wrds_dir / "treasuries_monthly.parquet", columns=["caldt", "t30ret"])
+    dfa = pd.read_parquet(wrds_dir / "dfscx_monthly.parquet", columns=["caldt", "mret"])
+    monthly = pd.read_parquet(wrds_dir / "monthly_stocks.parquet", columns=[
+        "permno", "mthcaldt", "primaryexch", "securitytype", "sharetype", "mthcap", "mthret",
+        "mthretx"])
+    large = pd.Series(sp["vwretd"].to_numpy(), index=_month_end(sp["caldt"]))
+    bill = pd.Series(tb["t30ret"].to_numpy(), index=_month_end(tb["caldt"]))
+    small = small_company_stocks(monthly, pd.Series(dfa["mret"].to_numpy(),
+                                                    index=_month_end(dfa["caldt"])))
+    frame = pd.DataFrame({
+        "market": (1 + large) / (1 + bill) - 1,
+        "small_premium": (1 + small) / (1 + large) - 1,
+        "default_premium": (1 + gw["corpr"]) / (1 + gw["ltr"]) - 1,
+        "horizon_premium": (1 + gw["ltr"]) / (1 + bill) - 1,
+    })
+    return frame.dropna()
+

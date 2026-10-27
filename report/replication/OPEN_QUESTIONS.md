@@ -1,15 +1,23 @@
-# Open questions: what is still off in Tables 1-3 and Figure 1
+# Open questions: what is still off in the scored cells
 
-The target is Tables 1-3 (Figure 1 as the check on them). Tables 4-9 and Figures 2-4 are diagnostics
-only. This file is the tracker: every unresolved difference gets one question ID, linked to the
-cells it explains, the evidence so far, what was ruled out, and the next test. Update it whenever
-a finding changes a question; details stay in `REVIEW_NOTES.md` (section numbers below).
+The scored set is Tables 1-3, 4, 5 Panel A, 7 and 8 and Figure 4's printed correlations (481
+cells; SCORE_LOG row 15), with Figure 1 as a pass/fail check. Figures 2 and 3 are printed through
+readings of their images, unscored; Tables 5 Panel B, 6 and 9 are measurements recorded in
+`REVIEW_NOTES.md` or below, not printed by the check. The questions below were opened on Tables 1-3
+and Figure 1 and still concern those cells. `COVERAGE.md` indexes all thirteen items of
+the published paper and says what each is scored for, so the status statement lives there. This file
+is the tracker: every unresolved difference gets one question ID, linked to the cells it explains,
+the evidence so far, what was ruled out, and the next test. Update it whenever a finding changes a
+question; details stay in `REVIEW_NOTES.md` (section numbers below).
 
 Status words: **open** (no explanation), **narrowed** (located, not explained), **parked**
 (probably an edition difference), **closed** (settled, kept for the record).
 
 The shipped score and its history are in `SCORE_LOG.md`. The questions below explain the ✗ cells
 of that check.
+
+Every table and figure in the published paper, and where this replication stands on
+each, is indexed in `COVERAGE.md`.
 
 ## Graph
 
@@ -92,7 +100,7 @@ score consequence of that is in "Attainability of 200" below.
 | ID | Question | Cells it explains | Status | Next test |
 |---|---|---|---|---|
 | Q1 | Loosely matched pairs (ranks beyond about 500) are 2.5-4x too volatile in 1999-2002, so every "all" tail is off | Table 1 "all" column 8 ✗; Table 3 "all" columns 15 ✗ (Utilities 2, Transportation 5, Financials 5, Industrials 3). The Table 2 A std-of-time-open ✗ is resolved: censored last-five-cohort windows biased the dispersion rows, fixed by the completed-window reading (REVIEW_NOTES 23, SCORE_LOG row 11) | narrowed; the February 2000 loss is also in a large-cap-only universe (Table 9 A: minimum -6.9% against -2.7%), so it is mechanics or 1999-2000 data, not small-cap noise (cross-checks, round two); section 26 puts the whole gap in 1999-2002: without it the "all" minimum is -2.70% against the paper's -2.72% and the standard deviation 1.62% against 1.67%, while every cohort trading in 2000-02 loses 5-16% on real 22-29x Nasdaq short legs | Find what in the paper's rules or data would damp the short leg of loose pairs in 1999-2000; a -100% loss floor per trade and equal weighting were tried and rejected. Round nine splits it further with the paper's own Table 7 and Table 4: the concentrated portfolios replicate to 0-3% on both books, the whole defect is the "all" portfolio's long book (-7%) plus the dispersion of both books in the loose bands (+8% to +11%), and its factor profile is the mirror image of the paper's (market +0.06 against -0.15), so the loose pairs are a different population rather than a different weighting |
-| Q2 | Frozen-quote Nasdaq pairs (1973-82) fill our top ranks and earn almost nothing; the paper's top pairs earn more | Table 1 top-5/top-20 tails 9; Table 3 top-5/top-20 columns 21; Table 2 B top-5/top-20 sector mix; Figure 2 Jan 1975 | narrowed; not closable with the data we hold. The paths are read (evidence below): our top-ranked January 1975 pairs are quote-only Nasdaq names, its top pairs earn 15-25% that month. No threshold separates them without contradicting the paper's own pair count, so the question is which securities the 2002 CRSP carried, as in Q3 | Revisit only with the 2002 CRSP file, or with a paper statement about quote-only stocks; section 26 shows this month carries the small portfolios' skewness. Round nine closes the tuning route: --max-stale-share 0.99 / 0.95 / 0.90 / 0.85 score 173.0 / 187.0 / 182.0 / 180.5, so the shipped 0.95 is a measured maximum and the tail cells it would win (Table 1 Panel B 101-120 maximum 5.85% -> 8.86%) cost more level cells than they gain |
+| Q2 | Frozen-quote Nasdaq pairs (1973-82) fill our top ranks and earn almost nothing; the paper's top pairs earn more | Table 1 top-5/top-20 tails 9; Table 3 top-5/top-20 columns 21; Table 2 B top-5/top-20 sector mix; Figure 2 Jan 1975 | narrowed; not closable with the data we hold. The paths are read (evidence below): our top-ranked January 1975 pairs are quote-only Nasdaq names, its top pairs earn 15-25% that month. No threshold separates them without contradicting the paper's own pair count, so the question is which securities the 2002 CRSP carried, as in Q3 | Revisit only with the 2002 CRSP file, or with a paper statement about quote-only stocks; section 26 shows this month carries the small portfolios' skewness. Round 2 of the score goal closed the screen question with WRDS queries. The paper's own count settles it: a screen at 25% frozen days would drop 555 of the 2,626 stocks in the 1974-12 formation universe (21%), taking the pair count to about 1,590 against the paper's 2,057, so their screen cannot have removed our frozen names - their Nasdaq data either carried volume or was not screened. And no CRSP field can replace the missing trade flag: for the frozen and the liquid Nasdaq names alike, `stksecurityinfohist` returns tradingstatusflg 'A', exchangetier 'N/A', securityactiveflg 'Y', conditionaltype 'RW', and a populated nasdcompno, and neither `crsp.dsf` nor `crsp_q_stock` records vol or numtrd for any Nasdaq name in 1974 (the NYSE control has volume on all 128 days of 1974H2 and numtrd null throughout). Round nine closes the tuning route: --max-stale-share 0.99 / 0.95 / 0.90 / 0.85 score 173.0 / 187.0 / 182.0 / 180.5, so the shipped 0.95 is a measured maximum and the tail cells it would win (Table 1 Panel B 101-120 maximum 5.85% -> 8.86%) cost more level cells than they gain |
 | Q3 | Kennecott-Uniroyal is the paper's pair 5 in the cohort trading from August 1963 and our pair 4 | Figure 1 rank; every top-5 statistic | Subset not testable with the data we hold (see evidence). Revisit only if the 2002 share-code coding of funds can be found |
 | Q4 | What does "average decile difference for mixed pairs" (0.97-0.98 RFS, 1.0 in 1999, flat across portfolios) measure? | Table 2 B 3 | tested, parked. Both editions print the same flat value - 0.97/0.97/0.97/0.98 in the RFS and 1.0 in every column of the 1999 draft's Table II B - and a mean of integer gaps among mixed pairs cannot be below 1, so the row is definitional on their side, not a gap we can close by matching size deciles more tightly. Ours is 1.12 / 1.22 / 1.61 / 2.15 | **Answered in round nine by the paper's own prose**, which says "the stocks in mixed pairs differ on average by a single decile": the row is the mean |decile difference| *among mixed pairs*, and 0.97 means that in the paper almost every mixed pair is exactly one decile apart. Measured on our pairs with the same CRSP deciles the other rows match on: ours average 1.66 / 1.68 / 2.33 / 2.67 apart, with only 50 / 53 / 39 / 33% of mixed pairs adjacent, and recomputing the deciles inside each sector does not help (2.43 / 2.44 / 2.58 / 2.58). The row is therefore a composition fact, not a formula we have not guessed. It also exposed a bug: `composition_stats` computes `avg_decile_diff_mixed_pairs` over *all* pairs, so it prints the same number as `avg_decile_diff_all_pairs` and the check compares an all-pairs mean with a mixed-only target (top 5 would read 1.66, not 1.12, and lose the one cell it scores) |
 | Q5 | Top-5 and top-20 sector mix: our top pairs are too purely Utilities/Financials (mixed-sector 0.10 / 0.13 against 0.20 / 0.22; Industrials 0.07 / 0.08 against 0.15 / 0.14) | Table 2 B 7 (Transportation 2, Financials 1, Industrials 2, mixed-sector 2) | the editions disagree on the target itself: the 1999 draft's Table II B has 81% Utilities, 4% Financials and 13% Industrials in the top 5 against the RFS's 72 / 11 / 15, and ours (77 / 14 / 7.5) sits between them on Utilities and Financials but below both on Industrials. Under EDITION_1999.md's rule the RFS is the target and the draft can only veto, so the Industrials shortfall is the part worth chasing; narrowed; no reading of the paper's by-sector rule changes it (section 27: a same-sector subset of the unrestricted pairs scores 157.5 and loses two columns the paper prints). The 495x move of REVIEW_NOTES 24 leaves the top-mix cells untouched (weight_utilities 0.774 in both states) and fixes only the far end of the Utilities ranking; not the sector map, the stale limit, funds or post-1983 data errors (sections above and below); the RFS gap is bigger than the 1999 gap. The unknown-SIC fallback order was reversed and shipped (header SIC first, REVIEW_NOTES 22, SCORE_LOG row 10): it moves eight Table 3 cells but none of the top-mix cells, so the question stands | Find what differs between the RFS and 1999 editions' data; delisting handling and the price-sign day rule remain untried |
@@ -382,9 +390,10 @@ January 1975, the dot-com months).**
 
 **New observations worth a follow-up.**
 
-1. The paper's Figure 3 curve ends near 40, but compounding its own Table 1 B top-20 mean (0.895%,
-   sd 1.53%) over 474 months gives about 66, so Figure 3 is not the compounded fully-invested series
-   either (digitization, ±0.15 pp per month).
+1. The paper's Figure 3 fully invested curve ends at 39.7 on its calibrated log scale, but
+   compounding its own Table 1 B top-20 mean from the figure's first read month gives 72.5 (ours
+   72.1), so that curve is not the compounded fully-invested series. The committed curve is: 11.5
+   on the figure, 11.5 from Table 1 B, 11.6 ours (REVIEW_NOTES 42).
 2. January 1975 is the one month where all of Figure 2's disagreement sits for the top 20 (a 10-point
    gap); the paper's no-wait maxima are similar across portfolios (14.7, 13.3, 12.7, 17.2%); if they are the
    same month, a month in which every portfolio gains 13-17% regardless of size looks like a data event,
@@ -879,6 +888,52 @@ CRSP as it stood when the paper was written rather than the file we hold.
 Table 3, unscored (REVIEW_NOTES section 30). Table 8 is Q9's direct measurement (101-120 post-1988
 mean 0.51% against 0.33%, pre-1989 standard deviations within 1-4%) and Table 5's "all" percentiles
 are Q12's (5th percentile -1.27% against -0.88%). The score was the 291 Table 1-3 cells when this was written; Table 7's 32 cells joined it in row 14 (REVIEW_NOTES section 35).
+
+### Update, 2026-10-26: the margins per cell, and two more conventions gone
+
+The block above argued from bands; `REVIEW_NOTES.md` section 42 now reads the actual margin of
+every one of the 291 cells (`|ours/paper - 1|` minus the grade boundary), from the built tables
+rather than from rounded text. The result is sharper and less hopeful than the band table:
+
+- 11 cells are within 1% of a boundary, 24 within 3%, 42 within 6%. Flipping every cell within
+  3% scores 199.0 - the target of 200 needs the cells within 6%, and they are not independent:
+  they are one residual repeated across portfolios, a level 12 to 25% too low in the 101-120 and
+  "all" columns with dispersion already within 7%.
+- 92 of the 291 cells are skewness, kurtosis, minimum or maximum, and they carry 28.5 of the
+  187.0 points (31%, against 81% for everything else). The tail statistics are where the score is
+  lost, and they are the one family that a parameter cannot move.
+- Two conventions the paper is silent about, never measured before because each needs a full
+  474-cohort rebuild, are now measured and rejected: rebasing the trading prices
+  (`--normalization rebased`) scores 143.5, and allowing two securities of one issuer to pair
+  (`--same-issuer allow`) scores 182.5, against 187.0. Section 45.
+- The pair-distance scale is closed too: variance-normalised distances fix the top-5 industrial
+  share but take the formation sigma to ten times the paper's, and the halfway point is still 1.8x
+  (section 45). The top-5 population gap is a property of a price-unit distance on low-volatility
+  series, and tightening the stale screen makes it worse, not better (section 46).
+- Three more readings of the trading rule, each a full rebuild (section 47): starting the
+  formation index at the previous close scores 183.5 and breaks Figure 1 (rank 4 -> 3, one trade
+  off the chart by six days); dropping the wait-1 persistence clause scores 187.0 with no mark
+  changed, so the clause is now disclosed in the check header; arming a pair only after its
+  spread has been inside the band ("fresh divergence") scores 179.0, lifting the Table 1 "all"
+  mean to 0.68% (paper 0.71%) but costing Table 3 10.5 points. Every change that raises the
+  unrestricted portfolios' returns raises the sector portfolios' too, and ours sit below the
+  paper in Table 1 and above it in most of Table 3.
+- Q2 from the raw fields (section 48): pre-1983 Nasdaq has no volume and no trade price, 71% of the
+  January 1975 universe is quote-only, and removing those names lifts Figure 2's annual correlation
+  from 0.75 to 0.89 (before 1983 0.60 -> 0.83) while costing 30 points through the counts and size
+  deciles. The paper's figure and its counts point to different universes, which only a different
+  CRSP edition reconciles.
+
+Section 44 revises the attribution above, using the signed Figure 2 reading that section 42 of
+the notes introduced. The downside is already right - the paper's deepest month is -7.98%
+(1974-03) against our -8.02% (1974-04) - and the whole of the extreme gap is the upside: the
+paper's tallest month is 13.30% (1974-12, a bar the raster cannot separate from 1975-01 and
+1975-02) against our 10.23% in 1987-10. The positive residuals in that three-month window are
++10.16, +8.81 and +11.55 percentage points, the largest in the sample. One month is genuinely
+opposite in sign: 1974-03, where the paper loses 7.98% and we earn 2.14%. The 1974-02 sign flip
+claimed in the previous version of this paragraph was an artefact of the old `up - down` columns
+and is withdrawn. A portfolio whose largest month is ours in 1987 and the paper's in 1974-12 is
+holding different pairs at different times, which is the same reading Table 4's market beta gives.
 
 ## Readings settled by measurement (2026-10-24)
 

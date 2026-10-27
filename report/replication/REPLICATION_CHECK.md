@@ -1,4 +1,4 @@
-# Replication check: GGR (2006) Figure 1 and Tables 1-3, 7 (vol_common)
+# Replication check: GGR (2006) Figures 1 and 4, Tables 1-4, 5 Panel A, 7 and 8 (vol_common)
 
 Cells show ours / paper. ✓ within 10% of the paper, ~ within 25%, ✗ further.
 
@@ -27,7 +27,12 @@ choice worth five cells in the Utilities 101-120 band (REVIEW_NOTES section
 24). The trigger's sigma is the
 formation spread's root mean square about zero, sqrt(SSD/N), not its standard
 deviation about its mean; the paper says "historical standard deviations",
-and REVIEW_NOTES section 21 gives the evidence.
+and REVIEW_NOTES section 21 gives the evidence. The one-day wait skips a
+signal whose prices cross back on the intervening day; the paper states no
+such condition, and dropping it changes no mark (REVIEW_NOTES section 47).
+Table 1 compounds the daily difference of the long and the short book,
+while the paper's Table 1 = Table 7 identity implies compounding each book
+first; that reading scores 184.0 of 291 (REVIEW_NOTES section 33).
 The short-position weight is also our reading: weighting a short by the
 shorted stock's value instead (--short-weights value) gives SCORE_LOG.md row
 12. The weight is floored at zero; 780 of the 2,968,816 Table 1 positions
@@ -48,8 +53,13 @@ in EDITION_1999.md.
 - Table 2 Panel B: Cells: 40; ✓ 28 (within 10%), ~ 2 (within 25%), ✗ 10.
 - Table 3: Cells: 139; ✓ 64 (within 10%), ~ 39 (within 25%), ✗ 36.
 - Table 7: Cells: 32; ✓ 23 (within 10%), ~ 7 (within 25%), ✗ 2.
-- Score: 213.5 of 323 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
-- Diagnostics, not scored: Table 5 Panel A 20 cells, 7 within 10%, 5 within 25%; Table 8 16 cells, 6 within 10%, 8 within 25%.
+- Table 4: Cells: 60; ✓ 19 (within 10%), ~ 8 (within 25%), ✗ 33.
+- Table 5 Panel A: Cells: 20; ✓ 7 (within 10%), ~ 5 (within 25%), ✗ 8.
+- Table 8: Cells: 72; ✓ 12 (within 10%), ~ 15 (within 25%), ✗ 45.
+- Figure 4: Cells: 6; ✓ 0 (within 10%), ~ 2 (within 25%), ✗ 4.
+- Score: 266.5 of 481 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
+- Tables 1-3 alone: 187.0 of 291, the cell set of SCORE_LOG.md rows 1-13.
+- Tables 1-3 and 7 alone: 213.5 of 323, the cell set of SCORE_LOG.md row 14.
 
 ## Figure 1 (Kennecott vs Uniroyal, trading Aug 1963 - Jan 1964, no wait)
 
@@ -207,36 +217,150 @@ Cells: 139; ✓ 64 (within 10%), ~ 39 (within 25%), ✗ 36.
 
 Cells: 32; ✓ 23 (within 10%), ~ 7 (within 25%), ✗ 2.
 
-## Diagnostics (not scored)
+## Tables 4, 5 Panel A and 8 and Figure 4: conventions
 
-Table 5 Panel A and Table 8 describe the same one-day-wait series as Table 1
-Panel B. They are printed to help explain the scored cells and are not in the
-score, unlike Table 7, whose two books the fully-invested return is the
-difference of. Percentiles are linearly interpolated (pandas' default); serial
-correlation is the lag-1 correlation of calendar-adjacent months. The paper
-states neither estimator. The within-10%/25% counts are ratios, so they read
-harshly where the paper's value is near zero (a 25th percentile of +0.054%
-for top20).
+Tables 4, 5 Panel A and 8 and Figure 4 describe the one-day-wait series of Table 1
+Panel B; rows that repeat a scored row (means, standard deviations, Table 4's serial
+correlation, Table 5's loss probability and minimum) are left out. Percentiles are
+linearly interpolated (pandas' default) and serial correlation is the lag-1
+correlation of calendar-adjacent months; the paper states neither estimator. The
+regressions are OLS on French's market, SMB, HML, momentum and short-term reversal
+factors, and on Ibbotson's market, small-stock, default and horizon premia (Ibbotson's
+bond returns from Goyal and Welch's data, the small-stock series rebuilt from CRSP by
+its recipe; coefficients and R2; the paper's Newey-West t-statistics and factor standard
+deviations are not scored). French's reversal factor is losers minus winners, the sign
+of the paper's printed loadings; the paper's own factor is about twice as volatile
+before 1989 (0.072 against 0.026), so its reversal loadings are not expected to match
+in size (REVIEW_NOTES section 32). Marks are ratios, so they read harshly where the
+paper's value is near zero (a 25th percentile of +0.054%, an SMB loading of 0.001).
+
+## Table 4 (systematic risk, one-day wait)
+
+| statistic | top5 | top20 | 101-120 | all |
+|---|---|---|---|---|
+| sharpe | 0.339 / 0.35 ✓ | 0.593 / 0.59 ✓ | 0.52 / 0.55 ✓ | 0.406 / 0.45 ✓ |
+| intercept | 0.708% / 0.545% ✗ | 0.879% / 0.764% ~ | 0.813% / 0.714% ~ | 0.641% / 0.512% ✗ |
+| market | -0.0226 / -0.0666 ✗ | 4.94e-06 / -0.0316 ✗ | 0.00669 / -0.077 ✗ | 0.0534 / -0.145 ✗ |
+| smb | 0.0148 / -0.0423 ✗ | 0.0169 / 0.00111 ✗ | 0.0488 / -0.0233 ✗ | 0.0709 / -0.0708 ✗ |
+| hml | -0.00576 / 0.0574 ✗ | 0.0203 / 0.0451 ✗ | 0.00933 / -0.0172 ✗ | 0.0128 / -0.054 ✗ |
+| momentum | -0.035 / -0.028 ~ | -0.0416 / -0.0482 ~ | -0.136 / -0.103 ✗ | -0.189 / -0.181 ✓ |
+| reversal | 0.0389 / 0.102 ✗ | 0.0404 / 0.0724 ✗ | 0.0682 / 0.0946 ✗ | 0.145 / 0.201 ✗ |
+| r2 | 0.0122 / 0.05 ✗ | 0.0312 / 0.09 ✗ | 0.232 / 0.18 ✗ | 0.586 / 0.54 ✓ |
+| ibbotson_intercept | 0.688% / 0.716% ✓ | 0.866% / 0.857% ✓ | 0.719% / 0.766% ✓ | 0.542% / 0.651% ~ |
+| ibbotson_market | -0.0323 / -0.00182 ✗ | -0.0133 / 0.0138 ✗ | 0.0161 / 0.0164 ✓ | 0.087 / 0.0647 ✗ |
+| ibbotson_small_premium | 0.00729 / 0.0412 ✗ | 0.0167 / 0.0523 ✗ | 0.0455 / 0.0365 ~ | 0.0685 / 0.0761 ✓ |
+| ibbotson_default_premium | 0.153 / 0.146 ✓ | 0.116 / 0.16 ✗ | 0.15 / 0.168 ~ | 0.228 / 0.306 ✗ |
+| ibbotson_horizon_premium | 0.0727 / 0.08 ✓ | 0.0727 / 0.0682 ✓ | 0.0454 / 0.0403 ~ | 0.00706 / 0.0342 ✗ |
+| ibbotson_r2 | 0.00996 / 0.02 ✗ | 0.0161 / 0.05 ✗ | 0.0398 / 0.04 ✓ | 0.16 / 0.15 ✓ |
+
+| statistic | S&P 500 less Treasury bills (ours / paper) |
+|---|---|
+| equity premium: mean | 0.427% / 0.410% ✓ |
+| equity premium: std | 4.386% / 4.509% ✓ |
+| equity premium: sharpe | 0.0973 / 0.09 ✓ |
+| equity premium: serial_correlation | 0.000235 / 0.05 ✗ |
+
+Cells: 60; ✓ 19 (within 10%), ~ 8 (within 25%), ✗ 33.
 
 ## Table 5 Panel A (monthly value at risk)
 
 | statistic | top5 | top20 | 101-120 | all |
 |---|---|---|---|---|
-| serial_correlation | 0.114 / 0.14 | 0.243 / 0.24 | 0.0722 / 0.19 | 0.179 / 0.12 |
-| var_1 | -3.671% / -4.320% | -2.238% / -1.943% | -2.812% / -2.236% | -2.225% / -1.994% |
-| var_5 | -2.213% / -2.142% | -1.096% / -1.002% | -1.458% / -1.293% | -1.265% / -0.877% |
-| var_10 | -1.503% / -1.516% | -0.617% / -0.577% | -0.976% / -0.756% | -0.833% / -0.614% |
-| var_25 | -0.432% / -0.460% | -0.055% / 0.054% | -0.137% / -0.145% | -0.274% / -0.146% |
+| serial_correlation | 0.114 / 0.14 ~ | 0.243 / 0.24 ✓ | 0.0722 / 0.19 ✗ | 0.179 / 0.12 ✗ |
+| var_1 | -3.671% / -4.320% ~ | -2.238% / -1.943% ~ | -2.812% / -2.236% ✗ | -2.225% / -1.994% ~ |
+| var_5 | -2.213% / -2.142% ✓ | -1.096% / -1.002% ✓ | -1.458% / -1.293% ~ | -1.265% / -0.877% ✗ |
+| var_10 | -1.503% / -1.516% ✓ | -0.617% / -0.577% ✓ | -0.976% / -0.756% ✗ | -0.833% / -0.614% ✗ |
+| var_25 | -0.432% / -0.460% ✓ | -0.055% / 0.054% ✗ | -0.137% / -0.145% ✓ | -0.274% / -0.146% ✗ |
 
-Not scored: Table 5 Panel A 20 cells, 7 within 10%, 5 within 25%.
+Cells: 20; ✓ 7 (within 10%), ~ 5 (within 25%), ✗ 8.
 
 ## Table 8 (subperiod analysis)
 
 | statistic | top5 | top20 | 101-120 | all |
 |---|---|---|---|---|
-| pre_mean | 0.930% / 1.034% | 1.159% / 1.181% | 0.880% / 1.052% | 0.870% / 0.992% |
-| pre_std | 2.254% / 2.259% | 1.625% / 1.689% | 1.469% / 1.527% | 1.365% / 1.651% |
-| post_mean | 0.256% / 0.217% | 0.369% / 0.375% | 0.509% / 0.327% | 0.117% / 0.212% |
-| post_std | 1.485% / 1.660% | 0.993% / 0.987% | 1.356% / 1.121% | 1.573% / 1.295% |
+| pre_mean | 0.930% / 1.034% ~ | 1.159% / 1.181% ✓ | 0.880% / 1.052% ~ | 0.870% / 0.992% ~ |
+| pre_std | 2.254% / 2.259% ✓ | 1.625% / 1.689% ✓ | 1.469% / 1.527% ✓ | 1.365% / 1.651% ~ |
+| post_mean | 0.256% / 0.217% ~ | 0.369% / 0.375% ✓ | 0.509% / 0.327% ✗ | 0.117% / 0.212% ✗ |
+| post_std | 1.485% / 1.660% ~ | 0.993% / 0.987% ✓ | 1.356% / 1.121% ~ | 1.573% / 1.295% ~ |
+| pre_intercept | 0.917% / 0.353% ✗ | 1.111% / 0.670% ✗ | 0.914% / 0.710% ✗ | 0.809% / 0.446% ✗ |
+| pre_market | -0.0623 / -0.434 ✗ | -0.0136 / -0.312 ✗ | -0.015 / -0.289 ✗ | 0.0381 / -0.434 ✗ |
+| pre_smb | -0.041 / -0.442 ✗ | -0.00435 / -0.332 ✗ | 0.0516 / -0.275 ✗ | 0.0883 / -0.402 ✗ |
+| pre_hml | 0.0127 / 0.0357 ✗ | 0.032 / 0.0316 ✓ | -0.014 / -0.0684 ✗ | 0.0213 / -0.0698 ✗ |
+| pre_momentum | -0.0621 / 0.0129 ✗ | -0.0628 / -0.0163 ✗ | -0.17 / -0.0769 ✗ | -0.174 / -0.158 ✓ |
+| pre_reversal | 0.111 / 0.436 ✗ | 0.107 / 0.333 ✗ | 0.112 / 0.288 ✗ | 0.174 / 0.452 ✗ |
+| pre_r2 | 0.0483 / 0.19 ✗ | 0.0688 / 0.23 ✗ | 0.285 / 0.26 ✓ | 0.567 / 0.7 ~ |
+| post_intercept | 0.178% / 0.337% ✗ | 0.357% / 0.417% ~ | 0.570% / 0.363% ✗ | 0.269% / -0.065% ✗ |
+| post_market | 0.102 / 0.0734 ✗ | 0.0404 / 0.048 ~ | 0.054 / 0.00241 ✗ | 0.0749 / -0.0696 ✗ |
+| post_smb | 0.0603 / -0.004 ✗ | 0.00378 / 0.0289 ✗ | 0.0377 / 0.0233 ✗ | 0.0391 / -0.0606 ✗ |
+| post_hml | 0.0306 / 0.0344 ~ | 0.00224 / 0.0141 ✗ | 0.0356 / 0.0183 ✗ | -0.01 / -0.082 ✗ |
+| post_momentum | 0.0157 / -0.00424 ✗ | -0.00427 / -0.0227 ✗ | -0.0936 / -0.0884 ✓ | -0.188 / -0.127 ✗ |
+| post_reversal | -0.0229 / -0.0626 ✗ | -0.0201 / -0.0173 ~ | 0.0298 / 0.024 ~ | 0.115 / 0.188 ✗ |
+| post_r2 | 0.1 / 0.02 ✗ | 0.0325 / 0.04 ~ | 0.196 / 0.19 ✓ | 0.663 / 0.64 ✓ |
 
-Not scored: Table 8 16 cells, 6 within 10%, 8 within 25%.
+Cells: 72; ✓ 12 (within 10%), ~ 15 (within 25%), ✗ 45.
+
+## Figure 4 (top 20 against 101-120, correlations printed in the text)
+
+| statistic | raw | five-factor residuals |
+|---|---|---|
+| correlation, full sample | 0.32 / 0.48 ✗ | 0.276 / 0.41 ✗ |
+| correlation, before 1989 | 0.386 / 0.51 ~ | 0.327 / 0.42 ~ |
+| correlation, after 1988 | 0.0435 / 0.18 ✗ | 0.0912 / 0.2 ✗ |
+
+Cells: 6; ✓ 0 (within 10%), ~ 2 (within 25%), ✗ 4.
+
+## Figures 2 and 3 (read back from the paper's images, not scored)
+
+Figures 2 and 3 are 150-dpi rasters inside the PDF. `scripts/digitize_figures.py` reads them once and
+writes `report/replication/reference/`; the numbers below are those readings against the cached
+top-20 series. Figure 2's scale is fixed so its tallest bar equals Table 1 Panel A's top-20
+maximum (13.295%), and the month offset scan below peaks at +0. The raster carries 1.19 columns per month
+and draws each bar about three columns wide, so a bar is placed to within a month either side and
+the annual sums (one signed reading per month) are the finest comparison it supports. Figure 3
+is a log scale whose decades are drawn as rules, so its curves are read as levels.
+
+Which series Figure 2 plots: the text says "the next-day trading rule", but the bars themselves
+match the paper's own no-wait top-20 row (Table 1 Panel A) on 5 of 6 statistics and the one-day-wait row
+(Panel B) on 1: their mean is 1.31% a month against Panel A's 1.44% and Panel B's 0.90%.
+That test uses only the paper's numbers, so the comparison below is on our no-wait series, with the
+one-day-wait series beside it for reference.
+
+| Figure 2, monthly bars | ours, no wait | ours, one-day wait | paper, digitised |
+|---|---|---|---|
+| correlation of the positive bars | 0.51 | 0.49 | 1 by definition (393 months) |
+| correlation of the negative bars | 0.61 | 0.55 | 1 by definition (81 months) |
+| **correlation of the annual sums** | **0.75** | 0.75 | 1 by definition (40 years) |
+| mean annual sum | 16.39% | 10.41% | 15.49% |
+| best month offset, -3..+3 | +0 months | - | the alignment that maximises the two correlations |
+| bars above 3.4% matched within 15% in the same month | 12 of 52 | - | - |
+| tallest month | 1987-10 (10.23%) | 1974-10 (7.40%) | 1974-12 (13.30%) |
+| deepest month | 1974-04 (-8.02%) | 1974-04 (-9.07%) | 1974-03 (-7.98%) |
+
+| Figure 3, cumulative top 20, one-day wait | fully invested, ours | paper's figure | paper's Table 1 B mean, compounded | committed, ours | paper's figure | paper's Table 1 B mean, compounded |
+|---|---|---|---|---|---|---|
+| end level, 2002-12 | 72.1 | 39.7 | 72.5 | 11.6 | 11.5 | 11.5 |
+| level at 1987-12 | 36.7 | 20.9 | - | 7.8 | 7.5 | - |
+| peak (month) | 72.4 (2001-12) | 40.4 (2001-04) | - | 11.6 (2001-12) | 11.6 (2002-11) | - |
+| share of the log rise made after 1987 | 16% | 18% | - | 16% | 18% | - |
+| correlation of the log paths | 0.998 | 1 by definition | - | 0.998 | 1 by definition | - |
+
+The curves are read from 1964-07, where the tracker first separates them; ours and the compounded
+means start at the paper's level in that month. The compounded means ignore volatility drag, which
+is under a basis point a month at these standard deviations. The S&P 500, the figure's third curve,
+is not read.
+
+| Table 1 Panel A, top 20: one month at the printed maximum | ours | 1975-01 set | control: 1987-10 set | paper |
+|---|---|---|---|---|
+| skewness | 0.81 | 1.30 | 1.15 | 1.39 |
+| kurtosis | 8.10 | 10.93 | 10.64 | 10.54 |
+| maximum | 10.23% | 13.30% | 13.30% | 13.30% |
+
+Figure 2's tallest bar covers 1974-11 to 1975-01; the raster cannot split it further, so the
+month set is the one of those where our return is highest (1975-01, 4.49%). Raising it to the printed
+maximum moves skewness from 0.81 to 1.30 and kurtosis from 8.10 to 10.93 (paper
+1.39 and 10.54); the control moves them to 1.15 and 10.64. The table measures the
+size of the top-20 shape gap - about one month at the paper's maximum - and the window says where
+the paper puts that month; it does not by itself show which month ours is missing.
+
+Not scored: a value recovered from a 640-pixel image is evidence about which periods disagree, not a
+value the paper prints.
