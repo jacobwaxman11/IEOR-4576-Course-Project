@@ -33,21 +33,25 @@ Status words used below:
 | Figure 3 | cumulative excess return of the top 20 (one-day wait) against the S&P 500 | printed (both pairs curves as levels), unscored | 5 rows | check, `figure3_curves.csv`; REVIEW_NOTES 42 |
 | Figure 4 | rolling 24-month correlation of the top 20 and 101-120 risk-adjusted returns | scored: the six correlations its text prints, raw and on five-factor residuals | 6 | check, `figure4.csv` |
 
-## The tables the check does not print, one by one
+## Tables beyond 1-3 and 7, one by one
 
-**Table 4 (systematic risk).** The risk block repeats Table 1 Panel B's mean and standard deviation
-and adds two rows: the Sharpe ratio and the monthly serial correlation. Both are computable from the
-series already in the cache, and the Sharpe ratio matches in all four portfolios (0.34 / 0.59 / 0.52
-/ 0.41 against 0.35 / 0.59 / 0.55 / 0.45) while the serial correlation matches only for the top 20
-(0.24 / 0.24); the 101-120 band is 0.07 against 0.19. Adding just the eight non-duplicated cells
-would score about 5 points of 8, i.e. slightly below the current rate, and would double-count
-nothing. The factor block needs Fama-French, momentum and reversal factors; the factors exist for
-the 1963-2002 window but are not pinned data in this repository, so that block stays a measurement
-(intercepts are higher than the paper's in all four portfolios; the "all" market beta is +0.059
-where the paper's is -0.145).
+Tables 4, 5 Panel A and 8 and Figure 4 were measurements and diagnostics until SCORE_LOG row 15
+(#47), which scored them. Their rows that repeat a scored row (Table 4's mean, standard deviation
+and serial correlation, Table 5's loss probability and minimum, which re-measure Table 1 Panel B and
+Table 5 Panel A) are left out, so no series is weighted twice.
 
-**Table 5 Panel A (monthly VaR).** Printed as a diagnostic: 20 cells, 7 within 10% and 5 within 25%.
-It re-measures the Table 1 Panel B series, so scoring it would weight that series twice.
+**Table 4 (systematic risk).** Scored: 60 cells. The Sharpe ratio matches in all four portfolios
+(0.34 / 0.59 / 0.52 / 0.41 against 0.35 / 0.59 / 0.55 / 0.45). The five-factor block uses French's
+factors, committed under `data/raw/french` (Git LFS), and scores 4.0 of 28: the intercepts are higher
+than the paper's in all four portfolios and the "all" market beta is +0.053 where the paper's is
+-0.145, because the paper's reversal factor cannot be rebuilt (REVIEW_NOTES 49). The Ibbotson block,
+which has no reversal factor, scores 12.0 of 24; the equity-premium column is the remaining four
+cells. The serial correlation (a repeat of Table 5 Panel A's row) matches only for the top 20 (0.24
+/ 0.24); the 101-120 band is 0.07 against 0.19.
+
+**Table 5 Panel A (monthly VaR).** Scored: 20 cells, 7 within 10% and 5 within 25%. It re-measures
+the Table 1 Panel B series, so its rows that repeat Table 1 (the loss probability and the minimum)
+are left out.
 
 **Table 5 Panel B (daily VaR).** Measured and close for three of the four portfolios: daily standard
 deviation 0.495 / 0.302 / 0.290% against 0.492 / 0.296 / 0.277%, the 1% quantile -1.18 / -0.64 /
@@ -66,8 +70,9 @@ earns more than a random pair" a statement rather than an assumption. It needs a
 the driver and adds 48 cells whose expected score is unknown; ours would be measured against our own
 draws, so it is the least comparable table in the paper.
 
-**Table 8 (subperiods).** Printed as a diagnostic: 16 cells, 6 within 10% and 8 within 25%. It
-re-measures the Table 1 Panel B series split in two, which is why it is not scored; the paper is
+**Table 8 (subperiods).** Scored: 72 cells, ✓ 12 / ~ 15 / ✗ 45. The 16 moment cells (mean and
+standard deviation in each half) re-measure the Table 1 Panel B series split in two, 6 within 10%
+and 8 within 25%; the 56 regression cells inherit the reversal-factor gap of Table 4. The paper is
 internally consistent here (its pre and post figures weight back to its own full-sample "all" mean
 and standard deviation, 0.715% and 1.58%). What it shows is that our post-1988 loose portfolios are
 about twice as profitable and as volatile as the paper's, which is Q1 and Q9.

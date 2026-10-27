@@ -9,6 +9,6 @@
  "full_sample": {
   "threshold": 266.5,
   "check": "report/replication/REPLICATION_CHECK.md",
-  "note": "the shipped full-sample check (all 474 cohorts) must score at least this; the score history is report/replication/SCORE_LOG.md and tests/test_score_log.py keeps the two equal; REPLICATION_FULL=1 also rebuilds the full sample and requires it to reproduce the shipped check's summary"
+  "note": "the shipped full-sample check (all 474 cohorts) must score at least this; the threshold follows the scored cell set as well as the matching (213.5 of 323 -> 266.5 of 481 when SCORE_LOG row 15 added 158 cells), so a change that removes a scored block lowers it by that block's points and must say so; the score history is report/replication/SCORE_LOG.md and tests/test_score_log.py keeps the two equal; REPLICATION_FULL=1 also rebuilds the full sample and requires it to reproduce the shipped check's summary"
  }
 }

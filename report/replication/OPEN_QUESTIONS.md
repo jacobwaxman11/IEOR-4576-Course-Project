@@ -1,8 +1,10 @@
 # Open questions: what is still off in the scored cells
 
-The scored set is Tables 1-3 and 7, with Figure 1 as a pass/fail check. Table 5 Panel A and Table 8
-are printed as diagnostics; Tables 4, 5 Panel B, 6 and 9 and Figures 2-4 are measurements recorded
-in `REVIEW_NOTES.md` or below, not printed by the check. `COVERAGE.md` indexes all thirteen items of
+The scored set is Tables 1-3, 4, 5 Panel A, 7 and 8 and Figure 4's printed correlations (481
+cells; SCORE_LOG row 15), with Figure 1 as a pass/fail check. Figures 2 and 3 are printed through
+readings of their images, unscored; Tables 5 Panel B, 6 and 9 are measurements recorded in
+`REVIEW_NOTES.md` or below, not printed by the check. The questions below were opened on Tables 1-3
+and Figure 1 and still concern those cells. `COVERAGE.md` indexes all thirteen items of
 the published paper and says what each is scored for, so the status statement lives there. This file
 is the tracker: every unresolved difference gets one question ID, linked to the cells it explains,
 the evidence so far, what was ruled out, and the next test. Update it whenever a finding changes a
