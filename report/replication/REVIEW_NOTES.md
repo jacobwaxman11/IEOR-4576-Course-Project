@@ -2337,7 +2337,15 @@ same on Table 4's five-factor block (4.0 of 28) and lower on Table 8's regressio
 on average, against the paper's 2,317) does not help either: 0.031 / 0.072 equal weighted, 0.033 /
 0.054 value weighted, 0.032 / 0.036 on NYSE and Amex only. The universe moves the post-1988 figure
 across a range that brackets the paper's 0.044, but every reasonable universe and weighting gives
-0.030-0.033 before 1989, so the paper's 0.072 there is not a sample choice. The text confirms the sign used: "The exposures to momentum
+0.030-0.033 before 1989, so the paper's 0.072 there is not a sample choice. Closing the 1% stock-count
+gap cannot change that either. Perturbing each cohort's universe gives pre-1989 standard deviations of
+0.0310 for a random 1% dropped, 0.0311 for a random 1% of other CRSP stocks added, and 0.0317 for the
+1% of other stocks with the most extreme prior-month returns added. Even 25% of those extreme stocks
+added gives only 0.0354. A bound gives the same answer: 1% is about 23 stocks against legs of about
+685 each, so the added names carry about 3% of a leg's weight. To lift 0.031 to 0.072, they would have to
+add an independent component with a standard deviation of 0.065, which means a leg spread among them of
+about 200% a month. The recipe matters more than the universe: decile 1 minus decile 10 gives 0.047 /
+0.110. The text confirms the sign used: "The exposures to momentum
 and reversals have the predicted signs" (p. 816), i.e. positive on losers minus winners.
 
 **What is still not scored.** Table 5 Panel B (needs a daily panel in the cache),
