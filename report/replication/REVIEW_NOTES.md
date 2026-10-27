@@ -2348,6 +2348,35 @@ about 200% a month. The recipe matters more than the universe: decile 1 minus de
 0.110. The text confirms the sign used: "The exposures to momentum
 and reversals have the predicted signs" (p. 816), i.e. positive on losers minus winners.
 
+**Momentum and reversal compared, and what the paper's reversal factor looks like.** The text
+treats the two factors in parallel. Momentum is "constructed along the lines of Carhart (1997)"
+(p. 814; the Table 4 note says "Carhart's Momentum factor"). Reversal is the top three deciles of
+prior-month return minus the bottom three, and its construction "is similar to Carhart's (1997)
+momentum factor, but the performance-sorting horizon here is one month" (footnote 7). The Table 8
+factor SDs show where the factors came from. French's library matches four of the five in both
+windows: market 0.0459 / 0.0445 against 0.0458 / 0.0439, SMB 0.0292 / 0.0388 against 0.0292 /
+0.0386, HML 0.0260 / 0.0336 against 0.0260 / 0.0364, and UMD 0.0350 / 0.0494 against 0.0351 / 0.0493.
+The paper's momentum is therefore French's UMD, not a series built on the pairs universe. That build
+gives 0.042 / 0.079, and adding or removing 150 stocks keeps it between 0.041 and 0.044 before 1989.
+Carhart's own recipe on CRSP gives 0.039 / 0.067. The same reading applied to reversal is French's
+ST_Rev, the factor shipped here. It matches after 1988 (0.0403 against 0.0445) and misses before
+(0.0259 against 0.0723).
+
+The pre-1989 panel has a fingerprint. In every column the market and SMB loadings are almost exactly
+the negative of the reversal loading: -0.434 / -0.442 / +0.436, -0.312 / -0.332 / +0.333, -0.289 /
+-0.275 / +0.288 and -0.434 / -0.402 / +0.452. A long-short factor does not produce that offset.
+A reversal series that carries market and small-stock exposure, such as a long-only portfolio of
+losers, does. The equal-weighted bottom three prior-month deciles minus the T-bill, with no short
+leg, have an SD of 0.0685 (French deciles) or 0.0728 (built, bottom 30% of CRSP) against the
+paper's 0.0723. In the "all" regression this series gives -0.29 / -0.30 / +0.34 and R2 0.63,
+against the paper's -0.43 / -0.40 / +0.45 and 0.70, while ST_Rev gives +0.04 / +0.09 / +0.17. After
+1988 the same series has an SD of 0.069-0.086 against 0.0445, so it does not describe the second
+panel. Scored on the 84 regression cells of Tables 4 and 8, the losers-only series reaches 20.0,
+against 13.5 for ST_Rev. A splice of losers-only through 1988 and ST_Rev after reaches 15.5. This is
+consistent with the paper's pre-1989 reversal factor lacking its short leg, but that is a hypothesis
+about an error in the paper. The pre-1989 SD is its only non-fitted support, so the hypothesis is
+recorded here and not shipped.
+
 **What is still not scored.** Table 5 Panel B (needs a daily panel in the cache),
 Table 6 (needs a random-pair resampling step), Table 9 (needs a top-three-decile universe and a
 recall rule), and Figures 2 and 3 (their numbers are read off images, and Figure 3's fully
