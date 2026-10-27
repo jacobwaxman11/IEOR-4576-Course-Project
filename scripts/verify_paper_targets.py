@@ -257,7 +257,8 @@ def table8(lines: list[str], mod) -> int:
     if start is None:
         raise SystemExit("no line starting with 'Table 8' in the text layer")
     panels = {"A. Pre": {}, "B. Post": {}}
-    current = None
+    alpha_t = {"A. Pre": None, "B. Post": None}
+    current, previous = None, None
     for line in lines[start:]:
         s = line.strip()
         if s.startswith("Table 9"):
@@ -268,6 +269,9 @@ def table8(lines: list[str], mod) -> int:
         if current is None:
             continue
         low = s.lower()
+        if low.startswith("t-statistic") and previous == "intercept" and alpha_t[current] is None:
+            alpha_t[current] = tokens(s)
+        previous = "intercept" if low.startswith("intercept") else (None if s else previous)
         if low.startswith("mean excess return") and "mean" not in panels[current]:
             panels[current]["mean"] = tokens(s)
         elif low.startswith("standard deviation") and "std" not in panels[current]:
@@ -288,6 +292,10 @@ def table8(lines: list[str], mod) -> int:
         typed = [[mod.PAPER_TABLE8[p][f"{prefix}_{kind}"] for p in PORTS] for kind in kinds]
         bad += report(f"Table 8 Panel {marker[0]}", typed, [rows[k] for k in kinds],
                       rows=len(kinds), cols=4)
+        if alpha_t[marker] is None or len(alpha_t[marker]) != 4:
+            raise SystemExit(f"Table 8 Panel {marker}: no intercept t-statistic row")
+        bad += report(f"Table 8 Panel {marker[0]} alpha t", [[mod.PAPER_ALPHA_T[prefix][p] for p in PORTS]],
+                      [alpha_t[marker]], rows=1, cols=4)
     return bad
 
 
@@ -303,9 +311,12 @@ def table4(lines: list[str], mod) -> int:
         raise SystemExit("no line 'Table 4' in the text layer")
     found: dict[str, list[float]] = {}
     ibbotson: dict[str, list[float]] = {}
+    alpha_t: list[float] = []
     in_ibbotson = False
     for line in lines[start:]:
         s = re.sub(r"\([^)]*\)", " ", line).strip()
+        if not in_ibbotson and s.startswith("Intercept") and not alpha_t:
+            alpha_t = [float(x.replace("–", "-")) for x in re.findall(r"\(([^)]*)\)", line)]
         if s.startswith("Factor model: Ibbotson"):
             in_ibbotson = True
             continue
@@ -333,6 +344,10 @@ def table4(lines: list[str], mod) -> int:
     keys = [key for _, key in T4_IBBOTSON_ROWS]
     bad += report("Table 4 Ibbotson", [[mod.PAPER_TABLE4[p][k] for p in PORTS] for k in keys],
                   [ibbotson[k] for k in keys], rows=len(keys), cols=4)
+    if len(alpha_t) != 4:
+        raise SystemExit(f"Table 4: intercept t-statistics {alpha_t}, expected four")
+    bad += report("Table 4 alpha t", [[mod.PAPER_ALPHA_T["full"][p] for p in PORTS]], [alpha_t],
+                  rows=1, cols=4)
     ep = mod.PAPER_EQUITY_PREMIUM
     typed = [[ep["mean"], ep["std"], ep["sharpe"], ep["serial_correlation"]]]
     parsed = [[found["mean"][4], found["std"][4], found["sharpe"][4], found["serial"][4]]]

@@ -14,6 +14,7 @@ from project.factors import (
     _monthly_block,
     factor_regression,
     factor_residuals,
+    factor_tstats,
     load_factors,
     load_ibbotson_factors,
     small_company_stocks,
@@ -76,6 +77,32 @@ def test_regression_recovers_known_loadings():
     assert coef["market"] == pytest.approx(0.3, abs=0.01)
     assert coef["smb"] == pytest.approx(-0.2, abs=0.01)
     assert 0.98 < coef["r2"] <= 1.0
+
+
+def test_tstats_without_lags_are_the_white_estimator():
+    rng = np.random.default_rng(2)
+    idx = pd.date_range("1970-01-31", periods=200, freq="ME")
+    factors = pd.DataFrame(rng.normal(0, 0.04, (200, 2)), index=idx, columns=["market", "smb"])
+    y = 0.004 + 0.3 * factors["market"] + rng.normal(0, 0.01, 200) * (1 + factors["smb"].abs() * 20)
+    X = np.column_stack([np.ones(200), factors.to_numpy()])
+    beta = np.linalg.lstsq(X, y.to_numpy(), rcond=None)[0]
+    e = y.to_numpy() - X @ beta
+    bread = np.linalg.inv(X.T @ X)
+    white = np.sqrt(np.diag(bread @ (X.T * e**2) @ X @ bread))
+    t = factor_tstats(y, factors, lags=0)
+    assert list(t.index) == ["intercept", "market", "smb"]
+    assert np.allclose(t.to_numpy(), beta / white)
+
+
+def test_tstats_shrink_when_errors_are_positively_autocorrelated():
+    rng = np.random.default_rng(4)
+    idx = pd.date_range("1970-01-31", periods=480, freq="ME")
+    factors = pd.DataFrame(rng.normal(0, 0.04, (480, 1)), index=idx, columns=["market"])
+    e = np.zeros(480)
+    for i in range(1, 480):
+        e[i] = 0.7 * e[i - 1] + rng.normal(0, 0.01)
+    y = pd.Series(0.003 + e, index=idx)
+    assert abs(factor_tstats(y, factors)["intercept"]) < abs(factor_tstats(y, factors, lags=0)["intercept"])
 
 
 def test_residuals_are_orthogonal_to_the_factors_and_drop_unmatched_months():

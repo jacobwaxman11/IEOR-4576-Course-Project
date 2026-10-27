@@ -103,6 +103,30 @@ def factor_regression(y: pd.Series, factors: pd.DataFrame) -> pd.Series:
     return pd.Series([*beta, r2], index=["intercept", *factors.columns, "r2"])
 
 
+def factor_tstats(y: pd.Series, factors: pd.DataFrame, lags: int = 6) -> pd.Series:
+    """Newey-West t-statistics of the same regression: intercept and one per loading.
+
+    The paper's estimator ("Newey-West correction with six lags", Tables 4 and 8): the
+    Bartlett-weighted sum of the score autocovariances up to ``lags``, with no small-sample
+    degrees-of-freedom correction (the paper states none).
+    """
+    data = pd.concat([pd.Series(y, name="y"), factors], axis=1, join="inner").dropna()
+    names = ["intercept", *factors.columns]
+    if len(data) <= factors.shape[1] + 1:
+        return pd.Series(np.nan, index=names)
+    X = np.column_stack([np.ones(len(data)), data[factors.columns].to_numpy()])
+    yv = data["y"].to_numpy()
+    beta, *_ = np.linalg.lstsq(X, yv, rcond=None)
+    scores = X * (yv - X @ beta)[:, None]
+    meat = scores.T @ scores
+    for lag in range(1, lags + 1):
+        cross = scores[lag:].T @ scores[:-lag]
+        meat += (1 - lag / (lags + 1)) * (cross + cross.T)
+    bread = np.linalg.inv(X.T @ X)
+    se = np.sqrt(np.diag(bread @ meat @ bread))
+    return pd.Series(beta / se, index=names)
+
+
 def factor_residuals(y: pd.Series, factors: pd.DataFrame) -> pd.Series:
     """Residuals of the same regression (intercept excluded), indexed like ``y``."""
     coef = factor_regression(y, factors)

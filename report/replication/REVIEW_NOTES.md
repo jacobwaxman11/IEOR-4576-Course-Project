@@ -2479,9 +2479,43 @@ Sharpe 0.09, serial correlation 0.05) is scored here as S&P 500 minus the 30-day
 (4 of 4). Starting in June 1963 or using a geometric difference does not change either result. Table 8
 names its market regressor "U.S. equity risk-premium", and its SDs match Mkt-RF. The note's "S&P 500
 returns are calculated in excess of Treasury bill returns" fits the Ibbotson block's market factor,
-which the text defines as "the excess return on the S&P 500". Not shipped yet (+1.0).
+which the text defines as "the excess return on the S&P 500". Shipped in section 50 (+1.0).
 
 **What is still not scored.** Table 5 Panel B (needs a daily panel in the cache),
 Table 6 (needs a random-pair resampling step), Table 9 (needs a top-three-decile universe and a
 recall rule), and Figures 2 and 3 (their numbers are read off images, and Figure 3's fully
 invested curve contradicts the paper's own Table 1).
+
+## 50. Table 4's equity premium is Mkt-RF, and the alphas' t-statistics (2026-10-27): 266.5 -> 267.5
+
+**The change.** Table 4's last column is now French's Mkt-RF over the portfolio months, not the S&P
+500 less the 30-day bill. The evidence is in section 49 ("The equity premium column is French's
+Mkt-RF"). Table 8 calls the regressions' market factor the "U.S. equity risk-premium" and prints its
+SDs, which are Mkt-RF's. Mkt-RF reproduces all four printed statistics: 0.425% / 4.540% / 0.094 /
+0.047 against 0.410% / 4.509% / 0.09 / 0.05. The S&P series misses the serial correlation, 0.0002.
+The serial-correlation cell moves ✗ -> ✓, the score 266.5 -> 267.5, and every other cell is
+byte-identical on a full 474-cohort rebuild. The Ibbotson block's market factor keeps the S&P,
+because the note's S&P sentence describes it.
+
+**Is pairs trading explained by the five factors?** The paper's claim is "only a small portion of
+the excess returns of pairs trading can be attributed to their exposures to the five risk factors".
+The check now prints the intercepts' Newey-West t-statistics (six lags, Bartlett weights, no
+small-sample correction, `factors.factor_tstats`) beside the paper's, unscored:
+
+| window | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| full sample, ours vs paper | 5.93 vs 3.81 | 8.61 vs 7.08 | 10.78 vs 8.66 | 9.77 vs 5.30 |
+| before 1989 | 5.58 vs 1.72 | 7.85 vs 4.41 | 8.37 vs 6.54 | 10.14 vs 4.19 |
+| after 1988 | 1.35 vs 2.12 | 4.41 vs 3.77 | 7.88 vs 3.01 | 2.97 vs -0.56 |
+
+Our alphas are significant wherever the paper's are, and more so. They are close to the raw means:
+the full-sample "all" alpha is 0.64% against a 0.60% mean. The paper's alphas are 10-20 bp below its
+raw means, and our portfolios carry little market or SMB exposure. The factors explain about 60% of
+the "all" portfolio's variance, mostly through momentum and reversal, and almost none of its mean.
+The two disagreements are the post-1988 top 5 (insignificant here) and the post-1988 "all", which is
+negative and insignificant in the paper and +2.97 here; our post-1988 "all" mean is lower too (0.12%
+against 0.21%). Swapping in the losers-only reversal series of section 49 leaves every alpha
+significant (full sample t 6.4 / 8.5 / 10.9 / 9.1), so the conclusion does not depend on the
+reversal factor. The paper's t-statistics are verified against the PDF by
+`scripts/verify_paper_targets.py` (12 values), as every scored value is.
+

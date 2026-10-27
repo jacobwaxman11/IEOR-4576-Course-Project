@@ -55,12 +55,13 @@ from project.factors import (
     IBBOTSON_FACTORS,
     factor_regression,
     factor_residuals,
+    factor_tstats,
     load_factors,
     load_ibbotson_factors,
 )
 from project.features import normalized_prices, select_pairs, select_pairs_within_groups
 from project.models import simulate_cohort
-from project.paths import ROOT, WRDS_API_DIR
+from project.paths import ROOT
 from project.plotting import plot_pair_trading_period, position_indicator
 from project.sectors import SECTORS, earliest_known_sic, header_sic, sectors_for
 
@@ -282,7 +283,12 @@ TABLE8_PCT = {f"{h}_{r}" for h in ("pre", "post") for r in ("mean", "std", "inte
 # Panel A, so the scored rows are the Sharpe ratio and the Fama-French + momentum +
 # reversal regression (coefficients and R2; t-statistics not scored), then the regression on
 # Ibbotson's four factors (``ibbotson_*`` rows, see ``project.factors``). The paper's last
-# column, the S&P 500 in excess of Treasury bills over the same months, is scored on its own.
+# column, the equity premium over the same months, is scored on its own. It is French's
+# Mkt-RF, the regressions' market factor: Table 8 calls that factor the "U.S. equity
+# risk-premium" and its printed SDs are Mkt-RF's, and Mkt-RF reproduces all four printed
+# statistics where the S&P 500 less bills misses the serial correlation (0.0002 against 0.05;
+# REVIEW_NOTES section 50). The note's "S&P 500 returns are calculated in excess of Treasury
+# bill returns" describes the Ibbotson model's market factor, which keeps the S&P.
 PAPER_TABLE4: dict[str, dict[str, float]] = {
     "top5": {"sharpe": 0.35, **dict(zip(FACTOR_ROWS, (0.00545, -0.06661, -0.04233, 0.05740,
                                                       -0.02804, 0.10192, 0.05)))},
@@ -306,6 +312,14 @@ for _p, _vals in _TABLE4_IBBOTSON.items():
 TABLE4_PCT = {"intercept", "ibbotson_intercept"}
 PAPER_EQUITY_PREMIUM = {"mean": 0.00410, "std": 0.04509, "sharpe": 0.09,
                         "serial_correlation": 0.05}
+# The intercepts' Newey-West t-statistics (six lags), printed in parentheses in Table 4 and on
+# the "t-Statistic" rows of Table 8. Reported beside ours, not scored: they answer the paper's
+# question (is the excess return explained by the factors?) rather than measure the match.
+PAPER_ALPHA_T = {
+    "full": {"top5": 3.81, "top20": 7.08, "101-120": 8.66, "all": 5.30},
+    "pre": {"top5": 1.72, "top20": 4.41, "101-120": 6.54, "all": 4.19},
+    "post": {"top5": 2.12, "top20": 3.77, "101-120": 3.01, "all": -0.56},
+}
 
 # Figure 4: the correlations of the top 20 and 101-120 one-day-wait series printed in
 # the text, raw and on five-factor residuals ("0.48 ... 0.51 ... 0.18", "0.41 ... 0.42
@@ -796,16 +810,6 @@ def _ibbotson_or_none() -> pd.DataFrame | None:
         return None
 
 
-def _equity_premium(months: pd.DatetimeIndex) -> pd.Series:
-    """The S&P 500 (CRSP total return) in excess of the 30-day Treasury bill, Table 4's last column."""
-    def monthly(name: str, col: str) -> pd.Series:
-        frame = pd.read_parquet(WRDS_API_DIR / f"{name}.parquet", columns=["caldt", col])
-        return pd.Series(frame[col].to_numpy(),
-                         index=pd.to_datetime(frame["caldt"]) + pd.offsets.MonthEnd(0))
-    premium = monthly("sp500_monthly", "vwretd") - monthly("treasuries_monthly", "t30ret")
-    return premium.reindex(months).dropna()
-
-
 def write_risk_tables(series: dict[str, pd.Series], factors: pd.DataFrame | None,
                       out_dir: Path, ibbotson: pd.DataFrame | None = None) -> None:
     """Table 4 (Sharpe ratio, both factor regressions, equity premium) and Figure 4.
@@ -820,6 +824,7 @@ def write_risk_tables(series: dict[str, pd.Series], factors: pd.DataFrame | None
         if factors is not None:
             coef = factor_regression(s, factors)
             row.update({r: float(coef[r]) for r in FACTOR_ROWS})
+            row.update({f"t_{r}": float(v) for r, v in factor_tstats(s, factors).items()})
         if ibbotson is not None:
             coef = factor_regression(s, ibbotson)
             row.update({f"ibbotson_{r}": float(coef[r])
@@ -829,12 +834,8 @@ def write_risk_tables(series: dict[str, pd.Series], factors: pd.DataFrame | None
     frame.index.name = "statistic"
     frame.to_csv(out_dir / "table4.csv")
 
-    months = series["top5"].index
-    try:
-        ep = _equity_premium(months)
-    except (FileNotFoundError, OSError, KeyError) as err:
-        print(f"warning: equity premium unavailable ({err})", file=sys.stderr)
-    else:
+    if factors is not None:
+        ep = factors["market"].reindex(series["top5"].index).dropna()
         pd.Series({"mean": float(ep.mean()), "std": float(ep.std(ddof=1)),
                    "sharpe": float(ep.mean() / ep.std(ddof=1)),
                    "serial_correlation": _monthly_autocorr(ep)},
@@ -954,6 +955,8 @@ def write_outputs(
                     for half, part in (("pre", pre), ("post", post)):
                         coef = factor_regression(part, factors)
                         halves.update({f"{half}_{row}": float(coef[row]) for row in FACTOR_ROWS})
+                        halves.update({f"{half}_t_{r}": float(v)
+                                       for r, v in factor_tstats(part, factors).items()})
                 sub_rows[pname] = pd.Series(halves)
             for fname, rows in zip(DIAGNOSTIC_FILES, (var_rows, sub_rows)):
                 frame = pd.DataFrame(rows)
@@ -1164,6 +1167,25 @@ def _portfolio_table(frame: pd.DataFrame, paper_tab: dict, title: str, pct: set,
                        show_mark, digits) for p in PORTFOLIOS]
         lines.append(f"| {stat} | " + " | ".join(cells) + " |")
     return lines
+
+
+def _alpha_t_rows(frame: pd.DataFrame, title: str) -> list[str]:
+    """Unscored rows: the intercepts' Newey-West t-statistics, ours against the paper's.
+
+    Written "ours vs paper", without the scored cells' " / ", so the scorer skips them.
+    """
+    halves = {"Table 4": [("full", "t_intercept", "full sample")],
+              "Table 8": [("pre", "pre_t_intercept", "before 1989"),
+                          ("post", "post_t_intercept", "after 1988")]}.get(title.split(" (")[0], [])
+    rows = []
+    for half, key, label in halves:
+        if key not in frame.index:
+            continue
+        cells = [f"{float(frame.loc[key, p]):.2f} vs {PAPER_ALPHA_T[half][p]:.2f}"
+                 for p in PORTFOLIOS]
+        rows.append(f"| alpha t-statistic, {label} (Newey-West, 6 lags; unscored) | "
+                    + " | ".join(cells) + " |")
+    return rows
 
 
 def _tally_line(tally: list) -> str:
@@ -1599,8 +1621,11 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         "regressions are OLS on French's market, SMB, HML, momentum and short-term reversal",
         "factors, and on Ibbotson's market, small-stock, default and horizon premia (Ibbotson's",
         "bond returns from Goyal and Welch's data, the small-stock series rebuilt from CRSP by",
-        "its recipe; coefficients and R2; the paper's Newey-West t-statistics and factor standard",
-        "deviations are not scored). French's reversal factor is losers minus winners, the sign",
+        "its recipe; coefficients and R2 are scored, the paper's Newey-West t-statistics and factor",
+        "standard deviations are not; the intercepts' t-statistics, six lags, are printed beside",
+        "the paper's). Table 4's equity-premium column is French's Mkt-RF, the regressions' market",
+        "factor, which Table 8 names the \"U.S. equity risk-premium\" (REVIEW_NOTES section 50).",
+        "French's reversal factor is losers minus winners, the sign",
         "of the paper's printed loadings; the paper's own factor is about twice as volatile",
         "before 1989 (0.072 against 0.026), so its reversal loadings are not expected to match",
         "in size (REVIEW_NOTES section 32). Marks are ratios, so they read harshly where the",
@@ -1618,13 +1643,14 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
             lines += [f"## {title}", "", "Not run (needs the one-day-wait series from the",
                       "`tables` step with `--wait 1`).", ""]
             continue
-        frame = pd.read_csv(out_dir / fname, index_col=0).reindex(list(paper_tab["top5"]))
+        raw = pd.read_csv(out_dir / fname, index_col=0)
+        frame = raw.reindex(list(paper_tab["top5"]))
         tally = []
         lines += _portfolio_table(frame, paper_tab, title, pct, tally, digits=digits)
+        lines += _alpha_t_rows(raw, title)
         if title.startswith("Table 4") and (out_dir / "table4_equity_premium.csv").exists():
             ep = pd.read_csv(out_dir / "table4_equity_premium.csv", index_col=0).iloc[:, 0]
-            lines += ["", "| statistic | S&P 500 less Treasury bills (ours / paper) |",
-                      "|---|---|"]
+            lines += ["", "| statistic | French's Mkt-RF (ours / paper) |", "|---|---|"]
             for stat, paper in PAPER_EQUITY_PREMIUM.items():
                 lines.append(f"| equity premium: {stat} | "
                              + _cell(float(ep.get(stat, np.nan)), paper,
