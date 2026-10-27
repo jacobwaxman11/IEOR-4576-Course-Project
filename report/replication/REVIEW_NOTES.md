@@ -2234,8 +2234,8 @@ Nasdaq row has missing volume and a bid/ask-average price, and 62.5% of Nasdaq d
 exactly zero (NYSE 21%). The zero-volume screen cannot see these stocks, so in the cohort trading
 from January 1975 they are 2,132 of the 2,989 eligible stocks (71%), with a median share of
 unchanged-quote days of 0.71. The stalest fifth (0.8-0.95) has a median market cap of $2.2m. In that
-cohort's top 20 (cohort 1974-11), half the pairs are quote-only banks quoted unchanged on 55-94% of
-formation days (Buning Florist 0.94, Commonwealth National 0.90, Bank of Delaware 0.89), and they
+cohort's top 20 (cohort 1974-11), half the pairs have a quote-only leg, most of them banks, quoted
+unchanged on 55-94% of formation days (Buning Florist 0.94, Commonwealth National 0.90, Bank of Delaware 0.89), and they
 earn 0-10% in January 1975 while the NYSE utility pairs beside them move 14-41%.
 
 **January 1975, position by position.** 11,296 open positions across the six cohorts: long legs
