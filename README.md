@@ -112,6 +112,9 @@ The replication of Gatev, Goetzmann and Rouwenhorst (2006) scores **267.5 of 481
   own reversal factor is unidentified before 1989 and most post-1988 coefficients are
   statistically zero, with our post-1988 all-pairs portfolio off by an era split in the stock
   universe. Details: [`REVIEW_NOTES.md`](report/replication/REVIEW_NOTES.md) sections 50-52.
+- **Every claim, with evidence.** [`CLAIMS.md`](report/replication/CLAIMS.md) lists each
+  substantive claim of the abstract, sections 3.1-3.9 and the conclusion, the cells behind
+  it and a verdict, including the Table 7 long/short result.
 - **The paper's own consistency.** What the printed statistics imply about the unnamed reversal
   factor is set out in [`PAPER_CONSISTENCY.md`](report/replication/PAPER_CONSISTENCY.md).
 - **Open gaps** are tracked in [`OPEN_QUESTIONS.md`](report/replication/OPEN_QUESTIONS.md).
