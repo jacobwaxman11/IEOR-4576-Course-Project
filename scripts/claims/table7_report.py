@@ -41,9 +41,11 @@ DECIMALS = {"mean": 5, "nw_se": 5, "std": 5, "serial_correlation": 2}
 #: The figures REPLICATION_CHECK.md prints for Table 4 (intercept, t-intercept).
 CHECK_INTERCEPT = {"top5": 0.708, "top20": 0.879, "101-120": 0.813, "all": 0.641}
 CHECK_T = {"top5": 5.93, "top20": 8.61, "101-120": 10.78, "all": 9.77}
-#: The paper's Table 7 intercept t-statistics, long and short.
-PAPER_T = {"Top 5": (0.47, -2.74), "Top 20": (1.27, -3.35),
-           "20 after top 100": (2.85, -4.26), "All": (-1.32, -5.22)}
+#: The paper's Table 7 intercept t-statistics, long and short, from the parsed
+#: targets (so they cannot drift from the PDF-checked values).
+_targets = paper.load()
+PAPER_T = {label: (_targets[p]["long: t intercept"], _targets[p]["short: t intercept"])
+           for p, label in paper.LABELS.items()}
 
 
 def _number(value: float, key: str) -> str:

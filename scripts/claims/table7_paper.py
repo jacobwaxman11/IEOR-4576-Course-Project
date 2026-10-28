@@ -59,8 +59,6 @@ ROW_LABELS = (
     ("t-statistic", "t"),
     ("r2", "r2"),
 )
-#: Marker for the repeated "t-Statistic" rows: each belongs to the coefficient above it.
-_T_OWNERS: dict = {}
 #: Our row key -> the key the JSON stores. The four performance rows keep the paper's own
 #: captions, so the transcription can be diffed against the driver's hand-typed
 #: ``PAPER_TABLE7``; the regression rows use Table 4's names (``market``, ``smb``, ...).
