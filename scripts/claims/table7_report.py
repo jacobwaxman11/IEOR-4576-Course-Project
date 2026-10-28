@@ -300,8 +300,8 @@ def report(result: dict, command: str) -> str:
                         "long_insignificant_top"),
                        ("short alpha significant, t < -1.96, top 5 / top 20",
                         "short_significant_top"),
-                       ("short book carries over half the books' combined alpha, top 5 / "
-                        "top 20",
+                       (("short book carries over half the books' combined alpha, top 5 / "
+                         "top 20"),
                         "short_share_above_half")):
         add(f"| {label} | {'yes' if claim[key] else 'no'} "
             f"| {'yes' if alt[key] else 'no'} | yes |")
