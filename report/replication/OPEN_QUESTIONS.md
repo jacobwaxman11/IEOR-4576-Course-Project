@@ -154,6 +154,42 @@ against the paper's own definitions; none is a gain, and each is recorded so it 
   shipped per-pair total (3.93 months, and 2.24 x 1.75 is the same time spread over more than one
   position) is the only self-consistent reading.
 
+### Where these cells hang in the question graph
+
+Settling the formula question leaves the graph question: which node are they children of? The
+cached cohort summaries answer it, and the answer is **none of the open clusters**.
+
+**The gap is at the tight end of the ranking, not in the portfolio rule.** The trigger against the
+paper by column is 0.859 / 0.883 / 0.946 / 1.024 of their value: it vanishes as the pairs get
+looser, and our slope across columns (0.041 to 0.173) is the paper's (0.048 to 0.169). The sigma
+machinery is right; only the closest pairs are too tight (sigma 0.0205 against 0.0238).
+
+**Q7 is not a child of Q5 (composition), and neither is anything else in Panel A.** The cohort
+cross-section points the way the cluster analysis would predict -- the trigger correlates with the
+Utilities weight at -0.50 (top 5) / -0.64 (top 20) and with the size decile at +0.27 / +0.38 -- but
+the era pattern reverses it: 1983-88 is the most Utilities-heavy era (0.917) and has the *closest*
+trigger (-5.8% against the paper), while 1963-82 has the paper's own mix (mixed-sector 0.172
+against 0.20, Utilities 0.737 against 0.72, Industrials 0.112 against 0.15) and is still 13.5% low.
+A cohort regression of the trigger on mixed-sector share and size decile predicts 0.0415 for the
+paper's own mix, against the paper's 0.0476: composition explains about 1.5 of the 14% gap. The
+round-trip and time-open cells are equally detached (|corr| <= 0.15 with every composition field;
+at the paper's mix the round-trip count moves 2.242 -> 2.204 and time open 3.926 -> 3.918, against
+2.02 and 3.75), and the `std_*` rows are second moments of the cohort mean, so neither composition
+nor weighting can move them (pair-level sd 1.11-1.47 against the paper's 0.16-0.80).
+
+**Implication for the four-way split.** These six half-cells hang from no node the other three
+agents' work touches -- Q1/Q2/Q4/Q5/Q6/Q8 move returns, tails or composition, and composition is
+shown above not to move Panel A -- and they cannot lift those areas either, so there is no
+cross-agent shortcut and the landing order does not matter for them. The only parent left is the
+*formation* stage: the depth of the closest-pair matching (duplicate-like securities in our
+universe, the ranking criterion, sigma read about zero). All three are already tested and recorded
+(section 15, Q11: barring same-issuer pairs gives trigger 0.033 -> 0.037 and costs Table 1 more than
+it gains; the same-issuer exclusion is now shipped). Q7 should therefore be closed as a
+*matching-depth* gap rather than a formula gap, and not spent again inside this split; only a
+formation-stage experiment -- a floor on sigma for the top slots, or excluding economically
+duplicate securities issued under different permnos -- can move these cells, and that sits outside
+all four owners' files.
+
 Table 2 Panel B's remaining misses are composition facts already tracked in Q4-Q6 (mixed-sector
 share, Industrials and Transportation weights, decile spread), not counting conventions; `Q4` also
 records that fixing the `avg_decile_diff_mixed_pairs` bug (mixed-only instead of all pairs)
