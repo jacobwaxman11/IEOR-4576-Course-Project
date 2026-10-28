@@ -430,10 +430,14 @@ def formation_universe(
         missing = [c for c in columns if c not in panel.columns]
         if missing:
             raise KeyError(f"preloaded panel lacks {missing} needed by universe {universe!r}")
-        panel = panel[columns]
     flags = universe_flags(panel, universe)
-    counts = panel.loc[flags].groupby("permno").size()
-    rows = panel.loc[flags]
+    # The preloaded frame is the driver's formation window, the biggest object a
+    # cohort holds; narrowing it with ``panel[columns]`` first would copy it
+    # whole, which is what this path exists to avoid. ``universe_flags`` only
+    # reads named columns, so the frame passes through and the one copy taken is
+    # the masked, narrow selection below.
+    rows = panel.loc[flags, columns]
+    counts = rows.groupby("permno").size()
     moved = rows["ret"].fillna(0.0).ne(0.0).groupby(rows["permno"]).any()
     full = counts[counts == n_days].index
     keep = full[moved.reindex(full, fill_value=False).to_numpy()]

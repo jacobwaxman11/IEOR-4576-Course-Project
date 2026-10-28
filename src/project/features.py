@@ -147,13 +147,13 @@ def select_pairs(
         return pd.DataFrame(columns)
     rows = np.flatnonzero(ok)
     partner = nearest[rows]
-    swapped = permnos[rows] < permnos[partner]
+    row_is_low = permnos[rows] < permnos[partner]
     lo = np.minimum(permnos[rows], permnos[partner])
     hi = np.maximum(permnos[rows], permnos[partner])
     # ``rows`` and ``partner`` are already the two legs' column positions, so the
     # column of the low permno is whichever of the two holds it.
-    cols_lo = np.where(swapped, rows, partner)
-    cols_hi = np.where(swapped, partner, rows)
+    cols_lo = np.where(row_is_low, rows, partner)
+    cols_hi = np.where(row_is_low, partner, rows)
     # The rule keeps the pair of the first stock (in column order) that names it,
     # so the recorded distance is that stock's own nearest-neighbour distance.
     order = np.lexsort((rows, hi, lo))

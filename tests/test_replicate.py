@@ -1,7 +1,6 @@
 """Tests for the replication driver: output folders, cache stamp and the replication check."""
 
 import argparse
-import concurrent.futures
 import importlib.util
 import json
 import os
@@ -12,6 +11,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+
+from project import sectors
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("replicate", ROOT / "scripts" / "03_replicate.py")
@@ -352,36 +353,11 @@ def test_reversal_alternative_is_reported_but_not_scored(tmp_path):
     assert "instead of 1.5." in tail
 
 
-def _jobs(months=(1, 2, 3)):
-    return [rep.Job(2020, month, (2020, 12), (0,), "vol_common", True) for month in months]
-
-
-class TestPoolFallback:
-    """Only a refused pool is a missing pool; a cohort's own error is its own."""
-
-    def test_a_refused_pool_is_what_falls_back(self, monkeypatch):
-        class Refused:
-            def __init__(self, *args, **kwargs):
-                raise PermissionError("no semaphores in this sandbox")
-
-            def __enter__(self):  # pragma: no cover - the constructor already raised
-                return self
-
-            def __exit__(self, *exc):
-                return False
-
-        monkeypatch.setattr(rep, "ProcessPoolExecutor", Refused)
-        with pytest.raises(rep._PoolUnavailable, match="no semaphores"):
-            rep._run_pool(_jobs(), 2, (), 0.0)
-
-    def test_a_cohorts_own_error_is_not_blamed_on_the_pool(self, monkeypatch):
-        """A missing year parquet must not read as "pool unavailable" and rerun
-        every finished cohort in a forked second pass that fails the same way."""
-        monkeypatch.setattr(rep, "ProcessPoolExecutor", concurrent.futures.ThreadPoolExecutor)
-        monkeypatch.setattr(rep, "pin_arrow_threads", lambda: None, raising=False)
-        monkeypatch.setattr(rep, "build_cohort", _raise(FileNotFoundError("1999.parquet")))
-        with pytest.raises(FileNotFoundError, match="1999.parquet"):
-            rep._run_pool(_jobs(), 2, (), 0.0)
+def _jobs(months=(1, 2, 3), tmp_path=None):
+    """Job fixtures; ``tmp_path`` keeps a real build's cohort writes in the test."""
+    root = str(Path(tmp_path) / "cohorts") if tmp_path is not None else None
+    return [rep.Job(2020, month, (2020, 12), (0,), "vol_common", True, root)
+            for month in months]
 
 
 def _raise(exc):
@@ -391,25 +367,167 @@ def _raise(exc):
     return build
 
 
-@pytest.mark.skipif(not hasattr(os, "fork"), reason="the fork runner needs os.fork")
-class TestForkRunnerFailures:
-    """A worker that dies is a failure of its block, not a block of successes."""
+def _venv_python() -> str:
+    candidate = ROOT / ".venv" / "bin" / "python"
+    return str(candidate if candidate.exists() else Path(sys.executable))
 
-    def test_a_killed_worker_fails_every_cohort_it_never_ran(self, monkeypatch):
-        def killed(job):
-            os._exit(9)  # the OOM killer: no status, no files
 
-        monkeypatch.setattr(rep, "build_cohort", killed)
-        monkeypatch.setattr(rep, "pin_arrow_threads", lambda: None, raising=False)
-        with pytest.raises(RuntimeError, match=r"3 cohort\(s\) failed"):
-            rep._run_fork(_jobs(), 1, time.perf_counter())
+class TestShardFiles:
+    """The shard file is the whole contract between the parent and a child."""
 
-    def test_ctrl_c_is_not_recorded_as_a_cohort_error(self, monkeypatch):
-        """``except BaseException`` swallowed SIGINT and moved to the next job:
-        each child aborted its current cohort and still built up to seven more."""
-        monkeypatch.setattr(rep, "build_cohort", _raise(KeyboardInterrupt()))
-        monkeypatch.setattr(rep, "pin_arrow_threads", lambda: None, raising=False)
-        with pytest.raises(RuntimeError) as raised:
-            rep._run_fork(_jobs(months=(1,)), 1, time.perf_counter())
-        assert "reported nothing for it" in str(raised.value)
-        assert "KeyboardInterrupt" not in str(raised.value)
+    def test_a_job_survives_the_json_round_trip(self):
+        job = rep.Job(1994, 7, (2002, 12), (0, 1), "vol_ns", False, "/tmp/some/cache",
+                      True, 0.9, "481x", "std", "value")
+        assert rep.job_from_shard(rep.job_to_shard(job)) == job
+
+    def test_the_jobs_are_split_once_each_in_order(self, tmp_path):
+        jobs = [rep.Job(2020, month, (2020, 12), (0,), "vol_common", True)
+                for month in range(1, 11)]
+        shards = rep._write_shards(tmp_path, jobs, 3)
+        assert [len(batch) for _, batch in shards] == [4, 4, 2]
+        assert [job for _, batch in shards for job in batch] == jobs
+        for path, batch in shards:
+            reread = [rep.job_from_shard(data) for data in json.loads(path.read_text())]
+            assert reread == batch
+
+class TestShardChild:
+    """The child half: one status file per cohort, and a thread pin of its own."""
+
+    def test_a_built_cohort_and_a_failed_one_get_their_status_files(self, tmp_path,
+                                                                   monkeypatch):
+        pinned = []
+        monkeypatch.setattr(rep, "pin_arrow_threads", lambda: pinned.append(True))
+        good, bad = _jobs((1, 2), tmp_path)
+
+        def build(job):
+            if job.month == 2:
+                raise ValueError("no formation days")
+
+        monkeypatch.setattr(rep, "build_cohort", build)
+        shard = tmp_path / "shard-00.json"
+        shard.write_text(json.dumps([rep.job_to_shard(good), rep.job_to_shard(bad)]))
+        assert rep.build_shard(shard) == 1                    # one cohort failed
+        assert pinned                                          # it pinned its own pools
+        ok_status = json.loads((tmp_path / "status-2020-01.json").read_text())
+        bad_status = json.loads((tmp_path / "status-2020-02.json").read_text())
+        assert ok_status == {"ok": True, "cohort": "2020-01"}
+        assert bad_status["ok"] is False
+        assert "no formation days" in bad_status["error"]
+        leftovers = [p.name for p in tmp_path.iterdir() if p.name.endswith(".tmp")]
+        assert leftovers == []
+
+    def test_a_status_file_is_replaced_in_one_rename(self, tmp_path):
+        target = tmp_path / "status-2020-01.json"
+        rep._write_json_atomically(target, {"ok": True})
+        rep._write_json_atomically(target, {"ok": False, "error": "later"})
+        assert json.loads(target.read_text()) == {"ok": False, "error": "later"}
+        assert sorted(path.name for path in tmp_path.iterdir()) == ["status-2020-01.json"]
+
+class TestShardSupervision:
+    """The parent's half: launch, supervise, stop on the first failure."""
+
+    @staticmethod
+    def _stub(tmp_path, monkeypatch, body: str, extra_argv=()):
+        """Run ``body`` as the shard child, with the shards kept in the test."""
+        shard_dir = tmp_path / "shards"
+        shard_dir.mkdir()
+        monkeypatch.setattr(rep.tempfile, "mkdtemp", lambda prefix="": str(shard_dir))
+        monkeypatch.setattr(rep, "earliest_known_sic",
+                            lambda **kwargs: pd.Series(dtype="int64"))
+        stub = tmp_path / "stub_child.py"
+        stub.write_text(body)
+        monkeypatch.setattr(
+            rep, "_shard_command",
+            lambda shard_path, jobs: [_venv_python(), str(stub), str(shard_path), *extra_argv])
+        return shard_dir
+
+    def test_a_killed_child_leaves_a_failed_cohort_and_a_log(self, tmp_path, monkeypatch):
+        shard_dir = self._stub(tmp_path, monkeypatch, "import sys\nsys.exit(137)\n")
+        with pytest.raises(RuntimeError, match="no status file"):
+            rep.run_jobs(_jobs((1,), tmp_path), 1)
+        assert [path.suffix for path in shard_dir.iterdir() if path.suffix == ".log"]
+        assert not (shard_dir / "status-2020-01.json").exists()
+
+    def test_a_status_file_that_is_not_ok_names_the_cohort(self, tmp_path, monkeypatch):
+        body = """
+import json, sys
+from pathlib import Path
+shard = Path(sys.argv[1])
+for data in json.loads(shard.read_text()):
+    status = shard.parent / f"status-{data['year']:04d}-{data['month']:02d}.json"
+    status.write_text(json.dumps({"ok": False, "error": "ValueError: no formation days"}))
+sys.exit(1)
+"""
+        self._stub(tmp_path, monkeypatch, body)
+        with pytest.raises(RuntimeError, match="no formation days"):
+            rep.run_jobs(_jobs((1,), tmp_path), 1)
+
+    def test_the_first_failure_stops_new_shards(self, tmp_path, monkeypatch):
+        body = """
+import sys
+from pathlib import Path
+shard = Path(sys.argv[1])
+with open(shard.parent / "launched.txt", "a") as handle:
+    handle.write(shard.name + "\\n")
+sys.exit(1)
+"""
+        shard_dir = self._stub(tmp_path, monkeypatch, body)
+        with pytest.raises(RuntimeError):
+            rep.run_jobs(_jobs((1, 2, 3, 4), tmp_path), 2)
+        launched = (shard_dir / "launched.txt").read_text().split()
+        assert len(launched) <= 2      # four shards existed; the last two never started
+
+    def test_ctrl_c_terminates_the_children(self, tmp_path, monkeypatch):
+        pid_file = tmp_path / "child.pid"
+        body = """
+import os, sys, time
+from pathlib import Path
+Path(sys.argv[2]).write_text(str(os.getpid()))
+time.sleep(60)
+"""
+        self._stub(tmp_path, monkeypatch, body, extra_argv=(str(pid_file),))
+        real_sleep = time.sleep
+        raised = []
+
+        def interrupt_once_the_child_is_up(seconds):
+            if raised:                       # the parent's own cleanup may sleep too
+                real_sleep(seconds)
+                return
+            raised.append(True)
+            deadline = time.perf_counter() + 30
+            while not pid_file.exists() and time.perf_counter() < deadline:
+                real_sleep(0.01)
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(rep.time, "sleep", interrupt_once_the_child_is_up)
+        with pytest.raises(KeyboardInterrupt):
+            rep.run_jobs(_jobs((1,), tmp_path), 1)
+        pid = int(pid_file.read_text())
+        deadline = time.perf_counter() + 10
+        alive = True
+        while alive and time.perf_counter() < deadline:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                alive = False
+            else:
+                real_sleep(0.05)
+        assert not alive, "the shard child survived Ctrl-C"
+
+
+class TestOneRealCohortInAShard:
+    """The whole path end to end, in a real child interpreter."""
+
+    def test_a_cohort_is_built_by_the_child_and_reported(self, tmp_path):
+        panel_dir_value = sectors.default_panel_dir()
+        if not panel_dir_value.exists():
+            pytest.skip("needs the processed CRSP daily panel")
+        cache = tmp_path / "sic_fallback.parquet"
+        sectors._write_cache(cache, pd.DataFrame({"permno": [1], "siccd": [4911]}),
+                             sectors._panel_signature(panel_dir_value))
+        job = rep.Job(1963, 7, (1963, 12), (0,), "vol_common", True,
+                      str(tmp_path / "cohorts"))
+        rep.run_jobs([job], 1)
+        built = tmp_path / "cohorts" / "1963-07"
+        assert {"summary.json", "monthly.parquet", "pairs.parquet"} <= {
+            path.name for path in built.iterdir()}

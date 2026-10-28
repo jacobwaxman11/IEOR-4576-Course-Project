@@ -33,7 +33,29 @@ SECTORS = ["Utilities", "Transportation", "Financials", "Industrials"]
 TELEPHONE_CODES = {"4811": frozenset({4811}), "481x": frozenset(range(4810, 4820))}
 
 HEADER_FILE = WRDS_API_DIR / "security_info_header.parquet"
-PANEL_DIR = WRDS_API_DIR.parents[1] / "processed" / "crsp" / "daily"
+
+
+def default_panel_dir() -> Path:
+    """The processed daily panel the build reads, asked for at call time.
+
+    This was a module constant derived from ``WRDS_API_DIR``, the *raw* side of
+    the data tree. The two paths only coincide while raw and processed data sit
+    in one tree: a checkout whose panel comes from the pinned sibling cache
+    (``GGR_SHARED_PROCESSED``), or whose ``data/`` is a symlink farm, would scan
+    one directory and look for the other one's cache. ``project.data``'s
+    ``PROCESSED_DIR`` is what ``load_daily`` actually reads, so that is what
+    this module keys on. Imported here rather than at module level:
+    ``project.data`` is the heavy module and does not import this one.
+    """
+    from project.data import PROCESSED_DIR
+
+    return Path(PROCESSED_DIR)
+
+
+def default_cache_path() -> Path:
+    """The SIC fallback cache belonging to ``default_panel_dir()``."""
+    # data/processed/crsp/daily -> data/processed/replication/sic_fallback.parquet
+    return default_panel_dir().parents[1] / "replication" / "sic_fallback.parquet"
 
 
 def sector_of(siccd, telephone: str = "4811") -> str:
@@ -73,7 +95,8 @@ def resolve_sic(siccd: pd.Series, *fallbacks: pd.Series) -> pd.Series:
     return out.fillna(0.0).astype("int64")
 
 
-SIC_FALLBACK_CACHE = PANEL_DIR.parent.parent / "replication" / "sic_fallback.parquet"
+#: Parquet schema-metadata key holding the panel signature a cache was built for.
+_SIGNATURE_KEY = b"ggr.panel_signature"
 _SIC_FALLBACK_MEMO: dict = {}
 
 
@@ -96,7 +119,9 @@ def _cache_path_for(panel_dir: Path) -> Path | None:
     written inside a scanned directory would be picked up by the next
     ``*.parquet`` glob as one more panel year.
     """
-    return SIC_FALLBACK_CACHE if Path(panel_dir).resolve() == PANEL_DIR.resolve() else None
+    if Path(panel_dir).resolve() != default_panel_dir().resolve():
+        return None
+    return default_cache_path()
 
 
 def _replace_atomically(target: Path, write) -> None:
@@ -115,18 +140,43 @@ def _replace_atomically(target: Path, write) -> None:
 
 
 def _write_cache(cache_path: Path, frame: pd.DataFrame, signature: dict) -> None:
-    """Replace the cache parquet and its JSON sidecar, each atomically.
+    """Replace the cache with one file, in one rename.
 
-    The sidecar carries the panel signature and is written last, so it is the
-    commit point: a reader that runs during a write sees the previous pair of
-    files or the new one, never a new parquet behind the old signature.
+    The panel signature the rows are valid for travels *inside* the parquet, as
+    schema metadata, so a reader sees the signature exactly when it sees the
+    rows it describes. An earlier version kept it in a JSON sidecar and renamed
+    the two files one after the other; between those renames a reader could pair
+    one writer's rows with another writer's signature -- and two writers with
+    different panels could leave such a pair behind for good -- which is the
+    mislabelling this cache exists to prevent. One file, one rename: a reader
+    sees the previous cache or the new one, never a mixture of the two.
     """
-    _replace_atomically(cache_path, lambda path: frame.to_parquet(path, index=False))
-    _replace_atomically(cache_path.with_suffix(".json"),
-                        lambda path: path.write_text(json.dumps(signature) + "\n"))
+    def write(path: Path) -> None:
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        table = pa.Table.from_pandas(frame, preserve_index=False)
+        metadata = dict(table.schema.metadata or {})
+        metadata[_SIGNATURE_KEY] = json.dumps(signature, sort_keys=True).encode()
+        pq.write_table(table.replace_schema_metadata(metadata), path)
+
+    _replace_atomically(cache_path, write)
+    # A sidecar left over from the two-file format would now contradict this file.
+    cache_path.with_suffix(".json").unlink(missing_ok=True)
 
 
-def earliest_known_sic(panel_dir: Path = PANEL_DIR,
+def _read_cache(cache_path: Path) -> tuple[pd.DataFrame, dict] | None:
+    """The cached rows and the panel signature they were built for, if present."""
+    import pyarrow.parquet as pq
+
+    table = pq.read_table(cache_path)
+    raw = (table.schema.metadata or {}).get(_SIGNATURE_KEY)
+    if raw is None:
+        return None
+    return table.to_pandas(), json.loads(raw)
+
+
+def earliest_known_sic(panel_dir: Path | None = None,
                        cache_path: Path | None = None) -> pd.Series:
     """Per permno, the earliest nonzero dated SIC in the processed daily panel.
 
@@ -140,31 +190,31 @@ def earliest_known_sic(panel_dir: Path = PANEL_DIR,
     files' count/size/newest mtime: a process-pool worker or a rerun reuses it
     instead of re-reading the panel.
 
-    The persistent cache is used only for the real panel directory (see
-    ``_cache_path_for``); a call with any other ``panel_dir`` is memoised
-    in-process and writes no file at all.
+    ``panel_dir`` defaults to ``default_panel_dir()``, the directory the build
+    reads, resolved when the call is made. The persistent cache is used only for
+    that directory (see ``_cache_path_for``); a call with any other ``panel_dir``
+    is memoised in-process and writes no file at all.
     """
-    panel_dir = Path(panel_dir)
+    panel_dir = default_panel_dir() if panel_dir is None else Path(panel_dir)
     cache_path = Path(cache_path) if cache_path is not None else _cache_path_for(panel_dir)
     signature = _panel_signature(panel_dir)
     cache_key = str(cache_path) if cache_path is not None else None
     memo_key = (str(panel_dir), cache_key, tuple(sorted(signature.items())))
     if memo_key in _SIC_FALLBACK_MEMO:
         return _SIC_FALLBACK_MEMO[memo_key]
-    if cache_path is not None:
-        sidecar = cache_path.with_suffix(".json")
-        if cache_path.exists() and sidecar.exists():
-            try:
-                if json.loads(sidecar.read_text()) == signature:
-                    frame = pd.read_parquet(cache_path)
-                    series = pd.Series(
-                        frame["siccd"].to_numpy(dtype="int64"),
-                        index=frame["permno"].to_numpy(dtype="int64"), name="siccd",
-                    ).sort_index().rename_axis("permno")
-                    _SIC_FALLBACK_MEMO[memo_key] = series
-                    return series
-            except (OSError, ValueError, KeyError):
-                pass
+    if cache_path is not None and cache_path.exists():
+        try:
+            cached = _read_cache(cache_path)
+            if cached is not None and cached[1] == signature:
+                frame = cached[0]
+                series = pd.Series(
+                    frame["siccd"].to_numpy(dtype="int64"),
+                    index=frame["permno"].to_numpy(dtype="int64"), name="siccd",
+                ).sort_index().rename_axis("permno")
+                _SIC_FALLBACK_MEMO[memo_key] = series
+                return series
+        except (OSError, ValueError, KeyError):
+            pass
     parts = []
     for path in sorted(Path(panel_dir).glob("*.parquet")):
         year = pd.read_parquet(path, columns=["permno", "date", "siccd"])

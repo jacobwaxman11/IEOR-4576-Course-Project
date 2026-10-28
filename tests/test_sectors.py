@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 import pytest
 
 from project import sectors
@@ -120,10 +120,10 @@ def test_a_scratch_panel_never_touches_the_shared_cache(tmp_path, monkeypatch):
     It used to: ``earliest_known_sic(tmp_path)`` wrote its two-permno result to
     the shared ``sic_fallback.parquet``, so the next real build repeated the
     six-minute panel scan -- and a reader that raced the write could pair that
-    parquet with the previous signature and label every stock with permno 7's
-    and 8's sectors.
+    parquet with another writer's signature and label every stock with permno
+    7's and 8's sectors.
     """
-    pair = [sectors.SIC_FALLBACK_CACHE, sectors.SIC_FALLBACK_CACHE.with_suffix(".json")]
+    pair = [sectors.default_cache_path(), sectors.default_cache_path().with_suffix(".json")]
     before = [_fingerprint(path) for path in pair]
     monkeypatch.setattr(sectors, "_SIC_FALLBACK_MEMO", {})
     scratch = _scratch_panel(tmp_path)
@@ -145,20 +145,70 @@ def test_cache_hit_and_miss_return_the_same_series(tmp_path, monkeypatch):
     """
     panel = _scratch_panel(tmp_path / "panel")
     cache = tmp_path / "cache" / "sic_fallback.parquet"
-    monkeypatch.setattr(sectors, "PANEL_DIR", panel)
-    monkeypatch.setattr(sectors, "SIC_FALLBACK_CACHE", cache)
+    _redirect_defaults(monkeypatch, panel, cache)
     monkeypatch.setattr(sectors, "_SIC_FALLBACK_MEMO", {})
     miss = sectors.earliest_known_sic(panel)
-    assert cache.exists() and cache.with_suffix(".json").exists()
+    assert cache.exists()
     monkeypatch.setattr(sectors, "_SIC_FALLBACK_MEMO", {})  # as a later process finds it
     hit = sectors.earliest_known_sic(panel)
     pd.testing.assert_series_equal(miss, hit)
     assert miss.index.name == hit.index.name == "permno"
     assert miss.dtype == hit.dtype == "int64"
-    # The sidecar is the commit point: it matches the panel it was written for,
-    # and no half-written temporary is left beside the cache.
-    assert json.loads(cache.with_suffix(".json").read_text()) == sectors._panel_signature(panel)
+    # The signature travels inside the file the rows are in, and no half-written
+    # temporary is left beside the cache.
+    cached = sectors._read_cache(cache)
+    assert cached is not None and cached[1] == sectors._panel_signature(panel)
     assert [path.name for path in cache.parent.iterdir() if path.name.endswith(".tmp")] == []
+
+
+def _redirect_defaults(monkeypatch, panel: Path, cache: Path) -> None:
+    """Point the panel and cache defaults at a scratch panel (no shared writes)."""
+    monkeypatch.setattr(sectors, "default_panel_dir", lambda: panel)
+    monkeypatch.setattr(sectors, "default_cache_path", lambda: cache)
+
+
+class TestCacheFile:
+    """The cache is one file in one rename: rows and signature cannot be split."""
+
+    def test_a_write_leaves_exactly_one_file_with_the_signature_inside(self, tmp_path,
+                                                                      monkeypatch):
+        cache = tmp_path / "cache" / "sic_fallback.parquet"
+        cache.parent.mkdir(parents=True)
+        legacy = cache.with_suffix(".json")          # the two-file format's sidecar
+        legacy.write_text('{"files": 1}')
+        frame = pd.DataFrame({"permno": [7, 8], "siccd": [6020, 3711]})
+        sectors._write_cache(cache, frame, {"files": 3, "bytes": 42, "newest": 1.0})
+        assert sorted(path.name for path in cache.parent.iterdir()) == ["sic_fallback.parquet"]
+        assert not legacy.exists()
+        cached = sectors._read_cache(cache)
+        assert cached is not None and cached[1] == {"files": 3, "bytes": 42, "newest": 1.0}
+        pd.testing.assert_frame_equal(cached[0], frame)
+
+    def test_a_second_writer_replaces_rows_and_signature_together(self, tmp_path):
+        cache = tmp_path / "sic_fallback.parquet"
+        sectors._write_cache(cache, pd.DataFrame({"permno": [7], "siccd": [6020]}),
+                             {"files": 1, "bytes": 1, "newest": 1.0})
+        sectors._write_cache(cache, pd.DataFrame({"permno": [8], "siccd": [3711]}),
+                             {"files": 2, "bytes": 2, "newest": 2.0})
+        rows, signature = sectors._read_cache(cache)
+        assert list(rows["permno"]) == [8]
+        assert signature == {"files": 2, "bytes": 2, "newest": 2.0}
+
+    def test_a_failed_write_keeps_the_previous_file(self, tmp_path, monkeypatch):
+        cache = tmp_path / "sic_fallback.parquet"
+        sectors._write_cache(cache, pd.DataFrame({"permno": [7], "siccd": [6020]}),
+                             {"files": 1, "bytes": 1, "newest": 1.0})
+        before = cache.read_bytes()
+
+        def explode(*args, **kwargs):
+            raise OSError("disk full")
+
+        monkeypatch.setattr(pq, "write_table", explode)
+        with pytest.raises(OSError, match="disk full"):
+            sectors._write_cache(cache, pd.DataFrame({"permno": [8], "siccd": [3711]}),
+                                 {"files": 2, "bytes": 2, "newest": 2.0})
+        assert cache.read_bytes() == before                     # the old cache survives
+        assert [path.name for path in tmp_path.iterdir()] == ["sic_fallback.parquet"]
 
 
 class TestWasteManagementIsIndustrials:
@@ -181,4 +231,7 @@ class TestProductionFallbackOrder:
         from the security-header SIC first, the earliest known dated SIC second."""
         driver = Path(__file__).resolve().parents[1] / "scripts" / "03_replicate.py"
         source = driver.read_text(encoding="utf-8")
-        assert "fallbacks = (header, earliest_known_sic())" in source
+        start = source.index("def _sic_fallbacks")
+        body = source[start:source.index("def _issuer_series")]
+        assert "header = header_sic()" in body
+        assert "_SIC_FALLBACKS = (header, earliest_known_sic(" in body
