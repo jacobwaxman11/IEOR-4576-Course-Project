@@ -959,6 +959,50 @@ the same way and then jump to 2.00%, adding 0.41. The steps match, the last step
 too big, and it is not an entry-threshold effect (our "all" trigger is 0.173 against the paper's
 0.169). The loose-rank population after 1988 is the entire remaining shape gap, which is Q1.
 
+## Estimator conventions of Tables 1 and 3, measured (2026-10-28)
+
+The check's inference rows had one degree of freedom left untested: the estimator behind
+`nw_se`, `t_stat`, `median` and `share_negative`, which `evaluation.summary_stats` computes
+for Table 1's two panels and for Table 3's four sector panels. Nine paper-justified readings
+were measured on the shipped cache without rebuilding it (the per-cohort monthly rows give
+the overlap-averaged series the driver scores, so a variant is a pure estimator substitution).
+The bench reproduces the shipped mark exactly: 100.0 of 131 points on those rows.
+
+| reading | why it is arguable from the paper | points | delta |
+|---|---|---|---|
+| six lags, Bartlett, n/(n-1) (shipped) | "Newey-West standard errors with six-lag correction", Table 1 note p. 807 and Table 3 note p. 812 | 100.0 | — |
+| no small-sample correction | the paper states no correction, and `factor_tstats` (Tables 4, 8) uses none | 100.0 | 0.0 |
+| median = lower / higher of the middle two | the paper prints a median without defining it | 100.0 | 0.0 |
+| zeros counted as "return < 0" | the note's wording is strict; tested both ways | 100.0 | 0.0 |
+| 3 lags | a shorter kernel for a 474-month series | 97.0 | -3.0 |
+| 1 lag | Newey-West's automatic rule would pick 6 here; 1 is the floor | 96.5 | -3.5 |
+| 12 lags | a wider kernel | 95.5 | -4.5 |
+| 0 lags (plain OLS standard error) | ignores serial correlation altogether | 85.5 | -14.5 |
+| Table 3 interior empty months = 0 return | nothing in the paper says what a month with no open position is | 100.5 | +0.5 |
+
+**What this settles.** The six-lag Newey-West estimate is a strict local maximum: every lag
+count on either side loses, and the loss is monotone in how far the kernel strays from six.
+The remaining three readings are exact no-ops on this sample - there are no zero returns to
+reclassify, and the 474-observation series has an even length whose two middle values are
+adjacent, so the median cannot move. The Tables 1 and 3 inference rows therefore have no
+unmeasured convention left.
+
+**The one positive delta, rejected.** Filling Table 3's interior gap months with a zero
+return gains half a point, but through a single cell: the Utilities 101-120 portfolio has
+**9** months with no open position inside a 296-month span, and filling them walks its median
+from 0.007519 to 0.006955 against the paper's 0.00665. The same fill leaves that column's
+mean, t-statistic, standard deviation and negative share in their existing bands (mean 0.008630
+to 0.008367 against 0.009256; standard deviation 0.022493 to 0.022197 against 0.026400), and
+the other 101-120 columns have no interior gaps at all, so the paper cannot justify the
+convention and it is not shipped. Recorded because it is the shape a fitted reading would
+take: half a point from nine months of one thin sector portfolio.
+
+**Where the remaining near-band cells live.** Of the ~16 cells in these rows sitting within
+5% of the next band, none is reachable from the estimator: they need the return *levels* to
+move 3-5% (Table 1 Panel A's 101-120 mean and standard error 11-13% low together, with the
+t-statistic right at 11.5 against 11.54, is a level effect, not an inference one), which is
+the universe/era-split question Q8, not this one.
+
 ## How to update
 
 1. A new difference gets the next Q number, a row in the tracker, a node and edges in the graph.
