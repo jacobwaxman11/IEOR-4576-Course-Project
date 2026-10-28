@@ -48,19 +48,19 @@
   "sigma_y_control": {
     "top5": {
       "mean_gap_bp": 0.44,
-      "sd_gap_rel": 0.00156
+      "sd_gap_rel": 0.00074
     },
     "top20": {
       "mean_gap_bp": -0.47,
-      "sd_gap_rel": -0.00114
+      "sd_gap_rel": -0.00182
     },
     "101-120": {
       "mean_gap_bp": -0.5,
-      "sd_gap_rel": -0.00064
+      "sd_gap_rel": -0.00141
     },
     "all": {
       "mean_gap_bp": 0.55,
-      "sd_gap_rel": -0.00062
+      "sd_gap_rel": -0.00143
     }
   },
   "variance_identity": {
@@ -71,7 +71,6 @@
         "r2_from_four_loadings": 0.0518,
         "reversal_variance_term": 0.0239,
         "required_rho": -0.3646,
-        "four_loadings_feasible": true,
         "feasible": true
       },
       "top20": {
@@ -80,7 +79,6 @@
         "r2_from_four_loadings": 0.0401,
         "reversal_variance_term": 0.0226,
         "required_rho": 0.4528,
-        "four_loadings_feasible": true,
         "feasible": true
       },
       "101-120": {
@@ -89,7 +87,6 @@
         "r2_from_four_loadings": 0.1369,
         "reversal_variance_term": 0.0436,
         "required_rho": -0.0033,
-        "four_loadings_feasible": true,
         "feasible": true
       },
       "all": {
@@ -98,7 +95,6 @@
         "r2_from_four_loadings": 0.3833,
         "reversal_variance_term": 0.1637,
         "required_rho": -0.0139,
-        "four_loadings_feasible": true,
         "feasible": true
       }
     },
@@ -109,8 +105,7 @@
         "r2_from_four_loadings": 1.5258,
         "reversal_variance_term": 1.9462,
         "required_rho": -0.9523,
-        "four_loadings_feasible": false,
-        "feasible": false
+        "feasible": true
       },
       "top20": {
         "r2_printed": 0.23,
@@ -118,8 +113,7 @@
         "r2_from_four_loadings": 1.4598,
         "reversal_variance_term": 2.0308,
         "required_rho": -0.9469,
-        "four_loadings_feasible": false,
-        "feasible": false
+        "feasible": true
       },
       "101-120": {
         "r2_printed": 0.26,
@@ -127,8 +121,7 @@
         "r2_from_four_loadings": 1.324,
         "reversal_variance_term": 1.8584,
         "required_rho": -0.9315,
-        "four_loadings_feasible": false,
-        "feasible": false
+        "feasible": true
       },
       "all": {
         "r2_printed": 0.7,
@@ -136,8 +129,7 @@
         "r2_from_four_loadings": 2.5923,
         "reversal_variance_term": 3.9158,
         "required_rho": -0.9115,
-        "four_loadings_feasible": false,
-        "feasible": false
+        "feasible": true
       }
     },
     "Table 8 Panel B (post-1988)": {
@@ -147,7 +139,6 @@
         "r2_from_four_loadings": 0.0304,
         "reversal_variance_term": 0.0281,
         "required_rho": 0.6591,
-        "four_loadings_feasible": true,
         "feasible": true
       },
       "top20": {
@@ -156,7 +147,6 @@
         "r2_from_four_loadings": 0.0695,
         "reversal_variance_term": 0.0061,
         "required_rho": 0.866,
-        "four_loadings_feasible": true,
         "feasible": true
       },
       "101-120": {
@@ -165,7 +155,6 @@
         "r2_from_four_loadings": 0.1537,
         "reversal_variance_term": 0.0091,
         "required_rho": 0.365,
-        "four_loadings_feasible": true,
         "feasible": true
       },
       "all": {
@@ -174,9 +163,38 @@
         "r2_from_four_loadings": 0.2654,
         "reversal_variance_term": 0.417,
         "required_rho": -0.0637,
-        "four_loadings_feasible": true,
         "feasible": true
       }
+    }
+  },
+  "joint_test": {
+    "Table 8 Panel A (pre-1989)": {
+      "cov_with_factors": [
+        0.0026582769083193843,
+        0.0016981932578811316,
+        -0.00031449682817600384,
+        -0.0003994355099041198
+      ],
+      "r2_of_reversal_on_four": 0.9502307592851418,
+      "feasible": true,
+      "cond": 102.62884216200432,
+      "max_residual": 0.0,
+      "round_feasible_share": 0.9871,
+      "french_st_rev_span": 0.2562
+    },
+    "Table 8 Panel B (post-1988)": {
+      "cov_with_factors": [
+        0.0014365538967382268,
+        0.0008434203023218392,
+        -0.0005807451238782606,
+        -0.0006658004701806271
+      ],
+      "r2_of_reversal_on_four": 0.7904417394436757,
+      "feasible": true,
+      "cond": 9.330922913975511,
+      "max_residual": 1.3552527156068805e-20,
+      "round_feasible_share": 0.8194,
+      "french_st_rev_span": 0.1321
     }
   },
   "mean_identity": {

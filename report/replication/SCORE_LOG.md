@@ -29,10 +29,11 @@ Table 3 36, Table 7 2, Table 4 32, Table 5 Panel A 8, Table 8 45, Figure 4 4. By
   added to this total.
 - What the paper contains in full - all nine tables and four figures, with what each is and is not
   scored for - is indexed in `COVERAGE.md`.
-- Which of the paper's own printed statistics the check can never match, with the arithmetic, is
-  `PAPER_CONSISTENCY.md`: 24 of the 481 cells cannot be reproduced by any implementation, all of
-  them in Table 8 Panel A, where four loadings and R^2 of four portfolios are over-determined by an
-  OLS identity. The four `pre_r2` cells are the individually provable floor.
+- What the paper's own printed statistics imply about the reversal factor it never names, with the
+  arithmetic, is `PAPER_CONSISTENCY.md`: the five-factor block pins a 2.19%/month premium at 7.23%
+  monthly volatility, and its Panel A loadings need a reversal factor that Mkt-RF/SMB/HML/UMD
+  already explain 95% of, against French ST_Rev's 26%. Implausible rather than contradictory, so no
+  cell of the check is excluded on those grounds.
 
 ## History of shipped changes
 

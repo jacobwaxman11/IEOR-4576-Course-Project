@@ -66,34 +66,44 @@ values by the law of total expectation and of total variance:
 
 | portfolio | printed full mean | pooled from Table 8 | gap | printed full sd | pooled | gap |
 |---|---|---|---|---|---|---|
-| top 5 | 0.740 % | 0.744 % | +0.4 bp | 2.100 % | 2.103 % | +0.16 % |
-| top 20 | 0.900 % | 0.895 % | −0.5 bp | 1.530 % | 1.528 % | −0.11 % |
-| 101-120 | 0.800 % | 0.795 % | −0.5 bp | 1.440 % | 1.439 % | −0.06 % |
-| all | 0.710 % | 0.716 % | +0.6 bp | 1.580 % | 1.579 % | −0.06 % |
+| top 5 | 0.740 % | 0.744 % | +0.4 bp | 2.100 % | 2.102 % | +0.07 % |
+| top 20 | 0.900 % | 0.895 % | −0.5 bp | 1.530 % | 1.527 % | −0.18 % |
+| 101-120 | 0.800 % | 0.795 % | −0.5 bp | 1.440 % | 1.438 % | −0.14 % |
+| all | 0.710 % | 0.716 % | +0.6 bp | 1.580 % | 1.578 % | −0.14 % |
 
 Six numbers per row, all reproduced. The `sigma_y` column is therefore internally
 coherent across Tables 1 and 8, and our own replication reaches the same values within
 6 %. Whatever is wrong in finding 1, it is not the standard deviation.
 
-## 3. Finding 1 — Table 8 Panel A is arithmetically impossible (24 cells)
+## 3. Finding 1 — Panel A needs a reversal factor the four factors already span
 
-Panel A's four FF/momentum loadings, applied to the printed factor standard deviations
-and the factors' own measured correlations, already exceed the variance of the
-dependent variable — before the reversal factor is added at all:
+Panel A's four FF/momentum loadings carry more variance than the dependent variable has.
+That is the first thing to look at, and it is a diagnostic rather than a contradiction:
 
-| portfolio | printed `sigma_y` | printed R² | R² from the four loadings | reversal term alone | verdict |
+| portfolio | printed `sigma_y` | printed R² | four loadings carry | reversal loading alone carries | required \|rho\| |
 |---|---|---|---|---|---|
-| top 5 | 2.259 % | 0.19 | **1.53** | 1.95 | impossible |
-| top 20 | 1.689 % | 0.23 | **1.46** | 2.03 | impossible |
-| 101-120 | 1.527 % | 0.26 | **1.32** | 1.86 | impossible |
-| all | 1.651 % | 0.70 | **2.59** | 3.92 | impossible |
+| top 5 | 2.259 % | 0.19 | 1.53× | 1.95× | 0.952 |
+| top 20 | 1.689 % | 0.23 | 1.46× | 2.03× | 0.947 |
+| 101-120 | 1.527 % | 0.26 | 1.32× | 1.86× | 0.932 |
+| all | 1.651 % | 0.70 | 2.59× | 3.92× | 0.911 |
 
-Because the paper's five-factor regression nests the four-factor one, the R² from the
-four loadings is a **lower bound** for the printed R²: adding the reversal factor can
-only raise it. A lower bound of 1.32 to 2.59 contradicts any printed R² of 0.19 to
-0.70.
+**The four-loading total is not a bound, and the earlier version of this document was
+wrong to call it one.** It argued that the four-factor R² is a lower bound for the
+five-factor R² because that model nests the four-factor one. The nesting argument applies
+to a *re-estimated* four-factor regression; these are the five-factor regression's own
+coefficients, and the fitted variance is
 
-Worked example, "all", pre-1989. Diagonal terms only:
+```
+var(b_ff'f + b_rev r) = b_ff' Sigma b_ff  +  2 b_rev cov(r, b_ff'f)  +  b_rev^2 s_r^2
+```
+
+whose cross term is free to be negative. A column can therefore have its four loadings
+alone exceed `sigma_y^2` and still be realised, by a reversal factor strongly
+anti-correlated with them. The printed columns require exactly that: `rho` of
+**−0.952 / −0.947 / −0.932 / −0.911**, every one inside [−1, 1]. Each column is feasible
+on its own.
+
+Worked example, "all", pre-1989, diagonal terms:
 
 ```
 (0.43429 x 0.04580)^2 = 3.954e-4
@@ -104,26 +114,52 @@ Worked example, "all", pre-1989. Diagonal terms only:
                          5.672e-4      against sigma_y^2 = (0.01651)^2 = 2.726e-4
 ```
 
-so the diagonal alone is 2.08x the total variance, and the measured cross terms take
-it to 2.59x. The market loading by itself accounts for 145 % of the portfolio's
-variance. For all four portfolios the measured cross terms push the total *up*, not
-down, so no correlation structure rescues the column.
+The diagonal is 2.08× the total variance and the measured cross terms take it to 2.59×,
+so the reversal factor has to supply a large *negative* covariance with the four-factor
+fit to bring the total back to the printed 0.70.
 
-The reversal column has a second, independent problem: the reversal loading multiplied
-by its own printed standard deviation (0.07228) accounts for 1.95/2.03/1.86/3.92 times
-the total variance on its own. Its printed t-statistics are 4.44 to 7.98, consistent
-with a factor an order of magnitude less volatile than 7.2 % a month.
+### The joint test: one factor has to satisfy all four columns
 
-**What is unreachable.** Per portfolio the six numbers — five loadings and R² — cannot
-all be reproduced. That is **24 cells**: `pre_market`, `pre_smb`, `pre_hml`,
-`pre_momentum`, `pre_reversal`, `pre_r2` across four portfolios. This is a statement
-about the *set*, not about each cell individually: the identity proves the column is
-over-determined, and section 2 says the standard deviation is the member to trust,
-which points at the loadings. If a reviewer prefers to count only cells that are
-provably wrong on their own, the floor is the four `pre_r2` cells.
+A single reversal factor has to fit the whole panel, not one column at a time. Writing
+`c = cov(f, r)`, each column implies a scalar
 
-Intercept, mean and `pre_std` are **not** in that list: they satisfy the mean identity
-(finding 2) and the pooling control (section 2) exactly.
+```
+t_p = (R2_p sy_p^2 - b_p' Sigma b_p - beta_p^2 s_r^2) / (2 beta_p),      b_p' c = t_p
+```
+
+which is a 4×4 linear system, so `c` is pinned. The factor exists as a random variable
+exactly when the four factors do not explain more than all of its variance:
+
+| panel | R² of the implied reversal factor on Mkt-RF/SMB/HML/UMD | feasible? | cond(B) | rounding-robust share | French ST_Rev's own R² |
+|---|---|---|---|---|---|
+| Panel A, pre-1989 | **0.950** | yes (≤ 1) | 103 | **98.7 %** | **0.256** |
+| Panel B, post-1988 | 0.790 | yes (≤ 1) | 9 | 81.9 % | 0.132 |
+
+Panel A is feasible — with a condition number of 103 and 98.7 % of print-rounding
+perturbations still feasible, it is not a knife-edge either. So this document makes no
+arithmetic contradiction claim about Panel A, and no claim that any cell of the check is
+out of reach.
+
+### What the numbers do say
+
+The reversal factor that Panel A requires is one whose variance is **95 % explained** by
+Mkt-RF/SMB/HML/UMD. The reversal series that actually exists, French's `ST_Rev`, is
+**26 %** explained by the same four factors over the same months. Section 4 adds the mean
+identity: the same columns pin the factor's premium at 2.19 %/month with a 7.23 % monthly
+standard deviation, where `ST_Rev` averages 0.64 % with σ 2.59 %. Its printed
+t-statistics are 4.44 to 7.98, consistent with a factor an order of magnitude less
+volatile than 7.2 % a month.
+
+That is the finding, stated as what it is: **the paper's five-factor block is built on a
+reversal factor we have not identified, and the printed statistics describe one that is
+nearly a linear combination of the other four.** It is implausible as an economic series
+and it is not reproducible from any reversal construction we have tried, which is why
+`REVERSAL_FACTOR_AUDIT.md` reports three candidates as unscored alternatives. It is not
+an arithmetic contradiction, and a ✗ in those rows is a gap in our replication as much as
+a statement about the source.
+
+Intercept, mean and `pre_std` are not implicated either way: they satisfy the mean
+identity and the pooling control of section 2.
 
 ## 4. Control: Table 8 Panel B is feasible, and Table 4 is feasible
 
@@ -140,11 +176,11 @@ The same test applied where it can pass:
 Panel B and Table 4 pass. That matters twice: it shows the test is not constructed to
 fail, and it corrects an earlier version of this document.
 
-**Correction.** A previous draft reported Panel B 101-120 as impossible, needing
-|rho| = 2.02. That came from dividing by Table 1 Panel B's *full-sample* standard
+**Correction.** A previous draft scored Panel B 101-120 against the wrong sample's
+standard deviation and reported a requirement of |rho| = 2.02. That came from dividing by Table 1 Panel B's *full-sample* standard
 deviation (1.440 %) where Panel B prints its own post-1988 `post_std` of **1.121 %**.
 With the correct figure the required correlation is **+0.36**, which is feasible. The
-"7 impossible Panel B cells" do not exist, and the earlier headline count of 35 cells
+"7 infeasible Panel B cells" do not exist, and the earlier headline count of 35 cells
 was wrong for the same reason. The script now takes every `sigma_y` from the same
 panel it scores, and `_verify` fails if Panel B stops being feasible.
 
@@ -184,7 +220,7 @@ pre-1989 and **2.65 %/month** post-1988, and printed standard deviations of 7.23
 French's `ST_Rev` averages 0.64 %/month with a standard deviation of 2.59 %. So the
 paper's reversal factor is not French's, and its premium is three times larger and its
 volatility nearly three times larger. That is why the five-factor block resists
-replication, and it is why `report/replication/REVERSAL_AUDIT.md` reports three
+replication, and it is why `REVERSAL_FACTOR_AUDIT.md` reports three
 candidate reconstructions as unscored alternatives instead of adopting one.
 
 ## 7. Finding 3 — Table 1's "all" row has a 9.6-sigma maximum
@@ -204,7 +240,7 @@ last step, and lands 9.63 standard deviations out while the same row's minimum i
 fat and a 9.6-sigma month is not impossible — but it is not "relatively stable"
 either, and it is the row where our maximum misses by the most.
 
-This finding is offered as an inconsistency of description, not as an unreachable cell.
+This finding is offered as an inconsistency of description, not as a constraint on any cell.
 
 ## 8. Finding 4 — Table 2 Panel B's decile row does not vary with the portfolio
 
@@ -215,25 +251,27 @@ monotonically from 1.12 to 2.15 as the portfolio widens. Either the row is compu
 something other than the portfolio it is printed under, or it is not the statistic the
 caption describes.
 
-As with finding 3, this is not counted as an unreachable cell.
+As with finding 3, this excludes no cell from the check.
 
 ## What this means for the score
 
-The check scores 481 cells. Of them, **24 cannot be reproduced by any implementation**
-because Table 8 Panel A's five loadings and R² are over-determined by an exact OLS
-identity (finding 1), with the four `pre_r2` cells as the individually provable floor.
-Findings 3 and 4 are ambiguity, not impossibility, and are not counted.
+The check scores **267.5 of 481** cells. Nothing in this document excludes any of them:
+Panel A passes the per-column test and the joint test, and findings 3 and 4 are
+ambiguities of description rather than constraints. What the document records is that the
+five-factor block — the largest single gap in the check — is built on a reversal factor
+the paper describes but does not name, and that the factor it describes is one whose
+variance the other four factors already almost entirely explain. That is a statement
+about how far our replication can be pushed, not a claim advance of where the ceiling is.
 
-The current score is **267.5 of 481**; the remaining 457 cells are not excluded by any
-identity here, and the 32.5 points between 267.5 and 300 all sit inside them. The
-five-factor block remains the largest single gap, and section 6 is the reason: the
-paper's reversal factor is a 2.19 %/month, 7.23 %-volatility series we have not
-identified, not the 0.64 %, 2.59 % French factor that is available.
+The 32.5 points between 267.5 and 300 sit in 481 cells that no identity here rules out.
+Section 6 explains why the five-factor block is the expensive part: the paper's reversal
+premium is 2.19 %/month at 7.23 % volatility, and the closest series available is
+0.64 %/month at 2.59 %.
 
 ## Reproducing
 
 | claim | command | expected |
 |---|---|---|
-| all findings | `python scripts/paper_consistency.py` | 11 `OK` lines, exit 0 |
+| all findings | `python scripts/paper_consistency.py` | 15 `OK` lines, exit 0 (14 + 1 `SKIP` without the WRDS parquets) |
 | pins | `pytest tests/test_paper_consistency.py -q` | 10 passed |
 | score | `make -s benchmark` | `267.5`, `✓214 / ~107 / ✗160`, 481 cells |

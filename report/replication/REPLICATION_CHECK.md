@@ -41,13 +41,13 @@ the top 5, top 20 or 101-120 portfolios, so the floor acts on the "all"
 columns. REVIEW_NOTES section 29 gives the evidence and the objections (Table
 8 before 1989 and the 1999 draft).
 
-Some of the paper's own printed statistics cannot all be true at once: in
-Table 8 Panel A the four FF/momentum loadings alone imply R^2 of 1.3-2.6
-against the printed 0.19-0.70, on the standard deviation that same table prints
-and that pools correctly into Table 1. PAPER_CONSISTENCY.md sets out the
-arithmetic and names the cells it rules out (24 of the 481 as a set, with the
-four pre_r2 cells as the provable floor); `scripts/paper_consistency.py`
-reproduces it. A ✗ in those rows measures the source, not this replication.
+The paper's five-factor block rests on a reversal factor it does not name: its
+printed statistics pin a 2.19%/month premium at 7.23% monthly volatility, and the
+Table 8 Panel A loadings need a reversal factor whose variance Mkt-RF/SMB/HML/UMD
+already explain 95% of, where French ST_Rev is 26% explained. That is implausible
+rather than contradictory -- PAPER_CONSISTENCY.md reports the arithmetic, the
+joint test and its rounding sensitivity, and `scripts/paper_consistency.py`
+reproduces them -- so a ✗ in those rows is a gap here as much as in the source.
 
 The score total, its history and how it is counted live in SCORE_LOG.md. The
 open gaps are in OPEN_QUESTIONS.md; the 1999 NBER draft is scored separately

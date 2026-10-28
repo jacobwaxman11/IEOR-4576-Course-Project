@@ -1,11 +1,10 @@
 """Arithmetic checks of the paper's own printed tables against each other.
 
 The replication check compares our numbers to the paper's. This script compares the
-paper to itself: statistics across Tables 1, 2, 4 and 8 must agree, because they are
-computed from the same 474 monthly returns and the same factor series. When two printed
-statistics cannot both be true, no implementation can match both, and the check's cells
-that depend on them are not achievable. Recording *which* cells those are, with the
-arithmetic, is the point of this script.
+paper to itself: statistics across Tables 1, 2, 4 and 8 describe the same 474 monthly
+returns and the same factor series, so they constrain each other. Where they disagree,
+the disagreement says something about the one input we cannot see -- the reversal factor
+-- and the script reports what, with the arithmetic and with a sensitivity test.
 
 The tests are identities that hold for any OLS regression and any sample:
 
@@ -22,6 +21,15 @@ Every regression is evaluated against the standard deviation the paper prints *f
 same sample*: Table 8 Panel A against its own pre-1989 ``pre_std``, Panel B against its
 ``post_std``, Table 4 against Table 1 Panel B's full-sample ``std``. Section 2 checks
 that those sigma_y values are trustworthy before section 3 relies on them.
+
+What this script does **not** do is establish that any cell of the replication check is
+out of reach. A printed column is judged feasible when the reversal factor it implies can
+be a real random variable: ``|rho| <= 1`` against the four-factor fit in every column and,
+jointly, a reversal factor that the four factors explain no more than completely. Panel A
+passes both tests. What it supports is a statement about plausibility -- the reversal
+factor the printed column requires is ~95% spanned by Mkt-RF/SMB/HML/UMD, where the
+reversal series that actually exists is ~26% spanned -- and not about arithmetic
+contradiction.
 
 Inputs: French's public zips and the Goyal-Welch workbook for the factors, and for the
 Table 4 control also the WRDS parquets under ``data/raw/wrds_api`` (the Ibbotson factors
@@ -63,6 +71,15 @@ PAPER_FACTOR_SD = {
 }
 #: how many printed FF/momentum sds reproduce ours to three decimals (section 1)
 THREE_DP_MATCHES = 7
+#: the sample split Table 8 describes: 7/1963-12/1988 and 1/1989-12/2002
+PRE_MONTHS = 306
+POST_MONTHS = 168
+PRE_WEIGHT = PRE_MONTHS / (PRE_MONTHS + POST_MONTHS)
+#: half a unit of each printed figure's last digit; the sensitivity test in section 3
+#: perturbs every input within this slack so no conclusion rests on a final digit
+ROUNDING = {"beta": 5e-6, "r2": 5e-3, "sigma_y": 5e-6, "factor_sd": 5e-6}
+SENSITIVITY_TRIALS = 10_000
+SENSITIVITY_SEED = 20261028
 
 
 def load_paper() -> dict:
@@ -83,31 +100,43 @@ def four_factor_corr(factors: pd.DataFrame, mask: pd.Series) -> np.ndarray:
     return factors.loc[mask, FF].corr().to_numpy()
 
 
-def total_variance_composite(pre_mean: float, pre_sd: float, post_mean: float,
-                             post_sd: float, weight_pre: float) -> tuple[float, float]:
+def sample_pooled_mean_sd(pre_mean: float, pre_sd: float, post_mean: float,
+                          post_sd: float, n_pre: int = PRE_MONTHS,
+                          n_post: int = POST_MONTHS) -> tuple[float, float]:
     """Mean and sd of the pooled sample implied by a two-subperiod split.
 
-    Law of total expectation and of total variance: the pooled second moment is
-    ``w (var_pre + mean_pre^2) + (1-w) (var_post + mean_post^2)``.
+    Exact sample pooling rather than a mixture of second moments. With ``s1``, ``s2`` the
+    sample standard deviations (ddof=1) of the parts,
+
+        (n-1) S^2 = (n1-1) s1^2 + (n2-1) s2^2 + n1 n2 / n * (m1 - m2)^2
+
+    which is the within-plus-between decomposition of the pooled sum of squares about the
+    pooled mean. The weighted second-moment form understates S when the parts' means
+    differ, and it mixes ddof=0 with the printed ddof=1 figures.
     """
-    mean = weight_pre * pre_mean + (1 - weight_pre) * post_mean
-    second = (weight_pre * (pre_sd ** 2 + pre_mean ** 2)
-              + (1 - weight_pre) * (post_sd ** 2 + post_mean ** 2))
-    return mean, float(np.sqrt(max(second - mean ** 2, 0.0)))
+    n = n_pre + n_post
+    mean = (n_pre * pre_mean + n_post * post_mean) / n
+    ss = ((n_pre - 1) * pre_sd ** 2 + (n_post - 1) * post_sd ** 2
+          + n_pre * n_post / n * (pre_mean - post_mean) ** 2)
+    return mean, float(np.sqrt(ss / (n - 1)))
 
 
 def variance_check(betas: list[float], reversal_beta: float, r2_printed: float,
                    sigma_y: float, sds: list[float], corr: np.ndarray) -> dict:
     """Evaluate the variance identity for one printed loadings column.
 
-    ``r2_from_four_loadings`` is the R^2 the four FF/momentum loadings alone produce given
-    the factors' measured covariance and the paper's own sigma_y. It is a lower bound for
-    the paper's five-factor R^2, because that model nests the four-factor one. The
-    loadings can outrun sigma_y only through the cross terms of beta' Sigma beta, which is
-    why the measured correlations, not just the diagonal, are used.
-
     ``required_rho`` is the correlation the reversal factor would need with the
-    four-factor fit for the printed R^2 to hold; |rho| > 1 is impossible.
+    four-factor fit for the printed R^2 to hold, and a column is feasible when
+    ``|required_rho| <= 1``: some reversal factor then makes the printed R^2 and the
+    printed loadings coexist. A value near either end of [-1, 1] says the factor is pinned
+    very tightly, not that the column contradicts itself.
+
+    ``r2_from_four_loadings`` is a diagnostic of how much variance the four identified
+    factors already carry, and **not** a bound of any kind. These are the five-factor
+    regression's coefficients, so the reversal cross term ``2 beta_rev cov(r, b_ff'f)`` is
+    free to be negative; a column whose four loadings alone exceed ``sigma_y^2`` can still
+    be realised by a reversal factor strongly anti-correlated with them. ``joint_reversal_r2``
+    is the test that decides whether one such factor fits all four columns at once.
     """
     var_y = sigma_y ** 2
     var_ff = fitted_variance(betas, sds[:4], corr)
@@ -120,10 +149,130 @@ def variance_check(betas: list[float], reversal_beta: float, r2_printed: float,
         "r2_from_four_loadings": var_ff / var_y,
         "reversal_variance_term": var_rev / var_y,
         "required_rho": float(need),
-        "four_loadings_feasible": bool(var_ff / var_y <= 1.0),
-        "feasible": bool(var_ff / var_y <= 1.0 and abs(need) <= 1.0),
+        "feasible": bool(abs(need) <= 1.0),
     }
 
+
+def joint_reversal_r2(betas, reversal_betas, r2s, sigma_ys, sds, corr) -> dict:
+    """Fit one reversal factor to all four printed columns at once.
+
+    Each column implies a scalar ``t_p = (R2_p sy_p^2 - b_p' Sigma b_p - beta_p^2 s_r^2)
+    / (2 beta_p)``, and a single reversal factor has to satisfy ``b_p' c = t_p`` for every
+    portfolio, where ``c = cov(f, r)``. That is a 4x4 linear system, so ``c`` is pinned;
+    the factor exists as a random variable exactly when the four factors do not explain
+    more than all of its variance,
+
+        R2(r | f) = c' Sigma^-1 c / s_r^2 <= 1.
+
+    ``cond`` is the condition number of the system, so it is visible when a printed beta
+    in its last digits can move the answer.
+    """
+    sds = np.asarray(sds, dtype=float)
+    sigma = np.outer(sds[:4], sds[:4]) * corr
+    s_rev = float(sds[4])
+    betas = np.asarray(betas, dtype=float)
+    beta_rev = np.asarray(reversal_betas, dtype=float)
+    r2 = np.asarray(r2s, dtype=float)
+    sy = np.asarray(sigma_ys, dtype=float)
+    var_ff = np.einsum("pi,ij,pj->p", betas, sigma, betas)
+    target = (r2 * sy ** 2 - var_ff - (beta_rev * s_rev) ** 2) / (2 * beta_rev)
+    cov = np.linalg.solve(betas, target)
+    explained = float(cov @ np.linalg.solve(sigma, cov)) / s_rev ** 2
+    return {
+        "cov_with_factors": [float(x) for x in cov],
+        "r2_of_reversal_on_four": explained,
+        "feasible": bool(explained <= 1.0),
+        "cond": float(np.linalg.cond(betas)),
+        "max_residual": float(np.abs(betas @ cov - target).max()),
+    }
+
+
+def rounding_sensitivity(betas, reversal_betas, r2s, sigma_ys, sds, corr,
+                         trials: int = SENSITIVITY_TRIALS,
+                         seed: int = SENSITIVITY_SEED) -> float:
+    """Share of print-rounding perturbations of the inputs that stay feasible.
+
+    Every published figure is rounded, so a conclusion that flips on the last digit is not
+    a finding. Each input is perturbed uniformly within half a unit of its last printed
+    digit and the joint R^2 is recomputed; this returns the share of draws with
+    ``R2(r|f) <= 1``.
+    """
+    rng = np.random.default_rng(seed)
+    sds = np.asarray(sds, dtype=float)
+    betas = np.asarray(betas, dtype=float)
+    beta_rev = np.asarray(reversal_betas, dtype=float)
+    r2 = np.asarray(r2s, dtype=float)
+    sy = np.asarray(sigma_ys, dtype=float)
+
+    def jitter(values, half_width):
+        return values + rng.uniform(-half_width, half_width, values.shape)
+
+    ok = 0
+    for _ in range(trials):
+        b = jitter(betas, ROUNDING["beta"])
+        br = jitter(beta_rev, ROUNDING["beta"])
+        r = jitter(r2, ROUNDING["r2"])
+        y = jitter(sy, ROUNDING["sigma_y"])
+        sd = jitter(sds, ROUNDING["factor_sd"])
+        sigma = np.outer(sd[:4], sd[:4]) * corr
+        var_ff = np.einsum("pi,ij,pj->p", b, sigma, b)
+        target = (r * y ** 2 - var_ff - (br * sd[4]) ** 2) / (2 * br)
+        try:
+            cov = np.linalg.solve(b, target)
+            explained = float(cov @ np.linalg.solve(sigma, cov)) / sd[4] ** 2
+        except np.linalg.LinAlgError:  # pragma: no cover - only for degenerate draws
+            continue
+        ok += explained <= 1.0
+    return ok / trials
+
+
+def explained_by_four_factors(factors: pd.DataFrame, mask: pd.Series) -> float:
+    """R^2 of the reversal series we hold on the four factors, the same statistic.
+
+    Built from measured moments (``R2 = c' Sigma^-1 c / s_r^2``) so it is directly
+    comparable with ``joint_reversal_r2``'s output: both answer "how much of this
+    reversal factor's variance do Mkt-RF/SMB/HML/UMD already carry?"
+    """
+    x = factors.loc[mask, FF].to_numpy()
+    y = factors.loc[mask, "reversal"].to_numpy()
+    xc = x - x.mean(axis=0)
+    yc = y - y.mean()
+    n = len(y)
+    sigma = xc.T @ xc / n
+    cov = xc.T @ yc / n
+    return float(cov @ np.linalg.solve(sigma, cov)) / float(yc @ yc / n)
+
+
+def implied_reversal_premiums(section: dict, prefix: str, means: dict,
+                              mean_y_values: list[float] | None = None) -> list[float]:
+    """The reversal premium each printed column implies through the mean identity.
+
+    ``mean(y) = intercept + sum_j beta_j mean(f_j)`` leaves one unknown per column, the
+    reversal factor's mean, so each portfolio implies one and the panel's four must agree.
+    ``mean_y_values`` supplies the dependent variable's printed mean when the section has
+    no mean row of its own (Table 4); otherwise the section's own ``{prefix}mean`` is used.
+    """
+    out = []
+    for i in range(1, len(PORTFOLIOS) + 1):
+        get = lambda row, i=i: cell(section, f"{prefix}{row}", i)  # noqa: E731
+        if mean_y_values is not None:
+            mean_y = mean_y_values[i - 1]
+        else:
+            mean_y = cell(section, f"{prefix}mean", i) / 100.0
+        intercept = get("intercept") / 100.0
+        linear = intercept + sum(get(c) * means[c] for c in FF)
+        out.append((mean_y - linear) / get("reversal"))
+    return out
+
+
+#: Table 1 Panel B's printed mean excess return per portfolio, which is the dependent
+#: variable's mean for Table 4 as well; filled from the paper cells in main().
+_TABLE1B_MEAN: list[float] = []
+
+
+def factor_sd_matches(printed: list[float], measured: list[float]) -> int:
+    """How many printed standard deviations reproduce ours at three decimals."""
+    return sum(abs(round(p, 3) - round(o, 3)) < 1e-12 for p, o in zip(printed, measured))
 
 def _row_getter(section: dict, prefix: str):
     return lambda row, i: cell(section, f"{prefix}{row}", i)
@@ -141,6 +290,8 @@ def main() -> int:
     t4 = paper["Table 4 (systematic risk, one-day wait)"]
     t8 = paper["Table 8 (subperiod analysis)"]
 
+    _TABLE1B_MEAN[:] = [cell(t1b, "mean (fully invested)", i) / 100.0
+                        for i in range(1, len(PORTFOLIOS) + 1)]
     factors = load_factors()
     pre = (factors.index >= START) & (factors.index <= SPLIT)
     post = (factors.index > SPLIT) & (factors.index <= END)
@@ -155,6 +306,7 @@ def main() -> int:
                    for key, mask in (("pre", pre), ("post", post), ("full", full))}
 
     findings: dict = {"factor_sd": {}, "sigma_y_control": {}, "variance_identity": {},
+                      "joint_test": {},
                       "mean_identity": {}, "ibbotson_control": {}, "table1_tail": {},
                       "table2_panelB": {}}
 
@@ -167,7 +319,7 @@ def main() -> int:
         printed = list(PAPER_FACTOR_SD[half][:4])
         ours = measured_sd[half]
         hits = [abs(round(p, 3) - round(o, 3)) < 1e-12 for p, o in zip(printed, ours)]
-        matches += sum(hits)
+        matches += factor_sd_matches(printed, ours)
         print(f"{half:6s} " + " ".join(f"{p:.5f}/{o:.5f}{'' if h else '*'}"
                                        for p, o, h in zip(printed, ours, hits)))
         rev_printed = PAPER_FACTOR_SD[half][4]
@@ -184,14 +336,16 @@ def main() -> int:
     print("=" * 100)
     print("2. Control on sigma_y: Table 8's subperiods must pool into Table 1 Panel B")
     print("=" * 100)
-    weight_pre = float(pre.sum()) / float(pre.sum() + post.sum())
-    print(f"  {int(pre.sum())} pre-1989 months, {int(post.sum())} post-1988,"
-          f" weight_pre = {weight_pre:.6f}")
+    n_pre, n_post = int(pre.sum()), int(post.sum())
+    assert (n_pre, n_post) == (PRE_MONTHS, POST_MONTHS), (n_pre, n_post)
+    print(f"  {n_pre} pre-1989 months, {n_post} post-1988 (weight_pre = {PRE_WEIGHT:.6f});"
+          f" exact sample pooling")
     worst_mean_bp = worst_sd_rel = 0.0
     for i, port in enumerate(PORTFOLIOS, 1):
-        pooled_mean, pooled_sd = total_variance_composite(
+        pooled_mean, pooled_sd = sample_pooled_mean_sd(
             cell(t8, "pre_mean", i) / 100.0, cell(t8, "pre_std", i) / 100.0,
-            cell(t8, "post_mean", i) / 100.0, cell(t8, "post_std", i) / 100.0, weight_pre)
+            cell(t8, "post_mean", i) / 100.0, cell(t8, "post_std", i) / 100.0,
+            n_pre, n_post)
         printed_mean = cell(t1b, "mean (fully invested)", i) / 100.0
         printed_sd = cell(t1b, "std", i) / 100.0
         gap_bp = (pooled_mean - printed_mean) * 1e4
@@ -212,7 +366,13 @@ def main() -> int:
     print("3. Variance identity: R^2 = beta' Sigma beta / sigma_y^2 must be <= 1")
     print("   Printed loadings + printed factor sds + the factors' measured correlations,")
     print("   each regression against its own sample's printed sigma_y.")
+    print("   A column is feasible when some reversal factor makes it hold: |rho| <= 1.")
     print("=" * 100)
+    print("  Table 4 is scored with *measured* factor sds, including French ST_Rev's for")
+    print("  the reversal column, because Table 4 prints no 'Factor sd' column. Table 8 is")
+    print("  scored with its own printed sds, whose reversal value (0.07228) matches no")
+    print("  series we hold. The comparison below is therefore like-for-like within a")
+    print("  block but not across blocks.")
     for label, section, prefix, sds, key in (
         ("Table 4 (full sample)", t4, "", measured_sd["full"] + [reversal_sd["full"]], "full"),
         ("Table 8 Panel A (pre-1989)", t8, "pre_", PAPER_FACTOR_SD["pre"], "pre"),
@@ -221,29 +381,47 @@ def main() -> int:
         print(f"\n{label}")
         get = _row_getter(section, prefix)
         rows = {}
+        betas_col, reversals, r2_col, sigma_col = [], [], [], []
         for i, port in enumerate(PORTFOLIOS, 1):
             if prefix:
                 sigma_y = cell(t8, f"{prefix}std", i) / 100.0
             else:
                 sigma_y = cell(t1b, "std", i) / 100.0
-            result = variance_check([get(c, i) for c in FF], get("reversal", i),
-                                    get("r2", i), sigma_y, sds, corr[key])
+            betas = [get(c, i) for c in FF]
+            result = variance_check(betas, get("reversal", i), get("r2", i), sigma_y,
+                                    sds, corr[key])
             rows[port] = {k: (round(v, 4) if isinstance(v, float) else v)
                           for k, v in result.items()}
-            if not result["four_loadings_feasible"]:
-                verdict = "IMPOSSIBLE (four loadings alone exceed R2 = 1)"
-            elif abs(result["required_rho"]) > 1:
-                verdict = f"IMPOSSIBLE (needs |rho| = {abs(result['required_rho']):.2f})"
-            else:
-                verdict = "feasible"
+            verdict = "feasible" if result["feasible"] else "infeasible (|rho| > 1)"
             print(f"  {port:8s} printed R2 {result['r2_printed']:4.2f}"
                   f"  sigma_y {sigma_y * 100:5.3f}%"
-                  f"  four loadings {result['r2_from_four_loadings']:5.2f}"
-                  f"  reversal alone {result['reversal_variance_term']:5.2f}"
-                  f"  required rho {result['required_rho']:+6.2f}   {verdict}")
+                  f"  four loadings carry {result['r2_from_four_loadings']:5.2f}x var"
+                  f"  required rho {result['required_rho']:+6.3f}   {verdict}")
+            betas_col.append(betas)
+            reversals.append(get("reversal", i))
+            r2_col.append(get("r2", i))
+            sigma_col.append(sigma_y)
         findings["variance_identity"][label] = rows
+        if not prefix:            # Table 4 has no printed factor sd to anchor a joint fit
+            continue
+        joint = joint_reversal_r2(betas_col, reversals, r2_col, sigma_col, sds, corr[key])
+        share = rounding_sensitivity(betas_col, reversals, r2_col, sigma_col, sds, corr[key])
+        joint["round_feasible_share"] = round(share, 4)
+        real = explained_by_four_factors(factors, pre if key == "pre" else post)
+        joint["french_st_rev_span"] = round(real, 4)
+        findings["joint_test"][label] = joint
+        print(f"  one reversal factor for all four columns: needs cov(r, f) = "
+              + ", ".join(f"{x:+.5f}" for x in joint["cov_with_factors"]))
+        print(f"    R2 of that factor on Mkt-RF/SMB/HML/UMD = {joint['r2_of_reversal_on_four']:.3f}"
+              f"  ({'feasible' if joint['feasible'] else 'infeasible'}; cond(B) = "
+              f"{joint['cond']:.0f})")
+        print(f"    {share:.1%} of print-rounding perturbations stay feasible; "
+              f"French ST_Rev spans {real:.3f} on the same four factors")
+        if joint["feasible"] and joint["r2_of_reversal_on_four"] > 0.9:
+            print("    verdict: FEASIBLE BUT IMPLAUSIBLE -- the printed column requires a")
+            print("    reversal factor whose variance the four factors almost entirely")
+            print("    explain, and whose premium the mean identity pins in section 4.")
 
-    print()
     print("=" * 100)
     print("4. Mean identity: mean(y) = intercept + sum_j beta_j mean(f_j)")
     print("   The reversal premium is the only unknown, so each column implies one; the four")
@@ -255,20 +433,17 @@ def main() -> int:
         ("Table 8 Panel B (post-1988)", t8, "post_", "post"),
     ):
         print(f"\n{label}")
-        get = _row_getter(section, prefix)
-        implied = []
+        mean_y_values = (_TABLE1B_MEAN if not prefix else None)
+        implied = implied_reversal_premiums(section, prefix, means[key], mean_y_values)
         for i, port in enumerate(PORTFOLIOS, 1):
-            if prefix:
-                mean_y = cell(t8, f"{prefix}mean", i) / 100.0
-            else:
-                mean_y = cell(t1b, "mean (fully invested)", i) / 100.0
+            get = _row_getter(section, prefix)
+            mean_y = (_TABLE1B_MEAN[i - 1] if not prefix
+                      else cell(section, f"{prefix}mean", i) / 100.0)
             intercept = get("intercept", i) / 100.0
             linear = intercept + sum(get(c, i) * means[key][c] for c in FF)
-            value = (mean_y - linear) / get("reversal", i)
-            implied.append(value)
-            print(f"  {port:8s} printed mean {mean_y * 100:6.3f}%   intercept"
+            print(f"  {port:8s}" f" printed mean {mean_y * 100:6.3f}%   intercept"
                   f" {intercept * 100:6.3f}%   betas x means {(linear - intercept) * 100:+7.3f}%"
-                  f"   => implied reversal premium {value * 100:+6.3f}%/month")
+                  f"   => implied reversal premium {implied[i - 1] * 100:+6.3f}%/month")
         spread = (max(implied) - min(implied)) * 100
         print(f"  portfolios agree to {spread:.3f} pp/month")
         findings["mean_identity"][label] = {
@@ -359,17 +534,24 @@ def _verify(findings: dict, matches: int, worst_mean_bp: float,
     panel_b = findings["variance_identity"]["Table 8 Panel B (post-1988)"]
     table2b = findings["table2_panelB"]["avg_decile_diff_mixed_pairs"]
     control = findings["ibbotson_control"]
+    joint_a = findings["joint_test"]["Table 8 Panel A (pre-1989)"]
+    joint_b = findings["joint_test"]["Table 8 Panel B (post-1988)"]
     checks = {
         "factor sds reproduce": matches == THREE_DP_MATCHES,
         "sigma_y control, mean": worst_mean_bp <= 1.0,
         "sigma_y control, sd": worst_sd_rel <= 0.01,
-        "Panel A impossible": all(not v["four_loadings_feasible"] for v in panel_a.values()),
-        "Panel A R2 above 1.3": all(v["r2_from_four_loadings"] > 1.3
-                                   for v in panel_a.values()),
-        # the reversal loading, with its own printed factor sd, also exceeds sigma_y^2
-        "Panel A reversal term": all(v["reversal_variance_term"] > 1.0
-                                     for v in panel_a.values()),
+        # Panel A is *feasible*: every printed column has |rho| <= 1 and one reversal
+        # factor fits all four at once with 0.9 < R2(r|f) <= 1
+        "Panel A columns feasible": all(v["feasible"] for v in panel_a.values()),
+        "Panel A |rho| above 0.9": all(abs(v["required_rho"]) > 0.9
+                                        for v in panel_a.values()),
+        "Panel A joint feasible": joint_a["feasible"],
+        "Panel A joint R2 near 0.95": 0.90 < joint_a["r2_of_reversal_on_four"] <= 1.0,
+        "Panel A rounding robust": joint_a["round_feasible_share"] > 0.9,
+        "Panel A span exceeds StRev": (joint_a["r2_of_reversal_on_four"]
+                                        > 3 * joint_a["french_st_rev_span"]),
         "Panel B feasible": all(v["feasible"] for v in panel_b.values()),
+        "Panel B joint feasible": joint_b["feasible"],
         # the four portfolios of each panel must imply one premium
         "reversal premium agrees": all(v["spread_pp"] < 0.15
                                        for v in findings["mean_identity"].values()),

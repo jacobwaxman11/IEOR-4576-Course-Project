@@ -30,12 +30,10 @@ or the WRDS parquets are absent, matching the other data-dependent tests here.
 
 from __future__ import annotations
 
-import shutil
 import sys
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,26 +47,26 @@ from paper_consistency import (  # noqa: E402
     FF,
     PAPER_FACTOR_SD,
     PORTFOLIOS,
+    POST_MONTHS,
+    PRE_MONTHS,
     SPLIT,
     START,
+    THREE_DP_MATCHES,
     cell,
+    explained_by_four_factors,
+    factor_sd_matches,
     four_factor_corr,
+    implied_reversal_premiums,
+    joint_reversal_r2,
     load_paper,
-    total_variance_composite,
+    rounding_sensitivity,
+    sample_pooled_mean_sd,
     variance_check,
 )
 
 T1B = "Table 1 Panel B (one-day wait)"
 T4 = "Table 4 (systematic risk, one-day wait)"
 T8 = "Table 8 (subperiod analysis)"
-PRINTED_FF_SD_MATCHES = 7
-
-
-def _is_lfs_pointer(path: Path) -> bool:
-    try:
-        return path.read_bytes()[:24].startswith(b"version https://git-lfs")
-    except OSError:
-        return True
 
 
 @pytest.fixture(scope="module")
@@ -93,6 +91,7 @@ def samples(factors):
     post = (factors.index > SPLIT) & (factors.index <= END)
     full = (factors.index >= START) & (factors.index <= END)
     return {
+        "factors": factors,
         "pre": pre,
         "post": post,
         "full": full,
@@ -132,10 +131,8 @@ def test_seven_of_eight_printed_factor_sds_reproduce(paper, samples):
     """Table 8's 'Factor sd' column identifies the four FF/momentum series."""
     hits = 0
     for half in ("pre", "post"):
-        printed = PAPER_FACTOR_SD[half][:4]
-        for p, o in zip(printed, samples["measured_sd"][half]):
-            hits += abs(round(p, 3) - round(o, 3)) < 1e-12
-    assert hits == PRINTED_FF_SD_MATCHES, (
+        hits += factor_sd_matches(PAPER_FACTOR_SD[half][:4], samples["measured_sd"][half])
+    assert hits == THREE_DP_MATCHES, (
         f"{hits} of 8 printed FF/momentum sds match at three decimals; "
         "PAPER_CONSISTENCY.md says 7")
 
@@ -148,35 +145,77 @@ def test_reversal_factor_is_not_french_st_rev(paper, samples):
 
 def test_table8_subperiods_pool_into_table1(paper, factors):
     """Control: Table 8's sigma_y is the same series Table 1 Panel B describes."""
-    weight_pre = 306 / 474
-    assert int(((factors.index >= START) & (factors.index <= SPLIT)).sum()) == 306
+    n_pre = int(((factors.index >= START) & (factors.index <= SPLIT)).sum())
+    assert n_pre == PRE_MONTHS
     for i, port in enumerate(PORTFOLIOS, 1):
-        pooled_mean, pooled_sd = total_variance_composite(
+        pooled_mean, pooled_sd = sample_pooled_mean_sd(
             cell(paper[T8], "pre_mean", i) / 100.0, cell(paper[T8], "pre_std", i) / 100.0,
             cell(paper[T8], "post_mean", i) / 100.0, cell(paper[T8], "post_std", i) / 100.0,
-            weight_pre)
+            n_pre, POST_MONTHS)
         # document says the worst gap is 0.6 bp
         assert abs(pooled_mean - cell(paper[T1B], "mean (fully invested)", i) / 100.0) < 1e-4, port
         assert abs(pooled_sd / (cell(paper[T1B], "std", i) / 100.0) - 1.0) < 0.01, port
 
 
-def test_panel_a_four_loadings_exceed_total_variance(paper, samples):
-    """Finding 1: R^2 from the four loadings alone is 1.3-2.6, so Panel A is impossible."""
+def test_panel_a_columns_are_feasible_with_rho_near_one(paper, samples):
+    """Panel A is feasible column by column: |required rho| sits just inside [-1, 1].
+
+    This test exists because an earlier version asserted the opposite -- that the four
+    loadings' own R^2 exceeding 1 makes the columns impossible. It does not: those are the
+    five-factor coefficients, so the reversal cross term can be negative, and the columns
+    only pin the reversal factor very tightly.
+    """
     implied = _implied(paper, samples, "pre")
     for port, res in implied.items():
-        assert res["r2_from_four_loadings"] > 1.0, (port, res)
-        assert not res["four_loadings_feasible"], port
-    # the document quotes the range 1.32 - 2.59
+        assert res["feasible"], (port, res)
+        assert -1.0 <= res["required_rho"] < 0.0, (port, res)
+    # the document quotes 0.952 / 0.947 / 0.932 / 0.911
+    rhos = [abs(res["required_rho"]) for res in implied.values()]
+    assert min(rhos) == pytest.approx(0.911, abs=0.002)
+    assert max(rhos) == pytest.approx(0.952, abs=0.002)
+    # the four-loading total is a diagnostic worth quoting, not a bound
     values = [res["r2_from_four_loadings"] for res in implied.values()]
     assert min(values) == pytest.approx(1.32, abs=0.02)
     assert max(values) == pytest.approx(2.59, abs=0.02)
 
 
-def test_panel_a_reversal_term_exceeds_total_variance(paper, samples):
-    """The reversal loading times its own printed sd is 1.9-3.9x the variance."""
+def test_panel_a_reversal_term_is_large(paper, samples):
+    """Diagnostic: the reversal loading times its own printed sd is 1.9-3.9x the variance."""
     implied = _implied(paper, samples, "pre")
     for port, res in implied.items():
         assert res["reversal_variance_term"] > 1.0, (port, res)
+
+
+def test_panel_a_joint_reversal_factor_is_feasible_but_implausible(paper, samples):
+    """One reversal factor fits all four columns at once, at R^2(r|f) = 0.950.
+
+    Feasible (<= 1) and robust to print rounding, so the document's claim is about
+    plausibility: the four factors would have to explain 95% of the reversal factor's
+    variance, where French ST_Rev is 26% explained.
+    """
+    implied = _implied(paper, samples, "pre")
+    joint = joint_reversal_r2(
+        [[cell(paper[T8], f"pre_{c}", i) for c in FF] for i in range(1, 5)],
+        [cell(paper[T8], "pre_reversal", i) for i in range(1, 5)],
+        [cell(paper[T8], "pre_r2", i) for i in range(1, 5)],
+        [cell(paper[T8], "pre_std", i) / 100.0 for i in range(1, 5)],
+        PAPER_FACTOR_SD["pre"], samples["corr"]["pre"])
+    assert joint["feasible"] is True
+    assert joint["r2_of_reversal_on_four"] == pytest.approx(0.950, abs=0.005)
+    assert joint["cond"] == pytest.approx(103, abs=5)
+    assert joint["max_residual"] < 1e-12
+    share = rounding_sensitivity(
+        [[cell(paper[T8], f"pre_{c}", i) for c in FF] for i in range(1, 5)],
+        [cell(paper[T8], "pre_reversal", i) for i in range(1, 5)],
+        [cell(paper[T8], "pre_r2", i) for i in range(1, 5)],
+        [cell(paper[T8], "pre_std", i) / 100.0 for i in range(1, 5)],
+        PAPER_FACTOR_SD["pre"], samples["corr"]["pre"], trials=500)
+    assert share == pytest.approx(0.987, abs=0.03)
+    # the contrast the document rests on
+    real = explained_by_four_factors(samples["factors"], samples["pre"])
+    assert real == pytest.approx(0.256, abs=0.02)
+    assert joint["r2_of_reversal_on_four"] > 3 * real
+    assert len(implied) == 4
 
 
 def test_panel_b_is_feasible(paper, samples):
@@ -256,5 +295,6 @@ def test_script_exits_zero_and_reports_every_check(tmp_path):
     assert proc.returncode == 0, proc.stderr[-2000:]
     assert "OK: all" in proc.stdout
     # the gate is not three checks deep
-    assert proc.stdout.count("  OK  ") >= 10
+    # 15 with the WRDS parquets present, 14 plus the SKIPped Ibbotson control here
+    assert proc.stdout.count("  OK  ") >= 14
     assert out_json.exists()
