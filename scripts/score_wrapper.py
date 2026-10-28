@@ -108,13 +108,13 @@ def formation_changed() -> bool:
 PINNED_MANIFEST = {
     "src/project/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "src/project/data.py": "699d9a2a9770886a0ae66940d784d9a3b3252d7db01fc08672e85e1223fc27c2",
-    "src/project/evaluation.py": "531e05bcad312bbba7493d8cd1e44405788a82e319205f194fe70e7742ab7405",
+    "src/project/evaluation.py": "3c1832868c726aadbdc8bdf0888165b34ba80505d4c57047bc1317cf6819f971",
     "src/project/features.py": "34b20ba3ccfb5b26cd6cd876831ad212c111973eb5da896258ce150aed585509",
     "src/project/models.py": "aaf51883f827ca229b9c72ca1c7d6b4853951a5f1a87cf60c2bdeed779759794",
     "src/project/paths.py": "4461b6b6de941cf47189f5804b8617de49107c1ce28677a2eb3bacf992fa920a",
     "src/project/plotting.py": "d994d58e2b7a83b6ae230c1c8bcffd0d9cb7853fb80ae16fbd698a571ed869c3",
     "src/project/sectors.py": "449f81e0a94f02269407219f0864ff5e0f98ed01474054ee681fb1cf98e60533",
-    "scripts/03_replicate.py": "2b2660beb63bdfc94f199c50b371f147cca98638c1cc47638fb1bf1662c5d487",
+    "scripts/03_replicate.py": "c503da26c5fd1f779659090368b14b893a405a539bdb7af0cf5a4518a0950ce4",
 }
 
 

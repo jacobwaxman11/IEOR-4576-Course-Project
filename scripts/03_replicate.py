@@ -13,6 +13,7 @@ Usage:
         [--normalization continued|rebased] [--aggregate-only]
         [--same-issuer exclude|allow] [--max-stale-share SHARE|none]
         [--telephone-sic 4811|481x] [--trigger-sigma rms|std]
+        [--size-deciles-top N]
 
 Cohorts are cached under data/processed/replication/{NAME}/cohorts/, stamped
 with their trading normalization, cache format and formation options in
@@ -76,6 +77,7 @@ from project.evaluation import (
     overlap_average,
     portfolio_daily,
     portfolio_legs,
+    restrict_to_size_deciles,
     summary_stats,
     trading_components,
     trading_stats_from_components,
@@ -526,7 +528,7 @@ def verify_cache(universe: str, continued: bool) -> None:
             f"pass --normalization {meta.get('normalization')} or rebuild with --force"
         )
     for key in ("exclude_same_issuer", "max_stale_share", "telephone_sic", "trigger_sigma",
-                "short_weights"):
+                "short_weights", "size_deciles_top"):
         if meta.get(key) != want.get(key):
             built = f"{key}={meta[key]}" if key in meta else f"no {key} stamp"
             now = f"{key}={want[key]}" if key in want else f"no {key}"
@@ -588,6 +590,10 @@ class Job:
     telephone_sic: str = "4811"
     trigger_sigma: str = "rms"
     short_weights: str = "position"
+    #: Largest CRSP size decile a formation-end stock may sit in (``None``: no
+    #: screen). ``3`` forms pairs only inside the top three deciles, the universe
+    #: of the paper's Table 9 Panel A. Judge eligibility first, then the screen.
+    size_deciles_top: int | None = None
 
 
 def init_worker(fallbacks: tuple[pd.Series, ...] | None = None) -> None:
@@ -661,6 +667,12 @@ def build_cohort(job: Job) -> tuple[int, int]:
     The trading period is loaded from the full panel regardless of the
     formation share filter, so a share-type change inside the trading period
     does not cut a stock off early.
+
+    ``job.size_deciles_top`` (default ``None``: off) screens the eligible
+    formation set to the largest size deciles before any pair is formed, so it
+    changes which pairs exist, not just which are reported: the paper's
+    Table 9 Panel A universe. Absent, the cohort is the shipped one byte for
+    byte.
     """
     form_start = month_start(*shift_month(job.year, job.month, -12))
     form_end = month_end(*shift_month(job.year, job.month, -1))
@@ -672,12 +684,27 @@ def build_cohort(job: Job) -> tuple[int, int]:
     # reads, the latter restricted to the pair legs. Peak memory per cohort is
     # what limits how many can run at once on a loaded host, and the wide
     # 18-month frame was 300 MB of it.
+    form_cal = trading_calendar(form_start, form_end)
+    if len(form_cal) == 0:
+        raise ValueError(f"No formation days for cohort {job.year}-{job.month:02d}")
+    end_day = form_cal[-1]
+    # The label day: sectors, the Table 2 Panel B caps and -- with
+    # ``size_deciles_top`` -- the size deciles of the formation universe.
+    row = load_daily(end_day, end_day, ["permno", "cap", "exch", "common", "siccd"])
+    row = row.set_index("permno")
     formation_cols = [*formation_columns(job.universe, job.max_stale_share), "date"]
     form_panel = load_daily(form_start, form_end, formation_cols)
     universe = formation_universe(
         form_start, form_end, universe=job.universe, max_stale_share=job.max_stale_share,
         panel=form_panel,
     )
+    if job.size_deciles_top is not None:
+        # Table 9 Panel A's size screen: pairs form only inside the top deciles.
+        # It reads the label day, which is also read below for the sectors and
+        # Table 2 Panel B inputs, so that day is loaded once, before the screen.
+        universe = restrict_to_size_deciles(
+            universe, row["cap"], row["exch"], row["common"], job.size_deciles_top
+        )
     form = form_panel.loc[form_panel["permno"].isin(set(universe)), ["permno", "date", "ret"]]
     del form_panel
     prices = normalized_prices(form.pivot(index="date", columns="permno", values="ret").sort_index())
@@ -685,12 +712,6 @@ def build_cohort(job: Job) -> tuple[int, int]:
     issuers = _issuer_series() if job.exclude_same_issuer else None
     pairs = select_pairs(prices, issuers, job.trigger_sigma)
 
-    form_cal = trading_calendar(form_start, form_end)
-    if len(form_cal) == 0:
-        raise ValueError(f"No formation days for cohort {job.year}-{job.month:02d}")
-    end_day = form_cal[-1]
-    row = load_daily(end_day, end_day, ["permno", "cap", "exch", "common", "siccd"])
-    row = row.set_index("permno")
     labels = sectors_for(row["siccd"].reindex(universe).fillna(0),
                          *_sic_fallbacks(job.cohorts_root), telephone=job.telephone_sic)
     sector_pairs = select_pairs_within_groups(prices, labels, issuers, job.trigger_sigma)
@@ -729,6 +750,10 @@ def build_cohort(job: Job) -> tuple[int, int]:
         "composition": {},
         "sector_counts": {s: int(labels.eq(s).sum()) for s in SECTORS},
     }
+    if job.size_deciles_top is not None:
+        # Recorded only when the screen is on, so a default cohort's summary
+        # stays byte-identical to the shipped cache.
+        summary["size_deciles_top"] = job.size_deciles_top
     for wait in job.waits:
         result = simulate_cohort(pairs, rets, term, wait=wait, start_levels=levels)
         result.trades.to_parquet(coh_dir / f"w{wait}_trades.parquet")
@@ -2233,6 +2258,17 @@ def _stale_share(text: str) -> float | None:
     return None if text.lower() == "none" else _share(text)
 
 
+def _decile_count(text: str) -> int:
+    """A size-decile count 1..10 (``evaluation.size_deciles``: 1 = largest)."""
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text} is not a whole number of deciles") from None
+    if not 1 <= value <= 10:
+        raise argparse.ArgumentTypeError(f"{text} is not between 1 and 10 deciles")
+    return value
+
+
 def parse_month(text: str) -> tuple[int, int]:
     y, m = text.split("-")
     return int(y), int(m)
@@ -2244,6 +2280,8 @@ def formation_options(args: argparse.Namespace) -> dict:
     options: dict = {"exclude_same_issuer": args.same_issuer == "exclude"}
     if args.max_stale_share is not None:
         options["max_stale_share"] = args.max_stale_share
+    if args.size_deciles_top is not None:
+        options["size_deciles_top"] = args.size_deciles_top
     options["telephone_sic"] = args.telephone_sic
     options["trigger_sigma"] = args.trigger_sigma
     options["short_weights"] = args.short_weights
@@ -2310,6 +2348,11 @@ def main() -> None:
         help="eq. (3) weight of a short position in the value-weighted books: the position's "
              "own compounded return, prod(1 - r), floored at zero (default), or the shorted "
              "stock's value since the trade opened",
+    )
+    parser.add_argument(
+        "--size-deciles-top", type=_decile_count, default=None,
+        help="form pairs only among stocks in the largest N CRSP size deciles at the "
+             "formation end (Table 9 Panel A uses 3); default off (no size screen)",
     )
     parser.add_argument(
         "--aggregate-only", action="store_true",
@@ -2389,7 +2432,8 @@ def main() -> None:
             jobs = [
                 Job(y, m, end, waits, args.universe, continued, args.cohorts_root,
                     exclude_same_issuer, args.max_stale_share, args.telephone_sic,
-                    args.trigger_sigma, args.short_weights)
+                    args.trigger_sigma, args.short_weights,
+                    size_deciles_top=args.size_deciles_top)
                 for y, m in cohorts
                 if args.force or not cohort_cache_complete(y, m, waits, args.universe)
             ]

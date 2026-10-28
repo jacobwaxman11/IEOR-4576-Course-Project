@@ -426,6 +426,52 @@ def size_deciles(caps: pd.Series, breakpoint_caps: pd.Series) -> pd.Series:
     return pd.Series(dec, index=caps.index, dtype=float)
 
 
+def restrict_to_size_deciles(
+    eligible: pd.Index, caps: pd.Series, exch: pd.Series, common: pd.Series, top: int,
+) -> pd.Index:
+    """Keep the part of ``eligible`` in the ``top`` largest CRSP size deciles.
+
+    This is the size screen of the paper's Table 9 Panel A (Section 3.9,
+    "pairs that are formed using only stocks in the top three size deciles"):
+    deciles come from :func:`size_deciles`, so 1 is the largest, and the
+    breakpoints are that day's NYSE and AMEX common securities -- the CRSP
+    breakpoint set the paper's "using CRSP breakpoints" names, and the same set
+    :func:`composition_stats` uses for Table 2 Panel B (``breakpoint_caps``).
+
+    ``caps``, ``exch`` and ``common`` are the formation-end day's panel rows
+    indexed by PERMNO, for the whole panel rather than for ``eligible``: the
+    breakpoints are an exchange-wide property of the day, not of the candidate
+    set. A name with a missing cap on that day has no decile and is dropped --
+    it cannot be shown to be large, and the paper's screen is defined by size.
+
+    Parameters
+    ----------
+    eligible : pd.Index
+        PERMNOs that already pass the eligibility rule of ``formation_universe``.
+    caps : pd.Series
+        Formation-end market cap, indexed by PERMNO (NaN allowed).
+    exch : pd.Series
+        CRSP exchange code, indexed by PERMNO; ``N``/``A`` form the breakpoint set.
+    common : pd.Series
+        CRSP common-stock flag, indexed by PERMNO; ``True`` forms the breakpoint set.
+    top : int
+        Largest decile to keep, 1..10 (3 for Table 9 Panel A).
+
+    Returns
+    -------
+    pd.Index
+        The kept PERMNOs, in ``eligible``'s order, named ``permno``.
+    """
+    universe = pd.Index(eligible, name="permno")
+    caps = pd.Series(caps, dtype=float)
+    exch = pd.Series(exch)
+    common = pd.Series(common)
+    brk_caps = caps[exch.isin(("N", "A")) & common.eq(True)]
+    dec = size_deciles(caps.reindex(universe), brk_caps)
+    keep = dec.le(float(top)).fillna(False).to_numpy(dtype=bool)
+    return pd.Index(universe[keep], name="permno")
+
+
 def composition_stats(pairs_info: dict, ranks) -> pd.Series:
     """Table 2 Panel B composition statistics for one cohort and portfolio.
 
