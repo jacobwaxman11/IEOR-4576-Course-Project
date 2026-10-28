@@ -43,10 +43,10 @@ for _var in (
 
 import shutil
 import subprocess
-import tempfile
-import traceback
 import sys
+import tempfile
 import time
+import traceback
 from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
@@ -94,7 +94,13 @@ from project.features import normalized_prices, select_pairs, select_pairs_withi
 from project.models import simulate_cohort
 from project.paths import ROOT
 from project.plotting import plot_pair_trading_period, position_indicator
-from project.sectors import SECTORS, earliest_known_sic, header_sic, sectors_for
+from project.sectors import (
+    SECTORS,
+    default_cache_path,
+    earliest_known_sic,
+    header_sic,
+    sectors_for,
+)
 
 PAPER_TABLE1: dict[str, dict[str, dict[str, float]]] = {
     "A": {
@@ -598,7 +604,8 @@ def sic_cache_path(cohorts_root: str | None) -> Path | None:
     ``sic_fallback.parquet`` that sits beside the cache it compares itself to.
     ``None`` leaves ``earliest_known_sic`` its own default.
     """
-    return Path(cohorts_root).parent / "sic_fallback.parquet" if cohorts_root else None
+    # The same file name the default uses, so every cache holds one format.
+    return Path(cohorts_root).parent / default_cache_path().name if cohorts_root else None
 
 
 def _sic_fallbacks(cohorts_root: str | None = None) -> tuple[pd.Series, ...]:
@@ -1933,7 +1940,7 @@ def cohort_status_file(shard_dir: Path, job: Job) -> Path:
     return Path(shard_dir) / f"status-{job.year:04d}-{job.month:02d}.json"
 
 
-def _write_json_atomically(path: Path, payload) -> "Path":
+def _write_json_atomically(path: Path, payload) -> Path:
     """Replace ``path`` with ``payload`` in one rename: readers see old or new."""
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, name = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
@@ -1972,6 +1979,7 @@ def build_shard(shard_path: Path) -> int:
                                    {"ok": False, "cohort": name,
                                     "error": traceback.format_exc()[-4000:]})
             print(f"[{shard_path.stem}] {name} failed", flush=True)
+            return 1  # stop this shard: the parent stops the others
         else:
             _write_json_atomically(cohort_status_file(shard_dir, job),
                                    {"ok": True, "cohort": name})
@@ -1979,13 +1987,35 @@ def build_shard(shard_path: Path) -> int:
     return 0 if failed == 0 else 1
 
 
-def _write_shards(shard_dir: Path, jobs: list[Job], shards: int) -> list[tuple[Path, list[Job]]]:
-    """Split ``jobs`` into at most ``shards`` contiguous shard files."""
-    per_shard = max(1, -(-len(jobs) // shards))
+#: Cohorts per shard file. Small shards keep the workers busy to the very end --
+#: the 1963-1975 years are several times heavier than the 1990s ones -- let a
+#: failure surface within a few cohorts instead of a quarter of the sample, and
+#: give the parent room to stop launching new work after the first one.
+SHARD_COHORTS = 12
+
+
+def _shard_size(n_jobs: int, workers: int) -> int:
+    """Cohorts per shard: small, and at least ~4 shards for every worker."""
+    return max(1, min(SHARD_COHORTS, -(-n_jobs // (workers * 4))))
+
+
+def _write_shards(shard_dir: Path, jobs: list[Job],
+                  shard_size: int) -> list[tuple[Path, list[Job]]]:
+    """Deal ``jobs`` into small shards, round-robin, so each spans the sample.
+
+    Dealing them out (job 0 to shard 0, job 1 to shard 1, ...) rather than
+    slicing contiguous blocks matters twice: every shard then holds every n-th
+    month, so no single shard inherits all of the heavy early years, and each
+    shard's cohorts are spread over the whole sample, so a failure shows up
+    early instead of after half a year of work.
+    """
+    count = max(1, -(-len(jobs) // max(1, shard_size)))
+    batches: list[list[Job]] = [[] for _ in range(count)]
+    for index, job in enumerate(jobs):
+        batches[index % count].append(job)
     written = []
-    for index in range(0, len(jobs), per_shard):
-        batch = jobs[index:index + per_shard]
-        path = Path(shard_dir) / f"shard-{index // per_shard:02d}.json"
+    for index, batch in enumerate(batches):
+        path = Path(shard_dir) / f"shard-{index:02d}.json"
         path.write_text(json.dumps([job_to_shard(job) for job in batch]))
         written.append((path, batch))
     return written
@@ -2001,95 +2031,158 @@ class _Shard:
     log: Path
 
 
-def _shard_command(shard_path: Path, jobs: list[Job]) -> list[str]:
-    """The child command line: this script, in shard mode, with the run's flags."""
-    command = [sys.executable, str(Path(__file__).resolve()), "--build-shard", str(shard_path)]
-    if jobs:
-        command += ["--universe", jobs[0].universe]
+def _shard_command(shard_path: Path) -> list[str]:
+    """The child command line: this interpreter, in shard mode, with the run's flags.
+
+    ``subprocess._args_from_interpreter_flags()`` repeats what this process was
+    started with (``-I``, ``-E``, ``-s``, ``-X utf8``, ``-W``...), so a child
+    runs the parent's interpreter configuration instead of a bare one; only the
+    cohort cache flag is ours to forward, because it is the one global a child
+    still consults (``cohort_dir``).
+    """
+    command = [sys.executable, *subprocess._args_from_interpreter_flags(),
+               str(Path(__file__).resolve()), "--build-shard", str(shard_path)]
     if CACHE_ROOT_OVERRIDE is not None:
         command += ["--cache-root", str(CACHE_ROOT_OVERRIDE)]
-    if OUT_ROOT_OVERRIDE is not None:
-        command += ["--out-root", str(OUT_ROOT_OVERRIDE)]
     return command
 
 
-def _launch(shard_path: Path, jobs: list[Job]) -> _Shard:
-    """Start one shard child; its output goes to a log file beside the shard."""
+def _launch(shard_path: Path, jobs: list[Job], running: list[_Shard]) -> None:
+    """Start one shard child and register it before anything else can interrupt.
+
+    Its output goes to a log file beside the shard; the thread caps are only
+    *defaults*, so an OMP_NUM_THREADS the user exported for memory reasons is
+    left alone.
+    """
     log = Path(shard_path).with_suffix(".log")
     env = dict(os.environ)
     for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
                 "NUMEXPR_NUM_THREADS", "NUMBA_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
-        env[var] = "1"
+        env.setdefault(var, "1")
     with open(log, "wb") as handle:
-        proc = subprocess.Popen(_shard_command(shard_path, jobs), stdout=handle,
+        proc = subprocess.Popen(_shard_command(shard_path), stdout=handle,
                                 stderr=subprocess.STDOUT, env=env, cwd=str(ROOT))
-    return _Shard(path=Path(shard_path), jobs=list(jobs), proc=proc, log=log)
+    shard = _Shard(path=Path(shard_path), jobs=list(jobs), proc=proc, log=log)
+    try:
+        running.append(shard)
+    except BaseException:  # a Ctrl-C landing between the spawn and the registration
+        _stop([shard])
+        raise
+
+
+def _kill_hard(shard: _Shard) -> None:
+    """SIGKILL a child that outlived its grace period (best effort, never raises)."""
+    if shard.proc.poll() is not None:
+        return
+    try:
+        shard.proc.kill()
+    except OSError:  # it exited between poll() and kill()
+        return
+    try:
+        shard.proc.wait(timeout=5)
+    except BaseException:  # noqa: BLE001 - a second Ctrl-C during cleanup
+        return
 
 
 def _stop(shards: list[_Shard]) -> None:
-    """Terminate the children a Ctrl-C interrupted, then kill any survivor."""
+    """Terminate the children, then kill any survivor -- even after a second Ctrl-C.
+
+    Cleanup must not be interrupted again: the grace wait swallows a second
+    KeyboardInterrupt and anything still alive is killed, so the first
+    KeyboardInterrupt is the one that reaches the caller.
+    """
     for shard in shards:
         if shard.proc.poll() is None:
-            shard.proc.terminate()
+            try:
+                shard.proc.terminate()
+            except OSError:  # it exited between poll() and terminate()
+                continue
     for shard in shards:
         try:
             shard.proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            shard.proc.kill()
-            shard.proc.wait()
+        except BaseException:  # noqa: BLE001 - the grace period, or a second Ctrl-C
+            _kill_hard(shard)
 
 
-def _shard_errors(shard: _Shard) -> list[str]:
-    """One message per cohort of this shard that left no ok status file."""
+def _shard_result(shard: _Shard) -> tuple[int, list[str]]:
+    """How many cohorts this shard built, and one message per one it did not."""
     code = shard.proc.wait()
-    problems = []
+    rows = []
     for job in shard.jobs:
-        name = f"cohort {job.year}-{job.month:02d} failed"
         status = cohort_status_file(shard.path.parent, job)
         try:
-            payload = json.loads(status.read_text())
+            rows.append((job, json.loads(status.read_text())))
         except (OSError, ValueError):
-            problems.append(f"{name}: no status file (its shard exited {code}); "
-                            f"see {shard.log}")
-            continue
-        if not payload.get("ok"):
-            problems.append(f"{name}:\n{payload.get('error') or 'no error recorded'}")
+            rows.append((job, None))
+    stopped_early = any(payload is not None and not payload.get("ok") for _, payload in rows)
+    built = 0
+    problems: list[str] = []
+    for job, payload in rows:
+        name = f"cohort {job.year}-{job.month:02d}"
+        if payload is None:
+            if stopped_early:
+                problems.append(f"{name} failed: not attempted, its shard stopped at an "
+                                "earlier failed cohort")
+            else:
+                problems.append(f"{name} failed: no status file (its shard exited "
+                                f"{code}); see {shard.log}")
+        elif payload.get("ok"):
+            built += 1
+        else:
+            problems.append(f"{name} failed:\n{payload.get('error') or 'no error recorded'}")
     if not problems and code != 0:
         problems.append(f"shard {shard.path.name} exited {code} after reporting every "
                         f"cohort as built; see {shard.log}")
-    return problems
+    return built, problems
+
+
+def _shard_warnings(shard: _Shard) -> list[str]:
+    """The child's own "warning:" lines, which would otherwise die with its log."""
+    try:
+        lines = shard.log.read_text(errors="replace").splitlines()
+    except OSError:
+        return []
+    return [line.strip() for line in lines if line.strip().startswith("warning:")]
 
 
 def run_jobs(jobs: list[Job], workers: int) -> None:
-    """Build ``jobs`` in up to ``workers`` child interpreters, one shard each.
+    """Build ``jobs`` in up to ``workers`` child interpreters, small shards each.
 
     The parent scans the processed panel for SIC fallbacks once -- the children
-    then read the cache file it wrote instead of each re-reading ~8 GB -- splits
-    the jobs into shards, and supervises: at most ``workers`` children at a
-    time, each printing to its own log file, and no new child after the first
-    failure. A cohort counts as built only when its status file says so and its
-    shard finished: a child killed by the OOM killer, a segfault or a Ctrl-C
-    leaves no status file, which is exactly the "a dead worker counts as a
-    success" bug this replaces. Ctrl-C terminates the children and re-raises.
+    then read the cache file it wrote instead of each re-reading ~8 GB -- deals
+    the jobs into many small shards, and supervises: at most ``workers``
+    children at a time, each printing to its own log file, and no new child
+    after the first failure (a shard stops at its own first failed cohort). A
+    cohort counts as built only when its status file says so and its shard
+    finished: a child killed by the OOM killer, a segfault or a Ctrl-C leaves no
+    status file, which is exactly the "a dead worker counts as a success" bug
+    this replaces. Ctrl-C terminates the children and re-raises.
     """
     if not jobs:
         return
     workers = max(1, min(workers, len(jobs)))
     started = time.perf_counter()
+    # Before the temporary dir exists: a cold scan takes a minute and no child can
+    # start without the cache file it writes.
+    sic_cache = sic_cache_path(jobs[0].cohorts_root)
+    earliest_known_sic(cache_path=sic_cache)
+    expected_cache = sic_cache if sic_cache is not None else default_cache_path()
+    if not expected_cache.exists():
+        print(f"warning: could not write the SIC fallback cache {expected_cache}; "
+              "every shard will rescan the panel", file=sys.stderr)
     shard_dir = Path(tempfile.mkdtemp(prefix="ggr-build-"))
-    earliest_known_sic(cache_path=sic_cache_path(jobs[0].cohorts_root))
-    for job in jobs:  # a status file left by an earlier run must not count
-        cohort_status_file(shard_dir, job).unlink(missing_ok=True)
-    pending = _write_shards(shard_dir, jobs, workers)
+    pending = _write_shards(shard_dir, jobs, _shard_size(len(jobs), workers))
+    total_shards = len(pending)
     running: list[_Shard] = []
     errors: list[str] = []
+    warnings_seen: dict[str, int] = {}
     built = 0
     next_mark = 25
     try:
         while pending or running:
             while pending and len(running) < workers and not errors:
                 path, batch = pending.pop(0)
-                running.append(_launch(path, batch))
+                _launch(path, batch, running)
             if not running:
                 break
             time.sleep(0.05)
@@ -2097,22 +2190,29 @@ def run_jobs(jobs: list[Job], workers: int) -> None:
                 if shard.proc.poll() is None:
                     continue
                 running.remove(shard)
-                built += len(shard.jobs)
-                errors.extend(_shard_errors(shard))
+                built_now, problems = _shard_result(shard)
+                built += built_now
+                errors.extend(problems)
+                for text in _shard_warnings(shard):
+                    warnings_seen[text] = warnings_seen.get(text, 0) + 1
                 if built >= next_mark:
                     print(f"  built {built}/{len(jobs)} cohorts "
                           f"({time.perf_counter() - started:.0f}s)", flush=True)
                     next_mark = (built // 25 + 1) * 25
     except BaseException:
         _stop(running)
+        print(f"shard logs kept in {shard_dir}", file=sys.stderr)
         raise
+    for text, times in warnings_seen.items():
+        suffix = f" ({times} shards)" if times > 1 else ""
+        print(f"{text}{suffix}", file=sys.stderr, flush=True)
     if errors:
         print(f"shard logs kept in {shard_dir}", file=sys.stderr)
         raise RuntimeError(f"{len(errors)} cohort(s) failed; first:\n{errors[0]}")
     shutil.rmtree(shard_dir, ignore_errors=True)
-    print(f"  built {len(jobs)}/{len(jobs)} cohorts "
-          f"({time.perf_counter() - started:.0f}s, {workers} shards)", flush=True)
-
+    print(f"  built {built}/{len(jobs)} cohorts in "
+          f"{time.perf_counter() - started:.0f}s ({total_shards} shards, "
+          f"{workers} at a time)", flush=True)
 
 def _share(text: str) -> float:
     value = float(text)
@@ -2145,15 +2245,13 @@ def formation_options(args: argparse.Namespace) -> dict:
 def main_shard(args) -> int:
     """The ``--build-shard`` entry point: one child's half of :func:`run_jobs`.
 
-    It resolves the run-scoped paths from the same flags the parent was given,
-    so ``cohort_dir``/``tables_dir`` mean in the child what they meant in the
-    parent, and then builds the shard that file lists.
+    Only ``--cache-root`` is forwarded, because ``cohort_dir`` is the one global
+    a child still consults (a job's own ``cohorts_root`` covers the rest); the
+    other build flags describe a driver run that this child is not doing.
     """
-    global CACHE_ROOT_OVERRIDE, OUT_ROOT_OVERRIDE
+    global CACHE_ROOT_OVERRIDE
     if args.cache_root:
         CACHE_ROOT_OVERRIDE = Path(args.cache_root).resolve()
-    if args.out_root:
-        OUT_ROOT_OVERRIDE = Path(args.out_root).resolve()
     return build_shard(Path(args.build_shard))
 
 

@@ -168,24 +168,53 @@ def _redirect_defaults(monkeypatch, panel: Path, cache: Path) -> None:
 
 
 class TestCacheFile:
-    """The cache is one file in one rename: rows and signature cannot be split."""
+    """The cache is one file per format, replaced in one rename."""
 
-    def test_a_write_leaves_exactly_one_file_with_the_signature_inside(self, tmp_path,
-                                                                      monkeypatch):
-        cache = tmp_path / "cache" / "sic_fallback.parquet"
-        cache.parent.mkdir(parents=True)
-        legacy = cache.with_suffix(".json")          # the two-file format's sidecar
-        legacy.write_text('{"files": 1}')
+    NAME = "sic_fallback.v2.parquet"
+
+    def test_the_new_format_has_its_own_file_name(self):
+        """A checkout on the old sidecar format keys on its own file, so the two
+        versions must not share one name -- each would rewrite the other's cache."""
+        assert sectors.default_cache_path().name == "sic_fallback.v2.parquet"
+
+    def test_a_write_leaves_the_legacy_cache_alone(self, tmp_path):
+        legacy = tmp_path / "sic_fallback.parquet"
+        sidecar = tmp_path / "sic_fallback.json"
+        legacy.write_bytes(b"old rows")
+        sidecar.write_text('{"files": 1}')
+        cache = tmp_path / self.NAME
         frame = pd.DataFrame({"permno": [7, 8], "siccd": [6020, 3711]})
         sectors._write_cache(cache, frame, {"files": 3, "bytes": 42, "newest": 1.0})
-        assert sorted(path.name for path in cache.parent.iterdir()) == ["sic_fallback.parquet"]
-        assert not legacy.exists()
+        assert legacy.read_bytes() == b"old rows"       # an older checkout's cache
+        assert sidecar.read_text() == '{"files": 1}'
+        assert sorted(path.name for path in tmp_path.iterdir()) == [
+            "sic_fallback.json", "sic_fallback.parquet", self.NAME]
         cached = sectors._read_cache(cache)
         assert cached is not None and cached[1] == {"files": 3, "bytes": 42, "newest": 1.0}
         pd.testing.assert_frame_equal(cached[0], frame)
 
+    def test_the_signature_is_read_from_the_schema_before_the_rows(self, tmp_path,
+                                                                  monkeypatch):
+        """A stale cache costs one metadata read, not a 36,819-row decode."""
+        cache = tmp_path / self.NAME
+        sectors._write_cache(cache, pd.DataFrame({"permno": [7], "siccd": [6020]}),
+                             {"files": 1, "bytes": 1, "newest": 1.0})
+
+        decoded = []
+        real_read_table = pq.read_table
+
+        def spy(*args, **kwargs):
+            decoded.append(args)
+            return real_read_table(*args, **kwargs)
+
+        monkeypatch.setattr(pq, "read_table", spy)
+        assert sectors._read_cache(cache, {"files": 2, "bytes": 2, "newest": 2.0}) is None
+        assert decoded == []                    # a stale signature stops after the schema
+        assert sectors._read_cache(cache, {"files": 1, "bytes": 1, "newest": 1.0}) is not None
+        assert len(decoded) == 1
+
     def test_a_second_writer_replaces_rows_and_signature_together(self, tmp_path):
-        cache = tmp_path / "sic_fallback.parquet"
+        cache = tmp_path / self.NAME
         sectors._write_cache(cache, pd.DataFrame({"permno": [7], "siccd": [6020]}),
                              {"files": 1, "bytes": 1, "newest": 1.0})
         sectors._write_cache(cache, pd.DataFrame({"permno": [8], "siccd": [3711]}),
@@ -195,7 +224,7 @@ class TestCacheFile:
         assert signature == {"files": 2, "bytes": 2, "newest": 2.0}
 
     def test_a_failed_write_keeps_the_previous_file(self, tmp_path, monkeypatch):
-        cache = tmp_path / "sic_fallback.parquet"
+        cache = tmp_path / self.NAME
         sectors._write_cache(cache, pd.DataFrame({"permno": [7], "siccd": [6020]}),
                              {"files": 1, "bytes": 1, "newest": 1.0})
         before = cache.read_bytes()
@@ -207,8 +236,8 @@ class TestCacheFile:
         with pytest.raises(OSError, match="disk full"):
             sectors._write_cache(cache, pd.DataFrame({"permno": [8], "siccd": [3711]}),
                                  {"files": 2, "bytes": 2, "newest": 2.0})
-        assert cache.read_bytes() == before                     # the old cache survives
-        assert [path.name for path in tmp_path.iterdir()] == ["sic_fallback.parquet"]
+        assert cache.read_bytes() == before                    # the old cache survives
+        assert [path.name for path in tmp_path.iterdir()] == [self.NAME]
 
 
 class TestWasteManagementIsIndustrials:

@@ -53,9 +53,16 @@ def default_panel_dir() -> Path:
 
 
 def default_cache_path() -> Path:
-    """The SIC fallback cache belonging to ``default_panel_dir()``."""
-    # data/processed/crsp/daily -> data/processed/replication/sic_fallback.parquet
-    return default_panel_dir().parents[1] / "replication" / "sic_fallback.parquet"
+    """The SIC fallback cache belonging to ``default_panel_dir()``.
+
+    The name carries a version because an older checkout keys on the sidecar
+    pair (``sic_fallback.parquet`` and its ``.json``). This file is
+    "sic_fallback.v2.parquet": one parquet whose schema metadata holds the panel
+    signature, so a single rename replaces rows and signature together. Giving it
+    a name of its own means an old and a new checkout each keep a warm cache,
+    instead of rewriting the other's file and rescanning the panel in turn.
+    """
+    return default_panel_dir().parents[1] / "replication" / "sic_fallback.v2.parquet"
 
 
 def sector_of(siccd, telephone: str = "4811") -> str:
@@ -161,19 +168,28 @@ def _write_cache(cache_path: Path, frame: pd.DataFrame, signature: dict) -> None
         pq.write_table(table.replace_schema_metadata(metadata), path)
 
     _replace_atomically(cache_path, write)
-    # A sidecar left over from the two-file format would now contradict this file.
-    cache_path.with_suffix(".json").unlink(missing_ok=True)
+    # Nothing else is touched: an older checkout keeps its sidecar pair, and this
+    # file has a name of its own, so neither writer disturbs the other's cache.
 
 
-def _read_cache(cache_path: Path) -> tuple[pd.DataFrame, dict] | None:
-    """The cached rows and the panel signature they were built for, if present."""
+def _read_cache(cache_path: Path,
+                want_signature: dict | None = None) -> tuple[pd.DataFrame, dict] | None:
+    """The cached rows and the panel signature they were built for, if usable.
+
+    The signature is read from the parquet's *schema* first and the column data
+    only once it matches, so a stale cache costs one metadata read instead of
+    decoding 36,819 rows that would be thrown away. ``want_signature`` of
+    ``None`` accepts any signature (used by the tests to inspect the file).
+    """
     import pyarrow.parquet as pq
 
-    table = pq.read_table(cache_path)
-    raw = (table.schema.metadata or {}).get(_SIGNATURE_KEY)
+    raw = (pq.read_schema(cache_path).metadata or {}).get(_SIGNATURE_KEY)
     if raw is None:
         return None
-    return table.to_pandas(), json.loads(raw)
+    found = json.loads(raw)
+    if want_signature is not None and found != want_signature:
+        return None
+    return pq.read_table(cache_path).to_pandas(), found
 
 
 def earliest_known_sic(panel_dir: Path | None = None,
@@ -204,8 +220,8 @@ def earliest_known_sic(panel_dir: Path | None = None,
         return _SIC_FALLBACK_MEMO[memo_key]
     if cache_path is not None and cache_path.exists():
         try:
-            cached = _read_cache(cache_path)
-            if cached is not None and cached[1] == signature:
+            cached = _read_cache(cache_path, signature)
+            if cached is not None:
                 frame = cached[0]
                 series = pd.Series(
                     frame["siccd"].to_numpy(dtype="int64"),

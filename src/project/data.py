@@ -11,9 +11,9 @@ from __future__ import annotations
 
 import datetime
 import os
-from collections.abc import Iterable
 import re
 import stat
+from collections.abc import Iterable
 from pathlib import Path
 
 import numpy as np

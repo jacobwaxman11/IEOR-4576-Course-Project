@@ -380,15 +380,25 @@ class TestShardFiles:
                       True, 0.9, "481x", "std", "value")
         assert rep.job_from_shard(rep.job_to_shard(job)) == job
 
-    def test_the_jobs_are_split_once_each_in_order(self, tmp_path):
+    def test_the_jobs_are_dealt_round_robin_across_small_shards(self, tmp_path):
         jobs = [rep.Job(2020, month, (2020, 12), (0,), "vol_common", True)
-                for month in range(1, 11)]
-        shards = rep._write_shards(tmp_path, jobs, 3)
-        assert [len(batch) for _, batch in shards] == [4, 4, 2]
-        assert [job for _, batch in shards for job in batch] == jobs
+                for month in range(1, 13)]
+        shards = rep._write_shards(tmp_path, jobs, 4)
+        assert [len(batch) for _, batch in shards] == [4, 4, 4]
+        assert sorted(job.month for _, batch in shards for job in batch) == list(range(1, 13))
+        # Dealt out, not sliced: shard 0 holds every third month, so it spans the
+        # sample instead of owning one contiguous (and much heavier) stretch of it.
+        assert [job.month for job in shards[0][1]] == [1, 4, 7, 10]
+        assert [job.month for job in shards[1][1]] == [2, 5, 8, 11]
         for path, batch in shards:
             reread = [rep.job_from_shard(data) for data in json.loads(path.read_text())]
             assert reread == batch
+
+    def test_small_shards_but_always_a_few_per_worker(self):
+        assert rep._shard_size(474, 4) == rep.SHARD_COHORTS
+        assert rep._shard_size(8, 4) == 1              # 8 cohorts, 4 workers: one each
+        assert rep._shard_size(1, 4) == 1
+
 
 class TestShardChild:
     """The child half: one status file per cohort, and a thread pin of its own."""
@@ -438,7 +448,7 @@ class TestShardSupervision:
         stub.write_text(body)
         monkeypatch.setattr(
             rep, "_shard_command",
-            lambda shard_path, jobs: [_venv_python(), str(stub), str(shard_path), *extra_argv])
+            lambda shard_path: [_venv_python(), str(stub), str(shard_path), *extra_argv])
         return shard_dir
 
     def test_a_killed_child_leaves_a_failed_cohort_and_a_log(self, tmp_path, monkeypatch):
@@ -472,10 +482,12 @@ with open(shard.parent / "launched.txt", "a") as handle:
 sys.exit(1)
 """
         shard_dir = self._stub(tmp_path, monkeypatch, body)
+        # 8 cohorts over the default shard size for 2 workers is 8 shards, so
+        # there is real work left to cancel when the first one fails.
         with pytest.raises(RuntimeError):
-            rep.run_jobs(_jobs((1, 2, 3, 4), tmp_path), 2)
+            rep.run_jobs(_jobs(tuple(range(1, 9)), tmp_path), 2)
         launched = (shard_dir / "launched.txt").read_text().split()
-        assert len(launched) <= 2      # four shards existed; the last two never started
+        assert 0 < len(launched) < 8, "every shard was launched despite the failure"
 
     def test_ctrl_c_terminates_the_children(self, tmp_path, monkeypatch):
         pid_file = tmp_path / "child.pid"
@@ -522,7 +534,7 @@ class TestOneRealCohortInAShard:
         panel_dir_value = sectors.default_panel_dir()
         if not panel_dir_value.exists():
             pytest.skip("needs the processed CRSP daily panel")
-        cache = tmp_path / "sic_fallback.parquet"
+        cache = tmp_path / sectors.default_cache_path().name
         sectors._write_cache(cache, pd.DataFrame({"permno": [1], "siccd": [4911]}),
                              sectors._panel_signature(panel_dir_value))
         job = rep.Job(1963, 7, (1963, 12), (0,), "vol_common", True,
@@ -531,3 +543,55 @@ class TestOneRealCohortInAShard:
         built = tmp_path / "cohorts" / "1963-07"
         assert {"summary.json", "monthly.parquet", "pairs.parquet"} <= {
             path.name for path in built.iterdir()}
+
+
+class TestShardWarningsAndLaunch:
+    """The parent must not lose a child's warnings, nor its settings."""
+
+    def test_the_child_inherits_the_parents_interpreter_flags(self):
+        cmd = rep._shard_command(Path("/tmp/s.json"))
+        flags = rep.subprocess._args_from_interpreter_flags()
+        assert cmd[0] == sys.executable
+        assert cmd[1:1 + len(flags)] == flags
+        assert cmd[-2:] == ["--build-shard", "/tmp/s.json"]
+        assert cmd[1 + len(flags)].endswith("03_replicate.py")
+
+    def test_a_childs_warning_is_echoed_once(self, tmp_path, monkeypatch, capsys):
+        body = (
+            "import json, sys\n"
+            "from pathlib import Path\n"
+            "shard = Path(sys.argv[1])\n"
+            "for data in json.loads(shard.read_text()):\n"
+            "    name = 'status-%04d-%02d.json' % (data['year'], data['month'])\n"
+            "    (shard.parent / name).write_text(json.dumps({'ok': True}))\n"
+            "print('warning: X', file=sys.stderr)\n"
+        )
+        TestShardSupervision._stub(tmp_path, monkeypatch, body)
+        rep.run_jobs(_jobs((1, 2), tmp_path), 2)
+        err = capsys.readouterr().err
+        assert err.count("warning: X") == 1
+        assert "(2 shards)" in err
+
+    def test_a_user_thread_cap_is_not_overridden(self, tmp_path, monkeypatch):
+        class Proc:
+            returncode = None
+            poll = staticmethod(lambda: None)
+            wait = staticmethod(lambda timeout=None: 0)
+            terminate = staticmethod(lambda: None)
+            kill = staticmethod(lambda: None)
+
+        seen = {}
+
+        def fake(cmd, **kwargs):
+            seen.update(kwargs)
+            return Proc()
+
+        shard = tmp_path / "s.json"
+        shard.write_text("[]")
+        monkeypatch.setenv("OMP_NUM_THREADS", "2")
+        monkeypatch.setattr(rep.subprocess, "Popen", fake)
+        running = []
+        rep._launch(shard, [], running)
+        assert seen["env"]["OMP_NUM_THREADS"] == "2"
+        assert seen["env"]["MKL_NUM_THREADS"] == "1"
+        assert len(running) == 1

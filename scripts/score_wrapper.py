@@ -107,14 +107,14 @@ def formation_changed() -> bool:
 #: refreshed with the release they grade.
 PINNED_MANIFEST = {
     "src/project/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "src/project/data.py": "c5fed451d2fd64646e60ab7c3a962db22adcd76d379eb03c09f14dc3af15d963",
+    "src/project/data.py": "699d9a2a9770886a0ae66940d784d9a3b3252d7db01fc08672e85e1223fc27c2",
     "src/project/evaluation.py": "531e05bcad312bbba7493d8cd1e44405788a82e319205f194fe70e7742ab7405",
     "src/project/features.py": "34b20ba3ccfb5b26cd6cd876831ad212c111973eb5da896258ce150aed585509",
     "src/project/models.py": "e26b1f731a9908503cdb59a29df8284052d9fbf727a1ac1350491e33dd6d5f2e",
     "src/project/paths.py": "4461b6b6de941cf47189f5804b8617de49107c1ce28677a2eb3bacf992fa920a",
     "src/project/plotting.py": "d994d58e2b7a83b6ae230c1c8bcffd0d9cb7853fb80ae16fbd698a571ed869c3",
-    "src/project/sectors.py": "4cf5446b13a42ca38852d73b9b495b7526fe9d9733d3238499c1a529c1118517",
-    "scripts/03_replicate.py": "a1a26e84cea529cd80efe67a8fe19615bd106dd1acec0da05671ee294b775116",
+    "src/project/sectors.py": "449f81e0a94f02269407219f0864ff5e0f98ed01474054ee681fb1cf98e60533",
+    "scripts/03_replicate.py": "6920b134292d24384e76f638ec02d1d284c415cc2f9c5acbf317714255f42044",
 }
 
 
