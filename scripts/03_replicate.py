@@ -28,17 +28,47 @@ from __future__ import annotations
 import argparse
 import calendar
 import json
+import os
+
+# One BLAS/OpenMP thread per process. A cohort's linear algebra is small (the
+# Gram matrix of a 3,000 x 252 window takes ~8 ms single-threaded), so the
+# thread pools buy nothing and cost plenty: with N worker processes on a busy
+# host they spin-wait against each other, and a cohort that needs 0.8 s of CPU
+# took 1-4 s of wall time. Pinning them also keeps every worker's memory small.
+for _var in (
+    "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS", "NUMBA_NUM_THREADS", "VECLIB_MAXIMUM_THREADS",
+):
+    os.environ.setdefault(_var, "1")
+
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
-from dataclasses import dataclass
+import traceback
+from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from project.data import formation_universe, issuer_map, load_daily, trading_calendar
+# Anchor this checkout's package: an editable install pins its .pth to one
+# absolute path, so a copy of this repository must not silently import the
+# original checkout's code. The package sits at the repository root in some
+# checkouts and under src/ in others, so anchor whichever exists.
+_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(_ROOT / "src") if (_ROOT / "src" / "project").exists() else str(_ROOT))
+
+from project.data import (
+    formation_columns,
+    formation_universe,
+    issuer_map,
+    load_daily,
+    pin_arrow_threads,
+    trading_calendar,
+)
 from project.evaluation import (
     PORTFOLIOS,
     cohort_monthly,
@@ -64,7 +94,13 @@ from project.features import normalized_prices, select_pairs, select_pairs_withi
 from project.models import simulate_cohort
 from project.paths import ROOT
 from project.plotting import plot_pair_trading_period, position_indicator
-from project.sectors import SECTORS, earliest_known_sic, header_sic, sectors_for
+from project.sectors import (
+    SECTORS,
+    default_cache_path,
+    earliest_known_sic,
+    header_sic,
+    sectors_for,
+)
 
 PAPER_TABLE1: dict[str, dict[str, dict[str, float]]] = {
     "A": {
@@ -425,7 +461,7 @@ FIGURE1 = {
 
 PRIMARY_UNIVERSE = "vol_common"
 STEPS = ("tables", "table3", "figure1", "check")
-_SIC_FALLBACKS: tuple[pd.Series, ...] = ()
+_SIC_FALLBACKS: tuple[pd.Series, ...] | None = None
 
 CACHE_ROOT_OVERRIDE: Path | None = None
 OUT_ROOT_OVERRIDE: Path | None = None
@@ -554,10 +590,47 @@ class Job:
     short_weights: str = "position"
 
 
-def init_worker(fallbacks: tuple[pd.Series, ...]) -> None:
-    """Process-pool initializer: the SIC fallbacks used for sector labels."""
+def init_worker(fallbacks: tuple[pd.Series, ...] | None = None) -> None:
+    """Seed this process's SIC fallbacks; ``None`` means "compute them on first use"."""
     global _SIC_FALLBACKS
     _SIC_FALLBACKS = fallbacks
+
+
+def sic_cache_path(cohorts_root: str | None) -> Path | None:
+    """Where this run may cache the panel SIC scan, if somewhere other than default.
+
+    A run that redirects its cohort cache (``--cache-root``) redirects this too:
+    a private or sandboxed rebuild must not rewrite the shared
+    ``sic_fallback.parquet`` that sits beside the cache it compares itself to.
+    ``None`` leaves ``earliest_known_sic`` its own default.
+    """
+    # The same file name the default uses, so every cache holds one format.
+    return Path(cohorts_root).parent / default_cache_path().name if cohorts_root else None
+
+
+def _sic_fallbacks(cohorts_root: str | None = None) -> tuple[pd.Series, ...]:
+    """This process's SIC fallbacks, computed on first use.
+
+    Unknown (0) dated codes fill from the CRSP security-header SIC first (a
+    stock's own header classification), then from the earliest known dated SIC;
+    SCORE_LOG.md row 10 records the move and the cell shifts.
+
+    A shard child calls this on its first cohort. ``run_jobs`` has already
+    scanned the panel in the parent, so the child normally just reads the small
+    cache file; if that file is missing or stale it scans the panel itself,
+    which is slower but never wrong. The header SIC comes with it because the
+    two are always used together (``sectors_for``).
+    """
+    global _SIC_FALLBACKS
+    if _SIC_FALLBACKS is None:
+        try:
+            header = header_sic()
+        except (FileNotFoundError, OSError) as err:
+            print(f"warning: security-header SIC fallback unavailable ({err}); "
+                  "sector labels may shift", file=sys.stderr)
+            header = pd.Series(dtype="float64", name="siccd")
+        _SIC_FALLBACKS = (header, earliest_known_sic(cache_path=sic_cache_path(cohorts_root)))
+    return _SIC_FALLBACKS
 
 
 def _issuer_series() -> pd.Series:
@@ -591,12 +664,22 @@ def build_cohort(job: Job) -> tuple[int, int]:
     """
     form_start = month_start(*shift_month(job.year, job.month, -12))
     form_end = month_end(*shift_month(job.year, job.month, -1))
+    trade_start = month_start(job.year, job.month)
+    trade_end = min(month_end(*shift_month(job.year, job.month, 5)), month_end(*job.end))
+    # Three narrow reads instead of one wide one. The formation window needs
+    # only what the eligibility rule reads plus the date and the returns (7
+    # instead of 13); the label day and the trading window are separate small
+    # reads, the latter restricted to the pair legs. Peak memory per cohort is
+    # what limits how many can run at once on a loaded host, and the wide
+    # 18-month frame was 300 MB of it.
+    formation_cols = [*formation_columns(job.universe, job.max_stale_share), "date"]
+    form_panel = load_daily(form_start, form_end, formation_cols)
     universe = formation_universe(
-        form_start, form_end, universe=job.universe, max_stale_share=job.max_stale_share
+        form_start, form_end, universe=job.universe, max_stale_share=job.max_stale_share,
+        panel=form_panel,
     )
-    form = load_daily(form_start, form_end, ["permno", "date", "ret"])
-    form["date"] = pd.to_datetime(form["date"])
-    form = form[form["permno"].isin(set(universe))]
+    form = form_panel.loc[form_panel["permno"].isin(set(universe)), ["permno", "date", "ret"]]
+    del form_panel
     prices = normalized_prices(form.pivot(index="date", columns="permno", values="ret").sort_index())
     del form
     issuers = _issuer_series() if job.exclude_same_issuer else None
@@ -605,26 +688,25 @@ def build_cohort(job: Job) -> tuple[int, int]:
     form_cal = trading_calendar(form_start, form_end)
     if len(form_cal) == 0:
         raise ValueError(f"No formation days for cohort {job.year}-{job.month:02d}")
-    end_day = form_cal[-1].date()
+    end_day = form_cal[-1]
     row = load_daily(end_day, end_day, ["permno", "cap", "exch", "common", "siccd"])
     row = row.set_index("permno")
-    labels = sectors_for(row["siccd"].reindex(universe).fillna(0), *_SIC_FALLBACKS,
-                         telephone=job.telephone_sic)
+    labels = sectors_for(row["siccd"].reindex(universe).fillna(0),
+                         *_sic_fallbacks(job.cohorts_root), telephone=job.telephone_sic)
     sector_pairs = select_pairs_within_groups(prices, labels, issuers, job.trigger_sigma)
     levels = prices.iloc[-1] if job.continued else None
     del prices
 
-    trade_end = min(month_end(*shift_month(job.year, job.month, 5)), month_end(*job.end))
-    cal = trading_calendar(month_start(job.year, job.month), trade_end)
+    cal = trading_calendar(trade_start, trade_end)
     if len(cal) == 0:
         raise ValueError(f"No trading days for cohort {job.year}-{job.month:02d}")
     permnos = sorted(
         set(pairs["permno_1"]) | set(pairs["permno_2"])
         | set(sector_pairs["permno_1"]) | set(sector_pairs["permno_2"])
     )
-    trd = load_daily(cal[0].date(), cal[-1].date(), ["permno", "date", "ret", "terminal"])
-    trd["date"] = pd.to_datetime(trd["date"])
-    trd = trd[trd["permno"].isin(permnos)]
+    # Only the pair legs are read, and only for the trading window: a cohort
+    # needs ~1,500 permnos x 126 days, not the whole panel of the window.
+    trd = load_daily(cal[0], cal[-1], ["permno", "date", "ret", "terminal"], permnos=permnos)
     rets = trd.pivot(index="date", columns="permno", values="ret").reindex(index=cal, columns=permnos)
     term = (
         trd.pivot(index="date", columns="permno", values="terminal")
@@ -633,8 +715,7 @@ def build_cohort(job: Job) -> tuple[int, int]:
     )
     del trd
 
-    base = Path(job.cohorts_root) if job.cohorts_root else cohort_dir(job.universe)
-    coh_dir = base / f"{job.year:04d}-{job.month:02d}"
+    coh_dir = cohort_path(job)
     coh_dir.mkdir(parents=True, exist_ok=True)
     (coh_dir / "summary.json").unlink(missing_ok=True)
     pairs.to_parquet(coh_dir / "pairs.parquet")
@@ -1805,45 +1886,341 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
     return path
 
 
-def run_jobs(jobs: list[Job], workers: int) -> None:
-    """Build cohorts, in a process pool when ``workers > 1``.
+# --------------------------------------------------------------------------
+# Building cohorts in parallel: one shard per child interpreter
+# --------------------------------------------------------------------------
+#
+# Every parallel build -- one worker or twenty -- runs the same way: the parent
+# writes each shard's jobs to a JSON file, launches it as a fresh
+# ``sys.executable`` running this script with ``--build-shard``, and supervises
+# the children. There is one primitive in that sentence (``subprocess``) and no
+# shared state between parent and child beyond the filesystem.
+#
+# The alternatives this replaced are worth recording, because both looked
+# simpler and both were wrong for this program:
+#
+# * The standard library's process pools create a POSIX semaphore in /dev/shm
+#   when the pool is built, and a sandbox that mounts /dev/shm read-only refuses
+#   that with ``PermissionError: [Errno 13]`` -- under fork, spawn *and*
+#   forkserver alike. It is not something the process can configure away, so a
+#   pool there silently degraded to the hand-rolled fallback below.
+# * A hand-rolled fork does work there, but it forks a parent that already holds
+#   pyarrow's thread pools (the SIC panel scan starts them) -- the deadlock
+#   CPython 3.12 warns about -- needs concurrent draining of the status pipes,
+#   and lets anything a child does before its ``_exit`` escape into the parent's
+#   scheduling loop.
+#
+# A shard child cannot corrupt the parent: it is a separate process from its
+# first instruction, single-threaded until it pins its own pools, and it prints
+# to a log *file* rather than a pipe, so no cohort report can block on a full
+# buffer. Its progress is a ``status-<cohort>.json`` written atomically after
+# each cohort, so a child killed by the OOM killer is distinguishable from one
+# that built its cohorts. Ctrl-C terminates the children instead of leaving them
+# building behind the user's back.
+#
+# The status files live under the shard directory, not inside
+# ``<cohort>/status.json``: the cohort cache has to stay byte-identical to what
+# earlier builds produced (the reproduction check compares it file by file), so
+# a build may not add a file to all 474 cohort directories.
 
-    The numba kernel is compiled once in the parent first, so forked workers
-    reuse it instead of each compiling their own copy.
-    """
+
+def cohort_path(job: Job) -> Path:
+    """The directory one job's cohort is cached in."""
+    base = Path(job.cohorts_root) if job.cohorts_root else cohort_dir(job.universe)
+    return base / f"{job.year:04d}-{job.month:02d}"
+
+
+def job_to_shard(job: Job) -> dict:
+    """One job as JSON-safe data (its tuples become lists for the shard file)."""
+    data = asdict(job)
+    data["end"] = list(data["end"])
+    data["waits"] = list(data["waits"])
+    return data
+
+
+def job_from_shard(data: dict) -> Job:
+    """The inverse of :func:`job_to_shard`."""
+    return Job(**{**data, "end": tuple(data["end"]), "waits": tuple(data["waits"])})
+
+
+def cohort_status_file(shard_dir: Path, job: Job) -> Path:
+    """Where a shard records that it has finished one cohort."""
+    return Path(shard_dir) / f"status-{job.year:04d}-{job.month:02d}.json"
+
+
+def _write_json_atomically(path: Path, payload) -> Path:
+    """Replace ``path`` with ``payload`` in one rename: readers see old or new."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle, name = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    os.close(handle)
+    staged = Path(name)
     try:
-        header = header_sic()
-    except (FileNotFoundError, OSError) as err:
-        print(f"warning: security-header SIC fallback unavailable ({err}); "
-              "sector labels may shift", file=sys.stderr)
-        header = pd.Series(dtype="float64", name="siccd")
-    # Unknown (0) dated codes fill from the CRSP security-header SIC first (a
-    # stock's own header classification), then the earliest known dated SIC.
-    # SCORE_LOG.md row 10 records the move and the cell shifts.
-    fallbacks = (header, earliest_known_sic())
-    init_worker(fallbacks)
-    warm = pd.DataFrame({"rank": [1], "permno_1": [1], "permno_2": [2], "distance": [0.0],
-                         "sigma": [1.0]})
-    idx = pd.date_range("2000-01-03", periods=3, freq="B")
-    simulate_cohort(warm, pd.DataFrame(0.0, index=idx, columns=[1, 2]),
-                    pd.DataFrame(False, index=idx, columns=[1, 2]))
-    started = time.perf_counter()
-    if workers > 1:
-        with ProcessPoolExecutor(max_workers=workers, initializer=init_worker,
-                                 initargs=(fallbacks,)) as pool:
-            futures = [pool.submit(build_cohort, job) for job in jobs]
-            for done, future in enumerate(as_completed(futures), 1):
-                future.result()
-                if done % 25 == 0 or done == len(jobs):
-                    print(f"  built {done}/{len(jobs)} cohorts "
-                          f"({time.perf_counter() - started:.0f}s)", flush=True)
-    else:
-        for i, job in enumerate(jobs, 1):
-            build_cohort(job)
-            if i % 10 == 0 or i == len(jobs):
-                print(f"  built {i}/{len(jobs)} cohorts "
-                      f"({time.perf_counter() - started:.0f}s)", flush=True)
+        staged.write_text(json.dumps(payload) + "\n")
+        os.replace(staged, path)
+    except BaseException:
+        staged.unlink(missing_ok=True)
+        raise
+    return path
 
+
+def build_shard(shard_path: Path) -> int:
+    """Build one shard's cohorts; exit 0 only if every one of them was built.
+
+    This is the child half of :func:`run_jobs`, in its own interpreter: it pins
+    pyarrow's thread pools for itself (the parent's settings do not cross the
+    process boundary), reads its jobs from ``shard_path``, and writes a status
+    file after each cohort, so the parent can tell a built cohort from one this
+    process never reached.
+    """
+    shard_path = Path(shard_path)
+    shard_dir = shard_path.parent
+    pin_arrow_threads()
+    jobs = [job_from_shard(data) for data in json.loads(shard_path.read_text())]
+    failed = 0
+    for job in jobs:
+        name = f"{job.year:04d}-{job.month:02d}"
+        try:
+            build_cohort(job)
+        except Exception:  # noqa: BLE001 - reported to the parent through the file
+            failed += 1
+            _write_json_atomically(cohort_status_file(shard_dir, job),
+                                   {"ok": False, "cohort": name,
+                                    "error": traceback.format_exc()[-4000:]})
+            print(f"[{shard_path.stem}] {name} failed", flush=True)
+            return 1  # stop this shard: the parent stops the others
+        else:
+            _write_json_atomically(cohort_status_file(shard_dir, job),
+                                   {"ok": True, "cohort": name})
+            print(f"[{shard_path.stem}] {name} built", flush=True)
+    return 0 if failed == 0 else 1
+
+
+#: Cohorts per shard file. Small shards keep the workers busy to the very end --
+#: the 1963-1975 years are several times heavier than the 1990s ones -- let a
+#: failure surface within a few cohorts instead of a quarter of the sample, and
+#: give the parent room to stop launching new work after the first one.
+SHARD_COHORTS = 12
+
+
+def _shard_size(n_jobs: int, workers: int) -> int:
+    """Cohorts per shard: small, and at least ~4 shards for every worker."""
+    return max(1, min(SHARD_COHORTS, -(-n_jobs // (workers * 4))))
+
+
+def _write_shards(shard_dir: Path, jobs: list[Job],
+                  shard_size: int) -> list[tuple[Path, list[Job]]]:
+    """Deal ``jobs`` into small shards, round-robin, so each spans the sample.
+
+    Dealing them out (job 0 to shard 0, job 1 to shard 1, ...) rather than
+    slicing contiguous blocks matters twice: every shard then holds every n-th
+    month, so no single shard inherits all of the heavy early years, and each
+    shard's cohorts are spread over the whole sample, so a failure shows up
+    early instead of after half a year of work.
+    """
+    count = max(1, -(-len(jobs) // max(1, shard_size)))
+    batches: list[list[Job]] = [[] for _ in range(count)]
+    for index, job in enumerate(jobs):
+        batches[index % count].append(job)
+    written = []
+    for index, batch in enumerate(batches):
+        path = Path(shard_dir) / f"shard-{index:02d}.json"
+        path.write_text(json.dumps([job_to_shard(job) for job in batch]))
+        written.append((path, batch))
+    return written
+
+
+@dataclass
+class _Shard:
+    """A launched shard child, with what the parent must check when it exits."""
+
+    path: Path
+    jobs: list[Job]
+    proc: subprocess.Popen
+    log: Path
+
+
+def _shard_command(shard_path: Path) -> list[str]:
+    """The child command line: this interpreter, in shard mode, with the run's flags.
+
+    ``subprocess._args_from_interpreter_flags()`` repeats what this process was
+    started with (``-I``, ``-E``, ``-s``, ``-X utf8``, ``-W``...), so a child
+    runs the parent's interpreter configuration instead of a bare one; only the
+    cohort cache flag is ours to forward, because it is the one global a child
+    still consults (``cohort_dir``).
+    """
+    command = [sys.executable, *subprocess._args_from_interpreter_flags(),
+               str(Path(__file__).resolve()), "--build-shard", str(shard_path)]
+    if CACHE_ROOT_OVERRIDE is not None:
+        command += ["--cache-root", str(CACHE_ROOT_OVERRIDE)]
+    return command
+
+
+def _launch(shard_path: Path, jobs: list[Job], running: list[_Shard]) -> None:
+    """Start one shard child and register it before anything else can interrupt.
+
+    Its output goes to a log file beside the shard; the thread caps are only
+    *defaults*, so an OMP_NUM_THREADS the user exported for memory reasons is
+    left alone.
+    """
+    log = Path(shard_path).with_suffix(".log")
+    env = dict(os.environ)
+    for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+                "NUMEXPR_NUM_THREADS", "NUMBA_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+        env.setdefault(var, "1")
+    with open(log, "wb") as handle:
+        proc = subprocess.Popen(_shard_command(shard_path), stdout=handle,
+                                stderr=subprocess.STDOUT, env=env, cwd=str(ROOT))
+    shard = _Shard(path=Path(shard_path), jobs=list(jobs), proc=proc, log=log)
+    try:
+        running.append(shard)
+    except BaseException:  # a Ctrl-C landing between the spawn and the registration
+        _stop([shard])
+        raise
+
+
+def _kill_hard(shard: _Shard) -> None:
+    """SIGKILL a child that outlived its grace period (best effort, never raises)."""
+    if shard.proc.poll() is not None:
+        return
+    try:
+        shard.proc.kill()
+    except OSError:  # it exited between poll() and kill()
+        return
+    try:
+        shard.proc.wait(timeout=5)
+    except BaseException:  # noqa: BLE001 - a second Ctrl-C during cleanup
+        return
+
+
+def _stop(shards: list[_Shard]) -> None:
+    """Terminate the children, then kill any survivor -- even after a second Ctrl-C.
+
+    Cleanup must not be interrupted again: the grace wait swallows a second
+    KeyboardInterrupt and anything still alive is killed, so the first
+    KeyboardInterrupt is the one that reaches the caller.
+    """
+    for shard in shards:
+        if shard.proc.poll() is None:
+            try:
+                shard.proc.terminate()
+            except OSError:  # it exited between poll() and terminate()
+                continue
+    for shard in shards:
+        try:
+            shard.proc.wait(timeout=5)
+        except BaseException:  # noqa: BLE001 - the grace period, or a second Ctrl-C
+            _kill_hard(shard)
+
+
+def _shard_result(shard: _Shard) -> tuple[int, list[str]]:
+    """How many cohorts this shard built, and one message per one it did not."""
+    code = shard.proc.wait()
+    rows = []
+    for job in shard.jobs:
+        status = cohort_status_file(shard.path.parent, job)
+        try:
+            rows.append((job, json.loads(status.read_text())))
+        except (OSError, ValueError):
+            rows.append((job, None))
+    stopped_early = any(payload is not None and not payload.get("ok") for _, payload in rows)
+    built = 0
+    problems: list[str] = []
+    for job, payload in rows:
+        name = f"cohort {job.year}-{job.month:02d}"
+        if payload is None:
+            if stopped_early:
+                problems.append(f"{name} failed: not attempted, its shard stopped at an "
+                                "earlier failed cohort")
+            else:
+                problems.append(f"{name} failed: no status file (its shard exited "
+                                f"{code}); see {shard.log}")
+        elif payload.get("ok"):
+            built += 1
+        else:
+            problems.append(f"{name} failed:\n{payload.get('error') or 'no error recorded'}")
+    if not problems and code != 0:
+        problems.append(f"shard {shard.path.name} exited {code} after reporting every "
+                        f"cohort as built; see {shard.log}")
+    return built, problems
+
+
+def _shard_warnings(shard: _Shard) -> list[str]:
+    """The child's own "warning:" lines, which would otherwise die with its log."""
+    try:
+        lines = shard.log.read_text(errors="replace").splitlines()
+    except OSError:
+        return []
+    return [line.strip() for line in lines if line.strip().startswith("warning:")]
+
+
+def run_jobs(jobs: list[Job], workers: int) -> None:
+    """Build ``jobs`` in up to ``workers`` child interpreters, small shards each.
+
+    The parent scans the processed panel for SIC fallbacks once -- the children
+    then read the cache file it wrote instead of each re-reading ~8 GB -- deals
+    the jobs into many small shards, and supervises: at most ``workers``
+    children at a time, each printing to its own log file, and no new child
+    after the first failure (a shard stops at its own first failed cohort). A
+    cohort counts as built only when its status file says so and its shard
+    finished: a child killed by the OOM killer, a segfault or a Ctrl-C leaves no
+    status file, which is exactly the "a dead worker counts as a success" bug
+    this replaces. Ctrl-C terminates the children and re-raises.
+    """
+    if not jobs:
+        return
+    workers = max(1, min(workers, len(jobs)))
+    started = time.perf_counter()
+    # Before the temporary dir exists: a cold scan takes a minute and no child can
+    # start without the cache file it writes.
+    sic_cache = sic_cache_path(jobs[0].cohorts_root)
+    earliest_known_sic(cache_path=sic_cache)
+    expected_cache = sic_cache if sic_cache is not None else default_cache_path()
+    if not expected_cache.exists():
+        print(f"warning: could not write the SIC fallback cache {expected_cache}; "
+              "every shard will rescan the panel", file=sys.stderr)
+    shard_dir = Path(tempfile.mkdtemp(prefix="ggr-build-"))
+    pending = _write_shards(shard_dir, jobs, _shard_size(len(jobs), workers))
+    total_shards = len(pending)
+    running: list[_Shard] = []
+    errors: list[str] = []
+    warnings_seen: dict[str, int] = {}
+    built = 0
+    next_mark = 25
+    try:
+        while pending or running:
+            while pending and len(running) < workers and not errors:
+                path, batch = pending.pop(0)
+                _launch(path, batch, running)
+            if not running:
+                break
+            time.sleep(0.05)
+            for shard in list(running):
+                if shard.proc.poll() is None:
+                    continue
+                running.remove(shard)
+                built_now, problems = _shard_result(shard)
+                built += built_now
+                errors.extend(problems)
+                for text in _shard_warnings(shard):
+                    warnings_seen[text] = warnings_seen.get(text, 0) + 1
+                if built >= next_mark:
+                    print(f"  built {built}/{len(jobs)} cohorts "
+                          f"({time.perf_counter() - started:.0f}s)", flush=True)
+                    next_mark = (built // 25 + 1) * 25
+    except BaseException:
+        _stop(running)
+        print(f"shard logs kept in {shard_dir}", file=sys.stderr)
+        raise
+    for text, times in warnings_seen.items():
+        suffix = f" ({times} shards)" if times > 1 else ""
+        print(f"{text}{suffix}", file=sys.stderr, flush=True)
+    if errors:
+        print(f"shard logs kept in {shard_dir}", file=sys.stderr)
+        raise RuntimeError(f"{len(errors)} cohort(s) failed; first:\n{errors[0]}")
+    shutil.rmtree(shard_dir, ignore_errors=True)
+    print(f"  built {built}/{len(jobs)} cohorts in "
+          f"{time.perf_counter() - started:.0f}s ({total_shards} shards, "
+          f"{workers} at a time)", flush=True)
 
 def _share(text: str) -> float:
     value = float(text)
@@ -1873,12 +2250,31 @@ def formation_options(args: argparse.Namespace) -> dict:
     return options
 
 
+def main_shard(args) -> int:
+    """The ``--build-shard`` entry point: one child's half of :func:`run_jobs`.
+
+    Only ``--cache-root`` is forwarded, because ``cohort_dir`` is the one global
+    a child still consults (a job's own ``cohorts_root`` covers the rest); the
+    other build flags describe a driver run that this child is not doing.
+    """
+    global CACHE_ROOT_OVERRIDE
+    if args.cache_root:
+        CACHE_ROOT_OVERRIDE = Path(args.cache_root).resolve()
+    return build_shard(Path(args.build_shard))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--start", default="1963-07", help="first cohort month YYYY-MM")
     parser.add_argument("--end", default="2002-12", help="last cohort month YYYY-MM")
     parser.add_argument("--wait", default="0,1", help="comma-separated waits, e.g. 0,1")
-    parser.add_argument("--workers", type=int, default=1, help="process pool size")
+    parser.add_argument(
+        "--workers", type=int, default=None,
+        help="cohorts built in parallel (default 8, capped at the CPU count); each worker "
+             "holds one shard's cohorts in memory, so lower it on a host with little free "
+             "memory; the cohort build is independent per cohort, so this is the main speed "
+             "knob",
+    )
     parser.add_argument("--limit-cohorts", type=int, default=None, help="smoke test: first K cohorts")
     parser.add_argument("--force", action="store_true", help="rebuild cached cohorts")
     parser.add_argument(
@@ -1935,7 +2331,18 @@ def main() -> None:
         "--out-root", default=None,
         help="redirect tables/figures output to this directory",
     )
+    parser.add_argument(
+        "--build-shard", default=None, metavar="SHARD_JSON",
+        help="internal: build the cohorts of one shard file and exit (see run_jobs)",
+    )
     args = parser.parse_args()
+    if args.build_shard is not None:
+        raise SystemExit(main_shard(args))
+    if args.workers is None:
+        # Eight concurrent cohorts by default, capped at the CPU count. Each
+        # worker holds one shard's cohorts in memory, so a host short of free
+        # memory should ask for fewer with --workers.
+        args.workers = max(1, min(8, os.cpu_count() or 1))
 
     steps = [x.strip() for x in args.steps.split(",") if x.strip()]
     unknown = sorted(set(steps) - set(STEPS))
