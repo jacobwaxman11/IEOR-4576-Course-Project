@@ -959,6 +959,60 @@ the same way and then jump to 2.00%, adding 0.41. The steps match, the last step
 too big, and it is not an entry-threshold effect (our "all" trigger is 0.173 against the paper's
 0.169). The loose-rank population after 1988 is the entire remaining shape gap, which is Q1.
 
+## Table 4 and Table 8: subperiod window and reversal-factor experiments (2026-10-28)
+
+Experiment branch `replication/exp-subperiod-t4`, based on `repin/after-claims` (275999c).
+The scored total is 267.5 before and after: no change was adopted. Three measurements.
+
+**1. The subperiod window is the paper's.** The Table 8 caption (p. 821) puts Panel A
+"between July 1963 and December 1988" and Panel B "between January 1989 and December 2002".
+The shipped split at the 1988-12 month end gives pre = 1963-07..1988-12 (306 months) and
+post = 1989-01..2002-12 (168 months): the whole 474-month series, no month in both halves.
+Two alternatives were measured; both would gain 0.5 point and both contradict the caption:
+
+| window | top5 pre_mean ours / paper | within |
+|---|---|---|
+| shipped: December 1988 in Panel A | 0.930% / 1.034% | 10.1% (near band) |
+| December 1988 moved to Panel B | 0.933% / 1.034% | 9.7% (near band) |
+| the five partial 1963 months dropped | 0.953% / 1.034% | 7.8% (band) |
+
+Neither is adopted: the caption puts those months in Panel A, and a window chosen because it
+scores better is tuning to the answer key. The other pre_mean gaps (101-120 +16.3%, all +12.3%)
+are level differences inherited from Table 1, not window effects: top 20 matches to 1.9%.
+
+**2. The literal reversal factor does not score better.** Page 813: "we control for this
+possibility by constructing a short-term reversal factor measured as the excess return of stocks
+in the top three deciles of prior-month return minus the return on stocks in the bottom three
+deciles", footnote 7 adding "similar to Carhart's (1997) momentum factor". Built from French's
+ten prior-return portfolios (deciles 8-10 minus 1-3, value and equal weighted) and swapped alone
+into the 84 scored regression cells of Tables 4 and 8:
+
+| reversal column | SD pre / post | corr with market, pre | ticks / near / crosses | points |
+|---|---|---|---|---|
+| French ST_Rev (shipped) | 0.0259 / 0.0403 | +0.28 | 9 / 11 / 64 | 14.5 |
+| VW deciles 8-10 minus 1-3 (the words) | 0.0310 / 0.0439 | -0.29 | 10 / 7 / 67 | 13.5 |
+| EW deciles 8-10 minus 1-3 | 0.0249 / 0.0381 | -0.30 | 8 / 5 / 71 | 10.5 |
+| VW deciles 1-3 minus 8-10 | 0.0310 / 0.0439 | +0.29 | 10 / 8 / 66 | 14.0 |
+| EW deciles 1-3 minus the bill (long only) | 0.0685 / 0.0686 | +0.84 | 13 / 16 / 55 | 21.0 |
+
+The literal construction lands where ST_Rev does (13.5 and 14.0 against 14.5) and its Table 4
+reversal loadings have the wrong sign (-0.26 to -0.61 of the paper's), so switching to it would
+cost points rather than gain them. The long-only losers series scores 6.5 points higher, but that
+is the answer-key fit section 51 rejected: it contradicts "minus the return on stocks in the bottom
+three deciles" (a spread, with a short leg) and the paper's implied market correlation of +0.81 is
+a property of a long-only loser portfolio, not of any long-short series measured here.
+
+**3. Sample conventions check out.** The dependent variable is a $1 long / $1 short spread, so the
+bill rate cancels and no rf subtraction is due (p. 813 regresses "monthly excess returns"); the
+factors are excess returns or long-short spreads already; the regressions use the one-day-wait
+fully invested series, as the caption says ("wait one day portfolio performance"); and the
+t-statistics use Newey-West with six lags (caption), which is `factor_tstats`'s default.
+
+Net: 0.0 points. The remaining Table 4 and Table 8 cells are those of sections 51-52: an
+unidentified pre-1989 reversal factor, post-1988 coefficients indistinguishable from zero that a
+relative band turns into misses, and the Q8 era split in the "all" column. No window or
+convention choice explains them.
+
 ## How to update
 
 1. A new difference gets the next Q number, a row in the tracker, a node and edges in the graph.
