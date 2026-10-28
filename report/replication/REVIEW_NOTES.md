@@ -2577,3 +2577,85 @@ factor's covariances with the four known factors gives the following.
 - The alphas stay significant under both factors (section 50), so the paper's conclusion does not
   depend on the choice.
 
+## 52. Tables 4 and 8 under French's ST_Rev: the conclusion replicates, the cells do not (2026-10-28)
+
+**The conclusion.** With French's ST_Rev as the reversal factor, the paper's claim about Tables 4
+and 8 holds in both subperiods: pairs returns load little on the five factors and keep a large,
+significant alpha, which shrinks after 1988 but does not vanish (section 50 has the Newey-West
+t-statistics). Monthly alphas, ours vs the paper's, from the check's intercept rows:
+
+| window | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| before 1989 | 0.92% vs 0.35% | 1.11% vs 0.67% | 0.91% vs 0.71% | 0.81% vs 0.45% |
+| after 1988 | 0.18% vs 0.34% | 0.36% vs 0.42% | 0.57% vs 0.36% | 0.27% vs -0.07% |
+
+Both versions fall after 1988, and the t-statistic falls further because the window is shorter
+(168 months against 306 scales t by about sqrt(168/306) = 0.74 at equal alpha and volatility).
+The full-sample reversal loadings are 0.04-0.15 (paper 0.07-0.20), and the factors explain almost
+none of the top 5 and top 20 (R2 0.01 and 0.03), so pairs trading is not a disguised short-term
+reversal strategy, as the paper argues (§3.6).
+
+**The cells.** Table 8 scores 19.5 of its 72 cells, almost evenly by panel
+(`REPLICATION_CHECK.md`, Table 8 block):
+
+| Table 8 | means and SDs (8) | loadings (20) | intercept and R2 (8) | total ✓ / ~ / ✗ | points |
+|---|---|---|---|---|---|
+| Panel A, before 1989 | 4 / 4 / 0 | 2 / 0 / 18 | 1 / 1 / 6 | 7 / 5 / 24 | 9.5 |
+| Panel B, after 1988 | 2 / 4 / 2 | 1 / 4 / 15 | 2 / 2 / 4 | 5 / 10 / 21 | 10.0 |
+
+The two panels miss for different reasons.
+- *Panel A: the factor.* Our pre-1989 portfolios match the paper's (no mean or SD cell is ✗), yet
+  18 of 20 loadings miss: reversal is 2.6-3.9 times too small, and market and SMB are 7-30 times
+  too small or of the wrong sign (paper -0.28 to -0.44 on both). With the dependent
+  variable right and the loadings wrong, the gap is the regressors, i.e. the unidentified reversal
+  factor of section 51.
+- *Panel B, near-zero coefficients.* Most post-1988 loadings are statistically zero in the paper
+  (|t| < 2 in 14 of 20) and small in ours, and a 10% / 25% relative band turns agreement on "no
+  exposure" into a miss: the 101-120 market loading is 0.054 here against 0.0024 (t = 0.06).
+- *Panel B, our "all" portfolio.* The "all" column is wrong before any regression: mean 0.117%
+  against 0.212% and SD 1.573% against 1.295%, and its loadings have the wrong sign on market, SMB
+  and HML (+0.075 / +0.039 / -0.010 against -0.070 / -0.061 / -0.082). The 101-120 mean (0.509%
+  against 0.327%) is the same kind of miss.
+
+**The post-1988 "all" portfolio, diagnosed.** Table 8 uses the fully invested ("employed") series
+of `results/replication/tables/monthly_returns.parquet` (wait 1, "all"; post-1988 mean 0.117%, SD
+1.573% reproduce the check). Its excess SD sits in a few months: January 2001 +8.61%, November 2002
++6.82%, October 1998 +6.81%. Dropping those three takes the SD to 1.232%, but the mean to -0.016%,
+so the ordinary months also earn less than the paper's. The spikes are broad, not a few bad
+prints: in January 2001, 5,032 trades close (cohorts' `w1_trades.parquet`), 297 return over 50%,
+and the ten largest payoffs carry 9% of the month's total. Those 297 are not penny stocks: the
+smaller leg's median market-cap percentile at formation is 0.44 (all trades 0.66), and pairs with a
+leg in the bottom 5% of cap are 0.2% of trades. They are high-volatility pairs (median formation
+sigma 0.143 against 0.088), dot-com-era names converging in a market-wide rebound, which the paper's
+universe should hold too.
+
+The stale-quote screen and the SIC source do not explain it. "All" uses no sector labels, and every
+day rule gives the same late pair surplus (`summary.json` of each universe's cohort cache):
+
+| pairs per cohort | 1962-82 | 1983-97 | 1998-2002 |
+|---|---|---|---|
+| `vol_common` (shipped) | 1,646 | 2,024 | 3,381 |
+| `volpos_common` | 868 | 1,976 | 3,381 |
+| `price_common` | 868 | 1,868 | 3,365 |
+| `vol_ns` | 1,662 | 2,135 | 3,612 |
+
+The day rule moves only the pre-1983 Nasdaq era. The pattern is the era split of OPEN_QUESTIONS Q8,
+now seen in returns as well as counts: our "all" SD is 17% low before 1989 and 21% high after, as
+our pair count is 4.4% low to 1997 and 5.1% high after (section 19.1). Closing it needs the paper's
+universe by period (its CRSP vintage or stock list), not a filter tuned to the printed SD.
+
+**A caveat on `PAPER_CONSISTENCY.md`'s Panel B joint figure.** Its post-1988 joint test (R2 of the
+implied reversal factor on the four factors 0.790, 82.0% of rounding draws feasible) is weak
+evidence. The per-column required correlations are +0.66 / +0.87 / +0.36 / -0.06; the demand comes
+from the top 5 and top 20, whose reversal loadings (-0.063 and -0.017, t = -1.76 and -0.67) are
+statistically zero, and the identity divides by the loading. The one significant loading ("all",
+0.188, t = 5.56) needs -0.06, which an ordinary long-short factor meets. The same caution applies
+to section 51's post-1988 implied correlations. Panel A is unaffected: its four reversal loadings are
+0.29-0.45 with t = 3.6-8.0, every column needs -0.91 to -0.95, and 98.2% of rounding draws agree.
+
+**What the write-up can say.** With French's ST_Rev, the qualitative conclusions of Tables 4 and 8
+replicate: the alpha is significant in both subperiods, smaller after 1988, and the reversal
+exposure is small. Cell-level agreement is poor, because Panel A's reversal factor is unidentified
+(section 51) and Panel B's coefficients are mostly indistinguishable from zero, with our post-1988
+"all" portfolio off by the Q8 era split.
+

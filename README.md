@@ -99,6 +99,23 @@ IEOR-4576-Course-Project/
 Empty directories contain `.gitkeep` so they appear in Git checkouts. The project
 folder is the repository root; there is no extra nested `project-name/` folder.
 
+## Replication status
+
+The replication of Gatev, Goetzmann and Rouwenhorst (2006) scores **267.5 of 481** printed cells
+(✓ within 10%, ~ within 25%); the history and counting rule are in
+[`report/replication/SCORE_LOG.md`](report/replication/SCORE_LOG.md).
+
+- **Systematic risk (Tables 4 and 8).** With French's short-term reversal factor (ST_Rev), the
+  paper's conclusion replicates: pairs returns load little on the Fama-French, momentum and
+  reversal factors, and keep a significant Newey-West alpha before 1989 and after 1988, smaller
+  in the second period. Cell-level agreement is poor (Table 8: 19.5 of 72), because the paper's
+  own reversal factor is unidentified before 1989 and most post-1988 coefficients are
+  statistically zero, with our post-1988 all-pairs portfolio off by an era split in the stock
+  universe. Details: [`REVIEW_NOTES.md`](report/replication/REVIEW_NOTES.md) sections 50-52.
+- **The paper's own consistency.** What the printed statistics imply about the unnamed reversal
+  factor is set out in [`PAPER_CONSISTENCY.md`](report/replication/PAPER_CONSISTENCY.md).
+- **Open gaps** are tracked in [`OPEN_QUESTIONS.md`](report/replication/OPEN_QUESTIONS.md).
+
 ## Data and results map
 
 | Location | Contents |
