@@ -102,7 +102,7 @@ def query_to_parquet(db, sql: str, name: str, **kwargs) -> pd.DataFrame:
     return df
 
 
-def _pin_arrow_threads() -> None:
+def pin_arrow_threads() -> None:
     """Give pyarrow one CPU thread and one I/O thread per process.
 
     ``to_table`` on a dataset otherwise runs with ``os.cpu_count()`` threads in
@@ -110,6 +110,11 @@ def _pin_arrow_threads() -> None:
     for the same rows: a filtered scan that takes 15 ms alone took 10 s under
     four-way concurrency. The scans here are small (a few dozen row groups), and
     the parallelism that matters is across cohorts, one process each.
+
+    Call this in a cohort worker (the pool initialiser and the fork child), not
+    at import: it is a process-wide setting, and the parent driver, the tests and
+    a `load_summaries`/`--aggregate-only` read all want the default thread count
+    for their one large sequential read.
     """
     try:
         import pyarrow as pa
@@ -119,8 +124,6 @@ def _pin_arrow_threads() -> None:
     except (ImportError, AttributeError):  # pragma: no cover - arrow always present here
         pass
 
-
-_pin_arrow_threads()
 
 # The processed panel is large and shared across checkouts: when the local
 # copy is absent, fall back to the pinned sibling cache by absolute path
@@ -185,6 +188,19 @@ def _universe_panel_columns(universe: str) -> list[str]:
         "vol_pos": ["prc_ok", "vol_pos"],
     }[day_rule]
     return ["permno", *day_cols, share_filter]
+
+
+def formation_columns(universe: str = "vol_common",
+                      max_stale_share: float | None = None) -> list[str]:
+    """The processed columns ``formation_universe`` reads, in request order.
+
+    One rule for both callers -- the plain read and the driver's preloaded
+    panel -- so a new column in the eligibility rule cannot reach one and be
+    missing from the other. ``max_stale_share`` adds the volume flags the
+    near-frozen-quote filter needs.
+    """
+    extra = ["vol_zero", "vol_pos"] if max_stale_share is not None else []
+    return list(dict.fromkeys([*_universe_panel_columns(universe), "ret", *extra]))
 
 
 def _clean_year(raw: pd.DataFrame) -> pd.DataFrame:
@@ -345,7 +361,10 @@ def trading_calendar(start, end) -> pd.DatetimeIndex:
 
     The index file is read once per process and sliced from an in-memory array:
     a cohort asks for its formation and its trading window, so the same file
-    would otherwise be parsed thousands of times in a full rebuild.
+    would otherwise be parsed thousands of times in a full rebuild. The result
+    is named ``date``, as the ``pd.Series(..., name="date")`` it replaced was:
+    a frame reindexed to an unnamed index takes that name, so the name a caller
+    sees (and any artifact it writes) must not depend on this rewrite.
     """
     global _CALENDAR_CACHE
     # The cached array is keyed by the index file's identity as well as the
@@ -370,7 +389,7 @@ def trading_calendar(start, end) -> pd.DatetimeIndex:
     start_ts, end_ts = np.datetime64(key[1]), np.datetime64(key[2])
     lo = int(np.searchsorted(dates, start_ts, side="left"))
     hi = int(np.searchsorted(dates, end_ts, side="right"))
-    window = pd.DatetimeIndex(dates[lo:hi])
+    window = pd.DatetimeIndex(dates[lo:hi], name="date")
     if len(_CALENDAR_CACHE) > 4096:
         for stale in [k for k in list(_CALENDAR_CACHE) if k not in ("source", "dates")][:3072]:
             _CALENDAR_CACHE.pop(stale, None)
@@ -404,8 +423,7 @@ def formation_universe(
     n_days = len(trading_calendar(start, end))
     if n_days == 0:
         return pd.Index([], name="permno")
-    extra = ["vol_zero", "vol_pos"] if max_stale_share is not None else []
-    columns = list(dict.fromkeys([*_universe_panel_columns(universe), "ret", *extra]))
+    columns = formation_columns(universe, max_stale_share)
     if panel is None:
         panel = load_daily(start, end, columns)
     else:

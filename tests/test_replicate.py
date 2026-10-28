@@ -1,9 +1,12 @@
 """Tests for the replication driver: output folders, cache stamp and the replication check."""
 
 import argparse
+import concurrent.futures
 import importlib.util
 import json
+import os
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -347,3 +350,66 @@ def test_reversal_alternative_is_reported_but_not_scored(tmp_path):
     tail = lines[-2]
     assert tail.startswith("With this series the 84 regression cells would score")
     assert "instead of 1.5." in tail
+
+
+def _jobs(months=(1, 2, 3)):
+    return [rep.Job(2020, month, (2020, 12), (0,), "vol_common", True) for month in months]
+
+
+class TestPoolFallback:
+    """Only a refused pool is a missing pool; a cohort's own error is its own."""
+
+    def test_a_refused_pool_is_what_falls_back(self, monkeypatch):
+        class Refused:
+            def __init__(self, *args, **kwargs):
+                raise PermissionError("no semaphores in this sandbox")
+
+            def __enter__(self):  # pragma: no cover - the constructor already raised
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        monkeypatch.setattr(rep, "ProcessPoolExecutor", Refused)
+        with pytest.raises(rep._PoolUnavailable, match="no semaphores"):
+            rep._run_pool(_jobs(), 2, (), 0.0)
+
+    def test_a_cohorts_own_error_is_not_blamed_on_the_pool(self, monkeypatch):
+        """A missing year parquet must not read as "pool unavailable" and rerun
+        every finished cohort in a forked second pass that fails the same way."""
+        monkeypatch.setattr(rep, "ProcessPoolExecutor", concurrent.futures.ThreadPoolExecutor)
+        monkeypatch.setattr(rep, "pin_arrow_threads", lambda: None, raising=False)
+        monkeypatch.setattr(rep, "build_cohort", _raise(FileNotFoundError("1999.parquet")))
+        with pytest.raises(FileNotFoundError, match="1999.parquet"):
+            rep._run_pool(_jobs(), 2, (), 0.0)
+
+
+def _raise(exc):
+    def build(job):
+        raise exc
+
+    return build
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="the fork runner needs os.fork")
+class TestForkRunnerFailures:
+    """A worker that dies is a failure of its block, not a block of successes."""
+
+    def test_a_killed_worker_fails_every_cohort_it_never_ran(self, monkeypatch):
+        def killed(job):
+            os._exit(9)  # the OOM killer: no status, no files
+
+        monkeypatch.setattr(rep, "build_cohort", killed)
+        monkeypatch.setattr(rep, "pin_arrow_threads", lambda: None, raising=False)
+        with pytest.raises(RuntimeError, match=r"3 cohort\(s\) failed"):
+            rep._run_fork(_jobs(), 1, time.perf_counter())
+
+    def test_ctrl_c_is_not_recorded_as_a_cohort_error(self, monkeypatch):
+        """``except BaseException`` swallowed SIGINT and moved to the next job:
+        each child aborted its current cohort and still built up to seven more."""
+        monkeypatch.setattr(rep, "build_cohort", _raise(KeyboardInterrupt()))
+        monkeypatch.setattr(rep, "pin_arrow_threads", lambda: None, raising=False)
+        with pytest.raises(RuntimeError) as raised:
+            rep._run_fork(_jobs(months=(1,)), 1, time.perf_counter())
+        assert "reported nothing for it" in str(raised.value)
+        assert "KeyboardInterrupt" not in str(raised.value)
