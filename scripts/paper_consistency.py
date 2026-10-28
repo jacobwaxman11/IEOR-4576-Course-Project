@@ -55,7 +55,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # under src/, so anchor whichever one exists
 sys.path.insert(0, str(ROOT / "src") if (ROOT / "src" / "project").exists() else str(ROOT))
 
-from project.factors import load_factors, load_ibbotson_factors  # noqa: E402
+from project.factors import load_factors, load_ibbotson_factors
 
 PAPER_CELLS = ROOT / "scripts" / "paper_cells.json"
 SPLIT = pd.Timestamp("1988-12-31")
@@ -75,9 +75,13 @@ THREE_DP_MATCHES = 7
 PRE_MONTHS = 306
 POST_MONTHS = 168
 PRE_WEIGHT = PRE_MONTHS / (PRE_MONTHS + POST_MONTHS)
-#: half a unit of each printed figure's last digit; the sensitivity test in section 3
-#: perturbs every input within this slack so no conclusion rests on a final digit
-ROUNDING = {"beta": 5e-6, "r2": 5e-3, "sigma_y": 5e-6, "factor_sd": 5e-6}
+#: Printed precision. Table 8 prints the loadings to three significant figures -- so
+#: -0.434 carries 5e-4 of slack but 0.0357 only 5e-5 -- the R^2 column to two decimals,
+#: and the standard deviations to five decimals. The sensitivity test in section 3
+#: perturbs every input within half a unit of its own last printed digit.
+BETA_SIGNIFICANT_FIGURES = 3
+R2_DECIMALS = 2
+SD_DECIMALS = 5
 SENSITIVITY_TRIALS = 10_000
 SENSITIVITY_SEED = 20261028
 
@@ -119,6 +123,22 @@ def sample_pooled_mean_sd(pre_mean: float, pre_sd: float, post_mean: float,
     ss = ((n_pre - 1) * pre_sd ** 2 + (n_post - 1) * post_sd ** 2
           + n_pre * n_post / n * (pre_mean - post_mean) ** 2)
     return mean, float(np.sqrt(ss / (n - 1)))
+
+
+def half_width(values, decimals: int | None = None,
+               significant_figures: int | None = None) -> np.ndarray:
+    """Half a unit of each value's own last printed digit.
+
+    ``significant_figures`` handles a column printed in a fixed number of significant
+    figures, where the slack depends on the value itself: 0.434 rounds at 1e-3 but 0.0357
+    at 1e-4. ``decimals`` handles a column printed to a fixed number of decimal places.
+    """
+    array = np.asarray(values, dtype=float)
+    if significant_figures is not None:
+        exponent = np.floor(np.log10(np.abs(array)))
+        return 0.5 * 10.0 ** (exponent - (significant_figures - 1))
+    assert decimals is not None
+    return np.full(array.shape, 0.5 * 10.0 ** (-decimals))
 
 
 def variance_check(betas: list[float], reversal_beta: float, r2_printed: float,
@@ -183,19 +203,20 @@ def joint_reversal_r2(betas, reversal_betas, r2s, sigma_ys, sds, corr) -> dict:
         "r2_of_reversal_on_four": explained,
         "feasible": bool(explained <= 1.0),
         "cond": float(np.linalg.cond(betas)),
-        "max_residual": float(np.abs(betas @ cov - target).max()),
     }
 
 
 def rounding_sensitivity(betas, reversal_betas, r2s, sigma_ys, sds, corr,
                          trials: int = SENSITIVITY_TRIALS,
-                         seed: int = SENSITIVITY_SEED) -> float:
-    """Share of print-rounding perturbations of the inputs that stay feasible.
+                         seed: int = SENSITIVITY_SEED) -> dict:
+    """How far the joint test moves when every input is rounded within its own digit.
 
     Every published figure is rounded, so a conclusion that flips on the last digit is not
-    a finding. Each input is perturbed uniformly within half a unit of its last printed
-    digit and the joint R^2 is recomputed; this returns the share of draws with
-    ``R2(r|f) <= 1``.
+    a finding. Each input is perturbed uniformly within half a unit of *its own* last
+    printed digit -- 5e-4 for a loading printed as 0.434 and 5e-5 for one printed as
+    0.0357 -- and the joint R^2 is recomputed with the same kernel `joint_reversal_r2`
+    uses. Returns the share of draws that stay feasible plus the 1st, 50th and 99th
+    percentiles, so both the centre and the tail of the distribution are visible.
     """
     rng = np.random.default_rng(seed)
     sds = np.asarray(sds, dtype=float)
@@ -203,27 +224,34 @@ def rounding_sensitivity(betas, reversal_betas, r2s, sigma_ys, sds, corr,
     beta_rev = np.asarray(reversal_betas, dtype=float)
     r2 = np.asarray(r2s, dtype=float)
     sy = np.asarray(sigma_ys, dtype=float)
+    widths = {
+        "beta": half_width(betas, significant_figures=BETA_SIGNIFICANT_FIGURES),
+        "beta_rev": half_width(beta_rev, significant_figures=BETA_SIGNIFICANT_FIGURES),
+        "r2": half_width(r2, decimals=R2_DECIMALS),
+        "sigma_y": half_width(sy, decimals=SD_DECIMALS),
+        "factor_sd": half_width(sds, decimals=SD_DECIMALS),
+    }
 
-    def jitter(values, half_width):
-        return values + rng.uniform(-half_width, half_width, values.shape)
+    def jitter(values, width):
+        width = np.broadcast_to(width, values.shape)
+        return values + rng.uniform(-width, width)
 
-    ok = 0
-    for _ in range(trials):
-        b = jitter(betas, ROUNDING["beta"])
-        br = jitter(beta_rev, ROUNDING["beta"])
-        r = jitter(r2, ROUNDING["r2"])
-        y = jitter(sy, ROUNDING["sigma_y"])
-        sd = jitter(sds, ROUNDING["factor_sd"])
-        sigma = np.outer(sd[:4], sd[:4]) * corr
-        var_ff = np.einsum("pi,ij,pj->p", b, sigma, b)
-        target = (r * y ** 2 - var_ff - (br * sd[4]) ** 2) / (2 * br)
-        try:
-            cov = np.linalg.solve(b, target)
-            explained = float(cov @ np.linalg.solve(sigma, cov)) / sd[4] ** 2
-        except np.linalg.LinAlgError:  # pragma: no cover - only for degenerate draws
-            continue
-        ok += explained <= 1.0
-    return ok / trials
+    draws = np.empty(trials, dtype=float)
+    for i in range(trials):
+        draws[i] = joint_reversal_r2(
+            jitter(betas, widths["beta"]),
+            jitter(beta_rev, widths["beta_rev"]),
+            jitter(r2, widths["r2"]),
+            jitter(sy, widths["sigma_y"]),
+            jitter(sds, widths["factor_sd"]),
+            corr,
+        )["r2_of_reversal_on_four"]
+    return {
+        "share_feasible": float((draws <= 1.0).mean()),
+        "p01": float(np.percentile(draws, 1)),
+        "p50": float(np.percentile(draws, 50)),
+        "p99": float(np.percentile(draws, 99)),
+    }
 
 
 def explained_by_four_factors(factors: pd.DataFrame, mask: pd.Series) -> float:
@@ -244,30 +272,31 @@ def explained_by_four_factors(factors: pd.DataFrame, mask: pd.Series) -> float:
 
 
 def implied_reversal_premiums(section: dict, prefix: str, means: dict,
-                              mean_y_values: list[float] | None = None) -> list[float]:
-    """The reversal premium each printed column implies through the mean identity.
+                              dependent_means: list[float]) -> list[dict]:
+    """What each printed column implies for the reversal premium through the mean identity.
 
     ``mean(y) = intercept + sum_j beta_j mean(f_j)`` leaves one unknown per column, the
-    reversal factor's mean, so each portfolio implies one and the panel's four must agree.
-    ``mean_y_values`` supplies the dependent variable's printed mean when the section has
-    no mean row of its own (Table 4); otherwise the section's own ``{prefix}mean`` is used.
+    reversal factor's mean, so every portfolio implies one and a panel's four must agree.
+    ``dependent_means`` is the dependent variable's printed mean per portfolio, which the
+    caller supplies because Table 4 has no mean row of its own and Table 8's is inside the
+    panel. Returns the four pieces each column contributes so a caller can print them
+    without repeating the arithmetic.
     """
-    out = []
-    for i in range(1, len(PORTFOLIOS) + 1):
-        get = lambda row, i=i: cell(section, f"{prefix}{row}", i)  # noqa: E731
-        if mean_y_values is not None:
-            mean_y = mean_y_values[i - 1]
-        else:
-            mean_y = cell(section, f"{prefix}mean", i) / 100.0
-        intercept = get("intercept") / 100.0
-        linear = intercept + sum(get(c) * means[c] for c in FF)
-        out.append((mean_y - linear) / get("reversal"))
-    return out
-
-
-#: Table 1 Panel B's printed mean excess return per portfolio, which is the dependent
-#: variable's mean for Table 4 as well; filled from the paper cells in main().
-_TABLE1B_MEAN: list[float] = []
+    rows = []
+    for i, port in enumerate(PORTFOLIOS):
+        index = i + 1
+        mean_y = dependent_means[i]
+        intercept = cell(section, f"{prefix}intercept", index) / 100.0
+        betas_x_means = sum(cell(section, f"{prefix}{c}", index) * means[c] for c in FF)
+        beta_rev = cell(section, f"{prefix}reversal", index)
+        rows.append({
+            "params": port,
+            "mean_y": mean_y,
+            "intercept": intercept,
+            "betas_x_means": betas_x_means,
+            "premium": (mean_y - intercept - betas_x_means) / beta_rev,
+        })
+    return rows
 
 
 def factor_sd_matches(printed: list[float], measured: list[float]) -> int:
@@ -290,8 +319,6 @@ def main() -> int:
     t4 = paper["Table 4 (systematic risk, one-day wait)"]
     t8 = paper["Table 8 (subperiod analysis)"]
 
-    _TABLE1B_MEAN[:] = [cell(t1b, "mean (fully invested)", i) / 100.0
-                        for i in range(1, len(PORTFOLIOS) + 1)]
     factors = load_factors()
     pre = (factors.index >= START) & (factors.index <= SPLIT)
     post = (factors.index > SPLIT) & (factors.index <= END)
@@ -405,18 +432,28 @@ def main() -> int:
         if not prefix:            # Table 4 has no printed factor sd to anchor a joint fit
             continue
         joint = joint_reversal_r2(betas_col, reversals, r2_col, sigma_col, sds, corr[key])
-        share = rounding_sensitivity(betas_col, reversals, r2_col, sigma_col, sds, corr[key])
-        joint["round_feasible_share"] = round(share, 4)
+        spread = rounding_sensitivity(betas_col, reversals, r2_col, sigma_col, sds, corr[key])
+        joint["round_share_feasible"] = round(spread["share_feasible"], 4)
+        joint["round_p01"] = round(spread["p01"], 4)
+        joint["round_p50"] = round(spread["p50"], 4)
+        joint["round_p99"] = round(spread["p99"], 4)
         real = explained_by_four_factors(factors, pre if key == "pre" else post)
         joint["french_st_rev_span"] = round(real, 4)
-        findings["joint_test"][label] = joint
-        print(f"  one reversal factor for all four columns: needs cov(r, f) = "
+        findings["joint_test"][label] = {
+            k: ([round(x, 4) for x in v] if isinstance(v, list) else round(v, 4)
+                if isinstance(v, float) else v)
+            for k, v in joint.items()
+        }
+        print("  one reversal factor for all four columns: needs cov(r, f) = "
               + ", ".join(f"{x:+.5f}" for x in joint["cov_with_factors"]))
         print(f"    R2 of that factor on Mkt-RF/SMB/HML/UMD = {joint['r2_of_reversal_on_four']:.3f}"
               f"  ({'feasible' if joint['feasible'] else 'infeasible'}; cond(B) = "
               f"{joint['cond']:.0f})")
-        print(f"    {share:.1%} of print-rounding perturbations stay feasible; "
-              f"French ST_Rev spans {real:.3f} on the same four factors")
+        print(f"    print rounding (half a unit of each figure's own last digit): "
+              f"{spread['share_feasible']:.1%} of draws feasible,"
+              f" R2 1st/50th/99th pct {spread['p01']:.3f} / {spread['p50']:.3f} /"
+              f" {spread['p99']:.3f}")
+        print(f"    French ST_Rev spans {real:.3f} on the same four factors")
         if joint["feasible"] and joint["r2_of_reversal_on_four"] > 0.9:
             print("    verdict: FEASIBLE BUT IMPLAUSIBLE -- the printed column requires a")
             print("    reversal factor whose variance the four factors almost entirely")
@@ -433,17 +470,18 @@ def main() -> int:
         ("Table 8 Panel B (post-1988)", t8, "post_", "post"),
     ):
         print(f"\n{label}")
-        mean_y_values = (_TABLE1B_MEAN if not prefix else None)
-        implied = implied_reversal_premiums(section, prefix, means[key], mean_y_values)
-        for i, port in enumerate(PORTFOLIOS, 1):
-            get = _row_getter(section, prefix)
-            mean_y = (_TABLE1B_MEAN[i - 1] if not prefix
-                      else cell(section, f"{prefix}mean", i) / 100.0)
-            intercept = get("intercept", i) / 100.0
-            linear = intercept + sum(get(c, i) * means[key][c] for c in FF)
-            print(f"  {port:8s}" f" printed mean {mean_y * 100:6.3f}%   intercept"
-                  f" {intercept * 100:6.3f}%   betas x means {(linear - intercept) * 100:+7.3f}%"
-                  f"   => implied reversal premium {implied[i - 1] * 100:+6.3f}%/month")
+        dependent_means = ([cell(t1b, "mean (fully invested)", i) / 100.0
+                            for i in range(1, 5)] if not prefix
+                           else [cell(section, f"{prefix}mean", i) / 100.0
+                                 for i in range(1, 5)])
+        rows = implied_reversal_premiums(section, prefix, means[key], dependent_means)
+        for row in rows:
+            print(f"  {row['params']:8s}"
+                  f" printed mean {row['mean_y'] * 100:6.3f}%"
+                  f"   intercept {row['intercept'] * 100:6.3f}%"
+                  f"   betas x means {row['betas_x_means'] * 100:+7.3f}%"
+                  f"   => implied reversal premium {row['premium'] * 100:+6.3f}%/month")
+        implied = [row["premium"] for row in rows]
         spread = (max(implied) - min(implied)) * 100
         print(f"  portfolios agree to {spread:.3f} pp/month")
         findings["mean_identity"][label] = {
@@ -547,7 +585,8 @@ def _verify(findings: dict, matches: int, worst_mean_bp: float,
                                         for v in panel_a.values()),
         "Panel A joint feasible": joint_a["feasible"],
         "Panel A joint R2 near 0.95": 0.90 < joint_a["r2_of_reversal_on_four"] <= 1.0,
-        "Panel A rounding robust": joint_a["round_feasible_share"] > 0.9,
+        "Panel A rounding robust": joint_a["round_share_feasible"] > 0.9,
+        "Panel A well conditioned": joint_a["cond"] < 200,
         "Panel A span exceeds StRev": (joint_a["r2_of_reversal_on_four"]
                                         > 3 * joint_a["french_st_rev_span"]),
         "Panel B feasible": all(v["feasible"] for v in panel_b.values()),

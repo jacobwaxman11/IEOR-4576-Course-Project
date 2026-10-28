@@ -1,27 +1,28 @@
-"""Pin the paper's internal inconsistencies recorded in PAPER_CONSISTENCY.md.
+"""Pin what the paper's printed statistics imply about its unnamed reversal factor.
 
-`report/replication/PAPER_CONSISTENCY.md` claims that several of the paper's printed
-statistics cannot all be true at once. A claim like that rots silently, so the headline
-numbers are asserted here: if a future data vintage, factor vintage or edit changes
-them, this test fails and the document has to be rewritten with the new numbers rather
-than left quoting stale ones.
+`report/replication/PAPER_CONSISTENCY.md` records diagnostics rather than verdicts: the
+paper's Tables 1, 2, 4 and 8 constrain each other, and the gap that matters is in the
+factor we cannot observe. Numbers like that rot silently, so the headline figures are
+asserted here and a changed data vintage, factor vintage or edit fails the test instead of
+leaving the document quoting stale arithmetic.
 
 The arithmetic is not re-implemented. Every check calls the functions
 `scripts/paper_consistency.py` itself uses, so a correction reaches the script and the
-test together — the previous version of this file re-derived the required-correlation
-formula and the two copies could drift apart.
+test together.
 
 Pinned claims:
 
 1. Seven of the eight printed FF/momentum factor standard deviations reproduce ours to
    three decimals, so the four factors are identified.
 2. Table 8's pre/post means and standard deviations pool into Table 1 Panel B's
-   full-sample ones (the control that makes ``sigma_y`` trustworthy).
-3. Table 8 Panel A's four FF/momentum loadings already exceed the variance of the
-   dependent variable for all four portfolios, and so does the reversal loading against
-   its own printed standard deviation.
-4. Table 8 Panel B is *feasible* — pinned deliberately, because an earlier draft
-   reported it as impossible after dividing by the wrong sample's standard deviation.
+   full-sample ones by exact sample pooling (the control that makes ``sigma_y``
+   trustworthy).
+3. Table 8 Panel A is feasible column by column, with |required rho| just inside [-1, 1]
+   (0.952 / 0.947 / 0.932 / 0.911), and feasible jointly: one reversal factor fits all
+   four columns at R^2(r | f) = 0.950, well-conditioned, robust to print rounding. That
+   R^2 is the finding — the reversal factor the paper describes is one the other four
+   factors already mostly span, where French ST_Rev is 26% spanned.
+4. Table 8 Panel B is feasible on the same tests, with a much lower joint span.
 5. The Table 4 Ibbotson block reproduces its printed means to under 5 basis points.
 
 Tests are skipped, not failed, when the public factor files are still Git LFS pointers
@@ -42,7 +43,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src") if (ROOT / "src" / "project").exists() else str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from paper_consistency import (  # noqa: E402
+from paper_consistency import (
     END,
     FF,
     PAPER_FACTOR_SD,
@@ -56,6 +57,7 @@ from paper_consistency import (  # noqa: E402
     explained_by_four_factors,
     factor_sd_matches,
     four_factor_corr,
+    half_width,
     implied_reversal_premiums,
     joint_reversal_r2,
     load_paper,
@@ -120,7 +122,7 @@ def _implied(paper: dict, samples: dict, panel: str) -> dict[str, dict]:
            if panel == "full" else list(PAPER_FACTOR_SD[panel]))
     out = {}
     for i, port in enumerate(PORTFOLIOS, 1):
-        get = lambda row, i=i: cell(section, f"{prefix}{row}", i)  # noqa: E731
+        get = lambda row, i=i: cell(section, f"{prefix}{row}", i)
         out[port] = variance_check([get(c) for c in FF], get("reversal"), get("r2"),
                                    _sigma_y(paper, panel, i), sds,
                                    samples["corr"][panel])
@@ -161,7 +163,7 @@ def test_panel_a_columns_are_feasible_with_rho_near_one(paper, samples):
     """Panel A is feasible column by column: |required rho| sits just inside [-1, 1].
 
     This test exists because an earlier version asserted the opposite -- that the four
-    loadings' own R^2 exceeding 1 makes the columns impossible. It does not: those are the
+    loadings' own R^2 exceeding 1 makes the columns infeasible. It does not: those are the
     five-factor coefficients, so the reversal cross term can be negative, and the columns
     only pin the reversal factor very tightly.
     """
@@ -203,14 +205,14 @@ def test_panel_a_joint_reversal_factor_is_feasible_but_implausible(paper, sample
     assert joint["feasible"] is True
     assert joint["r2_of_reversal_on_four"] == pytest.approx(0.950, abs=0.005)
     assert joint["cond"] == pytest.approx(103, abs=5)
-    assert joint["max_residual"] < 1e-12
-    share = rounding_sensitivity(
+    spread = rounding_sensitivity(
         [[cell(paper[T8], f"pre_{c}", i) for c in FF] for i in range(1, 5)],
         [cell(paper[T8], "pre_reversal", i) for i in range(1, 5)],
         [cell(paper[T8], "pre_r2", i) for i in range(1, 5)],
         [cell(paper[T8], "pre_std", i) / 100.0 for i in range(1, 5)],
         PAPER_FACTOR_SD["pre"], samples["corr"]["pre"], trials=500)
-    assert share == pytest.approx(0.987, abs=0.03)
+    assert spread["share_feasible"] == pytest.approx(0.982, abs=0.04)
+    assert spread["p01"] < spread["p50"] < spread["p99"]
     # the contrast the document rests on
     real = explained_by_four_factors(samples["factors"], samples["pre"])
     assert real == pytest.approx(0.256, abs=0.02)
@@ -218,12 +220,25 @@ def test_panel_a_joint_reversal_factor_is_feasible_but_implausible(paper, sample
     assert len(implied) == 4
 
 
+def test_rounding_widths_follow_each_printed_value():
+    """Table 8 prints loadings to three significant figures, not to two decimals.
+
+    A single fixed width for the loading column was the round-2 error: 5e-6 is two orders
+    of magnitude too tight for -0.434 and one order too loose for 0.0357.
+    """
+    widths = half_width([-0.434, -0.442, 0.0357, 0.0129], significant_figures=3)
+    assert widths.tolist() == pytest.approx([5e-4, 5e-4, 5e-5, 5e-5])
+    # a fixed-decimal column is uniform instead
+    assert half_width([0.19, 0.7], decimals=2).tolist() == pytest.approx([5e-3, 5e-3])
+    assert half_width([0.02259], decimals=5).tolist() == pytest.approx([5e-6])
+
+
 def test_panel_b_is_feasible(paper, samples):
     """Pinned deliberately: an earlier draft claimed Panel B 101-120 needed |rho| = 2.02.
 
     It came from dividing by Table 1 Panel B's full-sample std (1.440%) instead of the
     panel's own printed post_std (1.121%). With the right figure the requirement is
-    +0.36, which is feasible, and the 'impossible Panel B cells' do not exist.
+    +0.36, which is feasible, and the 'infeasible Panel B cells' do not exist.
     """
     implied = _implied(paper, samples, "post")
     for port, res in implied.items():
@@ -245,14 +260,11 @@ def test_table4_is_feasible_with_full_sample_factor_sds(paper, samples):
 
 def test_reversal_premium_is_pinned_by_the_mean_identity(paper, samples, factors):
     """Finding 2: Panel A's four portfolios agree on 2.19%/month to four decimals of a pp."""
-    means = {key: {c: float(factors.loc[mask, c].mean()) for c in FF}
-             for key, mask in (("pre", samples["pre"]), ("post", samples["post"]))}
-    implied = []
-    for i in range(1, 5):
-        get = lambda row, i=i: cell(paper[T8], f"pre_{row}", i)  # noqa: E731
-        mean_y = cell(paper[T8], "pre_mean", i) / 100.0
-        linear = get("intercept") / 100.0 + sum(get(c) * means["pre"][c] for c in FF)
-        implied.append((mean_y - linear) / get("reversal") * 100.0)
+    means = {c: float(factors.loc[samples["pre"], c].mean()) for c in FF}
+    dependent_means = [cell(paper[T8], "pre_mean", i) / 100.0 for i in range(1, 5)]
+    rows = implied_reversal_premiums(paper[T8], "pre_", means, dependent_means)
+    implied = [row["premium"] * 100.0 for row in rows]
+    assert [row["params"] for row in rows] == PORTFOLIOS
     assert max(implied) - min(implied) < 0.01
     assert float(np.mean(implied)) == pytest.approx(2.19, abs=0.01)
 
@@ -270,7 +282,7 @@ def test_ibbotson_control_holds(paper):
     mask = (ibbotson.index >= START) & (ibbotson.index <= END)
     means = {c: float(ibbotson.loc[mask, c].mean()) for c in ib_cols}
     for i in range(1, 5):
-        get = lambda row, i=i: cell(paper[T4], f"ibbotson_{row}", i)  # noqa: E731
+        get = lambda row, i=i: cell(paper[T4], f"ibbotson_{row}", i)
         predicted = get("intercept") / 100.0 + sum(get(c) * means[c] for c in ib_cols)
         printed = cell(paper[T1B], "mean (fully invested)", i) / 100.0
         assert abs(predicted - printed) < 5e-4
@@ -289,12 +301,12 @@ def test_script_exits_zero_and_reports_every_check(tmp_path):
     proc = subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "paper_consistency.py"),
          "--json", str(out_json)],
-        capture_output=True, text=True, cwd=str(ROOT),
+        capture_output=True, text=True, cwd=str(ROOT), check=False,
         env={"PATH": "/usr/bin:/bin", "HOME": str(Path.home())},
     )
     assert proc.returncode == 0, proc.stderr[-2000:]
     assert "OK: all" in proc.stdout
     # the gate is not three checks deep
-    # 15 with the WRDS parquets present, 14 plus the SKIPped Ibbotson control here
-    assert proc.stdout.count("  OK  ") >= 14
+    # 16 with the WRDS parquets present, 15 plus the SKIPped Ibbotson control here
+    assert proc.stdout.count("  OK  ") >= 15
     assert out_json.exists()

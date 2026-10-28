@@ -170,30 +170,34 @@
   "joint_test": {
     "Table 8 Panel A (pre-1989)": {
       "cov_with_factors": [
-        0.0026582769083193843,
-        0.0016981932578811316,
-        -0.00031449682817600384,
-        -0.0003994355099041198
+        0.0027,
+        0.0017,
+        -0.0003,
+        -0.0004
       ],
-      "r2_of_reversal_on_four": 0.9502307592851418,
+      "r2_of_reversal_on_four": 0.9502,
       "feasible": true,
-      "cond": 102.62884216200432,
-      "max_residual": 0.0,
-      "round_feasible_share": 0.9871,
+      "cond": 102.6288,
+      "round_share_feasible": 0.9825,
+      "round_p01": 0.9315,
+      "round_p50": 0.9515,
+      "round_p99": 1.0056,
       "french_st_rev_span": 0.2562
     },
     "Table 8 Panel B (post-1988)": {
       "cov_with_factors": [
-        0.0014365538967382268,
-        0.0008434203023218392,
-        -0.0005807451238782606,
-        -0.0006658004701806271
+        0.0014,
+        0.0008,
+        -0.0006,
+        -0.0007
       ],
-      "r2_of_reversal_on_four": 0.7904417394436757,
+      "r2_of_reversal_on_four": 0.7904,
       "feasible": true,
-      "cond": 9.330922913975511,
-      "max_residual": 1.3552527156068805e-20,
-      "round_feasible_share": 0.8194,
+      "cond": 9.3309,
+      "round_share_feasible": 0.8195,
+      "round_p01": 0.6007,
+      "round_p50": 0.8103,
+      "round_p99": 1.2044,
       "french_st_rev_span": 0.1321
     }
   },

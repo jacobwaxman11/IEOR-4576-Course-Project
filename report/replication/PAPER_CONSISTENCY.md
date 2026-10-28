@@ -1,4 +1,4 @@
-# The paper against itself: printed statistics that cannot both be true
+# What the paper's printed statistics imply about its unnamed reversal factor
 
 Compiled 2026-10-28. Every number below is either (a) printed in the paper, or (b)
 computed by `scripts/paper_consistency.py` from the factor series the paper's own
@@ -26,8 +26,10 @@ that hold for any OLS regression:
 
 where `y` is the portfolio's monthly excess return, `f` the five factors, `sigma_y`
 the portfolio's own standard deviation and `Sigma` the factor covariance matrix. The
-identities are exact for OLS on a common sample, so a violation is not a modelling
-judgement: at least one printed number is wrong.
+identities are exact for OLS on a common sample, so a gap between the printed figures and
+the identity is arithmetic rather than a modelling preference -- but it does not say which
+figure is off, and section 3 shows that in this paper the answer is the reversal factor
+we cannot observe rather than a printed number we can check.
 
 Every regression is scored against the `sigma_y` the paper prints **for that same
 sample**. Table 8 Panel A prints its own pre-1989 `pre_std`, Panel B its own
@@ -73,7 +75,8 @@ values by the law of total expectation and of total variance:
 
 Six numbers per row, all reproduced. The `sigma_y` column is therefore internally
 coherent across Tables 1 and 8, and our own replication reaches the same values within
-6 %. Whatever is wrong in finding 1, it is not the standard deviation.
+6 %. The standard deviation is therefore the member of that column to trust, which is
+what section 3 needs in order to solve for the reversal factor instead.
 
 ## 3. Finding 1 — Panel A needs a reversal factor the four factors already span
 
@@ -130,15 +133,23 @@ t_p = (R2_p sy_p^2 - b_p' Sigma b_p - beta_p^2 s_r^2) / (2 beta_p),      b_p' c 
 which is a 4×4 linear system, so `c` is pinned. The factor exists as a random variable
 exactly when the four factors do not explain more than all of its variance:
 
-| panel | R² of the implied reversal factor on Mkt-RF/SMB/HML/UMD | feasible? | cond(B) | rounding-robust share | French ST_Rev's own R² |
-|---|---|---|---|---|---|
-| Panel A, pre-1989 | **0.950** | yes (≤ 1) | 103 | **98.7 %** | **0.256** |
-| Panel B, post-1988 | 0.790 | yes (≤ 1) | 9 | 81.9 % | 0.132 |
+| panel | R² of the implied reversal factor on Mkt-RF/SMB/HML/UMD | feasible? | cond(B) | rounding: share feasible | rounding: 1st / 50th / 99th pct | French ST_Rev's own R² |
+|---|---|---|---|---|---|---|
+| Panel A, pre-1989 | **0.950** | yes (≤ 1) | 103 | **98.2 %** | 0.931 / 0.951 / **1.006** | **0.256** |
+| Panel B, post-1988 | 0.790 | yes (≤ 1) | 9 | 82.0 % | 0.601 / 0.810 / 1.204 | 0.132 |
 
-Panel A is feasible — with a condition number of 103 and 98.7 % of print-rounding
-perturbations still feasible, it is not a knife-edge either. So this document makes no
-arithmetic contradiction claim about Panel A, and no claim that any cell of the check is
-out of reach.
+The rounding column perturbs every input within half a unit of its own last printed digit
+— 5e-4 for a loading printed as `-0.434` but 5e-5 for one printed as `0.0357`, since
+Table 8 prints three significant figures — and re-solves the joint system each time. Panel
+A survives 98.2 % of those draws, with the 99th percentile at 1.006: feasible, and by a
+margin of about one rounding step rather than a wide one. Panel B's own joint figure sits
+lower but its tail crosses 1 in 18 % of draws, so its feasibility is thinner than Panel
+A's — the opposite of what a per-column reading would suggest.
+
+The condition number of 103 is reported and gated (the gate fails if it passes 200), so
+"not a knife-edge" is a checked statement rather than an impression. This document makes
+no arithmetic contradiction claim about either panel, and no claim that any cell of the
+check is out of reach.
 
 ### What the numbers do say
 
@@ -146,9 +157,10 @@ The reversal factor that Panel A requires is one whose variance is **95 % explai
 Mkt-RF/SMB/HML/UMD. The reversal series that actually exists, French's `ST_Rev`, is
 **26 %** explained by the same four factors over the same months. Section 4 adds the mean
 identity: the same columns pin the factor's premium at 2.19 %/month with a 7.23 % monthly
-standard deviation, where `ST_Rev` averages 0.64 % with σ 2.59 %. Its printed
-t-statistics are 4.44 to 7.98, consistent with a factor an order of magnitude less
-volatile than 7.2 % a month.
+standard deviation, where `ST_Rev` averages 0.64 % with σ 2.59 %. The printed
+t-statistics (4.44 to 7.98) are not brought in as evidence here: at the 95 % collinearity
+the joint test requires, the partial standard deviation of the reversal factor is about
+1.6 % rather than 7.2 %, and the printed t's are what that would produce.
 
 That is the finding, stated as what it is: **the paper's five-factor block is built on a
 reversal factor we have not identified, and the printed statistics describe one that is
@@ -196,8 +208,9 @@ factors are measurable:
 | 101-120 | 0.800 % | 0.792 % | −0.8 bp |
 | all | 0.710 % | 0.711 % | +0.1 bp |
 
-Four printed means reproduced to under a basis point. The identity holds where it is
-testable, which is what makes its violation in findings 1 and 2 meaningful.
+Four printed means reproduced to under a basis point. The identity holds where every
+factor is measurable, which is why its use in sections 3 and 6 -- where one factor is not
+-- is worth taking seriously.
 
 ## 6. Finding 2 — the paper's reversal factor is a 2.2 %/month premium
 
@@ -273,5 +286,5 @@ premium is 2.19 %/month at 7.23 % volatility, and the closest series available i
 | claim | command | expected |
 |---|---|---|
 | all findings | `python scripts/paper_consistency.py` | 15 `OK` lines, exit 0 (14 + 1 `SKIP` without the WRDS parquets) |
-| pins | `pytest tests/test_paper_consistency.py -q` | 10 passed |
+| pins | `pytest tests/test_paper_consistency.py -q` | 12 passed |
 | score | `make -s benchmark` | `267.5`, `✓214 / ~107 / ✗160`, 481 cells |
