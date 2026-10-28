@@ -39,9 +39,12 @@ from the cohort's formation universe inside the decile of the previous calendar
 month's CRSP return (mthret) that the leg occupies, excluding the two true legs
 and the other drawn stock; the draw is mapped from the month's return-sorted
 position to the return-matrix column. The random pair is opened at the true
-pair's opening day (long the cheaper leg, short the dearer, $1 each), and
-closed on its own next price crossing, or early on a delisting, a leg's last
-available row or the end of the trading period. Accounting, portfolio
+pair's opening day, $1 each, with each drawn stock kept in its true leg's role
+(the true long leg's replacement is bought, the true short leg's replacement
+sold short); the paper replaces "the actual stocks" of the pair and does not
+say the random pair is re-ordered by price at the open. It is closed on its
+own next price crossing, or early on a delisting, a leg's last available row
+or the end of the trading period. Accounting, portfolio
 construction and monthly compounding use the shipped engine's conventions
 (paper eqq. 2-3, the pipeline's --short-weights position, cohort_monthly, then
 the overlap average across cohorts).
@@ -53,7 +56,7 @@ Choices where the paper is silent, and the reading used:
 | universe for the draw | the cohort's formation universe | the true pairs are formed there |
 | decile population | that universe's cross-section of mthret in the prior month | "same decile of previous month's performance" |
 | prior month | calendar month before the opening date (for a first-month open, the last filing month before trading) | "previous month" |
-| open date and size | the true pair's opening day; long the cheaper leg, short the dearer | "the set of historical dates on which the pairs open" |
+| open date and size | the true pair's opening day; each drawn stock keeps its true leg's long/short role ($1 each) | "the set of historical dates on which the pairs open"; "we replace the actual stocks" |
 | close | the random pair's own next crossing; forced exits on delisting, last row, period end | "after the next crossing of prices" |
 | accounting | buy-and-hold $1 legs, eq. (2) payoff, eq. (3) short weight floored at zero | the pipeline's conventions |
 | portfolios | ranks 1-5, 1-20, 101-120, 1-120 of each cohort's ranking | Table 6's columns; "All 120" is the top 120 pairs |
@@ -150,22 +153,22 @@ True minus random, replication by replication:
 
 | Panel | Capital | Portfolio | mean(true - random) | t (mean) | t (worst rep) | reps with a positive mean | reps with t > 2 |
 |---|---|---|---|---|---|---|---|
-| A | employed | top5 | 1.490% | 6.94 | 4.30 | 100% | 100% |
-| A | employed | top20 | 1.629% | 11.03 | 8.76 | 100% | 100% |
-| A | employed | 101-120 | 1.209% | 10.21 | 7.71 | 100% | 100% |
-| A | employed | top120 | 1.484% | 16.64 | 15.23 | 100% | 100% |
-| A | committed | top5 | 0.901% | 6.70 | 4.16 | 100% | 100% |
-| A | committed | top20 | 0.983% | 11.25 | 9.31 | 100% | 100% |
-| A | committed | 101-120 | 0.782% | 10.33 | 7.38 | 100% | 100% |
-| A | committed | top120 | 0.924% | 16.19 | 14.69 | 100% | 100% |
-| B | employed | top5 | 0.914% | 4.79 | 2.32 | 100% | 100% |
-| B | employed | top20 | 1.117% | 9.01 | 5.62 | 100% | 100% |
-| B | employed | 101-120 | 1.004% | 9.09 | 6.34 | 100% | 100% |
-| B | employed | top120 | 1.149% | 14.83 | 12.75 | 100% | 100% |
-| B | committed | top5 | 0.568% | 4.65 | 1.88 | 100% | 100% |
-| B | committed | top20 | 0.688% | 9.08 | 6.06 | 100% | 100% |
-| B | committed | 101-120 | 0.650% | 9.17 | 6.43 | 100% | 100% |
-| B | committed | top120 | 0.724% | 14.53 | 12.57 | 100% | 100% |
+| A | employed | top5 | 1.490% | 6.94 | 4.30 | 100% | 100.0% |
+| A | employed | top20 | 1.629% | 11.03 | 8.76 | 100% | 100.0% |
+| A | employed | 101-120 | 1.209% | 10.21 | 7.71 | 100% | 100.0% |
+| A | employed | top120 | 1.484% | 16.64 | 15.23 | 100% | 100.0% |
+| A | committed | top5 | 0.901% | 6.70 | 4.16 | 100% | 100.0% |
+| A | committed | top20 | 0.983% | 11.25 | 9.31 | 100% | 100.0% |
+| A | committed | 101-120 | 0.782% | 10.33 | 7.38 | 100% | 100.0% |
+| A | committed | top120 | 0.924% | 16.19 | 14.69 | 100% | 100.0% |
+| B | employed | top5 | 0.914% | 4.79 | 2.32 | 100% | 100.0% |
+| B | employed | top20 | 1.117% | 9.01 | 5.62 | 100% | 100.0% |
+| B | employed | 101-120 | 1.004% | 9.09 | 6.34 | 100% | 100.0% |
+| B | employed | top120 | 1.149% | 14.83 | 12.75 | 100% | 100.0% |
+| B | committed | top5 | 0.568% | 4.65 | 1.88 | 100% | 99.5% |
+| B | committed | top20 | 0.688% | 9.08 | 6.06 | 100% | 100.0% |
+| B | committed | 101-120 | 0.650% | 9.17 | 6.43 | 100% | 100.0% |
+| B | committed | top120 | 0.724% | 14.53 | 12.57 | 100% | 100.0% |
 
 ## 6. Verdict
 
@@ -194,6 +197,10 @@ The standard-deviation criterion is the one that does not hold in every column: 
 - The bootstrap trades every true opening, including the second and later
  round trips of a pair, and each draw is a fresh pair (the paper does not say
  whether stocks are resampled per opening or per pair).
+- Because a random pair closes on its own crossing, a later opening of the same
+ rank can arrive while an earlier random position is still open; the two are
+ then held together in that rank's book (the true-pair rule re-opens a pair
+ only after it has closed).
 - A random leg with no price after the opening day produces no position.
 - The random pair closes on its own crossing; closing on the true pair's date
  is equally literal and is not computed here.

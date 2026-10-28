@@ -186,10 +186,12 @@ def rank_books(
 
     ``trade_rank`` is ``(n_trades,)`` and the trade axis of every entry of
     ``trade_values`` is laid out as ``(n_trades, n_reps)`` flattened row-major
-    (``index = trade * n_reps + rep``), which is what
-    :func:`positions_to_trades` produces.  A rank holds at most one position at
-    a time (the kernel's per-pair state machine), so the per-rank value is the
-    sum over that rank's trades.
+    (``index = trade * n_reps + rep``), which is what the bootstrap produces.
+    The value of a rank is the sum over that rank's trades: an exact one-
+    position-at-a-time book for the kernel's own trade log (the control path),
+    while a replication, whose closes are re-resolved from the random prices,
+    can hold two openings of one rank at once and then sums them into a single
+    book for that rank.
     """
     T, N = next(iter(trade_values.values())).shape
     n_trades = trade_rank.shape[0]

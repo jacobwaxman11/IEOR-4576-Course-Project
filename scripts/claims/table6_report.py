@@ -234,7 +234,7 @@ def difference_block(diffs: pd.DataFrame) -> list[str]:
                 pick = row[row["portfolio"] == port].iloc[0]
                 lines.append(f"| {panel} | {capital} | {port} | {100 * pick['diff_mean']:.3f}% | "
                              f"{pick['t_mean']:.2f} | {pick['t_min']:.2f} | "
-                             f"{pick['share_positive']:.0%} | {pick['share_t_above_2']:.0%} |")
+                             f"{pick['share_positive']:.0%} | {pick['share_t_above_2']:.1%} |")
     return lines
 
 

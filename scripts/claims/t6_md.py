@@ -91,6 +91,4 @@ def meta_text(meta):
 
 
 if __name__ == "__main__":
-    import sys as _sys
-
-    render(_sys.argv[1], int(_sys.argv[2]))
+    render(sys.argv[1], int(sys.argv[2]))
