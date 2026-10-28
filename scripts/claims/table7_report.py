@@ -200,9 +200,10 @@ def report(result: dict, command: str) -> str:
         "once for the long book and once for the short.")
     add("")
     add("The paper's own arithmetic fixes the sign. Its Table 4 intercept equals the "
-        "difference of Table 7's two intercepts to the last digit - 0.00545 = 0.00103 "
-        "+ 0.00442, 0.00764 = 0.00243 + 0.00521, 0.00714 = 0.00287 + 0.00426, 0.00512 = "
-        "-0.00101 + 0.00613 (pp. 814, 821) - so the pair is long book minus short book, "
+        "difference of Table 7's two intercepts to within one unit of the last digit - "
+        "0.00545 = 0.00103 + 0.00442, 0.00764 = 0.00243 + 0.00521, 0.00714 against "
+        "0.00287 + 0.00426 = 0.00713, 0.00512 = -0.00101 + 0.00613 (pp. 814, 821) - so "
+        "the pair is long book minus short book, "
         "the Short column is the shorted stocks' return, and the alpha the paper gives "
         "the short portfolio is the negative of the printed number. The tables below "
         "keep the paper's sign; the claim is stated on the contribution.")
@@ -299,12 +300,17 @@ def report(result: dict, command: str) -> str:
                         "long_insignificant_top"),
                        ("short alpha significant, t < -1.96, top 5 / top 20",
                         "short_significant_top"),
-                       ("short book carries over half the pair alpha, top 5 / top 20",
+                       ("short book carries over half the books' combined alpha, top 5 / "
+                        "top 20",
                         "short_share_above_half")):
         add(f"| {label} | {'yes' if claim[key] else 'no'} "
             f"| {'yes' if alt[key] else 'no'} | yes |")
     add("")
-    add(f"Short book's share of the pair alpha: top 5 {p5['short_share']:.0%} and top "
+    add("The shares in this section are of the two books' combined alpha, "
+        "intercept(long) - intercept(short), which for the paper is its Table 4 intercept "
+        "and for us differs from the portfolio's own alpha in section 5 by the "
+        "compounding convention.")
+    add(f"Short book's share of that alpha: top 5 {p5['short_share']:.0%} and top "
         f"20 {p20['short_share']:.0%} under ST_Rev (paper 81% and 68%); "
         f"{a5['short_share']:.0%} and "
         f"{alt['portfolios']['top20']['short_share']:.0%} under the losers-only factor.")
@@ -317,7 +323,7 @@ def report(result: dict, command: str) -> str:
     add("**Not replicated as stated; the asymmetry replicates in substance for the "
         "top 5 and the top 20.**")
     add("")
-    add(f"- The short book carries most of the pair alpha for the two headline "
+    add(f"- The short book carries most of the books' combined alpha for the two headline "
         f"portfolios: {p5['short_share']:.0%} and {p20['short_share']:.0%} against the "
         f"paper's 81% and 68%. Same sign, same side of one half, roughly four fifths of "
         f"the paper's share: the paper's sign and order of magnitude.")

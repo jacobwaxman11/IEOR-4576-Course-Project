@@ -30,7 +30,7 @@ The table note (p. 821) fixes the estimator:
 
 Table 7 prints, for each of four portfolios, two columns of seventeen rows: four of portfolio performance (mean, Newey-West standard error, standard deviation, monthly serial correlation) and thirteen of a five-factor regression (intercept and its t-statistic, five loadings with theirs, R2), once for the long book and once for the short.
 
-The paper's own arithmetic fixes the sign. Its Table 4 intercept equals the difference of Table 7's two intercepts to the last digit - 0.00545 = 0.00103 + 0.00442, 0.00764 = 0.00243 + 0.00521, 0.00714 = 0.00287 + 0.00426, 0.00512 = -0.00101 + 0.00613 (pp. 814, 821) - so the pair is long book minus short book, the Short column is the shorted stocks' return, and the alpha the paper gives the short portfolio is the negative of the printed number. The tables below keep the paper's sign; the claim is stated on the contribution.
+The paper's own arithmetic fixes the sign. Its Table 4 intercept equals the difference of Table 7's two intercepts to within one unit of the last digit - 0.00545 = 0.00103 + 0.00442, 0.00764 = 0.00243 + 0.00521, 0.00714 against 0.00287 + 0.00426 = 0.00713, 0.00512 = -0.00101 + 0.00613 (pp. 814, 821) - so the pair is long book minus short book, the Short column is the shorted stocks' return, and the alpha the paper gives the short portfolio is the negative of the printed number. The tables below keep the paper's sign; the claim is stated on the contribution.
 
 ## 2. Method
 
@@ -145,16 +145,17 @@ Our levels sit above the paper's for reasons already documented (the era split i
 | short contribution exceeds the long alpha, top 5 / top 20 | yes | no | yes |
 | long alpha insignificant, abs(t) below 1.96, top 5 / top 20 | no | no | yes |
 | short alpha significant, t < -1.96, top 5 / top 20 | yes | yes | yes |
-| short book carries over half the pair alpha, top 5 / top 20 | yes | no | yes |
+| short book carries over half the books' combined alpha, top 5 / top 20 | yes | no | yes |
 
-Short book's share of the pair alpha: top 5 63% and top 20 60% under ST_Rev (paper 81% and 68%); 52% and 49% under the losers-only factor.
+The shares in this section are of the two books' combined alpha, intercept(long) - intercept(short), which for the paper is its Table 4 intercept and for us differs from the portfolio's own alpha in section 5 by the compounding convention.
+Short book's share of that alpha: top 5 63% and top 20 60% under ST_Rev (paper 81% and 68%); 52% and 49% under the losers-only factor.
 Long-book alpha: top 5 0.0027 (t = 1.51), top 20 0.0036 (t = 2.17); the paper prints 0.00103 (0.47) and 0.00243 (1.27).
 
 ## 7. Verdict
 
 **Not replicated as stated; the asymmetry replicates in substance for the top 5 and the top 20.**
 
-- The short book carries most of the pair alpha for the two headline portfolios: 63% and 60% against the paper's 81% and 68%. Same sign, same side of one half, roughly four fifths of the paper's share: the paper's sign and order of magnitude.
+- The short book carries most of the books' combined alpha for the two headline portfolios: 63% and 60% against the paper's 81% and 68%. Same sign, same side of one half, roughly four fifths of the paper's share: the paper's sign and order of magnitude.
 - Its alpha is significant in every column: t = -2.78, -3.60, -3.24, -3.51 against the paper's -2.74, -3.35, -4.26, -5.22. All four are significant wherever the paper's are.
 - The long book's alpha is smaller than the short book's for the top 5 and the top 20, as the paper says, and insignificant for the top 5 (t = 1.51 against the paper's 0.47).
 - It is *not* insignificant for the top 20: t = 2.17 against the paper's 1.27, and 2.73 under the losers-only factor. The claim's own wording fails on one of its two named portfolios.
