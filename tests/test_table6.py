@@ -249,6 +249,40 @@ def test_paper_targets_match_the_pdf():
             assert parsed[key][port] == pytest.approx(value, abs=1e-12)
 
 
+def test_table1_baseline_is_the_pdf_table1():
+    """The baseline of the effect table is Table 1 as printed, not a rounded copy."""
+    import shutil
+    import subprocess
+
+    import table6_report as report
+
+    pdf = Path(__file__).resolve().parents[1] / report.json.loads(
+        report.TARGETS.read_text())["source"]["pdf"]
+    if shutil.which("pdftotext") is None or not pdf.exists():
+        pytest.skip("pdftotext or the article PDF is unavailable")
+    text = subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True,
+                          text=True, check=True).stdout.splitlines()
+    start = next(i for i, s in enumerate(text) if "A. Excess return distribution (no waiting)" in s)
+    block = text[start:start + 30]
+    split = next(i for i, s in enumerate(block) if s.startswith("B. Excess return distribution"))
+    labels = {"mean": "Average", "median": "Median", "std": "Standard deviation"}
+
+    def row(lines, label):
+        line = next(s for s in lines if s.strip().startswith(label) and "committed" not in s)
+        return [100 * float(v) for v in line.split()[-4:-1]]
+
+    def committed(lines):
+        line = next(s for s in lines if "on committed capital" in s)
+        return [100 * float(v) for v in line.split()[-4:-1]]
+
+    baseline = report.json.loads(report.TARGETS.read_text())["table1_baseline"]
+    for panel, lines in (("A", block[:split]), ("B", block[split:])):
+        for key, label in labels.items():
+            assert baseline[panel]["employed"][key] == pytest.approx(row(lines, label), abs=1e-9)
+        assert baseline[panel]["committed"]["mean"] == pytest.approx(committed(lines), abs=1e-9)
+    report.verify_baseline(report.json.loads(report.TARGETS.read_text()))
+
+
 def test_control_rebuilds_a_shipped_cohort_exactly():
     cache = Path(t6.SHARED_CACHE)
     if not (cache / "cohorts" / "1963-07" / "monthly.parquet").exists():

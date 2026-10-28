@@ -90,6 +90,13 @@ def verify_targets(targets: dict) -> dict[str, dict[str, float]]:
     return parsed
 
 
+#: ``paper_cells.json`` holds Table 1 in percent to two decimals (0.74 for the
+#: paper's 0.00745); the targets carry the paper's printed values, which
+#: ``tests/test_table6.py`` checks against the PDF, so the cross-check allows that
+#: rounding.
+BASELINE_TOLERANCE = 0.005 + 1e-9
+
+
 def verify_baseline(targets: dict) -> None:
     """Check the Table 1 baselines in the targets against ``paper_cells.json``."""
     cells = json.loads(PAPER_CELLS.read_text())
@@ -100,14 +107,14 @@ def verify_baseline(targets: dict) -> None:
             typed = targets["table1_baseline"][panel][capital]["mean"]
             for i in range(3):
                 got = source[statistic][str(i + 1)]["paper"]
-                if abs(got - typed[i]) > 1e-9:
+                if abs(got - typed[i]) > BASELINE_TOLERANCE:
                     raise ValueError(f"Table 1 {panel} {statistic} column {i + 1}: "
                                      f"typed {typed[i]}, paper_cells.json has {got}")
         for row in ("median", "std"):
             typed = targets["table1_baseline"][panel]["employed"][row]
             for i in range(3):
                 got = source[row][str(i + 1)]["paper"]
-                if abs(got - typed[i]) > 1e-9:
+                if abs(got - typed[i]) > BASELINE_TOLERANCE:
                     raise ValueError(f"Table 1 {panel} {row} column {i + 1}: "
                                      f"typed {typed[i]}, paper_cells.json has {got}")
 

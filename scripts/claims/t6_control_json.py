@@ -20,6 +20,8 @@ def main(log: str, out: str) -> int:
     if match is None:
         raise SystemExit(f"no control summary line in {log}")
     payload = json.loads(match.group(1))
+    # step 2 of the documented run comes before the bootstrap creates its out-root
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(json.dumps(payload, indent=2) + "\n")
     print(json.dumps(payload))
     return 0
