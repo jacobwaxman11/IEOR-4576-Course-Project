@@ -5,6 +5,11 @@ divergence of normalized prices, the wait 0/1 timing, exit at the next
 crossing, end-of-period and delisting/last-row forced closes, re-opening after
 convergence, and buy-and-hold leg accounting with per-pair capital accounts.
 
+The optional ``recall`` input adds paper §3.9's short-recall robustness check
+(Table 9 Panel B): a position whose *short* leg has a high-volume day is closed
+early, with the same timing the rule uses for any other close. It is off by
+default, so every shipped number is produced by the same code path as before.
+
 The day loop runs in a numba kernel over plain arrays; ``simulate_cohort``
 prepares the arrays and wraps the results in pandas objects.
 """
@@ -30,8 +35,8 @@ TRADE_COLUMNS = [
     "open_day",
     "close_day",
 ]
-REASONS = np.array(["converged", "end", "delisted"], dtype=object)
-_CONVERGED, _END, _DELISTED = 0, 1, 2
+REASONS = np.array(["converged", "end", "delisted", "recalled"], dtype=object)
+_CONVERGED, _END, _DELISTED, _RECALLED = 0, 1, 2, 3
 
 
 @dataclass
@@ -75,8 +80,13 @@ def _empty_result(dates: pd.Index) -> CohortResult:
 
 
 @numba.njit(cache=True, error_model="numpy")
-def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait):
+def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait, RC, use_recall, recall_lock,
+                      recall_rearm):
     """Day loop of the trading rule; see ``simulate_cohort`` for the conventions.
+
+    ``RC`` (days x stock columns, bool) marks the high-volume days of a short
+    recall and is read only when ``use_recall`` is 1, for the day's *short*
+    column; ``converged``, ``end`` and ``delisted`` closes are unaffected.
 
     Returns ``pair_ret`` and ``pair_pay`` (T x n), ``opened`` (n) and the trade
     log as parallel arrays: pair index, open day, close day, reason code, long
@@ -97,6 +107,8 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait):
     pending = np.zeros(n, dtype=np.bool_)
     pending_sign = np.zeros(n, dtype=np.int64)
     exit_pending = np.zeros(n, dtype=np.bool_)
+    recall_pending = np.zeros(n, dtype=np.bool_)
+    disarmed = np.zeros(n, dtype=np.bool_)
     locked = np.zeros(n, dtype=np.bool_)
     L = np.ones(n)
     S = np.ones(n)
@@ -143,13 +155,23 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait):
             term_t = term[t, a] or term[t, b]
             lastrow_t = last_valid[a] == t or last_valid[b] == t
             alive = last_valid[a] >= t and last_valid[b] >= t
+            if disarmed[k] and abs(spread) <= 2.0 * sigma[k]:
+                disarmed[k] = False
 
             if is_open[k]:
                 crossing = sign != s0[k]
-                converge = exit_pending[k] if wait == 1 else crossing
+                recalled = use_recall == 1 and RC[t, short_col[k]]
+                if wait == 0:
+                    converge = crossing or recalled
+                    forced = recalled
+                else:
+                    converge = exit_pending[k] or recall_pending[k]
+                    forced = recall_pending[k]
                 if converge or term_t or lastrow_t or last_day:
                     if term_t:
                         reason = _DELISTED
+                    elif forced:
+                        reason = _RECALLED
                     elif converge:
                         reason = _CONVERGED
                     else:
@@ -164,10 +186,16 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait):
                     m += 1
                     is_open[k] = False
                     exit_pending[k] = False
-                    if term_t or lastrow_t or last_day:
+                    recall_pending[k] = False
+                    if term_t or lastrow_t or last_day or forced and recall_lock == 1:
                         locked[k] = True
-                elif wait == 1 and crossing:
-                    exit_pending[k] = True
+                    elif forced and recall_rearm == 1:
+                        disarmed[k] = True
+                elif wait == 1:
+                    if crossing:
+                        exit_pending[k] = True
+                    if recalled:
+                        recall_pending[k] = True
 
             if wait == 1 and pending[k] and not locked[k]:
                 pending[k] = False
@@ -188,6 +216,7 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait):
                 not is_open[k]
                 and not locked[k]
                 and not pending[k]
+                and not disarmed[k]
                 and alive
                 and not term_t
                 and not lastrow_t
@@ -228,6 +257,9 @@ def simulate_cohort(
     terminal: pd.DataFrame,
     wait: int = 0,
     start_levels: pd.Series | None = None,
+    recall: pd.DataFrame | None = None,
+    recall_lock: bool = False,
+    recall_rearm: bool = False,
 ) -> CohortResult:
     """Simulate one cohort's 6-month trading period.
 
@@ -260,13 +292,40 @@ def simulate_cohort(
         normalized prices cross. GGR's Figure 1 shows this convention (both
         stocks start the trading period near 1.10). When None (default),
         prices are rebased to 1 at the close of the first trading day.
+    recall:
+        Optional wide (trading dates x permno) bool table of *short recalls*,
+        True on a day on which that stock's daily volume is a high-volume day
+        (paper §3.9: "daily volume exceeds average daily volume over the 18
+        months ... by more than one standard deviation"). While a position is
+        open and its **short** leg has a recall day, the pair is closed early:
+        under ``wait=0`` at the close of that day, under ``wait=1`` at the close
+        of the following day, i.e. exactly the timing the rule gives a
+        convergence close. The close is logged with reason ``recalled``; a
+        delisting or end-of-window close on the same day wins, since it is not
+        the recall that closes the position. ``None`` (default) never recalls,
+        so the simulation is the plain rule. Missing/NaN entries are False, so
+        a stock with no volume data (every Nasdaq stock before November 1982)
+        is never recalled.
+    recall_lock:
+        Only meaningful with ``recall``: when True, a recall also ends the pair
+        for the rest of the cohort, so the position cannot re-open (a recalled
+        short has to find new borrow). Default False lets a recalled pair
+        re-open on a later 2-sigma divergence, the rule's normal behaviour after
+        any other close.
+    recall_rearm:
+        Only meaningful with ``recall``: after a recall the pair may only be
+        re-entered once the spread has come back inside the 2-sigma band and a
+        new divergence episode fires. A recall leaves the spread divergent, so
+        without this the pair re-opens the next day on the signal that was
+        already open, which a recall does not permit. Default False.
 
     A pair can only signal, or execute a pending wait-1 open, while both
     stocks still have data: after a stock's last available row its price is
     frozen and no new position is taken. Trade reasons: ``delisted`` (a
     terminal row), ``converged`` (the prices crossed, including a delayed
-    wait-1 convergence executed on the last day) and ``end`` (a stock's last
-    row or the end of the period).
+    wait-1 convergence executed on the last day), ``recalled`` (a short recall
+    closed it, see ``recall``) and ``end`` (a stock's last row or the end of
+    the period).
     """
     if wait not in (0, 1):
         raise ValueError(f"wait must be 0 or 1, got {wait}")
@@ -297,6 +356,18 @@ def simulate_cohort(
     sigma = pairs["sigma"].to_numpy(float)
     ranks = pairs["rank"].to_numpy()
 
+    if recall is None:
+        RC = np.zeros((len(dates), 1), dtype=np.bool_)
+        use_recall = 0
+    else:
+        RC = np.ascontiguousarray(
+            pd.DataFrame(recall)
+            .reindex(index=dates, columns=permnos)
+            .fillna(False)
+            .to_numpy(dtype=bool)
+        )
+        use_recall = 1
+
     (pair_ret, pair_pay, long_pay, long_val, short_pay, short_val, short_pos_val, opened, k, o, c,
      reason, lc,
      sc, payoff) = _simulate_kernel(
@@ -308,6 +379,10 @@ def simulate_cohort(
         col2,
         sigma,
         int(wait),
+        RC,
+        use_recall,
+        int(recall_lock),
+        int(recall_rearm),
     )
 
     rank_index = pd.Index(ranks, name="rank")
