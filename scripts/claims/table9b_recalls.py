@@ -1,9 +1,34 @@
-"""Table 9 Panel B: pairs trading with short recalls on high-volume days.\n\nGGR (2006) section 3.9, PDF pp. 824-825: "We use high volume as proxy for
+"""Table 9 Panel B: pairs trading with short recalls on high-volume days.
+
+GGR (2006) section 3.9, PDF pp. 824-825: "We use high volume as proxy for
 divergence of opinion and perform pairs trading under recalls, where we simulate
 recalls on the short positions, and subsequent closing of the pairs position, on
 days with high volume. High-volume days are defined as days on which daily
 volume exceeds average daily volume over the 18 months (both split-adjusted) by
-more than one standard deviation."\n\nThe script re-simulates the shipped wait-one-day rule cohort by cohort from the\nexisting cohort cache (its ``pairs.parquet``), adds the recall flags of\n``project.recalls``, and simulates three times: with the effect off (the\ncontrol, which must reproduce the cached trades and our shipped monthly\nreturns), with recalls on the paper's literal 18-month window (primary), and\nwith recalls on the 12 formation months only (the documented alternative).\n\nEverything is derived from inputs already in the repository:\n\n  * pair formation -- the cached ``pairs.parquet`` of every cohort (no rebuild);\n  * returns and delisting flags -- the processed CRSP daily panel;\n  * split-adjusted daily volume -- ``dlyvol * dlycumfacshr``, read per year from\n    ``data/raw/wrds_api/daily_stocks/<year>.parquet`` with a column projection\n    and a date/permno filter (no panel rebuild).\n\nNothing is written outside ``--out-root`` and the two report files. In\nparticular the shared cohort cache and ``sic_fallback*`` are only ever read.\n\nREPRODUCE (the one command; deterministic, no random seed anywhere)\n    python scripts/claims/table9b_recalls.py run --workers 8\n\n``run`` builds every cohort incrementally under ``--out-root`` and then writes\n``report/replication/claims/TABLE9B.md`` and\n``report/replication/claims/table9b_results.csv``.\n"""
+more than one standard deviation."
+
+The script re-simulates the shipped wait-one-day rule cohort by cohort from the
+existing cohort cache (its ``pairs.parquet``), adds the recall flags of\n``project.recalls``, and simulates three times: with the effect off (the\ncontrol, which must reproduce the cached trades and our shipped monthly\nreturns), with recalls on the paper's literal 18-month window (primary), and
+with recalls on the 12 formation months only (the documented alternative).
+
+Everything is derived from inputs already in the repository:
+
+  * pair formation -- the cached ``pairs.parquet`` of every cohort (no rebuild);
+  * returns and delisting flags -- the processed CRSP daily panel;
+  * split-adjusted daily volume -- ``dlyvol * dlycumfacshr``, read per year from
+    ``data/raw/wrds_api/daily_stocks/<year>.parquet`` with a column projection
+    and a date/permno filter (no panel rebuild).
+
+Nothing is written outside ``--out-root`` and the two report files. In
+particular the shared cohort cache and ``sic_fallback*`` are only ever read.
+
+REPRODUCE (the one command; deterministic, no random seed anywhere)
+    python scripts/claims/table9b_recalls.py run --workers 8
+
+``run`` builds every cohort incrementally under ``--out-root`` and then writes
+``report/replication/claims/TABLE9B.md`` and
+``report/replication/claims/table9b_results.csv``.
+"""
 
 from __future__ import annotations
 
@@ -136,7 +161,14 @@ def cohort_months(start: tuple[int, int], end: tuple[int, int]) -> list[tuple[in
 # per-cohort inputs
 # --------------------------------------------------------------------------- #
 def formation_levels(permnos: list[int], start: dt.date, end: dt.date) -> pd.Series:
-    """Normalized price at the close of the last formation day (the engine's ``start_levels``).\n\n    ``build_cohort`` passes ``normalized_prices(formation returns).iloc[-1]``,\n    which is per-stock arithmetic: the product of ``1 + r`` over the window's\n    second to last rows. The pivot is reindexed to the formation calendar -- the\n    full universe's, since every eligible stock has a row on every day of it --\n    so reading only the pair legs gives the same number to the last bit.\n    """
+    """Normalized price at the close of the last formation day (the engine's ``start_levels``).
+
+    ``build_cohort`` passes ``normalized_prices(formation returns).iloc[-1]``,
+    which is per-stock arithmetic: the product of ``1 + r`` over the window's
+    second to last rows. The pivot is reindexed to the formation calendar -- the
+    full universe's, since every eligible stock has a row on every day of it --
+    so reading only the pair legs gives the same number to the last bit.
+    """
     days = trading_calendar(start, end)
     frame = load_daily(start, end, ["permno", "date", "ret"], permnos=permnos)
     wide = frame.pivot(index="date", columns="permno", values="ret").reindex(
@@ -219,7 +251,14 @@ def recall_flags(
     trading_days: pd.DatetimeIndex,
     stats_end: dt.date | None = None,
 ) -> pd.DataFrame:
-    """Wide (trading dates x permno) bool: the short leg's high-volume days.\n\n    ``volume`` is the cohort's eighteen-month window; the threshold is that\n    window's mean plus one standard deviation per stock, or its first\n    ``stats_end`` days when the alternative "formation months" window is asked\n    for. Days with no recorded volume (every Nasdaq row before November 1982,\n    every day a stock has no row) are False: there is no average to exceed.\n    """
+    """Wide (trading dates x permno) bool: the short leg's high-volume days.
+
+    ``volume`` is the cohort's eighteen-month window; the threshold is that
+    window's mean plus one standard deviation per stock, or its first
+    ``stats_end`` days when the alternative "formation months" window is asked
+    for. Days with no recorded volume (every Nasdaq row before November 1982,
+    every day a stock has no row) are False: there is no average to exceed.
+    """
     wide = volume_wide(volume, permnos)
     if wide.empty:
         return pd.DataFrame(False, index=trading_days, columns=permnos)
@@ -317,11 +356,12 @@ def build_cohort(cfg: Config, year: int, month: int) -> dict:
     wide = volume_wide(volume, permnos)
     thresholds = volume_thresholds(wide)
     no_volume = {int(p) for p in thresholds.index[thresholds.isna()]}
+    rearm_flags = recall_flags(volume, permnos, days)
     flags = {
         RUN_OFF: None,
-        RUN_REARM: recall_flags(volume, permnos, days),
-        RUN_IMMEDIATE: recall_flags(volume, permnos, days),
-        RUN_LOCK: recall_flags(volume, permnos, days),
+        RUN_REARM: rearm_flags,
+        RUN_IMMEDIATE: rearm_flags,
+        RUN_LOCK: rearm_flags,
         RUN_WINDOW: recall_flags(volume, permnos, days, stats_end=form_end),
     }
     rearm_runs = (RUN_REARM, RUN_WINDOW)
@@ -597,7 +637,6 @@ def write_report(
                 (RUN_IMMEDIATE, "alternative: immediate re-entry"),
                 (RUN_LOCK, "alternative: no re-entry in the cohort")]
     rows = [("mean", "fully invested"), ("committed_mean", "committed capital")]
-    tables[RUN_REARM]
     panel_b = paper["table9_panel_b"]
     panel_b1 = paper["table1_panel_b"]
     control = control_totals(summaries)
@@ -623,9 +662,6 @@ def write_report(
     gains = sum(1 for d, _ in changes[(RUN_REARM, "mean")].values() if d > 0)
     key_marks = {run: [mark(float(tables[run].loc[r, p]), panel_b[p][r])
                        for r in KEY_ROWS for p in PORTFOLIOS]
-                 for run, _ in readings}
-    {run: [mark(float(tables[run].loc[r, p]), panel_b[p][r])
-                       for r, _ in STAT_ROWS for p in PORTFOLIOS]
                  for run, _ in readings}
     t_stats = {run: min(float(tables[run].loc["t_stat", p]) for p in PORTFOLIOS)
                for run, _ in readings}
@@ -983,7 +1019,7 @@ def handcheck(cfg: Config, year: int, month: int, rank: int | None = None) -> st
         (f"  with recalls:    open {row['open_date'].date()}, close {row['close_date'].date()} "
         f"(recalled), payoff {row['payoff']:+.4f}"),
         (f"  volume window {form_start} .. {trade_end}: {int(window.notna().sum())} recorded days, "
-        f"mean {thresholds[short]:.0f} is mean+1sd = {thresholds[short]:,.0f}"),
+        f"mean {series.mean():,.0f}, mean+1sd = {thresholds[short]:,.0f}"),
         (f"  trigger day {days[trigger].date()}: adjusted volume "
         f"{series.loc[days[trigger]]:,.0f} "
         f"({'above' if flags.loc[days[trigger], short] else 'below'} the threshold), "

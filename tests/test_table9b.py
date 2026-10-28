@@ -1,14 +1,27 @@
 """Unit tests for the Table 9 Panel B short-recall machinery.
 
-Synthetic data only: no CRSP files are read. The kernel tests use the same
-style of hand-checked fixture as tests/test_engine.py.
+Synthetic data covers the kernel and the volume rule; one test re-reads the
+paper's Panel B out of the PDF and checks the typed targets against it.
 """
 
 from __future__ import annotations
 
+import importlib.util
+import json
+import shutil
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+PDF = ROOT / "pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf"
+_spec = importlib.util.spec_from_file_location("pdftxt", ROOT / "scripts" / "claims" / "pdftxt.py")
+pdftxt = importlib.util.module_from_spec(_spec)
+sys.modules["pdftxt"] = pdftxt
+_spec.loader.exec_module(pdftxt)
 
 from project.models import simulate_cohort
 from project.recalls import adjusted_volume, high_volume_days, volume_thresholds
@@ -52,8 +65,7 @@ def test_adjusted_volume_scales_and_keeps_nan():
     got = adjusted_volume(vol, fac)
     assert got.iloc[0] == 200.0
     assert np.isnan(got.iloc[1])
-    self_ok = got.iloc[2] == 300.0
-    assert self_ok
+    assert got.iloc[2] == 300.0
 
 
 def test_threshold_is_mean_plus_population_sd():
@@ -116,6 +128,22 @@ def test_no_recall_argument_equals_recall_none():
     b = simulate_cohort(one_pair(), rets, terminal_frame(), wait=1)
     assert a.trades.equals(b.trades)
     assert a.pair_returns.equals(b.pair_returns)
+
+
+@pytest.mark.skipif(shutil.which("pdftotext") is None or not PDF.exists(),
+                    reason="needs pdftotext and the paper PDF")
+def test_paper_targets_are_the_pdf_text():
+    """table9b_paper.json's Panel B cells equal what pdftxt reads off the PDF."""
+    lines = pdftxt.paper_lines(str(PDF))
+    parsed = pdftxt.panel_b_values(lines)
+    typed = json.loads((ROOT / "scripts" / "claims" / "table9b_paper.json").read_text())
+    typed = typed["table9_panel_b"]
+    for portfolio, stats in parsed.items():
+        for key, value in stats.items():
+            assert value == pytest.approx(typed[portfolio][key], abs=1e-12), (
+                f"{portfolio}.{key}: PDF reads {value}, file has {typed[portfolio][key]}")
+
+
 def test_recall_lock_stops_the_pair_for_good():
     rets = flat_rets(DIVERGING)
     got = simulate_cohort(one_pair(), rets, terminal_frame(), wait=1,

@@ -300,9 +300,10 @@ def simulate_cohort(
         open and its **short** leg has a recall day, the pair is closed early:
         under ``wait=0`` at the close of that day, under ``wait=1`` at the close
         of the following day, i.e. exactly the timing the rule gives a
-        convergence close. The close is logged with reason ``recalled``; a
-        delisting or end-of-window close on the same day wins, since it is not
-        the recall that closes the position. ``None`` (default) never recalls,
+        convergence close. The close is logged with reason ``recalled``, unless a
+        delisting falls on the same day, which wins the label; a last-row or
+        end-of-period close on the same day is also logged ``recalled`` but still
+        locks the pair for the rest of the cohort. ``None`` (default) never recalls,
         so the simulation is the plain rule. Missing/NaN entries are False, so
         a stock with no volume data (every Nasdaq stock before November 1982)
         is never recalled.
