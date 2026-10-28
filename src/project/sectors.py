@@ -21,6 +21,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+import json
+
 import pandas as pd
 
 from project.paths import WRDS_API_DIR
@@ -70,14 +72,52 @@ def resolve_sic(siccd: pd.Series, *fallbacks: pd.Series) -> pd.Series:
     return out.fillna(0.0).astype("int64")
 
 
-def earliest_known_sic(panel_dir: Path = PANEL_DIR) -> pd.Series:
+SIC_FALLBACK_CACHE = PANEL_DIR.parent.parent / "replication" / "sic_fallback.parquet"
+_SIC_FALLBACK_MEMO: dict = {}
+
+
+def _panel_signature(panel_dir: Path) -> dict:
+    files = sorted(Path(panel_dir).glob("*.parquet"))
+    return {
+        "files": len(files),
+        "bytes": sum(p.stat().st_size for p in files),
+        "newest": max((p.stat().st_mtime for p in files), default=0.0),
+    }
+
+
+def earliest_known_sic(panel_dir: Path = PANEL_DIR,
+                       cache_path: Path | None = None) -> pd.Series:
     """Per permno, the earliest nonzero dated SIC in the processed daily panel.
 
     This is the stock's own CRSP record, but it can postdate the formation
     window (CRSP often added a code later in a stock's life), which only
     affects the sector label, not trading; the security-header SIC is tried
     before it (see ``run_jobs`` in the driver).
+
+    The scan touches every yearly panel file (~8 GB of rows), so the result is
+    memoised in-process and cached next to the cohort cache, keyed by the panel
+    files' count/size/newest mtime: a process-pool worker or a rerun reuses it
+    instead of re-reading the panel.
     """
+    cache_path = Path(cache_path) if cache_path is not None else SIC_FALLBACK_CACHE
+    panel_dir = Path(panel_dir)
+    signature = _panel_signature(panel_dir)
+    memo_key = (str(panel_dir), cache_path, tuple(sorted(signature.items())))
+    if memo_key in _SIC_FALLBACK_MEMO:
+        return _SIC_FALLBACK_MEMO[memo_key]
+    sidecar = cache_path.with_suffix(".json")
+    if cache_path.exists() and sidecar.exists():
+        try:
+            if json.loads(sidecar.read_text()) == signature:
+                frame = pd.read_parquet(cache_path)
+                series = pd.Series(
+                    frame["siccd"].to_numpy(dtype="int64"),
+                    index=frame["permno"].to_numpy(dtype="int64"), name="siccd",
+                ).sort_index()
+                _SIC_FALLBACK_MEMO[memo_key] = series
+                return series
+        except (OSError, ValueError, KeyError):
+            pass
     parts = []
     for path in sorted(Path(panel_dir).glob("*.parquet")):
         year = pd.read_parquet(path, columns=["permno", "date", "siccd"])
@@ -86,8 +126,16 @@ def earliest_known_sic(panel_dir: Path = PANEL_DIR) -> pd.Series:
     if not parts:
         return pd.Series(dtype="int64", name="siccd")
     known = pd.concat(parts).reset_index().sort_values(["permno", "date"], kind="stable")
-    first = known.groupby("permno", sort=True)["siccd"].first()
-    return first.astype("int64")
+    first = known.groupby("permno", sort=True)["siccd"].first().astype("int64")
+    try:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame({"permno": first.index.to_numpy(), "siccd": first.to_numpy()}).to_parquet(
+            cache_path, index=False)
+        sidecar.write_text(json.dumps(signature) + "\n")
+    except OSError:
+        pass
+    _SIC_FALLBACK_MEMO[memo_key] = first
+    return first
 
 
 def header_sic(path: Path = HEADER_FILE) -> pd.Series:

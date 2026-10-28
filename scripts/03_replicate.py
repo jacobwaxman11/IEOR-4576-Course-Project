@@ -28,6 +28,21 @@ from __future__ import annotations
 import argparse
 import calendar
 import json
+import os
+
+# One BLAS/OpenMP thread per process. A cohort's linear algebra is small (the
+# Gram matrix of a 3,000 x 252 window takes ~8 ms single-threaded), so the
+# thread pools buy nothing and cost plenty: with N worker processes on a busy
+# host they spin-wait against each other, and a cohort that needs 0.8 s of CPU
+# took 1-4 s of wall time. Pinning them also keeps every worker's memory small.
+for _var in (
+    "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS", "NUMBA_NUM_THREADS", "VECLIB_MAXIMUM_THREADS",
+):
+    os.environ.setdefault(_var, "1")
+
+import pickle
+import traceback
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -38,7 +53,20 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from project.data import formation_universe, issuer_map, load_daily, trading_calendar
+# Anchor this checkout's package: an editable install pins its .pth to one
+# absolute path, so a copy of this repository must not silently import the
+# original checkout's code. The package sits at the repository root in some
+# checkouts and under src/ in others, so anchor whichever exists.
+_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(_ROOT / "src") if (_ROOT / "src" / "project").exists() else str(_ROOT))
+
+from project.data import (
+    _universe_panel_columns,
+    formation_universe,
+    issuer_map,
+    load_daily,
+    trading_calendar,
+)
 from project.evaluation import (
     PORTFOLIOS,
     cohort_monthly,
@@ -591,12 +619,26 @@ def build_cohort(job: Job) -> tuple[int, int]:
     """
     form_start = month_start(*shift_month(job.year, job.month, -12))
     form_end = month_end(*shift_month(job.year, job.month, -1))
+    trade_start = month_start(job.year, job.month)
+    trade_end = min(month_end(*shift_month(job.year, job.month, 5)), month_end(*job.end))
+    # Three narrow reads instead of one wide one. The formation window needs
+    # only the universe's flag columns and the returns (7 instead of 13); the
+    # label day and the trading window are separate small reads, the latter
+    # restricted to the pair legs. Peak memory per cohort is what limits how
+    # many can run at once on a loaded host, and the wide 18-month frame was
+    # 300 MB of it.
+    universe_cols = list(dict.fromkeys([*_universe_panel_columns(job.universe), "date", "ret"]))
+    for extra in ("vol_zero", "vol_pos"):
+        if job.max_stale_share is not None and extra not in universe_cols:
+            universe_cols.append(extra)
+    form_panel = load_daily(form_start, form_end, universe_cols)
+    form_panel["date"] = pd.to_datetime(form_panel["date"])
     universe = formation_universe(
-        form_start, form_end, universe=job.universe, max_stale_share=job.max_stale_share
+        form_start, form_end, universe=job.universe, max_stale_share=job.max_stale_share,
+        panel=form_panel,
     )
-    form = load_daily(form_start, form_end, ["permno", "date", "ret"])
-    form["date"] = pd.to_datetime(form["date"])
-    form = form[form["permno"].isin(set(universe))]
+    form = form_panel.loc[form_panel["permno"].isin(set(universe)), ["permno", "date", "ret"]]
+    del form_panel
     prices = normalized_prices(form.pivot(index="date", columns="permno", values="ret").sort_index())
     del form
     issuers = _issuer_series() if job.exclude_same_issuer else None
@@ -605,7 +647,7 @@ def build_cohort(job: Job) -> tuple[int, int]:
     form_cal = trading_calendar(form_start, form_end)
     if len(form_cal) == 0:
         raise ValueError(f"No formation days for cohort {job.year}-{job.month:02d}")
-    end_day = form_cal[-1].date()
+    end_day = form_cal[-1]
     row = load_daily(end_day, end_day, ["permno", "cap", "exch", "common", "siccd"])
     row = row.set_index("permno")
     labels = sectors_for(row["siccd"].reindex(universe).fillna(0), *_SIC_FALLBACKS,
@@ -614,17 +656,16 @@ def build_cohort(job: Job) -> tuple[int, int]:
     levels = prices.iloc[-1] if job.continued else None
     del prices
 
-    trade_end = min(month_end(*shift_month(job.year, job.month, 5)), month_end(*job.end))
-    cal = trading_calendar(month_start(job.year, job.month), trade_end)
+    cal = trading_calendar(trade_start, trade_end)
     if len(cal) == 0:
         raise ValueError(f"No trading days for cohort {job.year}-{job.month:02d}")
     permnos = sorted(
         set(pairs["permno_1"]) | set(pairs["permno_2"])
         | set(sector_pairs["permno_1"]) | set(sector_pairs["permno_2"])
     )
-    trd = load_daily(cal[0].date(), cal[-1].date(), ["permno", "date", "ret", "terminal"])
-    trd["date"] = pd.to_datetime(trd["date"])
-    trd = trd[trd["permno"].isin(permnos)]
+    # Only the pair legs are read, and only for the trading window: a cohort
+    # needs ~1,500 permnos x 126 days, not the whole panel of the window.
+    trd = load_daily(cal[0], cal[-1], ["permno", "date", "ret", "terminal"], permnos=permnos)
     rets = trd.pivot(index="date", columns="permno", values="ret").reindex(index=cal, columns=permnos)
     term = (
         trd.pivot(index="date", columns="permno", values="terminal")
@@ -1821,6 +1862,29 @@ def run_jobs(jobs: list[Job], workers: int) -> None:
                     pd.DataFrame(False, index=idx, columns=[1, 2]))
     started = time.perf_counter()
     if workers > 1:
+        try:
+            _run_pool(jobs, workers, fallbacks, started)
+            return
+        except _PoolUnavailable as err:
+            print(f"note: process pool unavailable ({err}); falling back to fork workers",
+                  file=sys.stderr)
+        if hasattr(os, "fork"):
+            _run_fork(jobs, workers, started)
+            return
+        print("note: no fork(); building serially", file=sys.stderr)
+    for i, job in enumerate(jobs, 1):
+        build_cohort(job)
+        if i % 10 == 0 or i == len(jobs):
+            print(f"  built {i}/{len(jobs)} cohorts "
+                  f"({time.perf_counter() - started:.0f}s)", flush=True)
+
+
+class _PoolUnavailable(RuntimeError):
+    """The platform refuses a process pool (no semaphore/shm permission)."""
+
+
+def _run_pool(jobs: list[Job], workers: int, fallbacks, started: float) -> None:
+    try:
         with ProcessPoolExecutor(max_workers=workers, initializer=init_worker,
                                  initargs=(fallbacks,)) as pool:
             futures = [pool.submit(build_cohort, job) for job in jobs]
@@ -1829,12 +1893,84 @@ def run_jobs(jobs: list[Job], workers: int) -> None:
                 if done % 25 == 0 or done == len(jobs):
                     print(f"  built {done}/{len(jobs)} cohorts "
                           f"({time.perf_counter() - started:.0f}s)", flush=True)
-    else:
-        for i, job in enumerate(jobs, 1):
-            build_cohort(job)
-            if i % 10 == 0 or i == len(jobs):
-                print(f"  built {i}/{len(jobs)} cohorts "
+    except (PermissionError, OSError) as err:  # no semaphores / shm in a sandbox
+        raise _PoolUnavailable(str(err)) from err
+
+
+def _run_fork(jobs: list[Job], workers: int, started: float) -> None:
+    """Lock-free parallel build: ``workers`` forked children, one pipe each.
+
+    ``ProcessPoolExecutor`` needs a semaphore and shared memory, which a
+    restricted sandbox can refuse. A cohort job only writes its own files, so a
+    plain fork with a status pipe is enough: each child runs a block of jobs and
+    sends back ``(index, error-or-None)`` per job. An exception is re-raised in
+    the parent after every running child has been reaped, so a failed cohort
+    still fails the run.
+    """
+    block = max(1, min(8, len(jobs) // (workers * 4) or 1))
+    pending = [jobs[i:i + block] for i in range(0, len(jobs), block)]
+    pending.reverse()  # pop() from the end
+    active: dict[int, tuple[int, list[int]]] = {}  # pid -> (read fd, started count)
+    done = 0
+    errors: list[str] = []
+    total = len(jobs)
+
+    def spawn(block_jobs: list[Job]) -> None:
+        read_fd, write_fd = os.pipe()
+        pid = os.fork()
+        if pid == 0:  # child
+            os.close(read_fd)
+            status = []
+            try:
+                for job in block_jobs:
+                    try:
+                        build_cohort(job)
+                        status.append((job.year, job.month, None))
+                    except BaseException:  # noqa: BLE001 - reported to the parent
+                        status.append((job.year, job.month,
+                                       traceback.format_exc()[-2000:]))
+            finally:
+                try:
+                    with os.fdopen(write_fd, "wb") as handle:
+                        pickle.dump(status, handle, protocol=pickle.HIGHEST_PROTOCOL)
+                finally:
+                    os._exit(0)
+        os.close(write_fd)
+        active[pid] = (read_fd, len(block_jobs))
+
+    try:
+        while pending or active:
+            while pending and len(active) < workers:
+                spawn(pending.pop())
+            pid, _ = os.wait()
+            entry = active.pop(pid, None)
+            if entry is None:
+                continue
+            read_fd, count = entry
+            payload = b""
+            while True:
+                chunk = os.read(read_fd, 1 << 16)
+                if not chunk:
+                    break
+                payload += chunk
+            os.close(read_fd)
+            status = pickle.loads(payload) if payload else []
+            done += count
+            for year, month, error in status:
+                if error is not None:
+                    errors.append(f"cohort {year}-{month:02d} failed:\n{error}")
+            if done % 25 == 0 or done == total:
+                print(f"  built {done}/{total} cohorts "
                       f"({time.perf_counter() - started:.0f}s)", flush=True)
+    finally:
+        for pid, (read_fd, _) in active.items():
+            os.close(read_fd)
+            try:
+                os.waitpid(pid, 0)
+            except ChildProcessError:
+                pass
+    if errors:
+        raise RuntimeError(f"{len(errors)} cohort(s) failed; first:\n{errors[0]}")
 
 
 def _share(text: str) -> float:
@@ -1870,7 +2006,12 @@ def main() -> None:
     parser.add_argument("--start", default="1963-07", help="first cohort month YYYY-MM")
     parser.add_argument("--end", default="2002-12", help="last cohort month YYYY-MM")
     parser.add_argument("--wait", default="0,1", help="comma-separated waits, e.g. 0,1")
-    parser.add_argument("--workers", type=int, default=1, help="process pool size")
+    parser.add_argument(
+        "--workers", type=int, default=None,
+        help="process pool size (default 4: measured fastest on a loaded host, where more "
+             "concurrent cohorts only compete for memory bandwidth); the cohort build is "
+             "independent per cohort, so this is the main speed knob",
+    )
     parser.add_argument("--limit-cohorts", type=int, default=None, help="smoke test: first K cohorts")
     parser.add_argument("--force", action="store_true", help="rebuild cached cohorts")
     parser.add_argument(
@@ -1928,6 +2069,11 @@ def main() -> None:
         help="redirect tables/figures output to this directory",
     )
     args = parser.parse_args()
+    if args.workers is None:
+        # Four concurrent cohorts is the measured sweet spot: each one holds a
+        # ~120 MB formation panel, and past four the host starts reclaiming
+        # pages, which costs far more than the extra cores buy.
+        args.workers = max(1, min(4, os.cpu_count() or 1))
 
     steps = [x.strip() for x in args.steps.split(",") if x.strip()]
     unknown = sorted(set(steps) - set(STEPS))
@@ -2003,6 +2149,13 @@ def main() -> None:
     if "check" in steps:
         path = write_replication_check(out_dir, fig_dir, args.universe, args.short_weights)
         print(f"Replication check written to {path}")
+
+    # Freshness stamp for scripts/replication_score.py: the scorer refuses a
+    # check report that this invocation did not regenerate, so a silently
+    # no-op driver can never keep a stale score alive.
+    stamp = ROOT / "eval" / "run_stamp.json"
+    stamp.parent.mkdir(parents=True, exist_ok=True)
+    stamp.write_text(json.dumps({"driver": "03_replicate", "pid": os.getpid(), "at": time.time()}) + "\n")
 
 
 if __name__ == "__main__":

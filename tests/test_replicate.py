@@ -118,6 +118,8 @@ def _synthetic_panel() -> pd.DataFrame:
         rows.append(pd.DataFrame({
             "permno": permno, "date": dates, "ret": ret, "terminal": False,
             "cap": 100.0 * permno, "exch": "N", "common": True, "siccd": sic,
+            # the vol_common universe's row flags: every row trades and is priced
+            "prc_ok": True, "vol_zero": False, "vol_pos": True,
         }))
     return pd.concat(rows, ignore_index=True)
 
@@ -126,8 +128,10 @@ def test_cohort_job_caches_everything_the_tables_need(tmp_path, monkeypatch):
     panel = _synthetic_panel()
     dates = pd.DatetimeIndex(sorted(panel["date"].unique()))
 
-    def load_daily(start, end, columns=None):
+    def load_daily(start, end, columns=None, permnos=None):
         sel = panel[(panel["date"] >= pd.Timestamp(start)) & (panel["date"] <= pd.Timestamp(end))]
+        if permnos is not None:
+            sel = sel[sel["permno"].isin(list(permnos))]
         return sel[list(columns)].reset_index(drop=True)
 
     monkeypatch.setattr(rep, "cohort_dir", lambda universe: tmp_path / universe / "cohorts")
@@ -135,16 +139,17 @@ def test_cohort_job_caches_everything_the_tables_need(tmp_path, monkeypatch):
     monkeypatch.setattr(rep, "trading_calendar", lambda s, e: dates[(dates >= pd.Timestamp(s))
                                                                    & (dates <= pd.Timestamp(e))])
     monkeypatch.setattr(
-        rep, "formation_universe", lambda s, e, universe, max_stale_share=None: [1, 2, 3, 4, 5, 6]
+        rep, "formation_universe",
+        lambda s, e, universe, max_stale_share=None, panel=None: [1, 2, 3, 4, 5, 6],
     )
     rep.init_worker((pd.Series(dtype="int64"), pd.Series(dtype="int64")))
 
-    job = rep.Job(2020, 7, (2020, 12), (0, 1), "u", True)
+    job = rep.Job(2020, 7, (2020, 12), (0, 1), "vol_common", True)
     assert rep.build_cohort(job) == (2020, 7)
-    assert rep.cohort_cache_complete(2020, 7, (0, 1), "u")
-    monthly, summaries = rep.load_summaries([(2020, 7)], "u")
+    assert rep.cohort_cache_complete(2020, 7, (0, 1), "vol_common")
+    monthly, summaries = rep.load_summaries([(2020, 7)], "vol_common")
     summary = summaries[0]
-    pairs = pd.read_parquet(tmp_path / "u" / "cohorts" / "2020-07" / "pairs.parquet")
+    pairs = pd.read_parquet(tmp_path / "vol_common" / "cohorts" / "2020-07" / "pairs.parquet")
     assert summary["stocks"] == 6 and summary["pairs"] == len(pairs) >= 3
     assert summary["sector_counts"]["Utilities"] == 2
     assert summary["sector_counts"]["pairs_Financials"] == 1
@@ -170,7 +175,7 @@ def test_cohort_job_caches_everything_the_tables_need(tmp_path, monkeypatch):
     table3, counts = rep.table3_from_cache(monthly, summaries, (2020, 12))
     assert set(table3["sector"]) == {"Utilities", "Financials", "Industrials"}
     assert counts["Utilities"].item() == 2
-    trades = pd.read_parquet(tmp_path / "u" / "cohorts" / "2020-07" / "w0_trades.parquet")
+    trades = pd.read_parquet(tmp_path / "vol_common" / "cohorts" / "2020-07" / "w0_trades.parquet")
     assert {"open_day", "close_day"} <= set(trades.columns)
 
 
