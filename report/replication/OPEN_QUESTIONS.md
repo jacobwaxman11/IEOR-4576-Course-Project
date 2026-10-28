@@ -117,6 +117,84 @@ Closed or rejected in the same period, kept so they are not repeated: the fully-
 (Table 3 27-28 of 135; section 17); the stale-share limit as a fix (section 19.5); alternative eq.
 (3) weights, desk weighting, SIC-source sweeps (section 15).
 
+## Table 2 Panel A counting conventions: tested, no gain (2026-10-28, score experiment)
+
+Six Panel A half-cells sit inside 15% of the paper (trigger top 5 / top 20, round trips top 5,
+std round trips top 5 / top 20, std time open top 5). Three counting conventions were tested
+against the paper's own definitions; none is a gain, and each is recorded so it is not retried.
+
+| reading | Table 2 A (✓/~/✗) | cells gained | cells lost | score |
+|---|---|---|---|---|
+| shipped: per *opened* pair | 17/7/0 (20.5) | - | - | 267.5 |
+| per *selected* pair (non-openers count as 0) | 17/6/1 (20.0) | round trips top 5 2.24 -> 2.20 ✓, std time open top 5 0.707 -> 0.75 ✓ | std round trips 101-120 0.287 -> 0.303 ~, std round trips all 0.156 -> 0.187 ~, std time open all 0.199 -> 0.286 ✗ | 267.0 |
+
+- **Denominator: selected pairs, not opened pairs. Textually defensible** ("the 'top n' portfolios
+  include the n pairs", and the traded-pair count is its own row) but it is a **net loss**: dividing
+  each cohort by `n_opened / n_selected` multiplies the per-cohort mean by a cohort-specific factor,
+  and because the `std_*` rows are *cross-cohort* second moments that factor inflates their spread
+  (std round trips top 5 0.686 -> 0.711, away from 0.62). The gains exactly cancel the losses and
+  the "all" column loses a ✗. Not adopted.
+- **The std rows cannot be pair-level.** The paper's "standard deviation of number of round trips
+  per pair" is not a dispersion across pairs: the mean within-cohort pair-level sd is
+  1.11 / 1.08 / 0.93 / 0.88 and the pooled pair-level sd is 1.31 / 1.19 / 0.98 / 0.91, against the
+  paper's 0.62 / 0.40 / 0.27 / 0.16; for time open the same three statistics are 1.30 / 1.39 /
+  1.38 / 1.47 and 1.43 / 1.46 / 1.43 / 1.50 against 0.80 / 0.45 / 0.38 / 0.17. The shipped
+  cross-cohort reading (0.69 / 0.46 / 0.29 / 0.16 and 0.74 / 0.51 / 0.44 / 0.31) is the only one
+  within reach of the paper, so the residual 10-15% on three of those cells is a dispersion gap in
+  our pairs, not an estimator choice.
+- **The trigger row is defined by the paper, so no realised-deviation reading is available.**
+  Table 2's note (p. 808): "Average deviation to trigger opening of pair is the cross-sectional
+  average of two standard deviations of the pair prices difference." The shipped row is exactly
+  that; the signal-day and open-day deviations contradict the note (and section 14 already measured
+  the signal-day variant as fitting top 5 / top 20 while overshooting 101-120 and "all").
+- **"Months open" must stay a per-pair total.** Reading the prose's "average duration of an open
+  position" as a per-*position* duration is arithmetically impossible with the paper's own numbers:
+  2.02 round trips x 3.75 months = 7.6 pair-months inside a six-month window (6.4 for "all"). Our
+  per-position duration is 1.75 months, which would miss every column by more than 50%, so the
+  shipped per-pair total (3.93 months, and 2.24 x 1.75 is the same time spread over more than one
+  position) is the only self-consistent reading.
+
+### Where these cells hang in the question graph
+
+Settling the formula question leaves the graph question: which node are they children of? The
+cached cohort summaries answer it, and the answer is **none of the open clusters**.
+
+**The gap is at the tight end of the ranking, not in the portfolio rule.** The trigger against the
+paper by column is 0.859 / 0.883 / 0.946 / 1.024 of their value: it vanishes as the pairs get
+looser, and our slope across columns (0.041 to 0.173) is the paper's (0.048 to 0.169). The sigma
+machinery is right; only the closest pairs are too tight (sigma 0.0205 against 0.0238).
+
+**Q7 is not a child of Q5 (composition), and neither is anything else in Panel A.** The cohort
+cross-section points the way the cluster analysis would predict -- the trigger correlates with the
+Utilities weight at -0.50 (top 5) / -0.64 (top 20) and with the size decile at +0.27 / +0.38 -- but
+the era pattern reverses it: 1983-88 is the most Utilities-heavy era (0.917) and has the *closest*
+trigger (-5.8% against the paper), while 1963-82 has the paper's own mix (mixed-sector 0.172
+against 0.20, Utilities 0.737 against 0.72, Industrials 0.112 against 0.15) and is still 13.5% low.
+A cohort regression of the trigger on mixed-sector share and size decile predicts 0.0415 for the
+paper's own mix, against the paper's 0.0476: composition explains about 1.5 of the 14% gap. The
+round-trip and time-open cells are equally detached (|corr| <= 0.15 with every composition field;
+at the paper's mix the round-trip count moves 2.242 -> 2.204 and time open 3.926 -> 3.918, against
+2.02 and 3.75), and the `std_*` rows are second moments of the cohort mean, so neither composition
+nor weighting can move them (pair-level sd 1.11-1.47 against the paper's 0.16-0.80).
+
+**Implication for the four-way split.** These six half-cells hang from no node the other three
+agents' work touches -- Q1/Q2/Q4/Q5/Q6/Q8 move returns, tails or composition, and composition is
+shown above not to move Panel A -- and they cannot lift those areas either, so there is no
+cross-agent shortcut and the landing order does not matter for them. The only parent left is the
+*formation* stage: the depth of the closest-pair matching (duplicate-like securities in our
+universe, the ranking criterion, sigma read about zero). All three are already tested and recorded
+(section 15, Q11: barring same-issuer pairs gives trigger 0.033 -> 0.037 and costs Table 1 more than
+it gains; the same-issuer exclusion is now shipped). Q7 should therefore be closed as a
+*matching-depth* gap rather than a formula gap, and not spent again inside this split; only a
+formation-stage experiment -- a floor on sigma for the top slots, or excluding economically
+duplicate securities issued under different permnos -- can move these cells, and that sits outside
+all four owners' files.
+
+Table 2 Panel B's remaining misses are composition facts already tracked in Q4-Q6 (mixed-sector
+share, Industrials and Transportation weights, decile spread), not counting conventions; `Q4` also
+records that fixing the `avg_decile_diff_mixed_pairs` bug (mixed-only instead of all pairs)
+*reduces* the score, so it is left for a round that accepts a lossy correctness fix.
+
 ## How the questions connect
 
 Testing questions one at a time kept returning "no single knob". Putting the measurements side by
