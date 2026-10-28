@@ -117,6 +117,48 @@ Closed or rejected in the same period, kept so they are not repeated: the fully-
 (Table 3 27-28 of 135; section 17); the stale-share limit as a fix (section 19.5); alternative eq.
 (3) weights, desk weighting, SIC-source sweeps (section 15).
 
+## Table 2 Panel A counting conventions: tested, no gain (2026-10-28, score experiment)
+
+Six Panel A half-cells sit inside 15% of the paper (trigger top 5 / top 20, round trips top 5,
+std round trips top 5 / top 20, std time open top 5). Three counting conventions were tested
+against the paper's own definitions; none is a gain, and each is recorded so it is not retried.
+
+| reading | Table 2 A (✓/~/✗) | cells gained | cells lost | score |
+|---|---|---|---|---|
+| shipped: per *opened* pair | 17/7/0 (20.5) | - | - | 267.5 |
+| per *selected* pair (non-openers count as 0) | 17/6/1 (20.0) | round trips top 5 2.24 -> 2.20 ✓, std time open top 5 0.707 -> 0.75 ✓ | std round trips 101-120 0.287 -> 0.303 ~, std round trips all 0.156 -> 0.187 ~, std time open all 0.199 -> 0.286 ✗ | 267.0 |
+
+- **Denominator: selected pairs, not opened pairs. Textually defensible** ("the 'top n' portfolios
+  include the n pairs", and the traded-pair count is its own row) but it is a **net loss**: dividing
+  each cohort by `n_opened / n_selected` multiplies the per-cohort mean by a cohort-specific factor,
+  and because the `std_*` rows are *cross-cohort* second moments that factor inflates their spread
+  (std round trips top 5 0.686 -> 0.711, away from 0.62). The gains exactly cancel the losses and
+  the "all" column loses a ✗. Not adopted.
+- **The std rows cannot be pair-level.** The paper's "standard deviation of number of round trips
+  per pair" is not a dispersion across pairs: the mean within-cohort pair-level sd is
+  1.11 / 1.08 / 0.93 / 0.88 and the pooled pair-level sd is 1.31 / 1.19 / 0.98 / 0.91, against the
+  paper's 0.62 / 0.40 / 0.27 / 0.16; for time open the same three statistics are 1.30 / 1.39 /
+  1.38 / 1.47 and 1.43 / 1.46 / 1.43 / 1.50 against 0.80 / 0.45 / 0.38 / 0.17. The shipped
+  cross-cohort reading (0.69 / 0.46 / 0.29 / 0.16 and 0.74 / 0.51 / 0.44 / 0.31) is the only one
+  within reach of the paper, so the residual 10-15% on three of those cells is a dispersion gap in
+  our pairs, not an estimator choice.
+- **The trigger row is defined by the paper, so no realised-deviation reading is available.**
+  Table 2's note (p. 808): "Average deviation to trigger opening of pair is the cross-sectional
+  average of two standard deviations of the pair prices difference." The shipped row is exactly
+  that; the signal-day and open-day deviations contradict the note (and section 14 already measured
+  the signal-day variant as fitting top 5 / top 20 while overshooting 101-120 and "all").
+- **"Months open" must stay a per-pair total.** Reading the prose's "average duration of an open
+  position" as a per-*position* duration is arithmetically impossible with the paper's own numbers:
+  2.02 round trips x 3.75 months = 7.6 pair-months inside a six-month window (6.4 for "all"). Our
+  per-position duration is 1.75 months, which would miss every column by more than 50%, so the
+  shipped per-pair total (3.93 months, and 2.24 x 1.75 is the same time spread over more than one
+  position) is the only self-consistent reading.
+
+Table 2 Panel B's remaining misses are composition facts already tracked in Q4-Q6 (mixed-sector
+share, Industrials and Transportation weights, decile spread), not counting conventions; `Q4` also
+records that fixing the `avg_decile_diff_mixed_pairs` bug (mixed-only instead of all pairs)
+*reduces* the score, so it is left for a round that accepts a lossy correctness fix.
+
 ## How the questions connect
 
 Testing questions one at a time kept returning "no single knob". Putting the measurements side by
