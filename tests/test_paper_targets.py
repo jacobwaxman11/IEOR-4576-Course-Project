@@ -42,6 +42,10 @@ EXPECTED = {
     "Table 8 Panel B": 36,
     "Figure 4": 6,
 }
+#: Unscored references: the intercepts' Newey-West t-statistics, printed beside ours, and Table
+#: 8's factor standard deviations, which identify the factors.
+UNSCORED = {"Table 4 alpha t": 4, "Table 8 Panel A alpha t": 4, "Table 8 Panel B alpha t": 4,
+            "Table 8 Panel A factor SD": 5, "Table 8 Panel B factor SD": 5}
 TABLE2_VALUES = 16 * 4
 SECTOR_COUNTS = 4
 
@@ -55,7 +59,7 @@ def test_typed_targets_match_the_published_article() -> None:
     out = _run()
     assert out.returncode == 0, out.stdout + out.stderr
     assert "all typed paper values agree" in out.stdout
-    for name, count in EXPECTED.items():
+    for name, count in {**EXPECTED, **UNSCORED}.items():
         assert f"{name}: {count} values compared" in out.stdout, name
     # every scored cell of the check has its paper value verified here
     assert sum(EXPECTED.values()) + TABLE2_VALUES + SECTOR_COUNTS == 481

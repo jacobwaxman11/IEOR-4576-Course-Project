@@ -2482,9 +2482,98 @@ Sharpe 0.09, serial correlation 0.05) is scored here as S&P 500 minus the 30-day
 (4 of 4). Starting in June 1963 or using a geometric difference does not change either result. Table 8
 names its market regressor "U.S. equity risk-premium", and its SDs match Mkt-RF. The note's "S&P 500
 returns are calculated in excess of Treasury bill returns" fits the Ibbotson block's market factor,
-which the text defines as "the excess return on the S&P 500". Not shipped yet (+1.0).
+which the text defines as "the excess return on the S&P 500". Shipped in section 50 (+1.0).
 
 **What is still not scored.** Table 5 Panel B (needs a daily panel in the cache),
 Table 6 (needs a random-pair resampling step), Table 9 (needs a top-three-decile universe and a
 recall rule), and Figures 2 and 3 (their numbers are read off images, and Figure 3's fully
 invested curve contradicts the paper's own Table 1).
+
+## 50. Table 4's equity premium is Mkt-RF, and the alphas' t-statistics (2026-10-27): 266.5 -> 267.5
+
+**The change.** Table 4's last column is now French's Mkt-RF over the portfolio months, not the S&P
+500 less the 30-day bill (section 49, "The equity premium column is French's Mkt-RF"). The evidence,
+strongest first:
+1. *Structure.* Table 8 labels the market regressor of the same five-factor model the "U.S. equity
+   risk-premium", so Table 4's equity-premium column and that regressor are one series. Its Table 8
+   SDs are Mkt-RF's.
+2. *The SD bracket.* Table 8 prints that series' SD in each half, 0.04580 (306 months) and 0.04390
+   (168). A full-sample variance is the months-weighted average of the halves' variances plus a
+   non-negative term for the gap between their means, so the series' full-sample SD is at least
+   about 4.51% (the paper's own 4.509% sits on that floor). The S&P series' 4.386% lies below both
+   halves and cannot be that series; Mkt-RF's 4.540% clears the floor and is 0.7% from 4.509%. The
+   two halves are verified against the PDF with the other paper values.
+3. *Serial correlation.* Mkt-RF gives 0.047 against the printed 0.05; the S&P series gives 0.0002.
+   With 474 months the standard error of a lag-1 autocorrelation is about 1/sqrt(474) = 0.046, so
+   the two candidates are about one standard error apart. This leg only agrees with the other two
+   and does not separate the series on its own. The mean (0.425% against 0.427%) and the Sharpe ratio
+   (0.094 against 0.097) separate them even less.
+
+The score moves 266.5 -> 267.5 through that one serial-correlation cell (✗ -> ✓), a statistic whose
+standard error exceeds the gap between the candidates. The +1.0 follows from identifying the series
+by 1 and 2; it is not independent evidence for that identification. Every other cell is
+byte-identical on a full 474-cohort rebuild. The Ibbotson block's market factor keeps the S&P,
+because the note's S&P sentence describes it.
+
+**Is pairs trading explained by the five factors?** The paper's claim is "only a small portion of
+the excess returns of pairs trading can be attributed to their exposures to the five risk factors".
+The check now prints the intercepts' Newey-West t-statistics (six lags, Bartlett weights, no
+small-sample correction, `factors.factor_tstats`) beside the paper's, unscored:
+
+| window | top 5 | top 20 | 101-120 | all |
+|---|---|---|---|---|
+| full sample, ours vs paper | 5.93 vs 3.81 | 8.61 vs 7.08 | 10.78 vs 8.66 | 9.77 vs 5.30 |
+| before 1989 | 5.58 vs 1.72 | 7.85 vs 4.41 | 8.37 vs 6.54 | 10.14 vs 4.19 |
+| after 1988 | 1.35 vs 2.12 | 4.41 vs 3.77 | 7.88 vs 3.01 | 2.97 vs -0.56 |
+
+Our alphas are significant wherever the paper's are, and more so. They are close to the raw means:
+the full-sample "all" alpha is 0.64% against a 0.60% mean. The paper's alphas are 10-20 bp below its
+raw means, and our portfolios carry little market or SMB exposure. The factors explain about 60% of
+the "all" portfolio's variance, mostly through momentum and reversal, and almost none of its mean.
+The two disagreements are the post-1988 top 5 (insignificant here) and the post-1988 "all", which is
+negative and insignificant in the paper and +2.97 here; our post-1988 "all" mean is lower too (0.12%
+against 0.21%). Swapping in the losers-only reversal series of section 49 leaves every alpha
+significant (full sample t 6.4 / 8.5 / 10.9 / 9.1), so the conclusion does not depend on the
+reversal factor. The paper's t-statistics are verified against the PDF by
+`scripts/verify_paper_targets.py` (12 values), as every scored value is.
+
+## 51. The paper's reversal factor: audited, disclosed, and reported as an unscored alternative (2026-10-27)
+
+Section 49 holds the measurements. This section records what ships, and
+`scripts/audit_reversal_factor.py` regenerates the numbers the decision rests on
+(`REVERSAL_FACTOR_AUDIT.md`).
+
+**What is settled.**
+- Market, SMB, HML and momentum are French's series. Their Table 8 SDs match his files to three
+  or four decimals, and the 2005 UMD file gives the same 0.0350 / 0.0494 as today's.
+- French's 2 x 3 recipe, rebuilt from our CRSP monthly file, reproduces his ST_Rev and UMD
+  (correlation 0.9993-0.9997, SDs within 0.0002), so neither our data nor the recipe is the gap.
+- ST_Rev is a stand-in. French added it in mid-2006, after the paper was written; the paper
+  says it built its own ("we control for this possibility by constructing a short-term reversal
+  factor"). Nine archived vintages of ST_Rev agree to a correlation of 0.9993 or better.
+
+**What Table 8 says about the paper's factor.** Solving each panel's R2 equations for the reversal
+factor's covariances with the four known factors gives the following.
+- Before 1989, a valid covariance matrix appears only at an SD near the printed 0.0723. Every SD
+  from 0.026 to 0.055 needs a correlation above 1. The printed SD is not a misprint.
+- At 0.0723 the implied correlations with market / SMB / HML / momentum are +0.81 / +0.79 /
+  -0.18 / -0.16. No long-short reversal series built here exceeds +0.4 with the market, in any
+  era, from monthly or daily data.
+- The equal-weighted bottom three prior-month deciles less the bill, a long-only losers
+  portfolio, has an SD of 0.0685 (0.0728 rebuilt from CRSP) and correlations of +0.84 / +0.77 /
+  -0.20 / -0.12. That holds in each era, including 1963-72, before Nasdaq is in CRSP.
+- After 1988 the printed 0.0445 is valid, but the implied market correlation is still +0.7 to
+  +0.85, against ST_Rev's +0.24 and the losers series' SD of 0.069. The second panel's factor is
+  therefore neither, and ST_Rev's post-1988 SD match is in the SD only.
+
+**What ships.**
+- The scored regressions keep ST_Rev, the correct construction of the factor the paper describes.
+  The losers series reproduces what the paper printed, not what it describes, and its only support
+  that was not fitted to scored cells is the pre-1989 fingerprint.
+- The check header now says the paper's factor is not a long-short factor.
+- The check ends with an unscored section that repeats the 84 regression cells of Tables 4 and 8
+  with the losers series and prints what they would score against ST_Rev. Its rows carry no " / ",
+  so `score_wrapper` skips them, and the score is unchanged.
+- The alphas stay significant under both factors (section 50), so the paper's conclusion does not
+  depend on the choice.
+

@@ -14,8 +14,10 @@ from project.factors import (
     _monthly_block,
     factor_regression,
     factor_residuals,
+    factor_tstats,
     load_factors,
     load_ibbotson_factors,
+    load_losers_only,
     small_company_stocks,
 )
 
@@ -73,6 +75,25 @@ def test_load_factors_reads_the_csv_member_whatever_the_entry_order(tmp_path):
     assert load_factors(tmp_path).loc["1963-07-31", "momentum"] == pytest.approx(0.01)
 
 
+def test_load_losers_only_averages_the_equal_weighted_bottom_three_deciles(tmp_path):
+    header = ",Lo PRIOR,PRIOR 2,PRIOR 3,PRIOR 4,PRIOR 5,PRIOR 6,PRIOR 7,PRIOR 8,PRIOR 9,Hi PRIOR\n"
+    vw = "196307," + ",".join(["9.00"] * 10) + "\n"  # the value-weighted block comes first
+    ew = "196307,1.00,2.00,3.00," + ",".join(["9.00"] * 7) + "\n"
+    texts = {
+        "F-F_Research_Data_Factors_CSV.zip": FRENCH_TEXT,
+        "F-F_Momentum_Factor_CSV.zip": ",Mom   \n196307,  1.00\n",
+        "F-F_ST_Reversal_Factor_CSV.zip": ",ST_Rev\n196307, -0.50\n",
+        "10_Portfolios_Prior_1_0_CSV.zip": ("  Average Value Weighted Returns -- Monthly\n" + header + vw
+                                            + "\n  Average Equal Weighted Returns -- Monthly\n"
+                                            + header + ew),
+    }
+    for name, text in texts.items():
+        (tmp_path / name).write_bytes(_zip(text))
+    s = load_losers_only(tmp_path)
+    # mean of 1%, 2%, 3% less the July 1963 bill rate of 0.27%
+    assert s.loc["1963-07-31"] == pytest.approx(0.02 - 0.0027)
+
+
 def test_load_factors_refuses_an_lfs_pointer(tmp_path):
     for name in FACTOR_FILES:
         (tmp_path / name).write_text("version https://git-lfs.github.com/spec/v1\noid sha256:0\n")
@@ -90,6 +111,32 @@ def test_regression_recovers_known_loadings():
     assert coef["market"] == pytest.approx(0.3, abs=0.01)
     assert coef["smb"] == pytest.approx(-0.2, abs=0.01)
     assert 0.98 < coef["r2"] <= 1.0
+
+
+def test_tstats_without_lags_are_the_white_estimator():
+    rng = np.random.default_rng(2)
+    idx = pd.date_range("1970-01-31", periods=200, freq="ME")
+    factors = pd.DataFrame(rng.normal(0, 0.04, (200, 2)), index=idx, columns=["market", "smb"])
+    y = 0.004 + 0.3 * factors["market"] + rng.normal(0, 0.01, 200) * (1 + factors["smb"].abs() * 20)
+    X = np.column_stack([np.ones(200), factors.to_numpy()])
+    beta = np.linalg.lstsq(X, y.to_numpy(), rcond=None)[0]
+    e = y.to_numpy() - X @ beta
+    bread = np.linalg.inv(X.T @ X)
+    white = np.sqrt(np.diag(bread @ (X.T * e**2) @ X @ bread))
+    t = factor_tstats(y, factors, lags=0)
+    assert list(t.index) == ["intercept", "market", "smb"]
+    assert np.allclose(t.to_numpy(), beta / white)
+
+
+def test_tstats_shrink_when_errors_are_positively_autocorrelated():
+    rng = np.random.default_rng(4)
+    idx = pd.date_range("1970-01-31", periods=480, freq="ME")
+    factors = pd.DataFrame(rng.normal(0, 0.04, (480, 1)), index=idx, columns=["market"])
+    e = np.zeros(480)
+    for i in range(1, 480):
+        e[i] = 0.7 * e[i - 1] + rng.normal(0, 0.01)
+    y = pd.Series(0.003 + e, index=idx)
+    assert abs(factor_tstats(y, factors)["intercept"]) < abs(factor_tstats(y, factors, lags=0)["intercept"])
 
 
 def test_residuals_are_orthogonal_to_the_factors_and_drop_unmatched_months():

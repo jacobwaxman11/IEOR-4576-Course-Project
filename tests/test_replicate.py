@@ -286,9 +286,59 @@ def test_risk_tables_without_factors_write_sharpe_and_raw_correlations(tmp_path)
     rep.write_risk_tables(series, None, tmp_path)
     t4 = pd.read_csv(tmp_path / "table4.csv", index_col=0)
     assert list(t4.index) == ["sharpe"]
+    # the equity premium is the factors' market column, so it needs the factors too
+    assert not (tmp_path / "table4_equity_premium.csv").exists()
     s = series["top5"]
     assert t4.loc["sharpe", "top5"] == pytest.approx(s.mean() / s.std(ddof=1))
     f4 = pd.read_csv(tmp_path / "figure4.csv", index_col=0)
     assert list(f4.columns) == ["raw"]
     assert f4.loc["correlation, full sample", "raw"] == pytest.approx(
         series["top20"].corr(series["101-120"]))
+
+
+def test_risk_tables_take_the_equity_premium_from_mkt_rf_and_print_alpha_t(tmp_path):
+    idx = pd.date_range("1963-07-31", periods=120, freq="ME")
+    rng = np.random.default_rng(5)
+    factors = pd.DataFrame(rng.normal(0.005, 0.04, (130, len(rep.FACTORS))),
+                           index=pd.date_range("1963-01-31", periods=130, freq="ME"),
+                           columns=rep.FACTORS)
+    series = {p: pd.Series(0.008 + 0.1 * factors["market"].loc[idx].to_numpy()
+                           + rng.normal(0, 0.01, 120), index=idx) for p in rep.PORTFOLIOS}
+    rep.write_risk_tables(series, factors, tmp_path)
+    ep = pd.read_csv(tmp_path / "table4_equity_premium.csv", index_col=0).iloc[:, 0]
+    mkt = factors["market"].loc[idx]  # the portfolio months only, not the factor file's
+    assert ep["mean"] == pytest.approx(mkt.mean())
+    assert ep["std"] == pytest.approx(mkt.std(ddof=1))
+    t4 = pd.read_csv(tmp_path / "table4.csv", index_col=0)
+    want = rep.factor_tstats(series["top20"], factors)
+    assert t4.loc["t_intercept", "top20"] == pytest.approx(want["intercept"])
+    rows = rep._alpha_t_rows(t4, "Table 4 (systematic risk, one-day wait)")
+    assert len(rows) == 1 and " / " not in rows[0]  # unscored: the scorer skips rows without " / "
+    assert f"{t4.loc['t_intercept', 'top5']:.2f} vs 3.81" in rows[0]
+
+
+def test_reversal_alternative_is_reported_but_not_scored(tmp_path):
+    idx = pd.date_range("1963-07-31", periods=474, freq="ME")
+    rng = np.random.default_rng(6)
+    factors = pd.DataFrame(rng.normal(0.005, 0.04, (474, len(rep.FACTORS))), index=idx,
+                           columns=rep.FACTORS)
+    series = {p: pd.Series(0.008 + 0.2 * factors["reversal"].to_numpy()
+                           + rng.normal(0, 0.01, 474), index=idx) for p in rep.PORTFOLIOS}
+    losers = pd.Series(rng.normal(0.01, 0.07, 474), index=idx)
+    rep.write_risk_tables(series, factors, tmp_path)
+    rep.write_reversal_alternative(series, factors, losers, tmp_path)
+    alt = pd.read_csv(tmp_path / "reversal_alternative.csv", index_col=0)
+    assert {f"{h}_{r}" for h in ("full", "pre", "post") for r in rep.FACTOR_ROWS} == set(alt.index)
+    want = rep.factor_regression(series["top5"], factors.assign(reversal=losers))
+    assert alt.loc["full_reversal", "top5"] == pytest.approx(want["reversal"])
+    frame = pd.DataFrame(rep.PAPER_TABLE8)
+    frame.index.name = "statistic"
+    frame.to_csv(tmp_path / "table8_subperiod.csv")
+    lines = rep._reversal_alternative_section(tmp_path, ["✓", "~"])
+    assert lines[0].startswith("## Reversal factor")
+    # the scorer only reads rows with " / ": none of these may carry one
+    assert not [line for line in lines if line.startswith("|") and " / " in line]
+    # the closing line sets the alternative's total against the scored total passed in
+    tail = lines[-2]
+    assert tail.startswith("With this series the 84 regression cells would score")
+    assert "instead of 1.5." in tail
