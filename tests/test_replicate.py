@@ -63,16 +63,18 @@ def test_cache_stamp_records_and_checks_formation_options(tmp_path, monkeypatch)
 
 def test_formation_options_stamp_every_value():
     defaults = argparse.Namespace(same_issuer="exclude", max_stale_share=None, telephone_sic="4811",
-                                  trigger_sigma="rms", short_weights="position")
+                                  trigger_sigma="rms", short_weights="position",
+                                  size_deciles_top=None)
     assert rep.formation_options(defaults) == {
         "exclude_same_issuer": True, "telephone_sic": "4811", "trigger_sigma": "rms",
         "short_weights": "position",
     }
     other = argparse.Namespace(same_issuer="allow", max_stale_share=0.9, telephone_sic="481x",
-                               trigger_sigma="std", short_weights="value")
+                               trigger_sigma="std", short_weights="value",
+                               size_deciles_top=3)
     assert rep.formation_options(other) == {
         "exclude_same_issuer": False, "max_stale_share": 0.9, "telephone_sic": "481x",
-        "trigger_sigma": "std", "short_weights": "value",
+        "trigger_sigma": "std", "short_weights": "value", "size_deciles_top": 3,
     }
 
 
