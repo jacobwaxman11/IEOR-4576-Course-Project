@@ -2659,3 +2659,63 @@ exposure is small. Cell-level agreement is poor, because Panel A's reversal fact
 (section 51) and Panel B's coefficients are mostly indistinguishable from zero, with our post-1988
 "all" portfolio off by the Q8 era split.
 
+
+## 53. Three no-gain experiments, landed with their scripts (2026-10-28)
+
+Three agent experiments were pushed as branches without a PR (`replication/exp-t2a`,
+`replication/exp-subperiod-t4`, `replication/exp-nw-moments`), each adding a section to
+`OPEN_QUESTIONS.md` and no code. They land here together, merged, with the scripts that
+produce every number they quote (`scripts/experiments/`) and with the review's corrections.
+None changes the engine, the tables or the score (267.5). Each script reads the shared
+cohort cache or the aggregated `results/replication/tables/monthly_returns.parquet` and
+writes nothing:
+
+    python scripts/experiments/table2a_conventions.py    # Table 2 Panel A readings
+    python scripts/experiments/table8_windows.py         # Table 8 subperiod windows
+    python scripts/experiments/reversal_candidates.py    # Tables 4 and 8 reversal column
+    python scripts/experiments/estimator_variants.py     # Tables 1 and 3 estimator readings
+
+**Results** (details in the three `OPEN_QUESTIONS.md` sections of the same date):
+
+- *Table 2 Panel A.* Counting per selected pair instead of per opened pair scores 20.0 against
+  20.5 (score 267.0); the std rows cannot be pair-level dispersions (0.88-1.49 against the
+  paper's 0.16-0.80); the trigger follows Table 2's note; "months open" must be a per-pair
+  total. Composition explains about 1.5 of the 14% top-5 trigger gap, so Q7's formula question
+  is closed and the rest is a formation-stage gap.
+- *Table 8 window.* The shipped split is the caption's (306 + 168 months). Moving December 1988
+  to Panel B or dropping the five partial months of 1963 would each gain half a point and
+  contradict the caption; not adopted.
+- *Reversal factor.* The paper's recipe (p. 813 and footnote 7) with Carhart's construction
+  (1997, p. 61, footnote 3) is an equal-weighted spread of the top and bottom 30% of
+  prior-month return across all NYSE/Amex/Nasdaq stocks, with no size sort, and the paper's
+  next sentence fixes the sign as losers minus winners. Built from CRSP it correlates 0.82 with
+  ST_Rev, has a pre-1989 standard deviation of 3.0% against the 7.23% Table 8 prints and scores
+  12.5 of the 84 regression cells against ST_Rev's 13.5. No long-short candidate reaches the
+  printed 7.23%, so the recipe does not identify the paper's factor either (section 51).
+  ST_Rev stays the primary. **Open decision:** whether the primary should follow the recipe
+  build (-1.0 point) rather than French's published series.
+- *Tables 1 and 3 estimator.* The paper fixes six Newey-West lags; of the readings it leaves open,
+  the df correction, the median convention and the zero-share reading flip no cell, and filling
+  Table 3's empty months with zero gains half a point through one Utilities cell, which the
+  paper cannot justify; not adopted.
+
+**Corrections made in review** (the branches' text as pushed):
+
+- Table 2 A: the shipped time-open dispersion was quoted as 0.74 / 0.51 / 0.44 / 0.31 (the
+  check prints 0.71 / 0.46 / 0.37 / 0.20); the Table 2 note is on p. 809, not 808; the
+  same-issuer result is section 17, not 15; the round-trip and time-open correlations with
+  composition reach 0.24, not "<= 0.15"; 1963-82 was called "the paper's own mix", though the
+  paper prints only a full-sample mix; agent-coordination text was removed.
+- Table 8: the caption is on p. 822, not 821; the "five partial 1963 months" run dropped six
+  (July-December), now five (pre_mean 0.954%, not 0.953%); the 101-120 and "all" gaps are
+  negative.
+- Reversal: the 2 x 3 formula was written ½(SH+BL) - ½(SL+BH), a size-by-return interaction;
+  the factor is ½(SL+BL) - ½(SH+BH). A "loose universe" rebuild correlating 0.14 with ST_Rev
+  used that wrong formula and is withdrawn. The equal-weighted 2 x 3 sort's pre-1989 loadings,
+  0.43-0.56 *of* the paper's, were described as landing on the paper's 0.44 / 0.33 / 0.29 /
+  0.45. Carhart's recipe was described as value weighted and 2 x 3; it is equal weighted with a
+  single 30/70 sort.
+- Estimator: the bench's baseline was 100.0 of 131, not the check's 105.5, because it compared
+  the committed-capital means with the paper's fully invested means; the one-lag row read
+  -3.5 where its own script gives -10.5; "the median cannot move" was wrong (it moves, by less
+  than a band). The lag sweep is dropped: the paper fixes six lags.
