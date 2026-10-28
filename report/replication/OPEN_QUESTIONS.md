@@ -1037,6 +1037,88 @@ the same way and then jump to 2.00%, adding 0.41. The steps match, the last step
 too big, and it is not an entry-threshold effect (our "all" trigger is 0.173 against the paper's
 0.169). The loose-rank population after 1988 is the entire remaining shape gap, which is Q1.
 
+## Table 4 and Table 8: subperiod window and reversal-factor experiments (2026-10-28)
+
+Experiment branch `replication/exp-subperiod-t4`, based on `repin/after-claims` (275999c).
+The scored total is 267.5 before and after: no change was adopted. Three measurements.
+
+**1. The subperiod window is the paper's.** The Table 8 caption (p. 821) puts Panel A
+"between July 1963 and December 1988" and Panel B "between January 1989 and December 2002".
+The shipped split at the 1988-12 month end gives pre = 1963-07..1988-12 (306 months) and
+post = 1989-01..2002-12 (168 months): the whole 474-month series, no month in both halves.
+Two alternatives were measured; both would gain 0.5 point and both contradict the caption:
+
+| window | top5 pre_mean ours / paper | within |
+|---|---|---|
+| shipped: December 1988 in Panel A | 0.930% / 1.034% | 10.1% (near band) |
+| December 1988 moved to Panel B | 0.933% / 1.034% | 9.7% (near band) |
+| the five partial 1963 months dropped | 0.953% / 1.034% | 7.8% (band) |
+
+Neither is adopted: the caption puts those months in Panel A, and a window chosen because it
+scores better is tuning to the answer key. The other pre_mean gaps (101-120 +16.3%, all +12.3%)
+are level differences inherited from Table 1, not window effects: top 20 matches to 1.9%.
+
+**2. The literal reversal factor does not score better.** Page 813: "we control for this
+possibility by constructing a short-term reversal factor measured as the excess return of stocks
+in the top three deciles of prior-month return minus the return on stocks in the bottom three
+deciles", footnote 7 adding "similar to Carhart's (1997) momentum factor". Built from French's
+ten prior-return portfolios (deciles 8-10 minus 1-3, value and equal weighted) and swapped alone
+into the 84 scored regression cells of Tables 4 and 8:
+
+| reversal column | SD pre / post | corr with market, pre | ticks / near / crosses | points |
+|---|---|---|---|---|
+| French ST_Rev (shipped) | 0.0259 / 0.0403 | +0.28 | 8 / 11 / 65 | 13.5 |
+| VW deciles 8-10 minus 1-3 (the words) | 0.0310 / 0.0439 | -0.29 | 8 / 8 / 68 | 12.0 |
+| EW deciles 8-10 minus 1-3 | 0.0249 / 0.0381 | -0.30 | 9 / 7 / 68 | 12.5 |
+| VW deciles 1-3 minus 8-10 | 0.0310 / 0.0439 | +0.29 | 9 / 8 / 67 | 13.0 |
+| EW deciles 1-3 minus the bill (long only) | 0.0685 / 0.0686 | +0.84 | 10 / 20 / 54 | 20.0 |
+
+**The Carhart average, not the plain average.** "Similar to Carhart's (1997) momentum factor" points
+at the 2 x 3 formula ½(SH+BL) - ½(SL+BH), not a plain average of decile portfolios; rebuilding it on the
+audit's recipe (`scripts/audit_reversal_factor.py`, common US shares on NYSE/Amex/Nasdaq, prior-month
+size split at the NYSE median, signal at NYSE 30/70, half small plus half big) reproduces French's
+ST_Rev at a correlation of 0.9996, so the shipped factor already *is* the value-weighted Carhart
+average. The same construction with equal weights inside the six portfolios scores better than
+anything else measured and its reversal loadings land on the paper's:
+
+| 2 x 3 one-month factor | SD pre / post | corr ST_Rev | points | Table 4 reversal, ours/paper | pre-1989 reversal, ours/paper |
+|---|---|---|---|---|---|
+| value weighted (= French ST_Rev) | 0.0258 / 0.0401 | +0.9996 | 13.0 | 0.39 / 0.56 / 0.73 / 0.73 | 0.25 / 0.32 / 0.40 / 0.39 |
+| equal weighted | 0.0242 / 0.0426 | +0.9390 | 14.5 | 0.45 / 0.74 / 0.78 / 0.85 | 0.43 / 0.54 / 0.50 / 0.56 |
+| plain decile average, value weighted | 0.0310 / 0.0439 | - | 12.0 | -0.24 / -0.33 / -0.59 / -0.53 | - |
+
+So the equal-weighted 2 x 3 average is worth about one point and gets the pre-1989 reversal loadings
+close to the paper's printed 0.44 / 0.33 / 0.29 / 0.45. It is not adopted: the paper names Carhart's
+factor, whose own recipe is value weighted, and choosing the weighting that scores better is the
+same answer-key problem as the window. It is measured here so a later round can weigh it.
+
+A loose-universe rebuild of the same formula (all share types, all exchanges, no prior-price screen)
+correlates with ST_Rev at only +0.14 and is therefore not a usable candidate; the audit's universe
+definition is what makes the recipe reproduce the factor.
+
+The literal construction lands where ST_Rev does (12.0, 12.5 and 13.0 against 13.5) and its Table 4
+reversal loadings have the wrong sign (-0.24 to -0.59 of the paper's), so switching to it would
+cost points rather than gain them. The long-only losers series scores 6.5 points higher, but that
+is the answer-key fit section 51 rejected: it contradicts "minus the return on stocks in the bottom
+three deciles" (a spread, with a short leg) and the paper's implied market correlation of +0.81 is
+a property of a long-only loser portfolio, not of any long-short series measured here.
+
+**3. Sample conventions check out.** The dependent variable is a $1 long / $1 short spread, so the
+bill rate cancels and no rf subtraction is due (p. 813 regresses "monthly excess returns"); the
+factors are excess returns or long-short spreads already; the regressions use the one-day-wait
+fully invested series, as the caption says ("wait one day portfolio performance"); and the
+t-statistics use Newey-West with six lags (caption), which is `factor_tstats`'s default.
+
+A first pass of this comparison accidentally kept French's `rf` column in the regressor matrix, a
+six-regressor model the paper does not use; the table above is the corrected five-factor run, and
+its shipped column reproduces `table8_subperiod.csv` to six decimals (pre-1989 market -0.0623) and
+the check's unscored alpha t-statistics exactly (5.58 / 7.85 / 8.37 / 10.14).
+
+Net: 0.0 points. The remaining Table 4 and Table 8 cells are those of sections 51-52: an
+unidentified pre-1989 reversal factor, post-1988 coefficients indistinguishable from zero that a
+relative band turns into misses, and the Q8 era split in the "all" column. No window or
+convention choice explains them.
+
 ## How to update
 
 1. A new difference gets the next Q number, a row in the tracker, a node and edges in the graph.
