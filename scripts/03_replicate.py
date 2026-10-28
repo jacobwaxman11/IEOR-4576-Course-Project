@@ -2270,9 +2270,10 @@ def main() -> None:
     parser.add_argument("--wait", default="0,1", help="comma-separated waits, e.g. 0,1")
     parser.add_argument(
         "--workers", type=int, default=None,
-        help="process pool size (default 4: measured fastest on a loaded host, where more "
-             "concurrent cohorts only compete for memory bandwidth); the cohort build is "
-             "independent per cohort, so this is the main speed knob",
+        help="cohorts built in parallel (default 8, capped at the CPU count); each worker "
+             "holds one shard's cohorts in memory, so lower it on a host with little free "
+             "memory; the cohort build is independent per cohort, so this is the main speed "
+             "knob",
     )
     parser.add_argument("--limit-cohorts", type=int, default=None, help="smoke test: first K cohorts")
     parser.add_argument("--force", action="store_true", help="rebuild cached cohorts")
@@ -2338,10 +2339,10 @@ def main() -> None:
     if args.build_shard is not None:
         raise SystemExit(main_shard(args))
     if args.workers is None:
-        # Four concurrent cohorts is the measured sweet spot: each one holds a
-        # ~120 MB formation panel, and past four the host starts reclaiming
-        # pages, which costs far more than the extra cores buy.
-        args.workers = max(1, min(4, os.cpu_count() or 1))
+        # Eight concurrent cohorts by default, capped at the CPU count. Each
+        # worker holds one shard's cohorts in memory, so a host short of free
+        # memory should ask for fewer with --workers.
+        args.workers = max(1, min(8, os.cpu_count() or 1))
 
     steps = [x.strip() for x in args.steps.split(",") if x.strip()]
     unknown = sorted(set(steps) - set(STEPS))
