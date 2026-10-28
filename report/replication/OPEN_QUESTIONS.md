@@ -989,14 +989,14 @@ into the 84 scored regression cells of Tables 4 and 8:
 
 | reversal column | SD pre / post | corr with market, pre | ticks / near / crosses | points |
 |---|---|---|---|---|
-| French ST_Rev (shipped) | 0.0259 / 0.0403 | +0.28 | 9 / 11 / 64 | 14.5 |
-| VW deciles 8-10 minus 1-3 (the words) | 0.0310 / 0.0439 | -0.29 | 10 / 7 / 67 | 13.5 |
-| EW deciles 8-10 minus 1-3 | 0.0249 / 0.0381 | -0.30 | 8 / 5 / 71 | 10.5 |
-| VW deciles 1-3 minus 8-10 | 0.0310 / 0.0439 | +0.29 | 10 / 8 / 66 | 14.0 |
-| EW deciles 1-3 minus the bill (long only) | 0.0685 / 0.0686 | +0.84 | 13 / 16 / 55 | 21.0 |
+| French ST_Rev (shipped) | 0.0259 / 0.0403 | +0.28 | 8 / 11 / 65 | 13.5 |
+| VW deciles 8-10 minus 1-3 (the words) | 0.0310 / 0.0439 | -0.29 | 8 / 8 / 68 | 12.0 |
+| EW deciles 8-10 minus 1-3 | 0.0249 / 0.0381 | -0.30 | 9 / 7 / 68 | 12.5 |
+| VW deciles 1-3 minus 8-10 | 0.0310 / 0.0439 | +0.29 | 9 / 8 / 67 | 13.0 |
+| EW deciles 1-3 minus the bill (long only) | 0.0685 / 0.0686 | +0.84 | 10 / 20 / 54 | 20.0 |
 
-The literal construction lands where ST_Rev does (13.5 and 14.0 against 14.5) and its Table 4
-reversal loadings have the wrong sign (-0.26 to -0.61 of the paper's), so switching to it would
+The literal construction lands where ST_Rev does (12.0, 12.5 and 13.0 against 13.5) and its Table 4
+reversal loadings have the wrong sign (-0.24 to -0.59 of the paper's), so switching to it would
 cost points rather than gain them. The long-only losers series scores 6.5 points higher, but that
 is the answer-key fit section 51 rejected: it contradicts "minus the return on stocks in the bottom
 three deciles" (a spread, with a short leg) and the paper's implied market correlation of +0.81 is
@@ -1007,6 +1007,11 @@ bill rate cancels and no rf subtraction is due (p. 813 regresses "monthly excess
 factors are excess returns or long-short spreads already; the regressions use the one-day-wait
 fully invested series, as the caption says ("wait one day portfolio performance"); and the
 t-statistics use Newey-West with six lags (caption), which is `factor_tstats`'s default.
+
+A first pass of this comparison accidentally kept French's `rf` column in the regressor matrix, a
+six-regressor model the paper does not use; the table above is the corrected five-factor run, and
+its shipped column reproduces `table8_subperiod.csv` to six decimals (pre-1989 market -0.0623) and
+the check's unscored alpha t-statistics exactly (5.58 / 7.85 / 8.37 / 10.14).
 
 Net: 0.0 points. The remaining Table 4 and Table 8 cells are those of sections 51-52: an
 unidentified pre-1989 reversal factor, post-1988 coefficients indistinguishable from zero that a
