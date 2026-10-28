@@ -101,9 +101,20 @@ folder is the repository root; there is no extra nested `project-name/` folder.
 
 ## Replication status
 
-The replication of Gatev, Goetzmann and Rouwenhorst (2006) scores **267.5 of 481** printed cells
-(✓ within 10%, ~ within 25%); the history and counting rule are in
-[`report/replication/SCORE_LOG.md`](report/replication/SCORE_LOG.md).
+**Thesis.** Gatev, Goetzmann and Rouwenhorst (2006) find that a simple pairs-trading rule earns
+large, significant excess returns that transaction costs, conventional risk factors and
+short-term reversal do not explain. They link the profits to a latent common factor that weakened
+after 1988. Rebuilt from CRSP with the paper's stated rules, **the paper's conclusions replicate
+but its tables only partly do**. 23 of its 25 claims hold (6 with the paper's numbers, 17 in
+substance, plus half of one), and 2 do not hold as stated. 267.5 of the 481 printed cells match
+(✓ within 10%, ~ within 25%). The gaps trace to data and to underspecified methods, above all a
+reversal factor the paper's description does not pin down.
+
+- **Start here:** [`report/replication/REPLICATION_SUMMARY.md`](report/replication/REPLICATION_SUMMARY.md),
+  which has the thesis, every table and figure against the paper, and the claims checklist.
+- **Generated tables and Figures 1-4:** [`report/replication/outputs/`](report/replication/outputs/);
+  cell by cell: [`REPLICATION_CHECK.md`](report/replication/REPLICATION_CHECK.md).
+- **Score history and counting rule:** [`report/replication/SCORE_LOG.md`](report/replication/SCORE_LOG.md).
 
 - **Systematic risk (Tables 4 and 8).** With French's short-term reversal factor (ST_Rev), the
   paper's conclusion replicates: pairs returns load little on the Fama-French, momentum and
