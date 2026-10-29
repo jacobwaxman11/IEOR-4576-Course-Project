@@ -77,14 +77,14 @@ from project.evaluation import cohort_monthly, overlap_average, portfolio_daily,
 from project.features import normalized_prices
 from project.models import CohortResult
 
-SHARED_CACHE = Path(
-    "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish/data/processed/"
-    "replication/vol_common"
-)
-SHARED_MONTHLY = Path(
-    "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish/data/raw/wrds_api/"
-    "monthly_stocks.parquet"
-)
+SHARED_CACHE = Path(os.environ.get(
+    "GGR_SHARED_REPLICATION",
+    "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish/data/processed/replication",
+)) / "vol_common"
+SHARED_MONTHLY = Path(os.environ.get(
+    "GGR_SHARED_DATA_RAW",
+    "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish/data/raw",
+)) / "wrds_api" / "monthly_stocks.parquet"
 PAPER_TARGETS = Path(__file__).resolve().parent / "table6_paper.json"
 
 #: Portfolios of Table 6: ranks 1-5, 1-20, 101-120 and the top 120 pairs.
