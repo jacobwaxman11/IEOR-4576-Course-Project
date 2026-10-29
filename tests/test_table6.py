@@ -240,6 +240,8 @@ def test_paper_targets_match_the_pdf():
     import table6_report as report
 
     targets = report.json.loads(report.TARGETS.read_text())
+    if not report.PDF.exists():
+        pytest.skip("the article PDF is unavailable")
     try:
         parsed = report.parse_pdf_table6()
     except (FileNotFoundError, OSError, ValueError):
