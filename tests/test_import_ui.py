@@ -1,5 +1,7 @@
 """Provenance and duplicate-safety checks for importing existing web exports."""
 
+import json
+
 import pandas as pd
 import pytest
 
@@ -88,6 +90,8 @@ def test_import_preserves_source_and_ciz_delisting_return(tmp_path):
     assert panel.terminal.tolist() == [False, True]
     assert audit["years"]["2000"]["exact_duplicates_removed"] == 1
     assert audit["source_sha256"] == before == file_sha256(source)
+    # the provenance sits in the panel, where GGR_PROCESSED_DIR's cache stamp reads it
+    assert json.loads((out / "source.json").read_text())["return_convention"].startswith("CIZ")
     with pytest.raises(FileExistsError):
         import_daily_csv(source, out, 2000, 2000)
 

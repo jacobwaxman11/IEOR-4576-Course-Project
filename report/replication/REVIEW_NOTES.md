@@ -2930,3 +2930,14 @@ unchanged, and so is every verdict.
 (public `main` has the same bug). The unit tests did not reach that line: the missing-file test
 raises before it. The import is added, and `test_volume_is_read_and_split_adjusted` reads a small
 synthetic year file through `VolumeSource`, so the path is now tested; it fails without the import.
+
+**Fixed: another data vintage could reuse the default cohorts.** #13's `GGR_PROCESSED_DIR` points
+the driver at another processed panel (a legacy SIZ import, say), but nothing stamped that into
+the cohort cache: `processed_source_identity` was never called, so a run on another vintage into
+an existing cache resumed from the default panel's cohorts and reported them as its own. The
+stamp now carries `processed_source` (the panel's `source.json` hash and return convention) when
+the variable is set, and `verify_cache` / `stamp_cache` refuse a mismatch. Default caches carry
+no such key, so their stamp and contents are unchanged (a full rebuild is identical file for
+file). The CIZ daily import now writes its provenance as `source.json` inside the panel, where
+the legacy import already wrote it and the stamp reads it, instead of `../ui_import_manifest.json`,
+which nothing read.
