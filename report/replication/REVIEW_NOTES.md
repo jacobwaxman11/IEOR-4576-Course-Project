@@ -2830,3 +2830,10 @@ speaks of the "Law of One Price"). `CLAIMS.md` lists it under "Not tested" and c
 codes 10/11/12 and 263.5 with REITs (code 18) added. The two releases agree on 56.6 million matched
 rows except the share code of corporate REITs, which CIZ classes as ordinary common stock; the data
 are not closer to the paper in either format.
+
+**One Table 6 output directory holds one run.** `--mode run` resumes by skipping the cohorts
+already written, so a second run with another `--close`, seed or replication count into the same
+`--out-root` would have mixed the two runs without a word. The directory now records the three
+in `run_params.json`; a run or report that does not match it is refused, as are older outputs
+without it, and `--mode report` renders only the primary `--close true` design that
+`t6_template.md` describes. The committed report came from a fresh directory and is unchanged.
