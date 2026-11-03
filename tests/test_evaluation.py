@@ -591,6 +591,34 @@ def test_engine_short_position_value_is_floored_at_zero():
     assert np.isclose(employed.iloc[3], res.long_payoffs[1].iloc[3] / res.long_values[1].iloc[3])
 
 
+def test_engine_committed_is_the_papers_literal_payoff_series():
+    # GGR §2.3, PDF p. 14: committed capital "scales the portfolio payoffs by
+    # the number of pairs that are selected for trading". On the engine path
+    # (a non-empty trade log) "committed" is that literal sum_p pi_p,t / N,
+    # identical to "committed_count"; the stub without a log keeps the hybrid.
+    from project.models import simulate_cohort
+
+    rng = np.random.default_rng(5)
+    idx = pd.bdate_range("2020-01-01", periods=60)
+    rets = pd.DataFrame(rng.normal(0, 0.02, (60, 4)), index=idx, columns=range(1, 5))
+    pairs = pd.DataFrame({"rank": [1, 2], "permno_1": [1, 3], "permno_2": [2, 4],
+                          "distance": 0.0, "sigma": 0.02})
+    res = simulate_cohort(pairs, rets, pd.DataFrame(False, index=idx, columns=rets.columns))
+    assert len(res.trades)
+    committed = evaluation.portfolio_daily(res, None, "committed")
+    literal = evaluation.portfolio_daily(res, None, "committed_count")
+    pd.testing.assert_series_equal(committed, literal)
+    np.testing.assert_allclose(
+        committed.to_numpy(),
+        np.nansum(res.pair_payoffs.to_numpy(), axis=1) / 2.0,
+        atol=1e-15,
+    )
+    from project.evaluation import cohort_monthly, portfolio_monthly
+
+    monthly = portfolio_monthly(res, None, "committed")
+    pd.testing.assert_series_equal(monthly, cohort_monthly(committed))
+
+
 def test_engine_legs_sum_to_pair_payoffs():
     from project.models import simulate_cohort
 
