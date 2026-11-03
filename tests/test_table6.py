@@ -7,6 +7,7 @@ rank scatter, the portfolio and monthly aggregation, and the decile draw.
 """
 
 import importlib.util
+import json
 import sys
 from datetime import date
 from pathlib import Path
@@ -101,6 +102,21 @@ def test_forced_exits_are_not_delayed_by_the_wait():
         np.array([0]), p_long, _short_prices(), term, np.zeros((6, 1), bool),
         np.array([5]), np.array([5]), wait=1)
     assert close[0] == 2 and reason[0] == eng.DELISTED
+
+
+def test_forced_closes_ignore_crossings_and_stop_at_a_delisting():
+    # The default close is the true trade's day; a drawn stock can only cut it short
+    # by a delisting or its last row, never by its own prices crossing.
+    T = 8
+    term = np.zeros((T, 2), dtype=bool)
+    term[4, 1] = True                       # position 2's short leg delists on day 4
+    last = np.array([T - 1, T - 1])
+    close, reason = eng.forced_closes(np.array([1, 1]), np.zeros((T, 2), dtype=bool), term,
+                                      last, np.array([T - 1, 4]))
+    assert close.tolist() == [T - 1, 4]
+    assert reason.tolist() == [eng.END, eng.DELISTED]
+    true_close = np.array([3, 6])
+    assert np.minimum(close, true_close).tolist() == [3, 4]
 
 
 def test_last_available_row_and_end_of_period_close():
@@ -289,6 +305,9 @@ def test_control_rebuilds_a_shipped_cohort_exactly():
     cache = Path(t6.SHARED_CACHE)
     if not (cache / "cohorts" / "1963-07" / "monthly.parquet").exists():
         pytest.skip("shared cohort cache unavailable")
+    meta = cache / "cohorts" / "cache_meta.json"
+    if not meta.exists() or json.loads(meta.read_text()).get("monthly_aggregation") != "books":
+        pytest.skip("cohort cache predates book compounding (cache format 6); rebuild it to run this")
     for wait in (0, 1):
         row = t6.control_cohort(cache, 1963, 7, wait)
         assert row["max_diff_shipped"] == 0.0
@@ -302,3 +321,20 @@ def test_account_treats_a_missing_return_as_no_change():
     out = eng.account(np.array([0]), np.array([2]), np.array([[1]]), np.array([[0]]), r)
     assert_allclose(out["pay"][:, 0], [0.0, 0.0, 0.0])
     assert_allclose(out["lval"][:, 0], [0.0, 1.0, 1.0])
+
+
+def test_one_output_directory_holds_one_run(tmp_path):
+    # A resumed run skips cohorts already written, so a different close rule, seed or
+    # replication count in the same directory must be refused, not mixed in.
+    (tmp_path / "cohorts").mkdir()
+    primary = {"close_rule": "true", "seed": 1, "reps": 200}
+    t6.check_run_stamp(tmp_path, primary)
+    t6.check_run_stamp(tmp_path, primary)  # resuming the same run is fine
+    for other in ({**primary, "close_rule": "own"}, {**primary, "seed": 2}, {**primary, "reps": 10}):
+        with pytest.raises(SystemExit, match="use a new --out-root"):
+            t6.check_run_stamp(tmp_path, other)
+    unstamped = tmp_path / "old"
+    (unstamped / "cohorts").mkdir(parents=True)
+    (unstamped / "cohorts" / "1990-01.npz").write_bytes(b"")
+    with pytest.raises(SystemExit, match="without run_params.json"):
+        t6.check_run_stamp(unstamped, primary)
