@@ -247,6 +247,21 @@ def _has_trade_log(result) -> bool:
 
     ``simulate_cohort`` results always do; the lightweight unit-test stubs pass
     an empty frame, which keeps their historical hybrid "committed" identity.
+
+    This switch is the one place where ``capital="committed"`` has two readings
+    (GGR 2006 §2.3, PDF p. 14). It is kept deliberately, and REVIEW_NOTES
+    section 57 records why: every shipped number comes from an engine result,
+    and the paths that feed the check are all non-empty by construction --
+    ``scripts/03_replicate.py`` (the ``tables``/``table3``/``check`` steps call
+    it on ``simulate_cohort`` output), the ``t6_engine`` control rebuild and the
+    ``table9b`` public-sync reader all aggregate stored engine results whose
+    ``trades`` frame is populated whenever a cohort selects a pair. A cached
+    replay of a cohort with no selections carries an empty frame and is
+    numerically identical under both readings (no payoffs: zero either way).
+    Making the literal unconditional would rewrite the five
+    ``tests/test_evaluation.py`` hand-calculation fixtures, which compare the
+    hybrid to numbers derived from it; that is a test-fixture change with no
+    production effect, so it stays out of this follow-up.
     """
     trades = getattr(result, "trades", None)
     return trades is not None and len(trades) > 0
@@ -424,7 +439,13 @@ def portfolio_monthly(result, ranks, capital: str, short_weights: str = "value")
     ):
         # Engine-path "committed" is the §2.3 literal sum_p pi_p,t / N series
         # (see portfolio_daily), so its monthly return is that daily series
-        # compounded, not the n_t/N-scaled book difference.
+        # compounded, not the n_t/N-scaled book difference. Unlike the daily
+        # guard this one does not test ``sel``: the literal branch divides by
+        # ``len(sel)``, so ``portfolio_daily`` has to reject an empty selection
+        # itself, and the delegated call does exactly that (an empty selection
+        # falls through to the historical hybrid, which returns an empty
+        # series). Repeating the test here would duplicate that rule, not add
+        # one; REVIEW_NOTES section 57 records the asymmetry as deliberate.
         return cohort_monthly(portfolio_daily(result, ranks, capital, short_weights))
     index = result.pair_returns.index
     sel = _resolve_ranks(result.pair_returns, ranks)
