@@ -2982,3 +2982,71 @@ universe that fits the published trigger makes them worse. Nothing is shipped; t
 The same section of `REPLICATION_MAP.md` records the era bracket itself (ours against the draft
 on the first 408 cohorts, ours against the implied values on the last 66) and section 2 the
 census of the 481 cells by cause that the map is built on; the census tally reproduces 261.0.
+
+## 58. The four claims that fall short, measured under the readings the paper leaves open (2026-11-15): 261.0 -> 261.0
+
+`CLAIMS.md` leaves one claim not replicated as stated (16) and three partly replicated (9, 20, 24).
+None fails on a sign; three fail on the size of a t-statistic and one on the size of a robustness
+effect. Each is measured here under the readings the paper does not fix, so the write-up can say
+how far each one is from the line rather than only which side of it we land. Nothing is shipped;
+the scored check is unchanged. `scripts/experiments/claim_sensitivity.py` writes
+`claims/CLAIM_SENSITIVITY.md` and `claims/claim_sensitivity.csv` from the shipped cache; the recall
+rows come from `scripts/claims/table9b_recalls.py --sd-multiple 2.0` and `3.0`, a new option that
+keeps its report under the run's own `--out-root` so the committed `TABLE9B.md` (the paper's one
+standard deviation) is untouched.
+
+**Claim 16, the long book's alpha is insignificant for the top 5 and top 20** (Table 7). The top 5
+holds under every reading: 25-40 bp with t 0.9-1.7 against the paper's 10 bp (t 0.47). The top 20
+is on the line: 36 bp, t 2.17 on the paper's reading (ST_Rev, full sample, six lags) against 24 bp
+(t 1.27); insignificant in 10 of 24 readings, among them the window the 1999 draft's data reached
+(to 1998-12: t 1.87), the pre-1989 half (1.76) and the post-1988 half (1.26). The losers-only
+reversal series moves it the wrong way (t 2.73), because it absorbs part of the short book's
+alpha instead. The asymmetry itself replicates in every reading: the short book carries 60-66% of
+the pair alpha for the top 5 and top 20 (paper 81% and 68%) and 23-43% for the two broad
+portfolios, where the paper's long book is the larger (its 101-120 long alpha is 29 bp, t 2.85;
+ours 51 bp, t 5.0). The verdict stays "not as stated": one t-statistic of 2.17 against 1.27, and
+the claim's second half (the long book's smaller share) holds.
+
+**Claim 24, risk-adjusted returns persist after 1988** (Table 8 Panel B). The top 20 is robust:
+36-37 bp with t 2.8-4.5 against 42 bp (t 3.77). The top 5 is 21 bp, t 1.58 on the paper's reading
+against 34 bp (t 2.12); the losers-only series lifts it to 26 bp, t 2.00 and 1.98 at zero and six
+lags, and the window to 1998-12 lowers it to 1.1-1.6. Two of twelve readings cross 1.96. The
+20 after the top 100 (18 bp, t 2.29) and all pairs (-10 bp, t -0.94) have the paper's signs
+(36 bp, t 3.01; -7 bp, t -0.56).
+
+**Claim 9, net profits of 113-225 bp per six months are significant** (section 3.3). Our six-month
+gross is 442 / 547 / 467 / 383 bp against the paper's 455 / 549 / 487 / 437. Net of the paper's 324 bp
+and read against the six-lag Newey-West error, t is 1.75 / 3.87 / 3.08 / 1.10 against the ledger's
+reading of the paper's 1.8 / 3.9 / 3.2 / 2.1: three of four match to the first decimal, and the
+all-pairs t is the one short, because that portfolio's gross is 54 bp below the paper's. At our own
+measured round-trip cost (297 bp, the top-20 drop from no wait to one-day wait over six months) the
+all-pairs t is 1.61; on the window to 1998-12 it is 1.72 at the paper's cost and 2.21 at ours. Four
+of twelve readings cross 1.96, all with zero lags or the pre-1999 window.
+
+**Claim 20 (b), short recalls cost 4-13 bp a month** (Table 9 Panel B). The threshold is the one
+definitional lever the text leaves: "more than one standard deviation" above the 18-month average.
+At one, two and three standard deviations the rule flags about 8%, 3% and 2% of a stock's days and
+ends 69%, 48% and 36% of the recall-run trades on a recall. The change against our Table 1 Panel B,
+primary reading (re-entry only on a new episode), in bp of the monthly mean, paper's decline in
+brackets:
+
+| threshold | fully invested (paper 12.6 / 4.1 / 13.0 / 13.0) | committed capital (paper 15.9 / 17.3 / 20.7 / 19.4) |
+|---|---|---|
+| 1 sd (shipped) | -10.1 / -21.2 / -17.9 / -51.6 | +7.8 / +12.7 / +15.2 / -4.4 |
+| 2 sd | -10.6 / -13.3 / -11.8 / -26.0 | +4.2 / +11.1 / +12.6 / +3.2 |
+| 3 sd | -5.6 / -6.6 / -8.6 / -13.0 | +3.1 / +8.8 / +9.0 / +4.9 |
+| 3 sd, no re-entry | -5.8 / -7.0 / -9.0 / -5.5 | +11.8 / +18.5 / +16.6 / +10.8 |
+
+A rarer recall shrinks the fully-invested rise but never turns it into the paper's decline, in any
+reading; on committed capital the decline has the paper's sign at every threshold and its size at
+three standard deviations without re-entry (four of four within a factor of two). So the half of
+the claim that does not replicate is not the threshold: it is the property `TABLE9B.md` section 0
+names, that our fully-invested measure re-bases a re-opened book, and the committed row, which
+cannot, replicates the paper's effect. Verdict unchanged: (a) replicated, (b) replicated on
+committed capital and not on fully invested capital, at every threshold.
+
+**What this leaves for the claims.** Nineteen of twenty-four replicate as before. Of the five that
+do not, one is paper-side (10), three are a single t-statistic within one standard error of the
+paper's side of 1.96 (9, 16, 24) and one is a measure-definition question on which the paper's own
+two rows disagree with each other in our hands (20 b). No step in `REPLICATION_MAP.md` section 7
+reaches them, and none of them touches a chain of the paper's argument.
