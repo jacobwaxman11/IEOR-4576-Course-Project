@@ -2941,3 +2941,44 @@ no such key, so their stamp and contents are unchanged (a full rebuild is identi
 file). The CIZ daily import now writes its provenance as `source.json` inside the panel, where
 the legacy import already wrote it and the stamp reads it, instead of `../ui_import_manifest.json`,
 which nothing read.
+
+## 57. The late sample as one exchange's file: formation profile fits, returns and count do not (2026-11-15): 261.0 -> 261.0
+
+`OPEN_QUESTIONS` ("Post-1983 test of Q5", item 4) derived the late sample the published edition
+implies, given that our first 408 cohorts reproduce the 1999 draft's Table II: top-20 Utilities
+near 0%, Financials about 70%, mixed-sector about half, top-5 trigger about 0.10, and read it as
+impossible for any universe like ours. One reading had been listed as untried: that the
+1997-2002 extension was built on a different population, for instance one exchange's CRSP file.
+It is measured here on the 66 cohorts formed 1997-07 to 2002-12, with the shipped engine and
+settings, the formation universe restricted after the shipped screens to Nasdaq only or to NYSE
+and AMEX only (`scripts/experiments/late_exchange_universe.py`; 48 s per variant on one worker).
+The table is in `REPLICATION_MAP.md` section 4. In short:
+
+- **Nasdaq only reproduces the implied formation profile.** Trigger 0.077 / 0.086 / 0.123 /
+  0.318 against the implied 0.095 / 0.102 / 0.121 / 0.275 (the combined universe: 0.048 / 0.055 /
+  0.079 / 0.241); Utilities 4% of the top 5 and top 20 against the implied 16% / 3% (combined
+  46% / 41%); Financials 82% / 79% against 54% / 69%. The published edition's trigger row, which
+  no screen on the combined universe moved more than 3%, is matched at the 101-120 rank to 2% by
+  removing the NYSE and AMEX names from the late sample.
+- **It does not reproduce the returns or the count.** The Nasdaq-only top 20 earns 1.65% a
+  month with a 2.93% standard deviation over the 66 months (one-day wait) and 2.92% / 3.34% over
+  1999-2002 without the wait, against Table 8's post-1988 0.375% / 0.99% and section 1.2's
+  hold-out 10.4% a year (0.87% a month) with a 3.8% annual standard deviation; the combined
+  universe gives 0.34% / 1.19% and 0.53% / 1.26%, and NYSE + AMEX 0.31% / 1.27% and
+  0.45% / 1.32%. February 2000 for "all" deepens from -3.4% to -5.5% (paper's minimum -2.95%;
+  NYSE + AMEX -3.0%). Pairs per cohort are 1,792 against the implied 3,213 (combined 3,377).
+- **NYSE + AMEX only is the combined universe on every formation row** (the tight late pairs are
+  NYSE REITs and utilities in both), and its returns are within 0.05% a month of the combined.
+
+So the published edition's three late-sample pins want three different populations: the
+formation profile a Nasdaq-dominated one, the returns a combined or NYSE one, the pair count
+the combined one. No single screen satisfies them, and the conclusion of `OPEN_QUESTIONS` stands
+with the formation side now matched rather than inferred: the published Table 2 differs from
+the 1999 draft by more than the sample extension, class B of `REPLICATION_MAP.md` is an edition
+difference, and the late-period return cells (class E) are not a universe choice, since the one
+universe that fits the published trigger makes them worse. Nothing is shipped; the check stays at
+261.0.
+
+The same section of `REPLICATION_MAP.md` records the era bracket itself (ours against the draft
+on the first 408 cohorts, ours against the implied values on the last 66) and section 2 the
+census of the 481 cells by cause that the map is built on; the census tally reproduces 261.0.
