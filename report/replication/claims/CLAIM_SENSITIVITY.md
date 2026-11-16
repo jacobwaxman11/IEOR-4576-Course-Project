@@ -58,7 +58,7 @@ Paper (Table 7): long alpha 10 bp (t 0.47) and 24 bp (t 1.27); short-book alpha 
 | top20 | losers-only (Table 8 implied) | post-1988 | 12 | 42 | 1.42 | 6 | 0.24 | -0.17 |
 
 
-Readings under which the top-20 long alpha is insignificant (|t| < 1.96): 10 of 24: ST_Rev (shipped), to 1998-12, 6 lags (t 1.87); ST_Rev (shipped), to 1998-12, 12 lags (t 1.81); ST_Rev (shipped), pre-1989, 6 lags (t 1.76); ST_Rev (shipped), pre-1989, 12 lags (t 1.68); ST_Rev (shipped), post-1988, 0 lags (t 1.29); ST_Rev (shipped), post-1988, 6 lags (t 1.26); ST_Rev (shipped), post-1988, 12 lags (t 1.21); losers-only (Table 8 implied), post-1988, 0 lags (t 1.59); losers-only (Table 8 implied), post-1988, 6 lags (t 1.51); losers-only (Table 8 implied), post-1988, 12 lags (t 1.42)
+Readings under which the top-20 long alpha is insignificant (|t| < 1.96): 10 of 24, split as full sample 0 of 6, to 1998-12 2 of 6, pre-1989 2 of 6, post-1988 6 of 6. Table 7's claim is a full-sample statement (|t| 2.15 to 3.13 there), so the insensitive readings are window redefinitions rather than another estimator of the same claim. The 10: ST_Rev (shipped), to 1998-12, 6 lags (t 1.87); ST_Rev (shipped), to 1998-12, 12 lags (t 1.81); ST_Rev (shipped), pre-1989, 6 lags (t 1.76); ST_Rev (shipped), pre-1989, 12 lags (t 1.68); ST_Rev (shipped), post-1988, 0 lags (t 1.29); ST_Rev (shipped), post-1988, 6 lags (t 1.26); ST_Rev (shipped), post-1988, 12 lags (t 1.21); losers-only (Table 8 implied), post-1988, 0 lags (t 1.59); losers-only (Table 8 implied), post-1988, 6 lags (t 1.51); losers-only (Table 8 implied), post-1988, 12 lags (t 1.42)
 
 All four portfolios, the paper's window and lag count (six), both reversal series:
 

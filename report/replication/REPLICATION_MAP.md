@@ -1,6 +1,7 @@
 # The paper as a dependency graph: what each cell depends on, and why the misses cluster
 
-Compiled 2026-11-15 against SCORE_LOG row 17 (261.0 of 481 cells). The other documents answer
+Compiled 2026-11-15 against SCORE_LOG row 17 (261.0 of 481 cells; on PR #64's base it is
+row 18 and 262.0, and section 2 gives the two-cell delta). The other documents answer
 "how close is cell X" (`REPLICATION_CHECK.md`), "what was tried" (`REVIEW_NOTES.md`) and "what is
 still off" (`OPEN_QUESTIONS.md`). This one answers a prior question: **which cells share a cause**,
 so that the replication can be reported in stages rather than cell by cell, and so that the next
@@ -58,7 +59,7 @@ mechanical (statistic family, table, column) and the tally reproduces the shippe
 
 | class | cells | ✓ | ~ | ✗ | points | rate | what would move it |
 |---|---|---|---|---|---|---|---|
-| **F** location, dispersion, composition, trading statistics, books, Sharpe, equity premium, Figure 1 | 231 | 171 | 55 | 10 | 192.0 | 0.83 | the remaining 10 ✗ are Transportation's level (Q6) and the "all" column's share of negative months |
+| **F** location, dispersion, composition, trading statistics, books, Sharpe, equity premium, Figure 1 | 231 | 165 | 54 | 12 | 192.0 | 0.83 | the remaining 12 ✗ are Transportation's mean, t and median (4, Q6), the median of Financials and the t and median of Industrials (5), the "all" column's share of negative months (1) and the two books' monthly serial correlation (2) |
 | **D** shape: skewness, kurtosis, minimum, maximum of Tables 1 and 3; Table 5A percentiles | 108 | 24 | 28 | 56 | 38.0 | 0.35 | which pairs hold the top ranks in a few months (section 5); not a parameter |
 | **C** reversal factor: Table 4 five-factor block, Table 8 post-1988 regressions (3 portfolios), Figure 4 residuals | 52 | 2 | 10 | 40 | 7.0 | 0.13 | the paper's factor cannot be rebuilt; the losers-only series the paper's own Table 8 implies scores 20.0 against 13.5 on these rows and is printed unscored |
 | **A** paper-side: Table 8 pre-1989 regressions, Table 8 post-1988 101-120 regression, Table 2B decile-difference row | 39 | 2 | 4 | 33 | 4.0 | 0.10 | nothing: the printed numbers violate an OLS identity or are portfolio-invariant (`PAPER_CONSISTENCY.md`) |
@@ -66,7 +67,17 @@ mechanical (statistic family, table, column) and the tally reproduces the shippe
 | **B** edition: Table 2A trigger (top 5, top 20), Table 2B top-5/20 sector mix | 12 | 3 | 2 | 7 | 4.0 | 0.33 | nothing on this data: ours matches the 1999 draft's values, the published edition's differ from both (section 4) |
 | **E** late period: Table 8 post-1988 mean and sd, Figure 4 raw correlations | 11 | 2 | 3 | 6 | 3.5 | 0.32 | the 1999-2002 loose-pair population (Q1, Q9) |
 | **H** persistence: Table 5A serial correlation | 4 | 2 | 0 | 2 | 2.0 | 0.50 | same as E (the 101-120 band after 1988) |
-| total | 481 | 213 | 109 | 164 | 261.0 | 0.54 | |
+| total | 481 | 207 | 108 | 166 | 261.0 | 0.54 | |
+
+Every row sums to its cell count and each mark column to the total: check 165+24+2+2+7+3+2+2 = 207,
+tilde 54+28+10+4+7+2+3+0 = 108, cross 12+56+40+33+10+7+6+2 = 166, and 207 + half of 108 is the 261.0
+the check prints.
+
+**Base note for PR #64.** This is the row-17 census (261.0 of 481). #64 moves two Table 1
+committed-capital means from ~ to check, both class F: on that base class F is 167 / 53 / 12 (193.0)
+and the total row 209 / 106 / 166, every other row and every points column unchanged, and the
+"Compiled ... row 17" line above reads row 18 with 262.0. The table is exact on the base it names;
+a reader on post-#64 main adds those two checks and nothing else.
 
 Two readings. First, the replication is not uniformly 54%: it is 83% on the cells that test
 the series' level and spread and 10-35% on four blocks each with one named cause. Second, the
@@ -218,7 +229,7 @@ Ranked by the cells at stake against what the experiment would need.
 | the losers-only reversal series as the reported five-factor block | C 52 | a decision to call the paper's factor an error | printed unscored (`REVIEW_NOTES` 51); 20.0 against 13.5 on 84 cells |
 | 1974-75 quote-only Nasdaq names behaving as in the paper's edition | D about 50 | the 2002 CRSP file, or an archival quote source for 1973-82 Nasdaq | not available through WRDS (`REVIEW_NOTES` 41) |
 | 1999-2002 loose-pair population | D, E, H about 40 | the authors' universe list | not derivable from the printed aggregates |
-| Transportation level (ours 2x) | F 10 | which two of about 54 pairs per cohort differ | sector count and dispersion already match; no lever (Q6) |
+| Transportation level (ours 2x) | F 4, D 6 | which two of about 54 pairs per cohort differ | sector count and dispersion already match; no lever (Q6) |
 
 Nothing in the first three stages is open. The remaining differences are in which securities
 sat at the top of the ranking in two windows and in a factor the paper did not publish, and

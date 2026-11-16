@@ -44,12 +44,6 @@ rep = importlib.util.module_from_spec(spec)
 sys.modules["replicate"] = rep
 spec.loader.exec_module(rep)
 
-SHARED_REPLICATION = Path(os.environ.get(
-    "GGR_SHARED_REPLICATION",
-    "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish/data/processed/replication"))
-SHARED_DATA_ROOT = Path(os.environ.get(
-    "GGR_SHARED_DATA_ROOT", "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish/data"))
-
 PORTFOLIOS = ("top5", "top20", "101-120", "all")
 LAGS = (0, 6, 12)
 WINDOWS = {
@@ -85,17 +79,49 @@ def _is_lfs_pointer(path: Path) -> bool:
         return True
 
 
+def _env_dir(name: str) -> Path | None:
+    value = os.environ.get(name, "").strip()
+    return Path(value) if value else None
+
+
+def shared_replication() -> Path:
+    """The shipped replication cache: this checkout's own, else ``$GGR_SHARED_REPLICATION``.
+
+    No path is assumed: a checkout without the cache and without the variable fails here
+    with the two paths it looked at rather than at the first missing cohort.
+    """
+    probe = Path("vol_common") / "cohorts"
+    local = ROOT / "data" / "processed" / "replication"
+    if (local / probe).is_dir():
+        return local
+    named = _env_dir("GGR_SHARED_REPLICATION")
+    if named is not None and (named / probe).is_dir():
+        return named
+    raise SystemExit(
+        f"claim_sensitivity.py: no replication cache at {local / probe}"
+        + (f" or at {named / probe}" if named is not None else "")
+        + "; build one or point GGR_SHARED_REPLICATION at a checkout that has one")
+
+
 def french_dir() -> Path:
+    """French's factor archives: the checkout's own, else ``$GGR_SHARED_DATA_ROOT``'s copy."""
     probe = "F-F_Research_Data_Factors_CSV.zip"
     if not _is_lfs_pointer(FRENCH_DIR / probe):
         return FRENCH_DIR
-    return SHARED_DATA_ROOT / "raw" / "public" / "french"
+    named = _env_dir("GGR_SHARED_DATA_ROOT")
+    shared = named / "raw" / "public" / "french" if named is not None else None
+    if shared is not None and not _is_lfs_pointer(shared / probe):
+        return shared
+    raise SystemExit(
+        f"claim_sensitivity.py: French's factor archives in {FRENCH_DIR} are Git LFS pointers"
+        + (f" and {shared} has none" if shared is not None else " and GGR_SHARED_DATA_ROOT is unset")
+        + "; pull them (git lfs pull) or point GGR_SHARED_DATA_ROOT at a checkout that has them")
 
 
 def cache_series() -> dict[tuple[str, str], pd.Series]:
     """Wait-1 strategy series per (portfolio, capital) from the shipped cache."""
     if not (ROOT / "data" / "processed" / "replication" / "vol_common" / "cohorts").exists():
-        rep.CACHE_ROOT_OVERRIDE = SHARED_REPLICATION / "vol_common"
+        rep.CACHE_ROOT_OVERRIDE = shared_replication() / "vol_common"
     cohorts = rep.cohort_months((1963, 7), (2002, 12))
     monthly, _ = rep.load_summaries(cohorts, "vol_common")
     t1 = monthly[(monthly["table"] == "t1") & (monthly["wait"] == 1)]
@@ -114,11 +140,8 @@ def window(series: pd.Series, name: str) -> pd.Series:
 
 def alpha_t(y: pd.Series, factors: pd.DataFrame, lags: int) -> tuple[float, float]:
     coef = factor_regression(y, factors[FACTORS])
-    if lags == 0:
-        # plain OLS t: the Newey-West sum with no lags is the heteroskedasticity-robust t
-        t = factor_tstats(y, factors[FACTORS], lags=0)
-    else:
-        t = factor_tstats(y, factors[FACTORS], lags=lags)
+    # the Newey-West sum with no lags is the heteroskedasticity-robust t, so 0 needs no branch
+    t = factor_tstats(y, factors[FACTORS], lags=lags)
     return float(coef["intercept"]), float(t["intercept"])
 
 
@@ -200,11 +223,21 @@ def report(t16: pd.DataFrame, t24: pd.DataFrame, t9: pd.DataFrame) -> str:
                          "short_alpha_bp", "short_t", "short_share"],
                    {"long_alpha_bp": "{:.0f}", "long_t": "{:.2f}", "short_alpha_bp": "{:.0f}",
                     "short_t": "{:.2f}", "short_share": "{:.2f}"}))
-    sig = sub[(sub["portfolio"] == "top20") & (sub["long_t"].abs() < 1.96)]
-    out += ["", f"Readings under which the top-20 long alpha is insignificant (|t| < 1.96): "
-            f"{len(sig)} of {len(sub[sub['portfolio'] == 'top20'])}: "
+    top20 = sub[sub["portfolio"] == "top20"].assign(insig=lambda d: d["long_t"].abs() < 1.96)
+    sig = top20[top20["insig"]]
+    wins = (("full sample", "full 1963-07..2002-12"), ("to 1998-12", "to 1998-12"),
+            ("pre-1989", "pre-1989"), ("post-1988", "post-1988"))
+    split = ", ".join(
+        f"{name} {int(top20[top20['window'] == w]['insig'].sum())}"
+        f" of {int((top20['window'] == w).sum())}" for name, w in wins)
+    full_t = top20[top20["window"] == "full 1963-07..2002-12"]["long_t"].abs()
+    out += ["", (f"Readings under which the top-20 long alpha is insignificant (|t| < 1.96): "
+            f"{len(sig)} of {len(top20)}, split as {split}. Table 7's claim is a full-sample "
+            f"statement (|t| {full_t.min():.2f} to {full_t.max():.2f} there), so the insensitive "
+            f"readings are window redefinitions rather than another estimator of the same claim. "
+            f"The {len(sig)}: "
             + ("; ".join(f"{r.reversal}, {r.window}, {r.lags} lags (t {r.long_t:.2f})"
-                         for r in sig.itertuples()) if len(sig) else "none"), ""]
+                         for r in sig.itertuples()) if len(sig) else "none")), ""]
     out += ["All four portfolios, the paper's window and lag count (six), both reversal series:", ""]
     full6 = t16[(t16["window"] == "full 1963-07..2002-12") & (t16["lags"] == 6)]
     out.append(_md(full6, ["portfolio", "reversal", "long_alpha_bp", "long_t", "short_alpha_bp",

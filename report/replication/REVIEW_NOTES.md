@@ -2998,8 +2998,8 @@ standard deviation) is untouched.
 **Claim 16, the long book's alpha is insignificant for the top 5 and top 20** (Table 7). The top 5
 holds under every reading: 25-40 bp with t 0.9-1.7 against the paper's 10 bp (t 0.47). The top 20
 is on the line: 36 bp, t 2.17 on the paper's reading (ST_Rev, full sample, six lags) against 24 bp
-(t 1.27); insignificant in 10 of 24 readings, among them the window the 1999 draft's data reached
-(to 1998-12: t 1.87), the pre-1989 half (1.76) and the post-1988 half (1.26). The losers-only
+(t 1.27); insignificant in 10 of the 24 readings, none of them on the full sample (0 of 6, |t| 2.15-3.13); among them the window the 1999 draft's data reached
+(to 1998-12: t 1.87), the pre-1989 half (1.76) and the post-1988 half (1.26); all ten are window redefinitions, 6 of them post-1988. The losers-only
 reversal series moves it the wrong way (t 2.73), because it absorbs part of the short book's
 alpha instead. The asymmetry itself replicates in every reading: the short book carries 60-66% of
 the pair alpha for the top 5 and top 20 (paper 81% and 68%) and 23-43% for the two broad
@@ -3050,3 +3050,5 @@ do not, one is paper-side (10), three are a single t-statistic within one standa
 paper's side of 1.96 (9, 16, 24) and one is a measure-definition question on which the paper's own
 two rows disagree with each other in our hands (20 b). No step in `REPLICATION_MAP.md` section 7
 reaches them, and none of them touches a chain of the paper's argument.
+
+Both this section and 57 record the row-17 base (261.0 to 261.0); PR #64 moves the total to 262.0 with two Table 1 committed-capital marks and leaves every measurement here unchanged.

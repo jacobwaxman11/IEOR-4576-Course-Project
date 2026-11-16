@@ -12,6 +12,16 @@ Nasdaq; ``NA``: NYSE and AMEX) and runs ``build_cohort`` with the shipped settin
 ``--root/cohorts``; it is idempotent. ``compare`` prints the formation profile, the composition
 and the monthly fully-invested returns of the three universes beside the implied late sample.
 The implied values are (474 x published - 408 x draft) / 66 on the rows both editions print.
+
+**As-of convention: exchange membership is read on the last trading day of the window**
+(``trading_calendar(start, end)[-1]``, i.e. 2002-12-31 for the late sample), not per cohort
+and not on each formation day. A stock that migrated between exchanges inside the window
+(Nasdaq to NYSE listings were common in this period) is therefore classified by the exchange
+it ended on: its earlier cohorts are kept or dropped according to where it later traded. The
+alternative readings were not run; the quantities compared here are averages over the 66
+cohorts of 1997-07..2002-12, where the 1997 listings are already post-migration for the
+large Nasdaq names, so the reading is a statement about the population at the end of the
+sample rather than about each cohort's own composition.
 """
 
 from __future__ import annotations
