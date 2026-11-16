@@ -73,7 +73,8 @@ in EDITION_1999.md.
 - Table 8: Cells: 72; ✓ 14 (within 10%), ~ 15 (within 25%), ✗ 43.
 - Figure 4: Cells: 6; ✓ 0 (within 10%), ~ 2 (within 25%), ✗ 4.
 - Table 9 Panel A: Cells: 44; ✓ 22 (within 10%), ~ 10 (within 25%), ✗ 12.
-- Score: 308.0 of 581 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
+- Table 9 Panel B: Cells: 44; ✓ 10 (within 10%), ~ 16 (within 25%), ✗ 18.
+- Score: 326.0 of 625 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
 - Tables 1-3 alone: 185.5 of 291, the cell set of SCORE_LOG.md rows 1-13.
 - Tables 1-3 and 7 alone: 222.5 of 379, the cell set of SCORE_LOG.md row 14.
 
@@ -427,6 +428,43 @@ The two transposed rows, read swapped (unscored):
 
 Cells: 44; ✓ 22 (within 10%), ~ 10 (within 25%), ✗ 12.
 
+## Table 9 Panel B (short recalls on high volume, one-day wait)
+
+Section 3.9 (pp. 824-825): recalls on the short positions, and the closing
+of the pair, on days with high volume -- daily volume more than one
+standard deviation above its average over the 18 months (both split
+adjusted). High volume is the paper's proxy for divergence of opinion.
+The note fixes the rule: "Panel B reports the summary statistics for the
+rule that waits one day before opening and closing the position", 474
+monthly observations, Newey-West six lags, absolute kurtosis.
+
+The reading is the claim script's primary one (TABLE9B.md section 2,
+REVIEW_NOTES section 58): a recalled short ends the pair, a flag on day t
+closes it at the close of t+1, and the pair is re-entered only after the
+spread has come back inside two sigma and a *new* divergence fires
+(re-entry only on a new episode). At this threshold 69% of closes are
+recalls (TABLE9B.md section 0), and the fully-invested row's sign is a
+property of our measure under that re-entry, not evidence about the
+paper's code. The rows are Table 1 Panel B's statistics over the
+per-cohort monthly series in the cache --table9b-cache names (make table9b
+builds it), with the committed series supplying the last row.
+
+| statistic | top5 | top20 | 101-120 | all |
+|---|---|---|---|---|
+| mean (fully invested) | 0.82% / 0.62% ✗ | 1.10% / 0.85% ✗ | 0.94% / 0.66% ✗ | 1.15% / 0.58% ✗ |
+| nw_se | 0.14% / 0.11% ~ | 0.12% / 0.09% ✗ | 0.10% / 0.08% ~ | 0.10% / 0.10% ✓ |
+| t_stat | 6.08 / 5.39 ~ | 9.23 / 9.07 ✓ | 9.04 / 7.81 ~ | 11.6 / 5.95 ✗ |
+| median | 0.79% / 0.59% ✗ | 1.01% / 0.70% ✗ | 0.95% / 0.53% ✗ | 0.86% / 0.31% ✗ |
+| std | 2.29% / 2.21% ✓ | 1.72% / 1.49% ~ | 1.84% / 1.50% ~ | 1.67% / 1.55% ✓ |
+| skew | 0.274 / 0.15 ✗ | 0.551 / 0.48 ~ | 0.284 / 1.03 ✗ | 1.95 / 2.82 ✗ |
+| kurtosis | 6.54 / 5.39 ~ | 5.57 / 6 ✓ | 3.73 / 7.39 ✗ | 11.9 / 19 ✗ |
+| min | -9.44% / -9.61% ✓ | -7.17% / -6.59% ✓ | -4.60% / -4.41% ✓ | -4.34% / -3.46% ✗ |
+| max | 12.73% / 10.50% ~ | 8.81% / 7.26% ~ | 8.15% / 10.08% ~ | 12.26% / 14.17% ~ |
+| share_negative | 0.348 / 0.39 ~ | 0.251 / 0.26 ✓ | 0.306 / 0.34 ~ | 0.194 / 0.37 ✗ |
+| mean (committed) | 0.36% / 0.30% ~ | 0.41% / 0.35% ~ | 0.31% / 0.30% ✓ | 0.38% / 0.20% ✗ |
+
+Cells: 44; ✓ 10 (within 10%), ~ 16 (within 25%), ✗ 18.
+
 ## Reversal factor: French's ST_Rev, the text's long-short factor (unscored)
 
 The scored regressions above use the losers-only series the paper's own Table 8
@@ -467,7 +505,7 @@ of the scored series. They are not scored.
 | reversal | -0.0265 vs -0.0626 ✗ | -0.0215 vs -0.0173 ~ | 0.0289 vs 0.024 ~ | 0.117 vs 0.188 ✗ |
 | r2 | 0.102 vs 0.02 ✗ | 0.0347 vs 0.04 ~ | 0.196 vs 0.19 ✓ | 0.663 vs 0.64 ✓ |
 
-With this series the 84 regression cells would score 10.5, against 19.0 with the losers-only series, and the total 299.5 instead of 308.0.
+With this series the 84 regression cells would score 10.5, against 19.0 with the losers-only series, and the total 317.5 instead of 326.0.
 
 ## Figures 2 and 3 (read back from the paper's images, not scored)
 

@@ -3294,3 +3294,96 @@ the alternative (4.0 more points). (2) The block's 45 misses are concentrated in
 the intercept, not the R2 (4 of 8 R2 within 10%); they are the Table 4 story (sections 49-51), not
 a new defect. (3) The aggregate-only run reads the shared `vol_common` cache and the shared
 `vol_common_top3` Table 9 A cache and rebuilds no cohort.
+
+## 64. Table 9 Panel B joins the scored set, on the claim script's primary reading (2026-11-16): 297.5 -> 315.5
+
+Contract E. The paper's second robustness table -- short recalls on high-volume days (p. 825) --
+was replicated and reported unscored in `claims/TABLE9B.md`; it is a scored section of the check
+now: 44 cells, 10 / 16 / 18, +18.0, and the total moves 297.5 -> 315.5 of 569 (SCORE_LOG row 21,
+marked `local` until the PR number exists). Sections 62 and 63 are the parallel round-2
+contracts' numbers.
+
+**Plumbing.** `scripts/03_replicate.py` gains `--table9b-cache <dir>` (default
+`data/processed/replication/vol_common_recalls`; `none` leaves the section out; an absent cache
+stops with the build command in the message) and `make table9b` runs the claim script into that
+path. The section reads the cache's per-cohort `monthly.parquet`, keeps the `rearm` rows (the
+script's primary reading) and aggregates them with the same `_strategy_series` overlap average
+and `summary_stats` the Table 1 and Table 9 Panel A sections use, the committed series supplying
+the last row, so the block cannot drift from the claim's numbers. The paper's 44 values are typed
+as `PAPER_TABLE9B` and a new `table9b` parser re-reads them from the PDF text layer
+(`make verify-targets`: 44 values compared, all agree). The 525 earlier cells are byte-identical:
+the regenerated check differs from the committed one only in the summary lines, the new section,
+and the unscored sentence that quotes the alternative reading's what-if total.
+
+**The reading, and why the section states it.** The paper fixes the rule (one-day wait, 474
+monthly observations, Newey-West six lags, absolute kurtosis) but not the recall dynamics. The
+repository's primary reading, settled when the claim was reviewed: a recalled short ends the
+pair; the flag fires on day t and the pair closes at the close of t+1; re-entry needs a *new*
+divergence (the spread back inside two sigma, then a fresh trigger). Threshold one standard
+deviation over the cohort's 18 months, both volume series split adjusted (p. 824). At this
+threshold 69% of closes are recalls (TABLE9B.md section 0), and under re-entry our
+fully-invested measure values the re-based open book while the closed position's accumulated
+P&L leaves the series, so that row can rise while the committed row falls; the section says
+both, so the fully-invested row's direction is not read as a failure of the rule rather than of
+the measure. REVIEW_NOTES 58 measured the threshold at two and three standard deviations: the
+verdict is the measure, not the threshold.
+
+**Cell by cell (primary reading, ours / paper).**
+
+| statistic | top5 | top20 | 101-120 | all |
+|---|---|---|---|---|
+| mean (fully invested) | 0.82% / 0.62% ✗ | 1.10% / 0.85% ✗ | 0.94% / 0.66% ✗ | 1.15% / 0.58% ✗ |
+| nw_se | 0.14% / 0.11% ~ | 0.12% / 0.09% ✗ | 0.10% / 0.08% ~ | 0.10% / 0.10% ✓ |
+| t_stat | 6.08 / 5.39 ~ | 9.23 / 9.07 ✓ | 9.04 / 7.81 ~ | 11.6 / 5.95 ✗ |
+| median | 0.79% / 0.59% ✗ | 1.01% / 0.70% ✗ | 0.95% / 0.53% ✗ | 0.86% / 0.31% ✗ |
+| std | 2.29% / 2.21% ✓ | 1.72% / 1.49% ~ | 1.84% / 1.50% ~ | 1.67% / 1.55% ✓ |
+| skew | 0.274 / 0.15 ✗ | 0.551 / 0.48 ~ | 0.284 / 1.03 ✗ | 1.95 / 2.82 ✗ |
+| kurtosis | 6.54 / 5.39 ~ | 5.57 / 6 ~ | 3.73 / 7.39 ✗ | 11.9 / 19 ✗ |
+| min | -9.44% / -9.61% ✓ | -7.17% / -6.59% ✓ | -4.60% / -4.41% ✓ | -4.34% / -3.46% ✗ |
+| max | 12.73% / 10.50% ~ | 8.81% / 7.26% ~ | 8.15% / 10.08% ~ | 12.26% / 14.17% ~ |
+| share_negative | 0.348 / 0.39 ~ | 0.251 / 0.26 ✓ | 0.306 / 0.34 ~ | 0.194 / 0.37 ✗ |
+| mean (committed) | 0.36% / 0.30% ~ | 0.41% / 0.35% ~ | 0.31% / 0.30% ✓ | 0.38% / 0.20% ✗ |
+
+That is 10 ✓ / 16 ~ / 18 ✗: the precision rows and three of the four committed means are within
+25%, the minima and two standard deviations match, and the level, central-tendency and tail rows
+miss -- the fully-invested levels and medians high (the measure's re-entry effect), the shape
+rows because our tails are as far from the paper's here as they are in Tables 1 and 3. Nothing in
+the block was tuned: the reading is the claim's, fixed before this contract.
+
+**The claim report moved on its committed-capital rows, and that is why it is regenerated here.**
+`claims/TABLE9B.md` was last generated on 2026-11-03; the shared cache has since been rebuilt by
+#64's committed-capital literal (SCORE_LOG row 18), and the claim's committed series is the same
+series Table 1's committed row is built from. What moved, all of it on committed capital: the
+primary reading's committed means (top5 0.35 -> 0.36%, top20 0.39 -> 0.41%, all 0.35 -> 0.38%;
+101-120 unchanged), the two alternatives' committed means, section 5's committed-capital changes
+(primary +7.8 / +12.7 / +15.2 / -4.4 -> +9.3 / +15.2 / +18.3 / -0.2 bp; no re-entry +24.7 / +30.3
+/ +27.8 / +6.9 -> +26.8 / +34.0 / +31.6 / +13.4 bp), the 12-month-window variant's tally
+(11 / 13 / 20 -> 10 / 14 / 20) and, with them, the committed-capital verdict (2 of 4 -> 3 of 4 on
+the primary reading) and the sign-and-size tally (5 of 24 -> 7 of 24). The control run is the
+invariant: with recalls off, 474 of 474 cohorts reproduce their cached `w1_trades.parquet` row for
+row and the worst monthly gap is 0.00e+00 over 3,792 portfolio-months, so the deltas are the
+rebuilt baseline's, not the recall simulation's. The primary block's marks are unchanged
+(10 / 16 / 18), so the scored cells do not depend on which baseline generated the prose.
+
+**Floors and the driver pin.** The stride-24 sample scorer covers Tables 1-3, 7 and the 43
+factor-free row-15 cells and never runs the check step, so its `threshold` stays 110.0;
+`full_sample.threshold` is 315.5 and `REPLICATION_FULL=1` needs the recall cache at the default
+path. The driver's pinned hash in `scripts/rebuild_manifest.json` and `scripts/score_wrapper.py`
+now names the previous `scripts/03_replicate.py`: those two files are outside this contract's
+ownership, so the pin is left for the coordinator to refresh, and
+`test_the_pin_matches_the_code_or_says_what_moved` skips (with that message) until it is. The
+shared cache itself is untouched: the change adds a check-time reader, a typed constant, one
+option and one make target.
+
+**The cache this scored.** `.review/wt/score-E/.private/table9b-recalls` (474 cohort directories,
+8 workers, 96 s of cohort building), built from the shared `vol_common` cache. Reproduce:
+
+```
+python scripts/claims/table9b_recalls.py run --workers 8 \
+    --cache-root data/processed/replication/vol_common \
+    --out-root data/processed/replication/vol_common_recalls
+python scripts/03_replicate.py --universe vol_common --aggregate-only --workers 1 \
+    --table9a-cache data/processed/replication/vol_common_top3 \
+    --table9b-cache data/processed/replication/vol_common_recalls \
+    --steps tables,table3,check
+```

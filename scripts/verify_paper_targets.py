@@ -519,6 +519,50 @@ def table9a(lines: list[str], mod) -> int:
     return report("Table 9 Panel A", typed, parsed, rows=len(rows), cols=4)
 
 
+def table9b(lines: list[str], mod) -> int:
+    """Table 9 Panel B (short recalls on high volume): Panel A's eleven rows again.
+
+    Panel B sits directly below Panel A and repeats its row labels, so the parse
+    starts at the "B. Short recalls" header, skips the "Excess return distribution"
+    subheader (no numbers) and stops once every row is found. The printed share row
+    is a percentage ("39%"), which ``tokens`` returns as 0.39, the scale of the
+    typed constants.
+    """
+    rows = [("mean monthly return (fully invested)", "mean"),
+            ("standard error (newey-west)", "nw_se"),
+            ("t-statistic", "t_stat"),
+            ("median", "median"),
+            ("standard deviation", "std"),
+            ("skewness", "skew"),
+            ("kurtosis", "kurtosis"),
+            ("minimum", "min"),
+            ("maximum", "max"),
+            ("observations with excess return < 0", "share_negative"),
+            ("mean excess return on committed capital", "committed_mean")]
+    start = next((i for i, l in enumerate(lines)
+                  if l.strip().startswith("B. Short recalls")), None)
+    if start is None:
+        raise SystemExit("no 'B. Short recalls' line in the text layer")
+    found: dict[str, list[float]] = {}
+    for line in lines[start:]:
+        s = line.strip().lower()
+        for label, key in rows:
+            if s.startswith(label) and key not in found:
+                vals = tokens(line)
+                if len(vals) < 4:
+                    raise SystemExit(
+                        f"Table 9 Panel B: {label!r} parsed {len(vals)} values, want 4")
+                found[key] = vals[-4:]
+        if len(found) == len(rows):
+            break
+    missing = [key for _, key in rows if key not in found]
+    if missing:
+        raise SystemExit(f"Table 9 Panel B: no row for {missing}")
+    typed = [[mod.PAPER_TABLE9B[p][key] for p in PORTS] for _, key in rows]
+    parsed = [found[key] for _, key in rows]
+    return report("Table 9 Panel B", typed, parsed, rows=len(rows), cols=4)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--pdf", type=Path, default=PDF)
@@ -528,7 +572,7 @@ def main() -> int:
     mod = constants()
     bad = (table1(lines, mod) + table2(lines, mod) + table3(lines, mod) + table4(lines, mod)
            + table5(lines, mod) + table7(lines, mod) + table8(lines, mod) + table9a(lines, mod)
-           + figure4(lines, mod))
+           + table9b(lines, mod) + figure4(lines, mod))
     counts = " ".join(f"{k} {v}" for k, v in mod.PAPER_SECTOR_COUNTS.items())
     print(f"  sector counts (Table 3 caption): {counts}; sum "
           f"{sum(mod.PAPER_SECTOR_COUNTS.values())}")

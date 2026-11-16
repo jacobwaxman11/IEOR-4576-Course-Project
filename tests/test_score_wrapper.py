@@ -15,7 +15,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
 
-import score_wrapper  # noqa: E402
+import score_wrapper
 
 CHECK = REPO / "report" / "replication" / "REPLICATION_CHECK.md"
 
@@ -30,7 +30,8 @@ class TestParseAndScore:
     def test_committed_check_is_complete_and_consistent(self):
         result = score_wrapper.parse_and_score(CHECK)
         assert result["valid"] is True
-        assert result["total_cells"] == 581
+        assert result["total_cells"] == 625
+        assert result["total_cells"] == 569
         assert result["score"] == result["full"] + 0.5 * result["half"]
 
     def test_deleted_row_is_a_structure_change(self, tmp_path):

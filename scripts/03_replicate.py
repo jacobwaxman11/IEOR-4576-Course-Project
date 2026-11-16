@@ -270,6 +270,31 @@ PAPER_TABLE9A: dict[str, dict[str, float]] = {
 #: The row labels the paper prints for the two rows Panel A transposes.
 TABLE9A_SWAP_LABELS = {"skew": "Kurtosis", "kurtosis": "Skewness"}
 
+#: Table 9 Panel B (p. 825), as printed: the one-day-wait rule with recalls on the
+#: short positions on high-volume days (volume more than one standard deviation
+#: above its 18-month mean, both split-adjusted). Panel B prints its shape rows
+#: the right way round -- skewness 0.15-2.82, absolute kurtosis 5.39-18.98 -- so
+#: this block needs no transposition; ``share_negative`` is the printed 39% as 0.39.
+PAPER_TABLE9B: dict[str, dict[str, float]] = {
+    "top5": {"mean": 0.00619, "nw_se": 0.00115, "t_stat": 5.39, "median": 0.00592,
+             "std": 0.02210, "skew": 0.15, "kurtosis": 5.39, "min": -0.09611,
+             "max": 0.10504, "share_negative": 0.39, "committed_mean": 0.00304},
+    "top20": {"mean": 0.00854, "nw_se": 0.00094, "t_stat": 9.07, "median": 0.00703,
+              "std": 0.01488, "skew": 0.48, "kurtosis": 6.0, "min": -0.06594,
+              "max": 0.07255, "share_negative": 0.26, "committed_mean": 0.00347},
+    "101-120": {"mean": 0.00665, "nw_se": 0.00085, "t_stat": 7.81, "median": 0.00531,
+                "std": 0.01505, "skew": 1.03, "kurtosis": 7.39, "min": -0.04408,
+                "max": 0.10084, "share_negative": 0.34, "committed_mean": 0.00296},
+    "all": {"mean": 0.00585, "nw_se": 0.00098, "t_stat": 5.95, "median": 0.00312,
+            "std": 0.01555, "skew": 2.82, "kurtosis": 18.98, "min": -0.03465,
+            "max": 0.14173, "share_negative": 0.37, "committed_mean": 0.00202},
+}
+
+#: The run of ``scripts/claims/table9b_recalls.py`` the section scores: the primary
+#: reading, ``rearm`` -- a recalled short ends the pair and it is re-entered only
+#: once a new divergence fires (the script's ``RUN_REARM``).
+TABLE9B_RUN = "rearm"
+
 PANEL_OF_WAIT = {0: "A", 1: "B"}
 
 PAPER_TABLE3: dict[str, dict[str, list[float]]] = {
@@ -1097,6 +1122,60 @@ def table9a_from_cache(cache_root: Path, universe: str, cohorts: list[tuple[int,
     columns: dict[str, pd.Series] = {}
     for pname in PORTFOLIOS:
         part = t1[t1["portfolio"] == pname]
+        employed = summary_stats(
+            _strategy_series(part[part["capital"] == "employed"], end_ts))
+        committed = summary_stats(
+            _strategy_series(part[part["capital"] == "committed"], end_ts))
+        row = employed.copy()
+        row["committed_mean"] = float(committed["mean"])
+        columns[pname] = row
+    return pd.DataFrame(columns)
+
+
+def table9b_from_cache(cache_root: Path, cohorts: list[tuple[int, int]],
+                       end: tuple[int, int]) -> pd.DataFrame:
+    """Table 9 Panel B's statistics from the recall cache the claim script writes.
+
+    ``scripts/claims/table9b_recalls.py run --out-root <root>`` caches one
+    ``monthly.parquet`` per cohort under ``<root>/cohorts/YYYY-MM/`` with a
+    ``run`` column; this reads the primary reading's rows (``rearm``) and
+    aggregates them exactly as the Table 1 and Table 9 Panel A sections do --
+    the overlap average (``_strategy_series``) and ``summary_stats`` -- with the
+    committed series supplying the last row. The cache is a second, derived
+    artifact: it is read, never written, and the main cache it was simulated from
+    is the same one the rest of the check reads.
+    """
+    root = Path(cache_root)
+    if not (root / "cohorts").is_dir():
+        raise SystemExit(
+            f"Table 9 Panel B needs the recall cohort cache, and {root} has no "
+            "cohorts/ directory. Build it with:\n"
+            "  python scripts/claims/table9b_recalls.py run --workers 8 "
+            "--cache-root <shared vol_common> --out-root <dir>\n"
+            "or pass --table9b-cache <dir> (--table9b-cache none leaves the section out)."
+        )
+    frames: list[pd.DataFrame] = []
+    missing: list[str] = []
+    for year, month in cohorts:
+        path = root / "cohorts" / f"{year:04d}-{month:02d}" / "monthly.parquet"
+        if not path.exists():
+            missing.append(f"{year:04d}-{month:02d}")
+            continue
+        frame = pd.read_parquet(path)
+        frame = frame[frame["run"] == TABLE9B_RUN]
+        frame["cohort"] = pd.Timestamp(year, month, 1) + pd.offsets.MonthEnd(0)
+        frames.append(frame.loc[:, ["portfolio", "capital", "month_end", "ret", "cohort"]])
+    if missing:
+        sample = ", ".join(missing[:6])
+        raise SystemExit(
+            f"Table 9 Panel B's recall cache {root} is missing {len(missing)} of "
+            f"{len(cohorts)} cohorts (e.g. {sample}); rerun the build command above."
+        )
+    monthly = pd.concat(frames, ignore_index=True)
+    end_ts = pd.Timestamp(month_end(*end))
+    columns: dict[str, pd.Series] = {}
+    for pname in PORTFOLIOS:
+        part = monthly[monthly["portfolio"] == pname]
         employed = summary_stats(
             _strategy_series(part[part["capital"] == "employed"], end_ts))
         committed = summary_stats(
@@ -2063,6 +2142,7 @@ def _reversal_factor_header(reversal_factor: str) -> list[str]:
 def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
                             short_weights: str,
                             table9a: pd.DataFrame | None = None,
+                            table9b: pd.DataFrame | None = None,
                             reversal_factor: str = "losers_only") -> Path:
     """Compare Figures 1 and 4 and Tables 1-4, 5A, 7 and 8 with the paper; writes the check."""
     portfolio, disclosure = _short_weight_header(short_weights)
@@ -2321,6 +2401,45 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         lines += ["", _tally_line(tally9a), ""]
         summary.append("Table 9 Panel A: " + _tally_line(tally9a))
         marks += tally9a
+
+    if table9b is not None:
+        tally9b: list = []
+        lines += [
+            "## Table 9 Panel B (short recalls on high volume, one-day wait)",
+            "",
+            "Section 3.9 (pp. 824-825): recalls on the short positions, and the closing",
+            "of the pair, on days with high volume -- daily volume more than one",
+            "standard deviation above its average over the 18 months (both split",
+            "adjusted). High volume is the paper's proxy for divergence of opinion.",
+            "The note fixes the rule: \"Panel B reports the summary statistics for the",
+            "rule that waits one day before opening and closing the position\", 474",
+            "monthly observations, Newey-West six lags, absolute kurtosis.",
+            "",
+            "The reading is the claim script's primary one (TABLE9B.md section 2,",
+            "REVIEW_NOTES section 58): a recalled short ends the pair, a flag on day t",
+            "closes it at the close of t+1, and the pair is re-entered only after the",
+            "spread has come back inside two sigma and a *new* divergence fires",
+            "(re-entry only on a new episode). At this threshold 69% of closes are",
+            "recalls (TABLE9B.md section 0), and the fully-invested row's sign is a",
+            "property of our measure under that re-entry, not evidence about the",
+            "paper's code. The rows are Table 1 Panel B's statistics over the",
+            "per-cohort monthly series in the cache --table9b-cache names (make table9b",
+            "builds it), with the committed series supplying the last row.",
+            "",
+            "| statistic | " + " | ".join(PORTFOLIOS) + " |",
+            "|---|" + "---|" * len(PORTFOLIOS),
+        ]
+        for stat in PAPER_TABLE9B["top5"]:
+            cells = []
+            for p in PORTFOLIOS:
+                ours = float(table9b.loc[stat, p])
+                cells.append(_cell(ours, PAPER_TABLE9B[p][stat],
+                                   stat in PCT_STATS, tally9b))
+            label = {"mean": "mean (fully invested)", "committed_mean": "mean (committed)"}
+            lines.append(f"| {label.get(stat, stat)} | " + " | ".join(cells) + " |")
+        lines += ["", _tally_line(tally9b), ""]
+        summary.append("Table 9 Panel B: " + _tally_line(tally9b))
+        marks += tally9b
 
     lines += _reversal_alternative_section(out_dir, marks, reversal_factor)
 
@@ -2831,6 +2950,13 @@ def main() -> None:
              "the value none leaves the section out",
     )
     parser.add_argument(
+        "--table9b-cache", default=None, metavar="DIR",
+        help="recall cohort cache (scripts/claims/table9b_recalls.py run --out-root "
+             "DIR) the check reads Table 9 Panel B from; default "
+             "data/processed/replication/vol_common_recalls, the value none leaves "
+             "the section out",
+    )
+    parser.add_argument(
         "--cache-root", default=None,
         help="redirect the cohort cache (and its stamp) to this directory",
     )
@@ -2932,8 +3058,14 @@ def main() -> None:
             root = str(ROOT / "data" / "processed" / "replication" / "vol_common_top3")
         if str(root).lower() != "none":
             table9a = table9a_from_cache(Path(root), args.universe, cohorts, end)
+        table9b = None
+        root = args.table9b_cache
+        if root is None:
+            root = str(ROOT / "data" / "processed" / "replication" / "vol_common_recalls")
+        if str(root).lower() != "none":
+            table9b = table9b_from_cache(Path(root), cohorts, end)
         path = write_replication_check(out_dir, fig_dir, args.universe, args.short_weights,
-                                       table9a, args.reversal_factor)
+                                       table9a, table9b, args.reversal_factor)
         print(f"Replication check written to {path}")
 
 
