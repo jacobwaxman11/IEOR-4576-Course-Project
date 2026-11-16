@@ -3649,11 +3649,17 @@ account: the authenticated entitlement probe (`report/data_review/B_results/B5d_
 2026-10) returned `SchemaNotFoundError` for both the `sbbi` and `ibbotson` libraries while all 13
 other candidate libraries (`crsp`, `crsp_q_stock`, `crsp_q_mutualfunds`, `crsp_q_indexes`, `ff`,
 `taqmsec`, `taqm_2020`-`taqm_2026`) were accessible, consistent with the earlier acquisition note
-that SBBI is not on WRDS. The only documented route to the true pre-1982 small-stock and bond series
-is Morningstar Direct's `IA SBBI US ...` series, which needs a Uris or Manhattanville workstation or
-remote session that was not available, and the public 1989 SBBI book prints its monthly exhibit as a
-bar chart, not a usable monthly table. The block therefore stays on Goyal-Welch's bond premia plus
-the CRSP DFSCX rebuild, unchanged.
+that SBBI is not on WRDS. Correction after review (the coordinator caught an imprecision here):
+the bond legs need no re-sourcing at all - Goyal-Welch's `corpr` and `ltr` ARE Ibbotson's SBBI
+bond series with documented provenance (`IBBOTSON_DATA_SOURCES.md`, 2026-10-10: Goyal and Welch
+attribute both to the SBBI Yearbook, 475 clean months 1963-2002, vintages identical). What is
+actually unavailable is only SBBI's own **small-company monthly series** and EnCorr's exact
+extraction vintage: the documented route is Morningstar Direct's `IA SBBI US ...` series, which
+needs a Uris or Manhattanville workstation or remote session that was not available, and the
+public 1989 SBBI book prints its monthly exhibit as a bar chart, not a usable monthly table. The
+block therefore keeps Ibbotson's true bond premia via Goyal-Welch plus the CRSP DFSCX
+small-company rebuild (0.999 correlation with SBBI's published annuals), unchanged; the
+re-sourcable upside is confined to the small-stock-premium loading cells.
 
 **Lead 2, borderline audit.** Every scored cell of the committed `REPLICATION_CHECK.md` whose
 displayed ours/paper ratio sits inside a 3-point window at a band edge (0.90-0.93 and 1.07-1.10 for
