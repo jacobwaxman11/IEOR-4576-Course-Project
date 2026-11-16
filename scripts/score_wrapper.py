@@ -115,7 +115,6 @@ PINNED_MANIFEST = {
     "src/project/plotting.py": "d994d58e2b7a83b6ae230c1c8bcffd0d9cb7853fb80ae16fbd698a571ed869c3",
     "src/project/sectors.py": "3a9e13ce15a7e311dd125a342c0d6c9ac77f61700993fa8302f3527403f934cb",
     "scripts/03_replicate.py": "babc5d132a4ba079cf905567459c61b7233707e98dac66a2621af4a8ca80333b",
-    "scripts/03_replicate.py": "7a5748e73faf4b1ca3182099457119c1af1963eb971339b4391e20e4230e84ec",
 }
 
 
