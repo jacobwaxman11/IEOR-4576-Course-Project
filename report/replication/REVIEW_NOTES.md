@@ -2942,11 +2942,19 @@ file). The CIZ daily import now writes its provenance as `source.json` inside th
 the legacy import already wrote it and the stamp reads it, instead of `../ui_import_manifest.json`,
 which nothing read.
 
-## 57. PR #64 review follow-up: the note, the wording, and the committed-capital switch (2026-11-03): 262.0 -> 262.0
+## 59. PR #64 review follow-up: the note, the wording, and the committed-capital switch (2026-11-15): 262.0 -> 262.0
 
 The review of #64 approved the reading and asked for two documentation fixes and one design
 decision. No scored cell moves: the check, `REPLICATION_CHECK.md`, the score and the full-sample
 threshold (262.0) are untouched, and this section is the record.
+
+The follow-up is documentation only in the literal sense: `src/project/evaluation.py`
+carries no change in this commit. `scripts/rebuild_manifest.json` pins its sha256
+(`66530f87b8b4bb697e482eef12bafca1124e8876ae3e2ba567889f44745a72c4`) and
+`tests/test_score_wrapper.py` enforces the pin, so even a docstring or comment edit
+invalidates it until the manifest is re-pinned and the affected tables rebuilt. The
+decision record therefore lives here, in the note, rather than beside the code it
+describes.
 
 **The conformance note counted four marks, the check moved two.** `tests/replication_conformance.json`
 `full_sample.note` said the change moved "four Table 1 committed cells (Panel A 101-120 and all,
@@ -2966,7 +2974,7 @@ carries the same qualification.
 **The `committed` switch stays, and is now documented.** `_has_trade_log` makes
 `capital="committed"` mean two economically different things, keyed on `len(result.trades) > 0`,
 and its docstring used to justify the fallback by the unit-test fixtures. That justification is
-backwards, and the docstring now documents the contract instead: every shipped number comes from a
+backwards, and this section records the contract instead: every shipped number comes from a
 `simulate_cohort` result, the paths that feed the check are all non-empty by construction
 (`scripts/03_replicate.py`'s `tables` / `table3` / `check` steps, the `t6_engine` control rebuild and
 the `table9b` reader all aggregate stored engine results, whose `trades` frame is populated whenever
@@ -2991,4 +2999,4 @@ The difference is deliberate, not an oversight: the literal branch divides by `l
 function that owns that division has to reject an empty selection, and `portfolio_monthly` delegates
 to it, where an empty selection falls through to the historical hybrid and returns an empty series.
 Repeating `sel` in the monthly guard would restate the same rule one frame up rather than add a
-case; the comment beside the branch says so.
+case; this section records it as deliberate.
