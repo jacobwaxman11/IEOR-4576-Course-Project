@@ -30,7 +30,7 @@ class TestParseAndScore:
     def test_committed_check_is_complete_and_consistent(self):
         result = score_wrapper.parse_and_score(CHECK)
         assert result["valid"] is True
-        assert result["total_cells"] == 481
+        assert result["total_cells"] == 525
         assert result["score"] == result["full"] + 0.5 * result["half"]
 
     def test_deleted_row_is_a_structure_change(self, tmp_path):

@@ -29,7 +29,7 @@ Status words used below:
 | Table 6 | the same rule on *random* pairs, a null distribution | not replicated | 48 | - |
 | Table 7 | the long and the short book of each portfolio, and their factor loadings | scored (books), not scored (regressions) | 32 + a 104-cell regression block | check, `table7.csv`; REVIEW_NOTES 32 |
 | Table 8 | mean and standard deviation before 1989 and after 1988, and a five-factor regression in each half | scored (factor standard deviations and t-statistics not; the intercepts' t-statistics are printed beside the paper's; regressions repeated with the implied reversal factor, unscored) | 72 | check, `table8_subperiod.csv`, `reversal_alternative.csv`; REVIEW_NOTES 50, 51 |
-| Table 9 | robustness: top-three-decile universe (A), short recalls on high volume (B) | measured (A), not replicated (B) | 44 + 44 | OPEN_QUESTIONS, cross-checks round two |
+| Table 9 | robustness: top-three-decile universe (A), short recalls on high volume (B) | scored (A) 19/16/9 as printed, not replicated (B) | 44 + 44 | SCORE_LOG row 19, REVIEW_NOTES 60; OPEN_QUESTIONS for (B) |
 | Figure 1 | Kennecott and Uniroyal, trading August 1963 to January 1964 | scored pass/fail | 3 | check, `figure1.json` |
 | Figure 2 | monthly excess returns of the top 20, drawn as bars | printed (read back from the image), unscored | 8 rows | check, `figure2_bars.csv` |
 | Figure 3 | cumulative excess return of the top 20 (one-day wait) against the S&P 500 | printed (both pairs curves as levels), unscored | 5 rows | check, `figure3_curves.csv`; REVIEW_NOTES 42 |
@@ -79,12 +79,14 @@ internally consistent here (its pre and post figures weight back to its own full
 and standard deviation, 0.715% and 1.58%). What it shows is that our post-1988 loose portfolios are
 about twice as profitable and as volatile as the paper's, which is Q1 and Q9.
 
-**Table 9 Panel A (top three size deciles).** Measured: mean 0.98 / 1.03 / 0.74 / 0.75% against
-0.84 / 0.91 / 0.73 / 0.69%, the standard deviations within 15%, the maxima 9.5 / 9.5 / 7.6 / 8.6%
-against 10.1 / 10.0 / 10.6 / 10.5%, the minima -14.6 / -9.6 / -4.7 / -6.9% against -10.9 / -5.6 /
--3.8 / -2.7%. About 40% of its 44 cells would match, so scoring it would pull the rate down; it is
-worth keeping as evidence because it isolates the dot-com loss from small-cap noise (Q1). It needs
-the pairing step restricted to the top three deciles, which the driver does not do today.
+**Table 9 Panel A (top three size deciles).** Scored (SCORE_LOG row 19): 22 / 10 / 12 of 44 as
+printed, +27.0; under the swapped skewness/kurtosis reading 22 / 11 / 11 (27.5), printed as a
+diagnostic below the scored rows (REVIEW_NOTES 60). Means 0.90 / 0.93 / 0.66 / 0.66% against
+0.84 / 0.91 / 0.73 / 0.69%, every t above 7, the maxima 9.2 / 9.8 / 7.3 / 7.2% against
+10.1 / 10.0 / 10.6 / 10.5%. Scored from a second cohort cache built with the driver's
+--size-deciles-top 3 (make table9a), so the two rows the paper transposes carry the block's
+nine misses. It stays worth quoting beside Table 1 because it isolates the dot-com loss from
+small-cap noise (Q1).
 
 **Table 9 Panel B (short recalls).** Not replicated. It forces the pair closed when the short leg has
 a high-volume day (volume above its own 18-month average plus one standard deviation), which the

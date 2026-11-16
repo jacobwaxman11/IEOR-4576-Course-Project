@@ -65,7 +65,8 @@ in EDITION_1999.md.
 - Table 5 Panel A: Cells: 20; ✓ 7 (within 10%), ~ 6 (within 25%), ✗ 7.
 - Table 8: Cells: 72; ✓ 11 (within 10%), ~ 13 (within 25%), ✗ 48.
 - Figure 4: Cells: 6; ✓ 0 (within 10%), ~ 2 (within 25%), ✗ 4.
-- Score: 262.0 of 481 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
+- Table 9 Panel A: Cells: 44; ✓ 22 (within 10%), ~ 10 (within 25%), ✗ 12.
+- Score: 289.0 of 525 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
 - Tables 1-3 alone: 185.5 of 291, the cell set of SCORE_LOG.md rows 1-13.
 - Tables 1-3 and 7 alone: 212.0 of 323, the cell set of SCORE_LOG.md row 14.
 
@@ -327,6 +328,42 @@ Cells: 72; ✓ 11 (within 10%), ~ 13 (within 25%), ✗ 48.
 
 Cells: 6; ✓ 0 (within 10%), ~ 2 (within 25%), ✗ 4.
 
+## Table 9 Panel A (top three size deciles, one-day wait)
+
+Section 3.9 (p. 824): pairs formed only from stocks in the top three size
+deciles. The rows are Table 1 Panel B's statistics over that screened
+universe, from the cache --table9a-cache names (make table9a builds it).
+
+The printed skewness and kurtosis rows are scored as printed: our skewness
+against the row labelled Skewness, our kurtosis against Kurtosis. Those two
+rows contradict Table 1's (COVERAGE.md, where the published version
+contradicts itself, 1: the row labelled Kurtosis reads 0.02-1.77 and the
+one labelled Skewness 7.01-11.67). The swapped reading is printed below as
+an unscored diagnostic; the paper's values are the paper's.
+
+| statistic | top5 | top20 | 101-120 | all |
+|---|---|---|---|---|
+| mean | 0.90% / 0.83% ✓ | 0.93% / 0.91% ✓ | 0.66% / 0.73% ✓ | 0.66% / 0.69% ✓ |
+| nw_se | 0.13% / 0.11% ~ | 0.11% / 0.10% ~ | 0.08% / 0.07% ✓ | 0.06% / 0.06% ✓ |
+| t_stat | 6.98 / 7.47 ✓ | 8.41 / 9.48 ~ | 8.78 / 9.66 ✓ | 10.9 / 10.8 ✓ |
+| median | 0.64% / 0.80% ~ | 0.83% / 0.79% ✓ | 0.56% / 0.61% ✓ | 0.55% / 0.51% ✓ |
+| std | 2.12% / 1.90% ~ | 1.62% / 1.46% ~ | 1.54% / 1.58% ✓ | 1.24% / 1.29% ✓ |
+| kurtosis | 9.31 / 0.02 ✗ | 9.21 / 0.98 ✗ | 4.67 / 0.8 ✗ | 6.7 / 1.77 ✗ |
+| skew | -0.218 / 7.01 ✗ | 0.141 / 8.2 ✗ | 0.382 / 6.46 ✗ | 1.12 / 11.7 ✗ |
+| min | -14.41% / -10.89% ✗ | -9.63% / -5.65% ✗ | -4.65% / -3.80% ~ | -2.98% / -2.68% ~ |
+| max | 9.24% / 10.14% ✓ | 9.78% / 10.00% ✓ | 7.33% / 10.64% ✗ | 7.23% / 10.48% ✗ |
+| share_negative | 0.331 / 0.32 ✓ | 0.249 / 0.26 ✓ | 0.346 / 0.33 ✓ | 0.3 / 0.27 ~ |
+| committed_mean | 0.54% / 0.49% ✓ | 0.52% / 0.51% ✓ | 0.39% / 0.46% ~ | 0.38% / 0.40% ✓ |
+
+The two transposed rows, read swapped (unscored):
+
+| statistic | top5 | top20 | 101-120 | all |
+|---|---|---|---|---|
+| skew vs printed Kurtosis | -0.22 vs 0.02 | 0.14 vs 0.98 | 0.38 vs 0.80 | 1.12 vs 1.77 |
+| kurtosis vs printed Skewness | 9.31 vs 7.01 | 9.21 vs 8.20 | 4.67 vs 6.46 | 6.70 vs 11.67 |
+
+Cells: 44; ✓ 22 (within 10%), ~ 10 (within 25%), ✗ 12.
+
 ## Reversal factor: the paper's own, as Table 8 implies it (unscored)
 
 The scored regressions above use French's ST_Rev, the long-short factor the paper
@@ -368,7 +405,7 @@ T-bill, in place of ST_Rev. They are not scored.
 | reversal | -0.0767 vs -0.0626 ~ | -0.00274 vs -0.0173 ✗ | 0.0511 vs 0.024 ✗ | 0.167 vs 0.188 ~ |
 | r2 | 0.123 vs 0.02 ✗ | 0.0283 vs 0.04 ✗ | 0.203 vs 0.19 ✓ | 0.692 vs 0.64 ✓ |
 
-With this series the 84 regression cells would score 19.0, against 10.5 with ST_Rev, and the total 270.5 instead of 262.0.
+With this series the 84 regression cells would score 19.0, against 10.5 with ST_Rev, and the total 297.5 instead of 289.0.
 
 ## Figures 2 and 3 (read back from the paper's images, not scored)
 

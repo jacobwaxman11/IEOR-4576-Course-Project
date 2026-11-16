@@ -8,6 +8,8 @@
 #   make build      - raw WRDS-API parquet -> processed yearly panels
 #   make build-data - pull the licensed CRSP source data (once; credentials
 #                     stay in ~/.pgpass via scripts/wrds_setup.py)
+#   make table9a    - build the screened (top three size deciles) cohort cache
+#                     Table 9 Panel A is scored from (about 6 minutes)
 #   make benchmark  - fast: regenerate Tables 1-3 from the full cohort cache
 #                     and score them (writes eval/score.json)
 #   make edition-1999 - score the cohort cache against the 1999 NBER draft's
@@ -17,7 +19,7 @@
 
 export PATH := $(CURDIR)/.venv/bin:$(PATH)
 
-.PHONY: test conformance-full build build-data benchmark edition-1999 verify-targets
+.PHONY: test conformance-full build build-data benchmark edition-1999 verify-targets table9a
 
 test:
 	python -m pytest tests/ -q
@@ -38,6 +40,11 @@ benchmark:
 
 edition-1999:
 	python scripts/edition_1999.py
+
+table9a:
+	python scripts/03_replicate.py --steps tables --size-deciles-top 3 --workers 1 \
+		--cache-root data/processed/replication/vol_common_top3 \
+		--out-root data/processed/replication/vol_common_top3_out
 
 verify-targets:
 	python scripts/verify_paper_targets.py
