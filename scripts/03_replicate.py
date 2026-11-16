@@ -2645,12 +2645,17 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         marks += tally
 
     base291 = list(marks)
+    perf7 = []
     if (out_dir / "table7.csv").exists():
         t7 = pd.read_csv(out_dir / "table7.csv", index_col=0)
         tally = []
+        perf7 = []
         title = "Table 7 (long and short books, one-day wait)"
-        lines += _portfolio_table(t7, TABLE7_PAPER_PERFORMANCE, title, TABLE7_PCT, tally)
-        lines += _table7_regression_block(t7, tally)
+        perf7 = []
+        lines += _portfolio_table(t7, TABLE7_PAPER_PERFORMANCE, title, TABLE7_PCT, perf7)
+        rest7 = []
+        lines += _table7_regression_block(t7, rest7)
+        tally = perf7 + rest7
         lines += ["", _tally_line(tally), "",
                   "The regression block is each book's own monthly return less the 30-day",
                   "bill (Table 7's note, p. 821) on the same five factors Table 4 uses, with",
@@ -2660,7 +2665,7 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         lines += _table7_reversal_block(out_dir, t7, reversal_factor)
         summary.append("Table 7: " + _tally_line(tally))
         marks += tally
-    base323 = list(marks)
+    base323 = list(base291) + perf7
 
     risk_note = [
         "## Tables 4, 5 Panel A and 8 and Figure 4: conventions",
