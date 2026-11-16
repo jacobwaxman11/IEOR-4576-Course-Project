@@ -251,7 +251,7 @@ PAPER_UNIVERSE = {
 #: fully invested portfolio of the top 20 pairs averaged 10.4% per annum, with an
 #: annual standard deviation of 3.8% and a large and significant Newey-West-adjusted
 #: t-statistic of 4.82." Scored on the no-wait rule, the reading REVIEW_NOTES section
-#: 58 recorded before any of these cells existed; the one-day-wait reading prints
+#: 17 recorded before any of these cells existed; the one-day-wait reading prints
 #: beside it, unscored.
 PAPER_HOLDOUT = {"mean_annual": 0.104, "sd_annual": 0.038, "t_stat": 4.82}
 
@@ -2886,7 +2886,7 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         lines += [
             "",
             "Section 1.2's hold-out sentence (top 20, fully invested, 1999-2002): the",
-            "scored reading is the no-wait rule, as REVIEW_NOTES section 58 recorded",
+            "scored reading is the no-wait rule, as REVIEW_NOTES section 17 recorded",
             "before these cells were scored; annual figures are twelve times the monthly",
             "mean and the square root of twelve times the monthly standard deviation,",
             "and the t-statistic is the six-lag Newey-West t of the monthly mean.",
