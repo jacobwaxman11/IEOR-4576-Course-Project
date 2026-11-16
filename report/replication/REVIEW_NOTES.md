@@ -3192,3 +3192,105 @@ the ST_Rev reading in parentheses, and claim 24's verdict moves from "partly rep
 ST_Rev reading of Table 7's book regressions; regenerating it under the scored series is a
 follow-up for its own script, and CLAIMS.md names this file and the sensitivity tables as
 the source of both readings until then.
+
+## 63. Table 7's regression block joins the scored set on the scored reversal series (2026-11-16): 297.5 -> 308.0
+
+Table 7 prints, for each of the four portfolios, the long and the short book; the bottom half of
+each column is a five-factor regression. Its note (p. 821) fixes the estimator: "The returns in the
+bottom half of the table are in excess of the 30-day Treasury bill returns. The risk adjustment
+includes the Fama-French factors, as well as Momentum and the Reversal factors discussed in the
+text. The t-statistics are computed using Newey-West standard errors with six lags."
+
+The block is scored as 56 cells: intercept, market, SMB, HML, momentum, reversal and R2 for each
+book of each portfolio (7 x 8). The dependent variable is each book's own monthly return less
+French's RF; the factors are the driver's frame after `--reversal-factor` (losers-only by default,
+section 61); the estimator is `factor_regression` / `factor_tstats` at six lags, now in
+`src/project/table7.py` so the driver and `scripts/claims/table7.py` cannot compute a row
+differently. Coefficients and R2 are scored; the Newey-West t-statistics are printed beside the
+paper's and not scored, as in Tables 4 and 8, and the intercepts use the block's percent format.
+
+Because the reversal column depends on the scored series, the same 56 cells are printed unscored
+under French's ST_Rev below the scored block, in the form Table 4's alternative-factor section
+uses ("ours vs paper mark", no " / "), so the scorer skips them. Under the default (losers-only)
+the block scores 10.5 of 56; with ST_Rev it would score 14.5.
+
+The Table 1 = Table 7 arithmetic is the control: the long intercept minus the short intercept
+equals the Table 4 intercept the check prints, to the last digit, for every portfolio (row 17's
+book compounding makes the covariance term zero):
+
+| portfolio | long intercept | short intercept | long - short | Table 4 intercept | gap |
+|---|---|---|---|---|---|
+| top5 | +0.00380 | -0.00414 | +0.00794 | +0.00794 | +0.0e+00 |
+| top20 | +0.00454 | -0.00441 | +0.00895 | +0.00895 | -9.9e-17 |
+| 101-120 | +0.00629 | -0.00192 | +0.00822 | +0.00822 | -1.0e-16 |
+| all | +0.00359 | -0.00275 | +0.00634 | +0.00634 | +0.0e+00 |
+
+**What moved.** The total rises 297.5 -> 308.0 of 581 cells, ✓ 245 / ~ 126 / ✗ 210. Table 7 as a
+whole reads 88 cells, ✓ 31 / ~ 12 / ✗ 45: the 32 performance cells are unchanged (23 / 7 / 2) and
+the 56 new ones score 8 / 5 / 43 = 10.5. The 525 existing marks are byte-identical; the only other
+lines that move are the Table 7 summary and the two score lines that count it.
+
+**Cell-by-cell marks, losers-only reversal (scored):**
+
+| row | top 5 | top 20 | 20 after top 100 | all |
+|---|---|---|---|---|
+| long: intercept | ✗ | ✗ | ✗ | ✗ |
+| long: market | ✗ | ✗ | ✗ | ✗ |
+| long: smb | ✗ | ✗ | ✗ | ✗ |
+| long: hml | ~ | ~ | ✗ | ✗ |
+| long: momentum | ✗ | ✗ | ✗ | ✗ |
+| long: reversal | ✗ | ✗ | ✗ | ✗ |
+| long: r2 | ~ | ✓ | ✓ | ✓ |
+| short: intercept | ✓ | ~ | ✗ | ✗ |
+| short: market | ✗ | ✗ | ✗ | ✗ |
+| short: smb | ✗ | ✗ | ✗ | ✗ |
+| short: hml | ✗ | ~ | ✗ | ✗ |
+| short: momentum | ✗ | ✗ | ✗ | ✗ |
+| short: reversal | ✗ | ✗ | ✗ | ✗ |
+| short: r2 | ✓ | ✓ | ✓ | ✓ |
+
+✓ 8 / ~ 5 / ✗ 43 of 56 = 10.5 points.
+
+**Cell-by-cell marks, French's ST_Rev (unscored):**
+
+| row | top 5 | top 20 | 20 after top 100 | all |
+|---|---|---|---|---|
+| long: intercept | ✗ | ✗ | ✗ | ✗ |
+| long: market | ✗ | ~ | ✗ | ✗ |
+| long: smb | ✗ | ✗ | ✗ | ✗ |
+| long: hml | ~ | ~ | ✗ | ~ |
+| long: momentum | ✗ | ~ | ✗ | ✗ |
+| long: reversal | ✗ | ✗ | ✗ | ✗ |
+| long: r2 | ~ | ✓ | ✓ | ✓ |
+| short: intercept | ✓ | ✓ | ✗ | ✗ |
+| short: market | ~ | ✓ | ✗ | ✗ |
+| short: smb | ✗ | ✗ | ✗ | ✗ |
+| short: hml | ✗ | ~ | ~ | ✗ |
+| short: momentum | ✗ | ✗ | ✗ | ✗ |
+| short: reversal | ✗ | ✗ | ✗ | ✗ |
+| short: r2 | ✓ | ✓ | ✓ | ✓ |
+
+✓ 10 / ~ 9 / ✗ 37 of 56 = 14.5 points.
+
+**Sample smoke.** The stride-24 conformance scores Tables 1-3, the 32 Table 7 performance cells and
+the 43 factor-free row-15 cells; the 56 regression cells need the Git LFS factor files and are
+excluded from the sample the way row 15 excluded factor-dependent cells. The sample threshold stays
+110.0.
+
+**Docs and checks.** SCORE_LOG row 21 (the coordinator's numbering) records 297.5 -> 308.0;
+`tests/replication_conformance.json` `full_sample.threshold` is 308.0; COVERAGE says Table 7's
+regressions are scored; CLAIMS claim 16 points at the scored section of
+`claims/TABLE7_REGRESSIONS.md`; `REPLICATION_MAP.md` class C grows 52 -> 108 cells by the 56
+coefficients; `paper_cells.json` and `verify_paper_targets.py::table7` carry the 56 printed values
+and parse the PDF's coefficient/t rows; `claims/TABLE7_REGRESSIONS.md` and
+`claims/table7_regressions.csv` are regenerated with the losers-only series primary and ST_Rev
+beside it, closing section 61's follow-up; the manifest is re-pinned to the code that ran the
+aggregate-only check. `make verify-targets` parses Table 7's regression rows from the PDF text
+layer and passes.
+
+**Objections.** (1) The losers-only series is the hypothesis of section 61, not a published factor;
+this section scores it because Table 8's arithmetic implies it, and the ST_Rev block above prices
+the alternative (4.0 more points). (2) The block's 45 misses are concentrated in the loadings and
+the intercept, not the R2 (4 of 8 R2 within 10%); they are the Table 4 story (sections 49-51), not
+a new defect. (3) The aggregate-only run reads the shared `vol_common` cache and the shared
+`vol_common_top3` Table 9 A cache and rebuilds no cohort.

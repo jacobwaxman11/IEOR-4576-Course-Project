@@ -27,7 +27,7 @@ Status words used below:
 | Table 5 Panel A | monthly value at risk: 1/5/10/25 percentiles, serial correlation | scored | 20 | check, `table5_var.csv` |
 | Table 5 Panel B | the same on daily returns | measured | 36 | OPEN_QUESTIONS, cross-checks round two |
 | Table 6 | the same rule on *random* pairs, a null distribution | not replicated | 48 | - |
-| Table 7 | the long and the short book of each portfolio, and their factor loadings | scored (books), not scored (regressions) | 32 + a 104-cell regression block | check, `table7.csv`; REVIEW_NOTES 32 |
+| Table 7 | the long and the short book of each portfolio, and their factor loadings | scored (books and the five-factor regression block; t-statistics unscored; the block repeated with French's ST_Rev, unscored) | 88 | check, `table7.csv`, `table7_reversal_alternative.csv`; REVIEW_NOTES 32, 63 |
 | Table 8 | mean and standard deviation before 1989 and after 1988, and a five-factor regression in each half | scored (factor standard deviations and t-statistics not; the intercepts' t-statistics are printed beside the paper's; regressions repeated with the implied reversal factor, unscored) | 72 | check, `table8_subperiod.csv`, `reversal_alternative.csv`; REVIEW_NOTES 50, 51 |
 | Table 9 | robustness: top-three-decile universe (A), short recalls on high volume (B) | scored (A) 19/16/9 as printed, not replicated (B) | 44 + 44 | SCORE_LOG row 19, REVIEW_NOTES 60; OPEN_QUESTIONS for (B) |
 | Figure 1 | Kennecott and Uniroyal, trading August 1963 to January 1964 | scored pass/fail | 3 | check, `figure1.json` |
@@ -167,8 +167,8 @@ mix, which is why that row (Q5) is recorded as an edition difference rather than
 ## If the goal is a higher score
 
 Since SCORE_LOG row 15 the scored set is every table and figure the paper prints a number for
-that the cached series can reproduce: Tables 1, 2 and 3 (291 cells), Table 7 (32), Table 4
-(60), Table 5 Panel A (20), Table 8 (72) and Figure 4 (6) = 481. Adding the last four raised the
+that the cached series can reproduce: Tables 1, 2 and 3 (291 cells), Table 7 (88), Table 4
+(60), Table 5 Panel A (20), Table 8 (72) and Figure 4 (6) = 537; Table 7's regression block (56 cells) joined in row 21 (297.5 -> 308.0 of 581). Adding the last four raised the
 total from 213.5 to 266.5 and lowered the rate from 66.1% to 55.4%, because the five-factor
 regression rows inherit the paper's reversal factor, which cannot be rebuilt (REVIEW_NOTES 49).
 What remains:

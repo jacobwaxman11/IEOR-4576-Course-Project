@@ -104,6 +104,7 @@ from project.sectors import (
     header_sic,
     sectors_for,
 )
+from project.table7 import excess, regression_rows
 
 PAPER_TABLE1: dict[str, dict[str, dict[str, float]]] = {
     "A": {
@@ -405,9 +406,12 @@ PAPER_FIGURE4 = {
 }
 # Table 7 ("Returns to long and short components of pairs", wait one day): the
 # two books Table 1's fully-invested return is the difference of. Scored since
-# 2026-10-25 (SCORE_LOG row 14); the rows below are the four printed for each
-# book. The paper's regression block needs Fama-French, momentum and reversal
-# factors and is not reproduced by the driver.
+# 2026-10-25 (SCORE_LOG row 14) for the four rows the paper prints for each book, and
+# since row 18 for the regression block below them: the book's own monthly return less
+# the 30-day bill (the note, p. 821) on French's five factors, coefficients and R2
+# scored, Newey-West t-statistics printed unscored as in Tables 4 and 8. The paper's
+# own reversal factor is unidentified (REVIEW_NOTES section 51), so the reversal column
+# is whichever series the driver's factor frame carries (``--reversal-factor``).
 LEG_CAPITALS = ("long_book", "short_book")
 TABLE7_ROWS = [
     "long: mean monthly return",
@@ -419,7 +423,6 @@ TABLE7_ROWS = [
     "short: standard deviation",
     "short: monthly serial correlation",
 ]
-TABLE7_PCT = {r for r in TABLE7_ROWS if not r.endswith("serial correlation")}
 PAPER_TABLE7: dict[str, dict[str, float]] = {
     "top5": {
         "long: mean monthly return": 0.01245,
@@ -430,6 +433,22 @@ PAPER_TABLE7: dict[str, dict[str, float]] = {
         "short: standard error (Newey-West)": 0.00177,
         "short: standard deviation": 0.03259,
         "short: monthly serial correlation": 0.11,
+        # The regression block (p. 821): each book less the 30-day bill on
+        # the five factors, coefficients and R2 only (the t rows follow).
+        "long: intercept": 0.00103,
+        "long: market": 0.37415,
+        "long: smb": -0.16764,
+        "long: hml": 0.48401,
+        "long: momentum": -0.0543,
+        "long: reversal": 0.15854,
+        "long: r2": 0.39,
+        "short: intercept": -0.00442,
+        "short: market": 0.44075,
+        "short: smb": -0.12532,
+        "short: hml": 0.42661,
+        "short: momentum": -0.02625,
+        "short: reversal": 0.05662,
+        "short: r2": 0.41,
     },
     "top20": {
         "long: mean monthly return": 0.0133,
@@ -440,6 +459,22 @@ PAPER_TABLE7: dict[str, dict[str, float]] = {
         "short: standard error (Newey-West)": 0.00174,
         "short: standard deviation": 0.03161,
         "short: monthly serial correlation": 0.12,
+        # The regression block (p. 821): each book less the 30-day bill on
+        # the five factors, coefficients and R2 only (the t rows follow).
+        "long: intercept": 0.00243,
+        "long: market": 0.47617,
+        "long: smb": -0.06506,
+        "long: hml": 0.52539,
+        "long: momentum": -0.04456,
+        "long: reversal": 0.09601,
+        "long: r2": 0.48,
+        "short: intercept": -0.00521,
+        "short: market": 0.50772,
+        "short: smb": -0.06616,
+        "short: hml": 0.48025,
+        "short: momentum": 0.00361,
+        "short: reversal": 0.02365,
+        "short: r2": 0.49,
     },
     "101-120": {
         "long: mean monthly return": 0.01458,
@@ -450,6 +485,22 @@ PAPER_TABLE7: dict[str, dict[str, float]] = {
         "short: standard error (Newey-West)": 0.00165,
         "short: standard deviation": 0.03146,
         "short: monthly serial correlation": 0.12,
+        # The regression block (p. 821): each book less the 30-day bill on
+        # the five factors, coefficients and R2 only (the t rows follow).
+        "long: intercept": 0.00287,
+        "long: market": 0.4852,
+        "long: smb": 0.0112,
+        "long: hml": 0.39451,
+        "long: momentum": -0.10901,
+        "long: reversal": 0.17288,
+        "long: r2": 0.78,
+        "short: intercept": -0.00426,
+        "short: market": 0.56217,
+        "short: smb": 0.03453,
+        "short: hml": 0.41175,
+        "short: momentum": -0.00589,
+        "short: reversal": 0.0783,
+        "short: r2": 0.75,
     },
     "all": {
         "long: mean monthly return": 0.01623,
@@ -460,8 +511,91 @@ PAPER_TABLE7: dict[str, dict[str, float]] = {
         "short: standard error (Newey-West)": 0.00231,
         "short: standard deviation": 0.04601,
         "short: monthly serial correlation": 0.16,
+        # The regression block (p. 821): each book less the 30-day bill on
+        # the five factors, coefficients and R2 only (the t rows follow).
+        "long: intercept": -0.00101,
+        "long: market": 0.58571,
+        "long: smb": 0.22192,
+        "long: hml": 0.25732,
+        "long: momentum": -0.08832,
+        "long: reversal": 0.39208,
+        "long: r2": 0.97,
+        "short: intercept": -0.00613,
+        "short: market": 0.73091,
+        "short: smb": 0.29271,
+        "short: hml": 0.31134,
+        "short: momentum": 0.09245,
+        "short: reversal": 0.19131,
+        "short: r2": 0.93,
     },
 }
+#: Table 7's regression block: the seven rows the paper prints for each book, in its order.
+TABLE7_REGRESSION_ROWS = [f"{side}: {row}" for side in ("long", "short") for row in FACTOR_ROWS]
+TABLE7_PCT = {r for r in TABLE7_ROWS if not r.endswith("serial correlation")}
+TABLE7_PCT |= {r for r in TABLE7_REGRESSION_ROWS if r.endswith("intercept")}
+#: The Newey-West t-statistics Table 7 prints under each coefficient (six lags, p. 821).
+#: Printed beside ours and not scored, the way Table 4's alpha t-statistics are.
+PAPER_TABLE7_T: dict[str, dict[str, float]] = {
+    "top5": {
+        "long: intercept": 0.47,
+        "long: market": 4.6,
+        "long: smb": -1.74,
+        "long: hml": 7.12,
+        "long: momentum": -1.48,
+        "long: reversal": 1.83,
+        "short: intercept": -2.74,
+        "short: market": 6.19,
+        "short: smb": -2.0,
+        "short: hml": 6.92,
+        "short: momentum": -0.65,
+        "short: reversal": 1.13,
+    },
+    "top20": {
+        "long: intercept": 1.27,
+        "long: market": 6.68,
+        "long: smb": -0.8,
+        "long: hml": 9.36,
+        "long: momentum": -1.21,
+        "long: reversal": 1.26,
+        "short: intercept": -3.35,
+        "short: market": 8.44,
+        "short: smb": -1.22,
+        "short: hml": 9.47,
+        "short: momentum": 0.1,
+        "short: reversal": 0.55,
+    },
+    "101-120": {
+        "long: intercept": 2.85,
+        "long: market": 10.23,
+        "long: smb": 0.27,
+        "long: hml": 9.76,
+        "long: momentum": -3.53,
+        "long: reversal": 4.33,
+        "short: intercept": -4.26,
+        "short: market": 9.74,
+        "short: smb": 0.95,
+        "short: hml": 11.54,
+        "short: momentum": -0.21,
+        "short: reversal": 1.9,
+    },
+    "all": {
+        "long: intercept": -1.32,
+        "long: market": 14.99,
+        "long: smb": 3.45,
+        "long: hml": 7.49,
+        "long: momentum": -3.53,
+        "long: reversal": 10.44,
+        "short: intercept": -5.22,
+        "short: market": 12.13,
+        "short: smb": 3.15,
+        "short: hml": 8.11,
+        "short: momentum": 2.81,
+        "short: reversal": 2.98,
+    },
+}
+#: Table 7's four performance rows per book: the block the check prints first, in row order.
+TABLE7_PAPER_PERFORMANCE = {p: {r: PAPER_TABLE7[p][r] for r in TABLE7_ROWS} for p in PORTFOLIOS}
+
 SUBPERIOD_SPLIT = (1988, 12)
 DIAGNOSTIC_FILES = ("table5_var.csv", "table8_subperiod.csv")
 RISK_FILES = ("table4.csv", "table4_equity_premium.csv", "figure4.csv",
@@ -995,6 +1129,21 @@ def _factors_or_none() -> pd.DataFrame | None:
         return None
 
 
+def _risk_free_or_none() -> pd.Series | None:
+    """French's 30-day bill return, or None while the factor files are not pulled.
+
+    Table 7's note (p. 821): "The returns in the bottom half of the table are in excess of
+    the 30-day Treasury bill returns", so each book's series is reduced by the same ``rf``
+    column the factor files carry - one rate for the whole table, not one per book.
+    """
+    try:
+        return load_factors()["rf"]
+    except (FileNotFoundError, ValueError) as err:
+        print(f"warning: factor files unavailable ({err}); Table 7's regression block is "
+              "not computed", file=sys.stderr)
+        return None
+
+
 def _losers_only_or_none() -> pd.Series | None:
     """The losers-only reversal series for the unscored alternative, or None while unavailable."""
     try:
@@ -1225,26 +1374,57 @@ def write_outputs(
         table1.index.name = "metric"
         table1.to_csv(out_dir / "table1.csv")
 
-        # Table 7 (scored since 2026-10-25): the two books the fully-invested
-        # return is the difference of, summarised the way the paper prints them.
+        # Table 7 (scored since 2026-10-25, its regression block since row 18): the two
+        # books the fully-invested return is the difference of, summarised the way the
+        # paper prints them - four performance rows and, below them, the five-factor
+        # regression of each book's own return less the 30-day bill (the note, p. 821).
+        # The factors are the frame Table 4 uses (`scored_factors_or_none`, the option's
+        # reversal series), so the two tables cannot disagree about the factor model; the
+        # other reversal series is regressed the same way and written beside it, unscored.
+        factors, alt_reversal = (
+            scored_factors_or_none(reversal_factor) if 1 in waits else (None, None))
+        bill = _risk_free_or_none() if factors is not None else None
+        alt_factors = (
+            factors.assign(reversal=alt_reversal.reindex(factors.index)).dropna()
+            if factors is not None and alt_reversal is not None else None
+        )
         if 1 in waits:
-            t7 = {}
+            t7, t7_alt = {}, {}
             for pname in PORTFOLIOS:
                 legs = {"long": strategy[1][pname]["long_book"],
                         "short": strategy[1][pname]["short_book"]}
-                rows = {}
+                rows, alt_rows = {}, {}
                 for side, series in legs.items():
                     st = summary_stats(series)
                     rows[f"{side}: mean monthly return"] = st["mean"]
                     rows[f"{side}: standard error (Newey-West)"] = st["nw_se"]
                     rows[f"{side}: standard deviation"] = st["std"]
                     rows[f"{side}: monthly serial correlation"] = _monthly_autocorr(series)
+                    if bill is None:
+                        continue
+                    book = regression_rows(excess(series, bill), factors)
+                    rows.update({f"{side}: {key}": float(book[key]) for key in FACTOR_ROWS})
+                    rows.update({f"{side}: t_{key}": float(book[f"t_{key}"])
+                                 for key in FACTOR_ROWS if key != "r2"})
+                    if alt_factors is not None:
+                        alt = regression_rows(excess(series, bill), alt_factors)
+                        alt_rows.update({f"{side}: {key}": float(alt[key])
+                                         for key in FACTOR_ROWS})
                 t7[pname] = pd.Series(rows)
+                if alt_rows:
+                    t7_alt[pname] = pd.Series(alt_rows)
             table7 = pd.DataFrame(t7)
             table7.index.name = "metric"
             table7.to_csv(out_dir / "table7.csv")
+            if t7_alt:
+                alt_table7 = pd.DataFrame(t7_alt)
+                alt_table7.index.name = "metric"
+                alt_table7.to_csv(out_dir / "table7_reversal_alternative.csv")
+            else:
+                (out_dir / "table7_reversal_alternative.csv").unlink(missing_ok=True)
         else:
             (out_dir / "table7.csv").unlink(missing_ok=True)
+            (out_dir / "table7_reversal_alternative.csv").unlink(missing_ok=True)
 
         # Table 5 Panel A's serial correlation and percentiles, Table 8's split at
         # 1988-12 and Table 4 and Figure 4, all of the one-day-wait series. An earlier
@@ -1252,7 +1432,6 @@ def write_outputs(
         for fname in DIAGNOSTIC_FILES + RISK_FILES:
             (out_dir / fname).unlink(missing_ok=True)
         if 1 in waits:
-            factors, alt_reversal = scored_factors_or_none(reversal_factor)
             var_rows, sub_rows = {}, {}
             split = pd.Timestamp(*SUBPERIOD_SPLIT, 1) + pd.offsets.MonthEnd(0)
             for pname in PORTFOLIOS:
@@ -1503,6 +1682,75 @@ def _alpha_t_rows(frame: pd.DataFrame, title: str) -> list[str]:
         rows.append(f"| alpha t-statistic, {label} (Newey-West, 6 lags; unscored) | "
                     + " | ".join(cells) + " |")
     return rows
+
+
+def _table7_regression_block(frame: pd.DataFrame, tally: list) -> list[str]:
+    """Table 7's regression block: seven scored rows per book, the t-statistics unscored.
+
+    The paper prints each coefficient over its Newey-West t-statistic; only the
+    coefficients and R2 are compared, as in Tables 4 and 8, and the t rows read
+    "ours vs paper" (the shape ``_alpha_t_rows`` uses) so the scorer skips them.
+    The row labels are the ones ``table7.csv`` carries, the paper's column order.
+    """
+    if not TABLE7_REGRESSION_ROWS or TABLE7_REGRESSION_ROWS[0] not in frame.index:
+        return ["", "Regression block: not run (needs the factor files; the `tables` step",
+                "warns when they are not pulled)."]
+    rows = []
+    for key in TABLE7_REGRESSION_ROWS:
+        cells = [_cell(float(frame.loc[key, p]), PAPER_TABLE7[p][key], key in TABLE7_PCT, tally)
+                 for p in PORTFOLIOS]
+        rows.append(f"| {key} | " + " | ".join(cells) + " |")
+        side, name = key.split(": ", 1)
+        if name == "r2":
+            continue
+        t_key = f"{side}: t_{name}"
+        t_cells = [f"{float(frame.loc[t_key, p]):.2f} vs {PAPER_TABLE7_T[p][key]:.2f}"
+                   for p in PORTFOLIOS]
+        rows.append(f"| {key}: t-statistic (Newey-West, 6 lags; unscored) | "
+                    + " | ".join(t_cells) + " |")
+    return rows
+
+
+def _table7_reversal_block(out_dir: Path, frame: pd.DataFrame,
+                           reversal_factor: str) -> list[str]:
+    """The same 56 regression cells under the other reversal series, unscored.
+
+    Table 4's alternative-factor block prints "ours vs paper mark" without the scored
+    cells' " / ", so the scorer skips these; they are the ablation the reversal ambiguity
+    (REVIEW_NOTES section 51) needs, since the block's score depends on which series the
+    paper's own factor is. The scored rows above use the driver's ``--reversal-factor``.
+    """
+    path = out_dir / "table7_reversal_alternative.csv"
+    if not path.exists() or TABLE7_REGRESSION_ROWS[0] not in frame.index:
+        return []
+    alt = pd.read_csv(path, index_col=0)
+    if reversal_factor == "losers_only":
+        label, scored_name = "French's ST_Rev", "the losers-only series"
+    else:
+        label, scored_name = "the losers-only series", "ST_Rev"
+    lines = ["", f"### The same block with {label} in the reversal column (unscored)", "",
+             f"The scored rows above use {scored_name}. These are the same 56 cells with the",
+             "other series; marked only for comparison, they do not count.", "",
+             "| statistic | " + " | ".join(PORTFOLIOS) + " |",
+             "|---|" + "---|" * len(PORTFOLIOS)]
+    alt_marks, scored_marks = [], []
+    for key in TABLE7_REGRESSION_ROWS:
+        cells = []
+        for p in PORTFOLIOS:
+            ours, paper = float(alt.loc[key, p]), PAPER_TABLE7[p][key]
+            mark = _mark(ours, paper)
+            alt_marks.append(mark)
+            scored_marks.append(_mark(float(frame.loc[key, p]), paper))
+            fmt = (lambda v: f"{100 * v:.2f}%") if key in TABLE7_PCT else (lambda v: f"{v:.3g}")
+            cells.append(f"{fmt(ours)} vs {fmt(paper)} {mark}")
+        lines.append(f"| {key} | " + " | ".join(cells) + " |")
+
+    def points(marks: list[str]) -> float:
+        return marks.count("✓") + 0.5 * marks.count("~")
+
+    lines += ["", (f"With {label} these 56 cells score {points(alt_marks):.1f} of 56, against "
+               f"{points(scored_marks):.1f} with {scored_name}."), ""]
+    return lines
 
 
 def _tally_line(tally: list) -> str:
@@ -1955,8 +2203,15 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         t7 = pd.read_csv(out_dir / "table7.csv", index_col=0)
         tally = []
         title = "Table 7 (long and short books, one-day wait)"
-        lines += _portfolio_table(t7, PAPER_TABLE7, title, TABLE7_PCT, tally)
-        lines += ["", _tally_line(tally), ""]
+        lines += _portfolio_table(t7, TABLE7_PAPER_PERFORMANCE, title, TABLE7_PCT, tally)
+        lines += _table7_regression_block(t7, tally)
+        lines += ["", _tally_line(tally), "",
+                  "The regression block is each book's own monthly return less the 30-day",
+                  "bill (Table 7's note, p. 821) on the same five factors Table 4 uses, with",
+                  "Newey-West t-statistics at six lags; coefficients and R2 are scored,",
+                  "the t-statistics are printed beside the paper's and not, as in Tables 4 and 8.",
+                  ""]
+        lines += _table7_reversal_block(out_dir, t7, reversal_factor)
         summary.append("Table 7: " + _tally_line(tally))
         marks += tally
     base323 = list(marks)

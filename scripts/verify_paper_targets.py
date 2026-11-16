@@ -389,44 +389,92 @@ def figure4(lines: list[str], mod) -> int:
                   [[parsed[k] for k in keys]], rows=1, cols=6)
 
 
-def table7(lines: list[str], mod) -> int:
-    """Table 7's portfolio-performance block: four rows for each of the two books.
+T7_MINUS = re.compile(r"^7\d\.")
 
-    Each row carries eight numbers - long and short for the top 5, the top 20,
-    101-120 and all - in that order. The regression block below repeats the row
-    labels with betas instead of moments, so parsing stops at its header.
+
+def table7_tokens(line: str) -> list[float]:
+    """Table 7's numbers, with the article's minus glyph normalised ("71.74" is -1.74)."""
+    return [-float(t[1:]) if T7_MINUS.match(t) else float(t) for t in NUM.findall(line)]
+
+
+def table7(lines: list[str], mod) -> int:
+    """Table 7: the four performance rows and the five-factor regression block.
+
+    Each printed row carries eight numbers - long and short for the top 5, the top 20,
+    101-120 and all - in that order. The regression block prints each coefficient over
+    its Newey-West t-statistic, so a t row belongs to the coefficient row above it. The
+    text layer prints a minus sign as the glyph "7" glued to the digits, in the t rows as
+    well ("71.74" is -1.74), so its numbers need the stricter glyph rule below.
     """
-    labels = {
+    performance = {
         "mean monthly return": "mean monthly return",
         "standard error (newey-west)": "standard error (Newey-West)",
         "standard deviation": "standard deviation",
         "monthly serial correlation": "monthly serial correlation",
     }
+    regression = {
+        "intercept": "intercept",
+        "u.s. equity risk-premium": "market",
+        "smb": "smb",
+        "hml": "hml",
+        "momentum": "momentum",
+        "reversal": "reversal",
+        "r2": "r2",
+    }
     start = next((i for i, l in enumerate(lines) if l.strip().startswith("Table 7")), None)
     if start is None:
         raise SystemExit("no line starting with 'Table 7' in the text layer")
     found: dict[str, list[float]] = {}
+    tstats: dict[str, list[float]] = {}
+    owner: str | None = None
     for line in lines[start:]:
         s = line.strip()
-        if s.startswith("Regression on"):
+        if s.startswith("Monthly risk profile"):
             break
+        if not s:
+            continue
+        values = table7_tokens(s)
+        # the block's header wraps onto a line reading "Momentum, and Reversal factors"
+        if len(values) < 8:
+            continue
         low = s.lower()
-        for key, label in labels.items():
-            if low.startswith(key) and key not in found:
-                vals = tokens(s)
-                if len(vals) < 8:
-                    raise SystemExit(f"Table 7: {label!r} parsed {len(vals)} values, want 8")
-                found[key] = vals[-8:]
-    missing = set(labels) - set(found)
-    if missing:
-        raise SystemExit(f"Table 7: no row for {sorted(missing)}")
-    keys = list(labels)
-    typed, paper = [], []
-    for key in keys:
-        for side, offset in (("long", 0), ("short", 1)):
-            typed.append([mod.PAPER_TABLE7[p][f"{side}: {labels[key]}"] for p in PORTS])
-            paper.append([found[key][2 * i + offset] for i in range(len(PORTS))])
-    return report("Table 7", typed, paper, rows=len(keys) * 2, cols=4)
+        if low.startswith("t-statistic"):
+            if owner is not None:
+                tstats[owner] = values[-8:]
+            continue
+        key = next((name for prefix, name in performance.items()
+                    if low.startswith(prefix) and f"perf|{name}" not in found), None)
+        block = "perf"
+        if key is None:
+            key = next((name for prefix, name in regression.items()
+                        if low.startswith(prefix) and f"reg|{name}" not in found), None)
+            block = "regression"
+        if key is None:
+            continue
+        owner = f"{block}|{key}"
+        found[owner] = values[-8:]
+    bad = 0
+    blocks = (
+        ("Table 7", list(performance.values()), "perf", False),
+        ("Table 7 regression", list(regression.values()), "regression", False),
+        ("Table 7 t", [k for k in regression.values() if k != "r2"], "regression", True),
+    )
+    for name, rows, block_name, unscored in blocks:
+        missing = [key for key in rows if block_name + "|" + key not in found]
+        if missing:
+            raise SystemExit(f"{name}: no row for {missing}")
+        typed, parsed = [], []
+        for key in rows:
+            for side, offset in (("long", 0), ("short", 1)):
+                target = mod.PAPER_TABLE7_T if unscored else mod.PAPER_TABLE7
+                typed.append([target[p][f"{side}: {key}"] for p in PORTS])
+                source = tstats.get(block_name + "|" + key) if unscored \
+                    else found[block_name + "|" + key]
+                if source is None:
+                    raise SystemExit(f"{name}: no t-statistic row under {key!r}")
+                parsed.append([source[2 * i + offset] for i in range(len(PORTS))])
+        bad += report(name, typed, parsed, rows=len(rows) * 2, cols=4)
+    return bad
 
 
 def table9a(lines: list[str], mod) -> int:
