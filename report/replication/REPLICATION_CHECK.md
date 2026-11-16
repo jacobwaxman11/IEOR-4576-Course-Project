@@ -56,7 +56,7 @@ in EDITION_1999.md.
 ## Summary
 
 - Figure 1: reproduced
-- Table 1: Cells: 88; ✓ 47 (within 10%), ~ 17 (within 25%), ✗ 24.
+- Table 1: Cells: 88; ✓ 49 (within 10%), ~ 15 (within 25%), ✗ 24.
 - Table 2 Panel A: Cells: 24; ✓ 17 (within 10%), ~ 7 (within 25%), ✗ 0.
 - Table 2 Panel B: Cells: 40; ✓ 28 (within 10%), ~ 1 (within 25%), ✗ 11.
 - Table 3: Cells: 139; ✓ 58 (within 10%), ~ 44 (within 25%), ✗ 37.
@@ -65,9 +65,9 @@ in EDITION_1999.md.
 - Table 5 Panel A: Cells: 20; ✓ 7 (within 10%), ~ 6 (within 25%), ✗ 7.
 - Table 8: Cells: 72; ✓ 11 (within 10%), ~ 13 (within 25%), ✗ 48.
 - Figure 4: Cells: 6; ✓ 0 (within 10%), ~ 2 (within 25%), ✗ 4.
-- Score: 261.0 of 481 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
-- Tables 1-3 alone: 184.5 of 291, the cell set of SCORE_LOG.md rows 1-13.
-- Tables 1-3 and 7 alone: 211.0 of 323, the cell set of SCORE_LOG.md row 14.
+- Score: 262.0 of 481 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
+- Tables 1-3 alone: 185.5 of 291, the cell set of SCORE_LOG.md rows 1-13.
+- Tables 1-3 and 7 alone: 212.0 of 323, the cell set of SCORE_LOG.md row 14.
 
 ## Figure 1 (Kennecott vs Uniroyal, trading Aug 1963 - Jan 1964, no wait)
 
@@ -93,7 +93,7 @@ Plot: `results/replication/figures/figure1.png`.
 | min | -13.11% / -10.57% ~ | -7.25% / -6.63% ✓ | -4.05% / -3.86% ✓ | -3.62% / -2.72% ✗ |
 | max | 11.04% / 14.72% ~ | 9.34% / 13.30% ✗ | 8.05% / 12.68% ✗ | 12.04% / 17.18% ✗ |
 | share_negative | 0.266 / 0.26 ✓ | 0.173 / 0.15 ~ | 0.238 / 0.21 ~ | 0.253 / 0.17 ✗ |
-| mean (committed) | 0.75% / 0.78% ✓ | 0.81% / 0.80% ✓ | 0.60% / 0.68% ~ | 0.47% / 0.61% ~ |
+| mean (committed) | 0.77% / 0.78% ✓ | 0.84% / 0.80% ✓ | 0.62% / 0.68% ✓ | 0.52% / 0.61% ~ |
 
 ## Table 1 Panel B (one-day wait)
 
@@ -109,9 +109,9 @@ Plot: `results/replication/figures/figure1.png`.
 | min | -13.56% / -12.63% ✓ | -8.21% / -8.22% ✓ | -4.38% / -4.27% ✓ | -3.98% / -2.95% ✗ |
 | max | 9.72% / 14.35% ✗ | 7.57% / 13.49% ✗ | 6.59% / 10.46% ✗ | 11.93% / 16.32% ✗ |
 | share_negative | 0.359 / 0.35 ✓ | 0.272 / 0.23 ~ | 0.283 / 0.28 ✓ | 0.338 / 0.32 ✓ |
-| mean (committed) | 0.43% / 0.46% ✓ | 0.52% / 0.52% ✓ | 0.47% / 0.50% ✓ | 0.31% / 0.40% ~ |
+| mean (committed) | 0.45% / 0.46% ✓ | 0.56% / 0.52% ✓ | 0.50% / 0.50% ✓ | 0.38% / 0.40% ✓ |
 
-Cells: 88; ✓ 47 (within 10%), ~ 17 (within 25%), ✗ 24.
+Cells: 88; ✓ 49 (within 10%), ~ 15 (within 25%), ✗ 24.
 
 ## Table 2 Panel A (one-day wait)
 
@@ -368,7 +368,7 @@ T-bill, in place of ST_Rev. They are not scored.
 | reversal | -0.0767 vs -0.0626 ~ | -0.00274 vs -0.0173 ✗ | 0.0511 vs 0.024 ✗ | 0.167 vs 0.188 ~ |
 | r2 | 0.123 vs 0.02 ✗ | 0.0283 vs 0.04 ✗ | 0.203 vs 0.19 ✓ | 0.692 vs 0.64 ✓ |
 
-With this series the 84 regression cells would score 19.0, against 10.5 with ST_Rev, and the total 269.5 instead of 261.0.
+With this series the 84 regression cells would score 19.0, against 10.5 with ST_Rev, and the total 270.5 instead of 262.0.
 
 ## Figures 2 and 3 (read back from the paper's images, not scored)
 
@@ -399,9 +399,9 @@ one-day-wait series beside it for reference.
 
 | Figure 3, cumulative top 20, one-day wait | fully invested, ours | paper's figure | paper's Table 1 B mean, compounded | committed, ours | paper's figure | paper's Table 1 B mean, compounded |
 |---|---|---|---|---|---|---|
-| end level, 2002-12 | 76.4 | 39.7 | 72.5 | 12.0 | 11.5 | 11.5 |
-| level at 1987-12 | 38.1 | 20.9 | - | 8.0 | 7.5 | - |
-| peak (month) | 76.9 (2001-12) | 40.4 (2001-04) | - | 12.0 (2001-12) | 11.6 (2002-11) | - |
+| end level, 2002-12 | 76.4 | 39.7 | 72.5 | 14.4 | 11.5 | 11.5 |
+| level at 1987-12 | 38.1 | 20.9 | - | 9.3 | 7.5 | - |
+| peak (month) | 76.9 (2001-12) | 40.4 (2001-04) | - | 14.4 (2002-12) | 11.6 (2002-11) | - |
 | share of the log rise made after 1987 | 17% | 18% | - | 17% | 18% | - |
 | correlation of the log paths | 0.998 | 1 by definition | - | 0.998 | 1 by definition | - |
 

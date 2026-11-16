@@ -1,7 +1,7 @@
 # The paper as a dependency graph: what each cell depends on, and why the misses cluster
 
-Compiled 2026-11-15 against SCORE_LOG row 17 (261.0 of 481 cells; on PR #64's base it is
-row 18 and 262.0, and section 2 gives the two-cell delta). The other documents answer
+Compiled 2026-11-15 against SCORE_LOG row 18 (262.0 of 481 cells), the base after PR #64
+merged. The other documents answer
 "how close is cell X" (`REPLICATION_CHECK.md`), "what was tried" (`REVIEW_NOTES.md`) and "what is
 still off" (`OPEN_QUESTIONS.md`). This one answers a prior question: **which cells share a cause**,
 so that the replication can be reported in stages rather than cell by cell, and so that the next
@@ -14,7 +14,7 @@ Three things come out of it:
    and they pass: the published pair and stock counts, the 1999 draft's trigger and composition
    rows, the trading statistics and Figure 1. The sector map in particular is not the bottleneck.
 2. Of the 481 scored cells, 231 depend only on the location, dispersion and composition of the
-   series, and they score 192.0 (83%). The other 250 cells fall into five named causes, four of
+   series, and they score 193.0 (83%). The other 250 cells fall into five named causes, four of
    which no convention choice can move: the paper's own arithmetic (39 cells), the published
    edition disagreeing with its own earlier edition (12), the paper's unrebuildable reversal
    factor (52), and the third and fourth moments of a handful of months (108).
@@ -54,12 +54,12 @@ the ones below. A miss at a pin locates the cause at or above that stage.
 
 ## 2. Census: the 481 cells by cause
 
-Every scored cell of `REPLICATION_CHECK.md` at row 17, assigned to one cause. The assignment is
-mechanical (statistic family, table, column) and the tally reproduces the shipped 261.0.
+Every scored cell of `REPLICATION_CHECK.md` at row 18, assigned to one cause. The assignment is
+mechanical (statistic family, table, column) and the tally reproduces the shipped 262.0.
 
 | class | cells | ✓ | ~ | ✗ | points | rate | what would move it |
 |---|---|---|---|---|---|---|---|
-| **F** location, dispersion, composition, trading statistics, books, Sharpe, equity premium, Figure 1 | 231 | 165 | 54 | 12 | 192.0 | 0.83 | the remaining 12 ✗ are Transportation's mean, t and median (4, Q6), the median of Financials and the t and median of Industrials (5), the "all" column's share of negative months (1) and the two books' monthly serial correlation (2) |
+| **F** location, dispersion, composition, trading statistics, books, Sharpe, equity premium, Figure 1 | 231 | 167 | 52 | 12 | 193.0 | 0.83 | the remaining 12 ✗ are Transportation's mean, t and median (4, Q6), the median of Financials and the t and median of Industrials (5), the "all" column's share of negative months (1) and the two books' monthly serial correlation (2) |
 | **D** shape: skewness, kurtosis, minimum, maximum of Tables 1 and 3; Table 5A percentiles | 108 | 24 | 28 | 56 | 38.0 | 0.35 | which pairs hold the top ranks in a few months (section 5); not a parameter |
 | **C** reversal factor: Table 4 five-factor block, Table 8 post-1988 regressions (3 portfolios), Figure 4 residuals | 52 | 2 | 10 | 40 | 7.0 | 0.13 | the paper's factor cannot be rebuilt; the losers-only series the paper's own Table 8 implies scores 20.0 against 13.5 on these rows and is printed unscored |
 | **A** paper-side: Table 8 pre-1989 regressions, Table 8 post-1988 101-120 regression, Table 2B decile-difference row | 39 | 2 | 4 | 33 | 4.0 | 0.10 | nothing: the printed numbers violate an OLS identity or are portfolio-invariant (`PAPER_CONSISTENCY.md`) |
@@ -67,17 +67,17 @@ mechanical (statistic family, table, column) and the tally reproduces the shippe
 | **B** edition: Table 2A trigger (top 5, top 20), Table 2B top-5/20 sector mix | 12 | 3 | 2 | 7 | 4.0 | 0.33 | nothing on this data: ours matches the 1999 draft's values, the published edition's differ from both (section 4) |
 | **E** late period: Table 8 post-1988 mean and sd, Figure 4 raw correlations | 11 | 2 | 3 | 6 | 3.5 | 0.32 | the 1999-2002 loose-pair population (Q1, Q9) |
 | **H** persistence: Table 5A serial correlation | 4 | 2 | 0 | 2 | 2.0 | 0.50 | same as E (the 101-120 band after 1988) |
-| total | 481 | 207 | 108 | 166 | 261.0 | 0.54 | |
+| total | 481 | 209 | 106 | 166 | 262.0 | 0.54 | |
 
-Every row sums to its cell count and each mark column to the total: check 165+24+2+2+7+3+2+2 = 207,
-tilde 54+28+10+4+7+2+3+0 = 108, cross 12+56+40+33+10+7+6+2 = 166, and 207 + half of 108 is the 261.0
+Every row sums to its cell count and each mark column to the total: check 167+24+2+2+7+3+2+2 = 209,
+tilde 52+28+10+4+7+2+3+0 = 106, cross 12+56+40+33+10+7+6+2 = 166, and 209 + half of 106 is the 262.0
 the check prints.
 
-**Base note for PR #64.** This is the row-17 census (261.0 of 481). #64 moves two Table 1
-committed-capital means from ~ to check, both class F: on that base class F is 167 / 53 / 12 (193.0)
-and the total row 209 / 106 / 166, every other row and every points column unchanged, and the
-"Compiled ... row 17" line above reads row 18 with 262.0. The table is exact on the base it names;
-a reader on post-#64 main adds those two checks and nothing else.
+**Base note for PR #64.** This census is regenerated to the row-18 base (262.0 of 481) after
+#64 merged: two Table 1 committed-capital means moved from ~ to check, both class F, so class F
+reads 167 / 52 / 12 (193.0) and the total row 209 / 106 / 166, every other row and every points
+column unchanged. On the row-17 base this PR was first compiled against, class F was
+165 / 54 / 12 (192.0) and the total 261.0.
 
 Two readings. First, the replication is not uniformly 54%: it is 83% on the cells that test
 the series' level and spread and 10-35% on four blocks each with one named cause. Second, the
@@ -213,7 +213,7 @@ The two-track reading the census supports:
    edition against its earlier one (12). C: an unrebuildable factor (52). D: the third and fourth
    moments of two windows (108). E and H: the late-period loose pairs (15).
 
-Quoting one number hides this. The check's 261.0 of 481 (54%) and the class-F 192.0 of 231 (83%)
+Quoting one number hides this. The check's 262.0 of 481 (54%) and the class-F 193.0 of 231 (83%)
 should be quoted together, with the census table, so that a reader sees which kind of cell is
 missing. The same table says what further work can and cannot buy: classes A and B cannot move on
 any data; C moves only by adopting a hypothesis about an error in the paper (the losers-only

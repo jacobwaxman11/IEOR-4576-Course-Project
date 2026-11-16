@@ -108,7 +108,7 @@ def formation_changed() -> bool:
 PINNED_MANIFEST = {
     "src/project/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "src/project/data.py": "f5d93728d5cf5e1da69689077d4ce5d0978c191df9085e5aa40e27e6c9a2b6b7",
-    "src/project/evaluation.py": "e7b6d5a7fafbe4883c261ea499e6167d8902bebd1f10663e213e0e19578a2514",
+    "src/project/evaluation.py": "66530f87b8b4bb697e482eef12bafca1124e8876ae3e2ba567889f44745a72c4",
     "src/project/features.py": "34b20ba3ccfb5b26cd6cd876831ad212c111973eb5da896258ce150aed585509",
     "src/project/models.py": "8e807282596dfea56e394385b77a91bb6c594813ada8ea25335e0cf8e9916986",
     "src/project/paths.py": "4461b6b6de941cf47189f5804b8617de49107c1ce28677a2eb3bacf992fa920a",

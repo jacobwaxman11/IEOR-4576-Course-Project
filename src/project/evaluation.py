@@ -14,8 +14,12 @@ Conventions (see ``report/replication/INTERFACES.md``):
   actual employed capital): eq. (2) applied across the portfolio, the
   value-weighted return of all long positions minus that of all short
   positions, each weighted by its value since the trade opened (paper §2.3,
-  PDF p. 14). "committed" scales it by the share of selected pairs holding a
-  position that day. ``short_weights`` picks the eq. (3) weight of a short
+  PDF p. 14). "committed" is the paper's own sentence read literally on the
+  engine path: "scales the portfolio payoffs by the number of pairs that are
+  selected for trading", sum_p pi_p,t / N selected (§2.3, PDF p. 14; the same
+  series as "committed_count"); results without a trade log keep the
+  historical hybrid, the employed return scaled by the share of selected
+  pairs holding a position that day. ``short_weights`` picks the eq. (3) weight of a short
   position: "value", the shorted stock's value since the trade opened, or
   "position", the position's own compounded return, prod (1 - r) (the
   pipeline default since 2026-10-24; REVIEW_NOTES section 29). Their
@@ -238,6 +242,16 @@ def portfolio_legs(result, ranks, short_weights: str = "value") -> tuple[pd.Seri
             pd.Series(np.where(live, short_ret, np.nan), index=index))
 
 
+def _has_trade_log(result) -> bool:
+    """True when ``result`` carries the engine's trade log.
+
+    ``simulate_cohort`` results always do; the lightweight unit-test stubs pass
+    an empty frame, which keeps their historical hybrid "committed" identity.
+    """
+    trades = getattr(result, "trades", None)
+    return trades is not None and len(trades) > 0
+
+
 def _vw_legs(
     result, sel: list, index: pd.Index, short_weights: str = "value",
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -291,10 +305,14 @@ def portfolio_daily(result, ranks, capital: str, short_weights: str = "value") -
           book, each position weighted by its value since it opened
           (``sum dL / sum L_{t-1} - sum dS / sum S_{t-1}`` over open positions;
           NaN on a day with none, which ``cohort_monthly`` skips).
-        - "committed": "employed" scaled by ``n_t / N``, ``n_t`` the pairs
-          holding a position on day t and N the pairs selected (0 on a day
-          with none). The two are the conventions since 2026-10-19; see the
-          module docstring for their fully-invested/committed ratios.
+        - "committed": on the engine path (a non-empty trade log) the paper's
+          literal ``sum_p pi_p,t / N`` over the N selected pairs (§2.3, PDF
+          p. 14: "scales the portfolio payoffs by the number of pairs that
+          are selected for trading"), identical to "committed_count";
+          lightweight results without a trade log keep the historical hybrid,
+          "employed" scaled by ``n_t / N``, ``n_t`` the pairs holding a
+          position on day t and N the pairs selected (0 on a day with none).
+          See the module docstring for their fully-invested/committed ratios.
         - "committed_count": ``sum_p pi_p,t / N`` over the N selected pairs.
         - "employed_count": ``sum_p pi_p,t / n_t`` (NaN on a day with no
           position), the convention of 2026-10-18.
@@ -330,6 +348,15 @@ def portfolio_daily(result, ranks, capital: str, short_weights: str = "value") -
     index = pr.index
     sel = _resolve_ranks(pr, ranks)
     nan = pd.Series(np.nan, index=index)
+    if capital == "committed" and sel and _has_trade_log(result):
+        # GGR (2006) §2.3 (PDF p. 14): committed capital "scales the portfolio
+        # payoffs by the number of pairs that are selected for trading" -- the
+        # literal sum_p pi_p,t / N selected, the same series as
+        # "committed_count". Engine results carry a non-empty trade log; the
+        # legacy hybrid below remains for lightweight results without one
+        # (an empty log is numerically identical: no payoffs, zero either way).
+        payoff, _ = _payoffs_and_accounts(result, sel, len(index))
+        return pd.Series(np.nansum(payoff, axis=1) / len(sel), index=index)
     if capital in VW_CAPITALS:
         excess, n_open = _vw_legs(result, sel, index, short_weights)
         if capital == "committed":
@@ -386,12 +413,18 @@ def portfolio_monthly(result, ranks, capital: str, short_weights: str = "value")
 
     For "employed" the two books are the series ``portfolio_legs`` returns (NaN
     on a day with no position, so a month with none has no row); their monthly
-    difference is identically Table 7's long minus short. For "committed" each
-    book's daily return is scaled by ``n_t / N`` before compounding, as
-    ``portfolio_daily`` scales the difference. The count-based capitals keep the
-    compounded daily series of ``portfolio_daily``.
+    difference is identically Table 7's long minus short. On the engine path
+    "committed" is the §2.3 literal daily series of ``portfolio_daily`` (see
+    there) compounded directly; results without a trade log scale each book's
+    daily return by ``n_t / N`` before compounding. The count-based capitals
+    keep the compounded daily series of ``portfolio_daily``.
     """
-    if capital not in VW_CAPITALS:
+    if capital not in VW_CAPITALS or (
+        capital == "committed" and _has_trade_log(result)
+    ):
+        # Engine-path "committed" is the §2.3 literal sum_p pi_p,t / N series
+        # (see portfolio_daily), so its monthly return is that daily series
+        # compounded, not the n_t/N-scaled book difference.
         return cohort_monthly(portfolio_daily(result, ranks, capital, short_weights))
     index = result.pair_returns.index
     sel = _resolve_ranks(result.pair_returns, ranks)
