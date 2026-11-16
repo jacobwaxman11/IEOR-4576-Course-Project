@@ -12,6 +12,8 @@
 #                     Table 9 Panel A is scored from (about 6 minutes)
 #   make table9b    - build the recall cohort cache Table 9 Panel B is scored
 #                     from (scripts/claims/table9b_recalls.py, about 2 minutes)
+#   make table6     - run the random-pair bootstrap (200 replications, eight
+#                     subprocess workers) Table 6 is scored from
 #   make benchmark  - fast: regenerate Tables 1-3 from the full cohort cache
 #                     and score them (writes eval/score.json)
 #   make edition-1999 - score the cohort cache against the 1999 NBER draft's
@@ -21,7 +23,7 @@
 
 export PATH := $(CURDIR)/.venv/bin:$(PATH)
 
-.PHONY: test conformance-full build build-data benchmark edition-1999 verify-targets table9a table9b
+.PHONY: test conformance-full build build-data benchmark edition-1999 verify-targets table9a table9b table6
 
 test:
 	python -m pytest tests/ -q
@@ -52,6 +54,10 @@ table9b:
 	python scripts/claims/table9b_recalls.py run --workers 8 \
 		--cache-root data/processed/replication/vol_common \
 		--out-root data/processed/replication/vol_common_recalls
+
+table6:
+	python scripts/claims/table6_random_pairs.py --mode run --reps 200 \
+		--workers 8 --out-root data/processed/replication/vol_common_t6
 
 verify-targets:
 	python scripts/verify_paper_targets.py

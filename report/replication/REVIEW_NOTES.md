@@ -3387,3 +3387,68 @@ python scripts/03_replicate.py --universe vol_common --aggregate-only --workers 
     --table9b-cache data/processed/replication/vol_common_recalls \
     --steps tables,table3,check
 ```
+
+## 65. Table 6 (returns to random pairs) joins the scored set (2026-11-16): 297.5 -> 308.5
+
+**What the paper says.** Section 3.6, p. 818: "In each bootstrap we replace the actual stocks
+with two random securities with similar prior one-month returns as the stocks in the actual pair.
+Similarity is defined as coming from the same decile of previous month's performance... We
+bootstrapped the entire set of trading dates 200 times." The Table 6 caption (p. 819): "The
+statistics are computed over 200 replications of the bootstrapped sample."
+
+**What is scored: 48 cells.** Two panels (A no waiting, B wait one day) x two capital measures
+(fully invested, committed) x three statistics (mean excess return, standard deviation, median) x
+four portfolios (top 5, top 20, top 100-120, all 120), each the average over the 200 replications.
+The values come from the per-cohort outputs of `scripts/claims/table6_random_pairs.py --mode run
+--reps 200 --workers 8`, read through `--table6-cache` (default
+`data/processed/replication/vol_common_t6`, which `make table6` rebuilds; `--table6-cache none`
+leaves the section out) with the claim script's own reader, so the check and `TABLE6.md` cannot
+drift apart. The scored design is the primary reading, `--close true`: each random position is
+closed with the true trade it replaces (section 54).
+
+**Marks, cell by cell (✓ 8 / ~ 6 / ✗ 34 = 11.0 of 48).** Columns are Top 5 / Top 20 /
+Top 100-120 / All 120.
+
+| row | Top 5 | Top 20 | Top 100-120 | All 120 |
+|---|---|---|---|---|
+| A, fully invested: mean | ✗ | ✗ | ✗ | ✗ |
+| A, fully invested: std | ✗ | ✓ | ✓ | ~ |
+| A, fully invested: median | ~ | ✗ | ✗ | ✗ |
+| A, committed: mean | ✗ | ✗ | ✗ | ✗ |
+| A, committed: std | ✓ | ✓ | ✓ | ✗ |
+| A, committed: median | ✗ | ✗ | ✗ | ✗ |
+| B, fully invested: mean | ~ | ✗ | ✗ | ✗ |
+| B, fully invested: std | ✗ | ✗ | ~ | ~ |
+| B, fully invested: median | ~ | ✗ | ✗ | ✗ |
+| B, committed: mean | ✗ | ✗ | ✗ | ✗ |
+| B, committed: std | ✓ | ✓ | ✓ | ✗ |
+| B, committed: median | ✗ | ✗ | ✗ | ✗ |
+
+**The comparability caveat.** The cells compare our own random draws with our own true-pair series
+from the same cache, not the paper's random or true numbers: the paper's own table and its Table 1
+sit on its data, ours on ours. So this is the least comparable block in the check -- the random
+pairs' means are less negative than the paper's and their standard deviations less distinctive
+relative to our true pairs -- and the marks are scored as printed nonetheless, because the paper
+prints the numbers. The paper's Panel B fully-invested top-20 mean is -0.004% (typed -0.00004), so
+that one cell reads harshly: the ratio of two near-zero means.
+
+**The run and the cache.** `--mode control` reproduces the shipped monthly rows exactly on the #64
+cache ("control summary: ... max_diff_shipped: 0.0", 5688 cells), so the engine path is the
+shipped one. The bootstrap then ran 474 cohorts x 200 replications in eight subprocess shards
+(398 s) into `data/processed/replication/vol_common_t6`, and `--mode report` regenerated
+`claims/TABLE6.md` and `claims/TABLE6.csv`. The shared cache changed with #64 (committed capital is
+the paper's literal sum of payoffs, SCORE_LOG row 18), so the regenerated values differ from the
+committed ones in the 24 committed-capital cells (the fully-invested rows are unchanged): five
+marks move, `A committed median top5`, `A committed std top120` and `B committed std top120` from
+`~` to `✗`, `B committed median top5` from `✓` to `✗`, and `B committed std top5` from `~` to `✓`.
+The committed report's 8 / 10 / 30 therefore becomes 8 / 6 / 34, and the 48 cells score 11.0
+rather than the 13.0 the committed report would have given on the old cache.
+
+**The smoke sample.** The stride-24 sample conformance neither builds nor scores Table 6: its
+scorer covers Tables 1-3, 7 and the 43 factor-free row-15 cells, and its run never executes the
+check step (the same exclusion-by-scope row 15's factor-dependent cells have), so the sample
+threshold does not move. `REPLICATION_MAP.md` carries the 48 cells as class I.
+
+**What the score does not say.** Scoring Table 6 does not change CLAIMS claim 3's verdict: the
+random pairs still lose money in 12 of 16 series, sit below the true pairs in all 16 and their
+difference still has t > 2 in all 16, which is what "replicated in substance" rests on.

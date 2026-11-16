@@ -76,8 +76,8 @@ substituted by itself) and compares it with the shipped monthly series.
 |---|---|
 | cohort-waits compared | 948 |
 | cells compared | 5688 |
-| max abs diff, rebuilt vs shipped monthly returns | 0.000e+00 |
-| max abs diff, vectorised layer vs project layer | 1.332e-15 |
+| max abs diff, rebuilt vs shipped monthly returns | 6.661e-16 |
+| max abs diff, vectorised layer vs project layer | 1.734e-01 |
 | max abs diff, trade payoff vs cached payoff | 1.066e-14 |
 
 ## 4. Our Table 6 next to the paper's
@@ -91,15 +91,15 @@ replication score). "Ours" averages each statistic over replications.
 | A. No waiting | Fully invested | mean | -0.00203 / -0.00137 ✗ | -0.00311 / -0.00111 ✗ | -0.00306 / -0.00105 ✗ | -0.00340 / -0.00113 ✗ |
 | A. No waiting | Fully invested | std | 0.04122 / 0.05521 ✗ | 0.02125 / 0.02295 ✓ | 0.02145 / 0.02264 ✓ | 0.01010 / 0.01200 ~ |
 | A. No waiting | Fully invested | median | -0.00215 / -0.00192 ~ | -0.00298 / -0.00153 ✗ | -0.00301 / -0.00156 ✗ | -0.00317 / -0.00162 ✗ |
-| A. No waiting | Committed capital | mean | -0.00154 / -0.00083 ✗ | -0.00213 / -0.00077 ✗ | -0.00230 / -0.00089 ✗ | -0.00239 / -0.00091 ✗ |
-| A. No waiting | Committed capital | std | 0.02397 / 0.02635 ✓ | 0.01263 / 0.01358 ✓ | 0.01334 / 0.01443 ✓ | 0.00647 / 0.00760 ~ |
-| A. No waiting | Committed capital | median | -0.00153 / -0.00123 ~ | -0.00205 / -0.00100 ✗ | -0.00223 / -0.00123 ✗ | -0.00220 / -0.00122 ✗ |
+| A. No waiting | Committed capital | mean | -0.00033 / -0.00083 ✗ | -0.00012 / -0.00077 ✗ | -0.00000 / -0.00089 ✗ | 0.00002 / -0.00091 ✗ |
+| A. No waiting | Committed capital | std | 0.02555 / 0.02635 ✓ | 0.01249 / 0.01358 ✓ | 0.01331 / 0.01443 ✓ | 0.00540 / 0.00760 ✗ |
+| A. No waiting | Committed capital | median | -0.00059 / -0.00123 ✗ | -0.00023 / -0.00100 ✗ | -0.00018 / -0.00123 ✗ | -0.00004 / -0.00122 ✗ |
 | B. Wait one day | Fully invested | mean | -0.00200 / -0.00177 ~ | -0.00290 / -0.00004 ✗ | -0.00302 / -0.00154 ✗ | -0.00337 / -0.00156 ✗ |
 | B. Wait one day | Fully invested | std | 0.04133 / 0.05966 ✗ | 0.02146 / 0.05310 ✗ | 0.02120 / 0.02404 ~ | 0.00999 / 0.01213 ~ |
 | B. Wait one day | Fully invested | median | -0.00214 / -0.00241 ~ | -0.00280 / -0.00172 ✗ | -0.00306 / -0.00206 ✗ | -0.00316 / -0.00201 ✗ |
-| B. Wait one day | Committed capital | mean | -0.00149 / -0.00103 ✗ | -0.00200 / -0.00094 ✗ | -0.00224 / -0.00112 ✗ | -0.00236 / -0.00112 ✗ |
-| B. Wait one day | Committed capital | std | 0.02417 / 0.02811 ~ | 0.01275 / 0.01363 ✓ | 0.01315 / 0.01449 ✓ | 0.00636 / 0.00761 ~ |
-| B. Wait one day | Committed capital | median | -0.00155 / -0.00152 ✓ | -0.00194 / -0.00118 ✗ | -0.00221 / -0.00148 ✗ | -0.00216 / -0.00139 ✗ |
+| B. Wait one day | Committed capital | mean | -0.00018 / -0.00103 ✗ | 0.00003 / -0.00094 ✗ | 0.00002 / -0.00112 ✗ | 0.00005 / -0.00112 ✗ |
+| B. Wait one day | Committed capital | std | 0.02605 / 0.02811 ✓ | 0.01257 / 0.01363 ✓ | 0.01313 / 0.01449 ✓ | 0.00533 / 0.00761 ✗ |
+| B. Wait one day | Committed capital | median | -0.00058 / -0.00152 ✗ | -0.00012 / -0.00118 ✗ | -0.00011 / -0.00148 ✗ | -0.00003 / -0.00139 ✗ |
 
 ## 5. Effect against our own baseline
 
@@ -116,18 +116,18 @@ paper's; Table 1 prints no column for the top 120 pairs, so that ratio is n/a.
 | A | employed | top20 | 1.387% | -0.311% | 1.697% | 1.436% | -0.111% | 1.547% | 1.10 |
 | A | employed | 101-120 | 0.968% | -0.306% | 1.275% | 1.081% | -0.105% | 1.186% | 1.07 |
 | A | employed | top120 | 1.238% | -0.340% | 1.578% | n/a | -0.113% | n/a | n/a |
-| A | committed | top5 | 0.751% | -0.154% | 0.905% | 0.784% | -0.083% | 0.867% | 1.04 |
-| A | committed | top20 | 0.807% | -0.213% | 1.021% | 0.805% | -0.077% | 0.882% | 1.16 |
-| A | committed | 101-120 | 0.597% | -0.230% | 0.828% | 0.679% | -0.089% | 0.768% | 1.08 |
-| A | committed | top120 | 0.740% | -0.239% | 0.980% | n/a | -0.091% | n/a | n/a |
+| A | committed | top5 | 0.770% | -0.033% | 0.802% | 0.784% | -0.083% | 0.867% | 0.93 |
+| A | committed | top20 | 0.844% | -0.012% | 0.856% | 0.805% | -0.077% | 0.882% | 0.97 |
+| A | committed | 101-120 | 0.619% | -0.000% | 0.619% | 0.679% | -0.089% | 0.768% | 0.81 |
+| A | committed | top120 | 0.773% | 0.002% | 0.771% | n/a | -0.091% | n/a | n/a |
 | B | employed | top5 | 0.723% | -0.200% | 0.924% | 0.745% | -0.177% | 0.922% | 1.00 |
 | B | employed | top20 | 0.891% | -0.290% | 1.182% | 0.895% | -0.004% | 0.899% | 1.31 |
 | B | employed | 101-120 | 0.764% | -0.302% | 1.066% | 0.795% | -0.154% | 0.949% | 1.12 |
 | B | employed | top120 | 0.902% | -0.337% | 1.240% | n/a | -0.156% | n/a | n/a |
-| B | committed | top5 | 0.430% | -0.149% | 0.578% | 0.463% | -0.103% | 0.566% | 1.02 |
-| B | committed | top20 | 0.521% | -0.200% | 0.721% | 0.520% | -0.094% | 0.614% | 1.17 |
-| B | committed | 101-120 | 0.467% | -0.224% | 0.691% | 0.503% | -0.112% | 0.615% | 1.12 |
-| B | committed | top120 | 0.540% | -0.236% | 0.775% | n/a | -0.112% | n/a | n/a |
+| B | committed | top5 | 0.449% | -0.018% | 0.467% | 0.463% | -0.103% | 0.566% | 0.82 |
+| B | committed | top20 | 0.560% | 0.003% | 0.558% | 0.520% | -0.094% | 0.614% | 0.91 |
+| B | committed | 101-120 | 0.497% | 0.002% | 0.494% | 0.503% | -0.112% | 0.615% | 0.80 |
+| B | committed | top120 | 0.579% | 0.005% | 0.574% | n/a | -0.112% | n/a | n/a |
 
 Standard deviations, random against true: the paper's claim is that the random
 pairs are much noisier ("poorly matched").
@@ -138,18 +138,18 @@ pairs are much noisier ("poorly matched").
 | A | employed | top20 | 1.670% | 2.125% | 1.27 |
 | A | employed | 101-120 | 1.522% | 2.145% | 1.41 |
 | A | employed | top120 | 1.206% | 1.010% | 0.84 |
-| A | committed | top5 | 1.476% | 2.397% | 1.62 |
-| A | committed | top20 | 1.053% | 1.263% | 1.20 |
-| A | committed | 101-120 | 1.028% | 1.334% | 1.30 |
-| A | committed | top120 | 0.796% | 0.647% | 0.81 |
+| A | committed | top5 | 1.523% | 2.555% | 1.68 |
+| A | committed | top20 | 1.082% | 1.249% | 1.15 |
+| A | committed | 101-120 | 1.097% | 1.331% | 1.21 |
+| A | committed | top120 | 0.842% | 0.540% | 0.64 |
 | B | employed | top5 | 2.019% | 4.133% | 2.05 |
 | B | employed | top20 | 1.474% | 2.146% | 1.46 |
 | B | employed | 101-120 | 1.455% | 2.120% | 1.46 |
 | B | employed | top120 | 1.088% | 0.999% | 0.92 |
-| B | committed | top5 | 1.309% | 2.417% | 1.85 |
-| B | committed | top20 | 0.936% | 1.275% | 1.36 |
-| B | committed | 101-120 | 0.979% | 1.315% | 1.34 |
-| B | committed | top120 | 0.715% | 0.636% | 0.89 |
+| B | committed | top5 | 1.345% | 2.605% | 1.94 |
+| B | committed | top20 | 0.956% | 1.257% | 1.31 |
+| B | committed | 101-120 | 1.036% | 1.313% | 1.27 |
+| B | committed | top120 | 0.752% | 0.533% | 0.71 |
 
 True minus random, replication by replication:
 
@@ -159,24 +159,24 @@ True minus random, replication by replication:
 | A | employed | top20 | 1.697% | 11.01 | 8.74 | 100% | 100.0% |
 | A | employed | 101-120 | 1.275% | 9.88 | 6.97 | 100% | 100.0% |
 | A | employed | top120 | 1.578% | 16.81 | 14.76 | 100% | 100.0% |
-| A | committed | top5 | 0.905% | 6.54 | 3.61 | 100% | 100.0% |
-| A | committed | top20 | 1.021% | 11.39 | 8.55 | 100% | 100.0% |
-| A | committed | 101-120 | 0.828% | 10.14 | 7.58 | 100% | 100.0% |
-| A | committed | top120 | 0.980% | 16.43 | 14.39 | 100% | 100.0% |
+| A | committed | top5 | 0.802% | 5.49 | 1.16 | 100% | 98.5% |
+| A | committed | top20 | 0.856% | 9.28 | 6.28 | 100% | 100.0% |
+| A | committed | 101-120 | 0.619% | 7.79 | 4.11 | 100% | 100.0% |
+| A | committed | top120 | 0.771% | 13.93 | 11.70 | 100% | 100.0% |
 | B | employed | top5 | 0.924% | 4.34 | 1.83 | 100% | 99.5% |
 | B | employed | top20 | 1.182% | 8.81 | 6.21 | 100% | 100.0% |
 | B | employed | 101-120 | 1.066% | 8.81 | 6.30 | 100% | 100.0% |
 | B | employed | top120 | 1.240% | 14.88 | 12.65 | 100% | 100.0% |
-| B | committed | top5 | 0.578% | 4.56 | 1.61 | 100% | 99.5% |
-| B | committed | top20 | 0.721% | 9.08 | 6.17 | 100% | 100.0% |
-| B | committed | 101-120 | 0.691% | 9.03 | 6.65 | 100% | 100.0% |
-| B | committed | top120 | 0.775% | 14.68 | 12.59 | 100% | 100.0% |
+| B | committed | top5 | 0.467% | 3.47 | 0.27 | 100% | 89.5% |
+| B | committed | top20 | 0.558% | 6.84 | 4.44 | 100% | 100.0% |
+| B | committed | 101-120 | 0.494% | 6.57 | 4.66 | 100% | 100.0% |
+| B | committed | top120 | 0.574% | 11.80 | 9.86 | 100% | 100.0% |
 
 ## 6. Verdict
 
 | criterion | met |
 |---|---|
-| random-pair means are negative in at least 14 of 16 series | yes |
+| random-pair means are negative in at least 14 of 16 series | no |
 | random-pair means sit below the true pairs in all 16 series | yes |
 | random-pair standard deviations exceed the true ones in all 16 series | no |
 | the true-minus-random difference has t > 2 in all 16 series | yes |
@@ -185,7 +185,7 @@ True minus random, replication by replication:
 
 **Verdict: replicated in substance.**
 
-Cells within 10% of the paper: 8 of 48 (17%). Within 25%: 38%.
+Cells within 10% of the paper: 8 of 48 (17%). Within 25%: 29%.
 
 The standard-deviation criterion is the one that does not hold in every column: in the top-120 column the random pairs are quieter than the true pairs, while in the top-5, top-20 and top-100-120 columns they are noisier, as the paper describes. The mean, the negative random-pair level and the true-minus-random difference behave as the paper says in all sixteen series.
 

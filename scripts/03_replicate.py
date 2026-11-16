@@ -294,6 +294,48 @@ PAPER_TABLE9B: dict[str, dict[str, float]] = {
 #: reading, ``rearm`` -- a recalled short ends the pair and it is re-entered only
 #: once a new divergence fires (the script's ``RUN_REARM``).
 TABLE9B_RUN = "rearm"
+#: Table 6 (pp. 818-819), as printed: the random-pair bootstrap, two panels (no
+#: waiting, wait one day) x two capital measures x three statistics x four
+#: portfolios, each cell the average over the 200 replications. The text layer typesets
+#: this table's minus sign as the glyph "7" ("70.00137" is -0.00137), as it does
+#: elsewhere; REVIEW_NOTES section 65 records that ours are our own draws.
+PAPER_TABLE6: dict[str, dict[str, float]] = {
+    "A|employed|mean": {"top5": -0.00137, "top20": -0.00111, "101-120": -0.00105,
+                        "top120": -0.00113},
+    "A|employed|std": {"top5": 0.05521, "top20": 0.02295, "101-120": 0.02264,
+                       "top120": 0.012},
+    "A|employed|median": {"top5": -0.00192, "top20": -0.00153, "101-120": -0.00156,
+                          "top120": -0.00162},
+    "A|committed|mean": {"top5": -0.00083, "top20": -0.00077, "101-120": -0.00089,
+                         "top120": -0.00091},
+    "A|committed|std": {"top5": 0.02635, "top20": 0.01358, "101-120": 0.01443,
+                        "top120": 0.0076},
+    "A|committed|median": {"top5": -0.00123, "top20": -0.001, "101-120": -0.00123,
+                           "top120": -0.00122},
+    "B|employed|mean": {"top5": -0.00177, "top20": -4e-05, "101-120": -0.00154,
+                        "top120": -0.00156},
+    "B|employed|std": {"top5": 0.05966, "top20": 0.0531, "101-120": 0.02404,
+                       "top120": 0.01213},
+    "B|employed|median": {"top5": -0.00241, "top20": -0.00172, "101-120": -0.00206,
+                          "top120": -0.00201},
+    "B|committed|mean": {"top5": -0.00103, "top20": -0.00094, "101-120": -0.00112,
+                         "top120": -0.00112},
+    "B|committed|std": {"top5": 0.02811, "top20": 0.01363, "101-120": 0.01449,
+                        "top120": 0.00761},
+    "B|committed|median": {"top5": -0.00152, "top20": -0.00118, "101-120": -0.00148,
+                           "top120": -0.00139},
+}
+
+#: Table 6's four printed columns: ranks 1-5, 1-20, 101-120 and all 120 top pairs.
+TABLE6_PORTS = ("top5", "top20", "101-120", "top120")
+#: The printed row groups, and the one row label per scored row: the paper's panel,
+#: capital block and statistic, so every row of the check keys one paper cell.
+TABLE6_PANELS = {"A": "A. No waiting", "B": "B. Wait one day"}
+TABLE6_BLOCKS = {"employed": "fully invested", "committed": "committed capital"}
+TABLE6_STATS = {"mean": "Mean excess return", "std": "Standard deviation",
+                "median": "Median"}
+TABLE6_HEADER = ("| statistic | Top 5 | Top 20 | Top 100-120 | All 120 |\n"
+                 "|---|---|---|---|---|")
 
 PANEL_OF_WAIT = {0: "A", 1: "B"}
 
@@ -1186,6 +1228,45 @@ def table9b_from_cache(cache_root: Path, cohorts: list[tuple[int, int]],
     return pd.DataFrame(columns)
 
 
+def table6_from_cache(cache_root: Path) -> pd.DataFrame:
+    """Table 6's cells, averaged over replications, from the bootstrap's cohort outputs.
+
+    ``scripts/claims/table6_random_pairs.py --mode run`` writes one ``.npz`` per cohort
+    beside a stamp naming the close rule, the seed and the replication count. The
+    claim's own reader aggregates them (``table6_report.collect``), so this section and
+    ``report/replication/claims/TABLE6.md`` cannot drift apart. Only the primary design
+    is scored: ``--close true``, each random position closed with the true trade it
+    replaces (REVIEW_NOTES sections 54 and 65).
+    """
+    root = Path(cache_root)
+    stamp = root / "run_params.json"
+    if not (root / "cohorts").is_dir() or not stamp.exists():
+        raise SystemExit(
+            f"Table 6 needs the random-pair bootstrap's per-cohort outputs, and {root} has "
+            "no cohorts/ directory with run_params.json. Build it with:\n"
+            "  python scripts/claims/table6_random_pairs.py --mode run --reps 200 "
+            f"--workers 8 --out-root {root}\n"
+            "or pass --table6-cache <dir> (--table6-cache none leaves the section out)."
+        )
+    params = json.loads(stamp.read_text())
+    if params.get("close_rule") != "true":
+        raise SystemExit(
+            f"{root} holds a --close {params.get('close_rule')} run; the scored Table 6 is "
+            "the primary reading, --close true (REVIEW_NOTES section 54)"
+        )
+    sys.path.insert(0, str(ROOT / "scripts" / "claims"))
+    import table6_report
+
+    stats, _diffs, _meta = table6_report.collect(root, int(params["reps"]))
+    frame = pd.DataFrame(index=list(PAPER_TABLE6), columns=list(TABLE6_PORTS), dtype=float)
+    for _, row in stats.iterrows():
+        panel = PANEL_OF_WAIT[int(row["wait"])]
+        for stat in ("mean", "std", "median"):
+            frame.loc[f"{panel}|{row['capital']}|{stat}", row["portfolio"]] = float(
+                row[f"rep_{stat}"])
+    return frame
+
+
 def _monthly_autocorr(series: pd.Series) -> float:
     """Lag-1 autocorrelation over calendar-adjacent months.
 
@@ -1723,8 +1804,8 @@ def _mark(ours: float, paper: float) -> str:
 
 
 def _cell(ours: float, paper: float, pct: bool, tally: list, show_mark: bool = True,
-          digits: int = 2) -> str:
-    fmt = (lambda v: f"{100 * v:.{digits}f}%") if pct else (lambda v: f"{v:.3g}")
+          digits: int = 2, sig: int = 3) -> str:
+    fmt = (lambda v: f"{100 * v:.{digits}f}%") if pct else (lambda v: f"{v:.{sig}g}")
     mark = _mark(ours, paper)
     tally.append(mark)
     if not np.isfinite(ours):
@@ -2143,12 +2224,14 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
                             short_weights: str,
                             table9a: pd.DataFrame | None = None,
                             table9b: pd.DataFrame | None = None,
+                            table6: pd.DataFrame | None = None,
                             reversal_factor: str = "losers_only") -> Path:
     """Compare Figures 1 and 4 and Tables 1-4, 5A, 7 and 8 with the paper; writes the check."""
     portfolio, disclosure = _short_weight_header(short_weights)
     reversal = _reversal_factor_header(reversal_factor)
     lines = [
-        f"# Replication check: GGR (2006) Figures 1 and 4, Tables 1-4, 5 Panel A, 7 and 8 ({universe})",
+        (f"# Replication check: GGR (2006) Figures 1 and 4, Tables 1-4, 5 Panel A, 6, 7 and 8 "
+         f"({universe})"),
         "",
         "Cells show ours / paper. ✓ within 10% of the paper, ~ within 25%, ✗ further.",
         "",
@@ -2440,6 +2523,37 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         lines += ["", _tally_line(tally9b), ""]
         summary.append("Table 9 Panel B: " + _tally_line(tally9b))
         marks += tally9b
+    if table6 is not None:
+        tally6: list = []
+
+        lines += [
+            "## Table 6 (random pairs sorted on prior one-month return)",
+            "",
+            "Section 3.6 (pp. 818-819): at each true-pair opening the bootstrap",
+            "replaces the two legs with random securities drawn from the same decile",
+            "of the previous month's return, opens and closes them with the true trade",
+            "and averages each cell over the 200 replications. Our cells are our own",
+            "draws against our own true-pair series from the same cache, not the",
+            "paper's measurement, so this is the least comparable block in the check",
+            "(REVIEW_NOTES section 65). The values come from the per-cohort outputs",
+            "that --table6-cache names (make table6 runs the bootstrap).",
+            "",
+            TABLE6_HEADER,
+        ]
+        for panel, panel_label in TABLE6_PANELS.items():
+            for capital, block_label in TABLE6_BLOCKS.items():
+                for stat, stat_label in TABLE6_STATS.items():
+                    key = f"{panel}|{capital}|{stat}"
+                    cells = [
+                        _cell(float(table6.loc[key, port]), PAPER_TABLE6[key][port],
+                              False, tally6, sig=5)
+                        for port in TABLE6_PORTS
+                    ]
+                    label = f"{panel_label}, {block_label}: {stat_label}"
+                    lines.append(f"| {label} | " + " | ".join(cells) + " |")
+        lines += ["", _tally_line(tally6), ""]
+        summary.append("Table 6: " + _tally_line(tally6))
+        marks += tally6
 
     lines += _reversal_alternative_section(out_dir, marks, reversal_factor)
 
@@ -2957,6 +3071,13 @@ def main() -> None:
              "the section out",
     )
     parser.add_argument(
+        "--table6-cache", default=None, metavar="DIR",
+        help="per-cohort outputs of scripts/claims/table6_random_pairs.py --mode run "
+             "that the check reads Table 6 from; default "
+             "data/processed/replication/vol_common_t6, the value none leaves the "
+             "section out",
+    )
+    parser.add_argument(
         "--cache-root", default=None,
         help="redirect the cohort cache (and its stamp) to this directory",
     )
@@ -3064,8 +3185,14 @@ def main() -> None:
             root = str(ROOT / "data" / "processed" / "replication" / "vol_common_recalls")
         if str(root).lower() != "none":
             table9b = table9b_from_cache(Path(root), cohorts, end)
+        table6 = None
+        t6_root = args.table6_cache
+        if t6_root is None:
+            t6_root = str(ROOT / "data" / "processed" / "replication" / "vol_common_t6")
+        if str(t6_root).lower() != "none":
+            table6 = table6_from_cache(Path(t6_root))
         path = write_replication_check(out_dir, fig_dir, args.universe, args.short_weights,
-                                       table9a, table9b, args.reversal_factor)
+                                       table9a, table9b, table6, args.reversal_factor)
         print(f"Replication check written to {path}")
 
 

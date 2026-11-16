@@ -1,6 +1,6 @@
 # The paper as a dependency graph: what each cell depends on, and why the misses cluster
 
-Compiled 2026-11-16 against SCORE_LOG row 21 (308.0 of 581 cells), the base after PR #64,
+Compiled 2026-11-16 against SCORE_LOG row 23 (337.0 of 673 cells), the base after PR #64,
 after Table 9 Panel A joined the scored set and after the five-factor block moved to the
 losers-only reversal series. The other documents answer
 "how close is cell X" (`REPLICATION_CHECK.md`), "what was tried" (`REVIEW_NOTES.md`) and "what is
@@ -14,11 +14,13 @@ Three things come out of it:
    (universe, formation, trading rule) are pinned by numbers that depend on nothing downstream,
    and they pass: the published pair and stock counts, the 1999 draft's trigger and composition
    rows, the trading statistics and Figure 1. The sector map in particular is not the bottleneck.
-2. Of the 581 scored cells, 259 depend only on the location, dispersion and composition of the
-   series, and they score 217.0 (84%). The other 322 cells fall into five named causes, four of
-   which no convention choice can move: the paper's own arithmetic (39 cells), the published
+2. Of the 673 scored cells, 287 depend only on the location, dispersion and composition of the
+   series, and they score 228.0 (79%). The other 386 cells fall into eight named causes, seven
+   of which no convention choice can move: the paper's own arithmetic (39 cells), the published
    edition disagreeing with its own earlier edition (12), the paper's unrebuildable reversal
-   factor (108), and the third and fourth moments of a handful of months (108).
+   factor (108), the third and fourth moments of a handful of months (140), the late period (11),
+   the Ibbotson block (24), persistence (4), and the random-pair bootstrap, whose cells measure
+   our own draws rather than the paper's (48, class I).
 3. The last untried universe reading, that the published edition's 1997-2002 extension used a
    different stock population, is measured here (section 4) and closed: a Nasdaq-only late
    universe reproduces the published trigger and sector profile at every rank but not the
@@ -53,26 +55,34 @@ the ones below. A miss at a pin locates the cause at or above that stage.
 | S4 accounting | monthly series of each portfolio | Table 1 Panel B = Table 7 long minus short to 1 bp (identity, row 17); fully invested / committed ratios 1.64-1.90 / 1.58-1.81; Table 5 Panel B daily sd 0.495 / 0.492, 0.302 / 0.296, 0.290 / 0.277 | location and dispersion match (section 2, class F); shape does not (class D) |
 | S5 regressions | loadings on factors | French Mkt, SMB, HML, UMD reproduce the paper's printed factor sd to 0.5%; Ibbotson intercepts 3 of 4 within 10% | the reversal factor is unidentified (`REVERSAL_FACTOR_AUDIT.md`), Table 8 Panel A violates the R^2 identity (`PAPER_CONSISTENCY.md`) |
 
-## 2. Census: the 581 cells by cause
+## 2. Census: the 673 cells by cause
 
-Every scored cell of `REPLICATION_CHECK.md` at row 21, assigned to one cause. The assignment is
-mechanical (statistic family, table, column) and the tally reproduces the shipped 308.0.
+Every scored cell of `REPLICATION_CHECK.md` at row 23, assigned to one cause. The assignment is
+mechanical (statistic family, table, column) and the tally reproduces the shipped 337.0.
 
 | class | cells | ✓ | ~ | ✗ | points | rate | what would move it |
 |---|---|---|---|---|---|---|---|
-| **F** location, dispersion, composition, trading statistics, books, Sharpe, equity premium, Figure 1, Table 9 A's moments | 259 | 187 | 60 | 12 | 217.0 | 0.84 | the remaining 12 ✗ are Transportation's mean, t and median (4, Q6), the median of Financials and the t and median of Industrials (5), the "all" column's share of negative months (1) and the two books' monthly serial correlation (2) |
-| **D** shape: skewness, kurtosis, minimum, maximum of Tables 1, 3 and 9 A; Table 5A percentiles | 124 | 26 | 30 | 68 | 41.0 | 0.33 | which pairs hold the top ranks in a few months (section 5); not a parameter |
+| **F** location, dispersion, composition, trading statistics, books, Sharpe, equity premium, Figure 1, Tables 9 A's and 9 B's moments | 287 | 193 | 70 | 24 | 228.0 | 0.79 | the remaining 24 ✗ are the 12 of row 21 (Transportation's mean, t and median (4, Q6), the median of Financials and the t and median of Industrials (5), the "all" column's share of negative months (1) and the two books' monthly serial correlation (2)) plus Table 9 B's 12: its fully-invested mean and median columns and the share-negative row (REVIEW_NOTES 64) |
+| **D** shape: skewness, kurtosis, minimum, maximum of Tables 1, 3, 9 A and 9 B; Table 5A percentiles | 140 | 30 | 36 | 74 | 48.0 | 0.34 | which pairs hold the top ranks in a few months (section 5); not a parameter |
 | **C** reversal factor: Table 4 five-factor block, Table 8 post-1988 regressions (3 portfolios), Figure 4 residuals, Table 7's 56 regression cells | 108 | 14 | 19 | 75 | 23.5 | 0.22 | the scored series is the losers-only one the paper's own Table 8 arithmetic implies (REVIEW_NOTES 61, 63); ST_Rev is printed unscored and scores 7.0 on the Table 4/8 rows and 14.5 on Table 7's |
 | **A** paper-side: Table 8 pre-1989 regressions, Table 8 post-1988 101-120 regression, Table 2B decile-difference row | 39 | 4 | 5 | 30 | 6.5 | 0.17 | nothing: the printed numbers violate an OLS identity or are portfolio-invariant (`PAPER_CONSISTENCY.md`) |
 | **G** Ibbotson block of Table 4 | 24 | 7 | 7 | 10 | 10.5 | 0.44 | the bond premia are Goyal-Welch's copy of Ibbotson's series and the small-stock premium a rebuild; loadings are small numbers scored as ratios |
 | **B** edition: Table 2A trigger (top 5, top 20), Table 2B top-5/20 sector mix | 12 | 3 | 2 | 7 | 4.0 | 0.33 | nothing on this data: ours matches the 1999 draft's values, the published edition's differ from both (section 4) |
 | **E** late period: Table 8 post-1988 mean and sd, Figure 4 raw correlations | 11 | 2 | 3 | 6 | 3.5 | 0.32 | the 1999-2002 loose-pair population (Q1, Q9) |
 | **H** persistence: Table 5A serial correlation | 4 | 2 | 0 | 2 | 2.0 | 0.50 | same as E (the 101-120 band after 1988) |
-| total | 581 | 245 | 126 | 210 | 308.0 | 0.53 | |
+| **I** random-pair bootstrap, measured against our own draws (Table 6) | 48 | 8 | 6 | 34 | 11.0 | 0.23 | nothing on this data: the paper's own draws are not published, so the cells compare our resampling with our own true-pair series (REVIEW_NOTES 65) |
+| total | 673 | 263 | 148 | 262 | 337.0 | 0.50 | |
 
-Every row sums to its cell count and each mark column to the total: check 187+26+14+4+7+3+2+2 = 245,
-tilde 60+30+19+5+7+2+3+0 = 126, cross 12+68+75+30+10+7+6+2 = 210, and 245 + half of 126 is the 308.0
-the check prints. Table 9 Panel A splits 28 cells into F (20 / 8 / 0) and 16 into D (2 / 2 / 12).
+Every row sums to its cell count and each mark column to the total: check
+193+30+14+4+7+3+2+2+8 = 263, tilde 70+36+19+5+7+2+3+0+6 = 148, cross 24+74+75+30+10+7+6+2+34
+= 262, and 263 + half of 148 is the 337.0 the check prints. Table 9 Panel A splits 28 cells into
+F (20 / 8 / 0) and 16 into D (2 / 2 / 12); Table 9 Panel B splits 28 into F (6 / 10 / 12) and 16
+into D (4 / 6 / 6); Table 6 is class I in full (8 / 6 / 34 = 11.0).
+
+**Base note for rows 22 and 23.** Row 22 (Table 9 Panel B) adds 44 cells: 28 class F
+(6 / 10 / 12) and 16 class D (4 / 6 / 6), so class F reads 287 cells and 228.0 and class D 140
+cells and 48.0, and the check grows from 581 to 625 cells and from 308.0 to 326.0. Row 23
+(Table 6) adds class I's 48 cells (8 / 6 / 34 = 11.0) and nothing else moves: 673 cells, 337.0.
 
 **Base note for row 21.** Table 7's regression block adds 56 class-C cells (8 / 5 / 43 = 10.5): the check grows from 525 to 581 cells and from 297.5 to 308.0, class C from 52 to 108 cells and from 13.0 to 23.5 points, and no other row moves.
 
@@ -216,7 +226,7 @@ The two-track reading the census supports:
    edition against its earlier one (12). C: an unrebuildable factor (108). D: the third and fourth
    moments of two windows (108). E and H: the late-period loose pairs (15).
 
-Quoting one number hides this. The check's 308.0 of 581 (53%) and the class-F 217.0 of 259 (84%)
+Quoting one number hides this. The check's 337.0 of 673 (50%) and the class-F 228.0 of 287 (79%)
 should be quoted together, with the census table, so that a reader sees which kind of cell is
 missing. The same table says what further work can and cannot buy: classes A and B cannot move on
 any data; C was moved by adopting a hypothesis about an error in the paper (the losers-only
@@ -231,6 +241,7 @@ Ranked by the cells at stake against what the experiment would need.
 | late-sample universe as one exchange's file | B 12, E 11 | nothing | measured here, closed (section 4) |
 | the losers-only reversal series as the reported five-factor block | C 108 | a decision to call the paper's factor an error | scored since rows 20-21 (`REVIEW_NOTES` 61, 63); ST_Rev printed unscored; 23.5 against 30.0 on the 108 cells |
 | Table 7's regression block in the scored set | C 56 | nothing: aggregation only | done, SCORE_LOG row 21; 10.5 of 56 (14.5 under ST_Rev) |
+| Table 6 random-pair bootstrap | I 48 | the paper's own draws, which it does not publish | scored from our own 200-replication bootstrap (`make table6`, `--table6-cache`); 8 / 6 / 34 = 11.0, SCORE_LOG row 23, REVIEW_NOTES 65 |
 | 1974-75 quote-only Nasdaq names behaving as in the paper's edition | D about 50 | the 2002 CRSP file, or an archival quote source for 1973-82 Nasdaq | not available through WRDS (`REVIEW_NOTES` 41) |
 | 1999-2002 loose-pair population | D, E, H about 40 | the authors' universe list | not derivable from the printed aggregates |
 | Transportation level (ours 2x) | F 4, D 6 | which two of about 54 pairs per cohort differ | sector count and dispersion already match; no lever (Q6) |

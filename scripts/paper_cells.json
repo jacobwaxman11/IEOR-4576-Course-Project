@@ -1741,6 +1741,224 @@
    }
   }
  },
+ "Table 6 (random pairs sorted on prior one-month return)": {
+  "A. No waiting, fully invested: Mean excess return": {
+   "1": {
+    "paper": -0.00137,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.00111,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.00105,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.00113,
+    "pct": false
+   }
+  },
+  "A. No waiting, fully invested: Standard deviation": {
+   "1": {
+    "paper": 0.05521,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.02295,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.02264,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.012,
+    "pct": false
+   }
+  },
+  "A. No waiting, fully invested: Median": {
+   "1": {
+    "paper": -0.00192,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.00153,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.00156,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.00162,
+    "pct": false
+   }
+  },
+  "A. No waiting, committed capital: Mean excess return": {
+   "1": {
+    "paper": -0.00083,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.00077,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.00089,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.00091,
+    "pct": false
+   }
+  },
+  "A. No waiting, committed capital: Standard deviation": {
+   "1": {
+    "paper": 0.02635,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.01358,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.01443,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.0076,
+    "pct": false
+   }
+  },
+  "A. No waiting, committed capital: Median": {
+   "1": {
+    "paper": -0.00123,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.001,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.00123,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.00122,
+    "pct": false
+   }
+  },
+  "B. Wait one day, fully invested: Mean excess return": {
+   "1": {
+    "paper": -0.00177,
+    "pct": false
+   },
+   "2": {
+    "paper": -4e-05,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.00154,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.00156,
+    "pct": false
+   }
+  },
+  "B. Wait one day, fully invested: Standard deviation": {
+   "1": {
+    "paper": 0.05966,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.0531,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.02404,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.01213,
+    "pct": false
+   }
+  },
+  "B. Wait one day, fully invested: Median": {
+   "1": {
+    "paper": -0.00241,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.00172,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.00206,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.00201,
+    "pct": false
+   }
+  },
+  "B. Wait one day, committed capital: Mean excess return": {
+   "1": {
+    "paper": -0.00103,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.00094,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.00112,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.00112,
+    "pct": false
+   }
+  },
+  "B. Wait one day, committed capital: Standard deviation": {
+   "1": {
+    "paper": 0.02811,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.01363,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.01449,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.00761,
+    "pct": false
+   }
+  },
+  "B. Wait one day, committed capital: Median": {
+   "1": {
+    "paper": -0.00152,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.00118,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.00148,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.00139,
+    "pct": false
+   }
+  }
+ },
  "Table 7 (long and short books, one-day wait)": {
   "long: hml": {
    "1": {

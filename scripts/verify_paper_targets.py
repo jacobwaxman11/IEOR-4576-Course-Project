@@ -13,7 +13,7 @@ article by hand. This script re-reads those numbers out of the PDF (layout text
 via ``pdftotext``), parses Tables 1-3 positionally and compares them with
 ``PAPER_TABLE1``, ``PAPER_TABLE2A``, ``PAPER_TABLE2B``, ``PAPER_TABLE3``,
 ``PAPER_TABLE4``, ``PAPER_EQUITY_PREMIUM``, ``PAPER_TABLE5``, ``PAPER_TABLE7``,
-``PAPER_TABLE8``, ``PAPER_TABLE9A``, ``PAPER_FIGURE4`` and ``PAPER_SECTOR_COUNTS``. It prints every value that differs by more than 0.2%
+``PAPER_TABLE8``, ``PAPER_TABLE9A``, ``PAPER_TABLE6``, ``PAPER_FIGURE4`` and ``PAPER_SECTOR_COUNTS``. It prints every value that differs by more than 0.2%
 and exits non-zero if there is one, so a mis-typed target cannot silently
 become an unreachable cell.
 
@@ -561,6 +561,46 @@ def table9b(lines: list[str], mod) -> int:
     typed = [[mod.PAPER_TABLE9B[p][key] for p in PORTS] for _, key in rows]
     parsed = [found[key] for _, key in rows]
     return report("Table 9 Panel B", typed, parsed, rows=len(rows), cols=4)
+def table6(lines: list[str], mod) -> int:
+    """Table 6 (returns to random pairs): twelve rows of four portfolios.
+
+    The text layer typesets this table's minus sign as the glyph "7" in front of the
+    digits ("70.00137" is -0.00137), as it does elsewhere; the parse stops forty
+    lines after the "Table 6" header, past the twelve rows and the caption.
+    """
+    start = next((i for i, l in enumerate(lines) if l.strip() == "Table 6"), None)
+    if start is None:
+        raise SystemExit("no 'Table 6' line in the text layer")
+    panels = {"A. No waiting": "A", "B. Wait one day": "B"}
+    blocks = {"Fully invested": "employed", "Committed capital": "committed"}
+    rows = {"mean excess return": "mean", "standard deviation": "std",
+            "median": "median"}
+    found: dict[str, list[float]] = {}
+    panel = block = None
+    for line in lines[start:start + 40]:
+        text = line.strip()
+        if text in panels:
+            panel = panels[text]
+            continue
+        if text in blocks:
+            block = blocks[text]
+            continue
+        key = next((v for k, v in rows.items() if text.lower().startswith(k)), None)
+        if key is None or panel is None or block is None:
+            continue
+        vals = re.findall(r"7?\d+\.\d+", text)
+        if len(vals) != 4:
+            raise SystemExit(f"Table 6 row {text!r}: parsed {len(vals)} numbers, want 4")
+        found[f"{panel}|{block}|{key}"] = [
+            -float(v[1:]) if v.startswith("70.") else float(v) for v in vals]
+    missing = [k for k in mod.PAPER_TABLE6 if k not in found]
+    if missing:
+        raise SystemExit(f"Table 6: no row for {missing}")
+    keys = list(mod.PAPER_TABLE6)
+    ports = ["top5", "top20", "101-120", "top120"]
+    typed = [[mod.PAPER_TABLE6[k][port] for port in ports] for k in keys]
+    parsed = [found[k] for k in keys]
+    return report("Table 6", typed, parsed, rows=len(keys), cols=4)
 
 
 def main() -> int:
@@ -572,7 +612,7 @@ def main() -> int:
     mod = constants()
     bad = (table1(lines, mod) + table2(lines, mod) + table3(lines, mod) + table4(lines, mod)
            + table5(lines, mod) + table7(lines, mod) + table8(lines, mod) + table9a(lines, mod)
-           + table9b(lines, mod) + figure4(lines, mod))
+           + table9b(lines, mod) + table6(lines, mod) + figure4(lines, mod))
     counts = " ".join(f"{k} {v}" for k, v in mod.PAPER_SECTOR_COUNTS.items())
     print(f"  sector counts (Table 3 caption): {counts}; sum "
           f"{sum(mod.PAPER_SECTOR_COUNTS.values())}")
