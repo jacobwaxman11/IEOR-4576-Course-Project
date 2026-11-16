@@ -79,10 +79,10 @@ internally consistent here (its pre and post figures weight back to its own full
 and standard deviation, 0.715% and 1.58%). What it shows is that our post-1988 loose portfolios are
 about twice as profitable and as volatile as the paper's, which is Q1 and Q9.
 
-**Table 9 Panel A (top three size deciles).** Scored (SCORE_LOG row 19): 19 / 16 / 9 of 44 as
-printed, +27.0; under the swapped skewness/kurtosis reading 21 / 17 / 6 (29.5), printed as a
-diagnostic below the scored rows (REVIEW_NOTES 60). Means 0.94 / 0.94 / 0.67 / 0.68% against
-0.84 / 0.91 / 0.73 / 0.69%, every t above 7, the maxima 9.5 / 9.8 / 8.1 / 8.1% against
+**Table 9 Panel A (top three size deciles).** Scored (SCORE_LOG row 19): 22 / 10 / 12 of 44 as
+printed, +27.0; under the swapped skewness/kurtosis reading 22 / 11 / 11 (27.5), printed as a
+diagnostic below the scored rows (REVIEW_NOTES 60). Means 0.90 / 0.93 / 0.66 / 0.66% against
+0.84 / 0.91 / 0.73 / 0.69%, every t above 7, the maxima 9.2 / 9.8 / 7.3 / 7.2% against
 10.1 / 10.0 / 10.6 / 10.5%. Scored from a second cohort cache built with the driver's
 --size-deciles-top 3 (make table9a), so the two rows the paper transposes carry the block's
 nine misses. It stays worth quoting beside Table 1 because it isolates the dot-com loss from

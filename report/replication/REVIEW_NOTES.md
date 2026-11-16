@@ -3115,7 +3115,7 @@ case; this section records it as deliberate.
 
 Contract B. The paper's robustness table on the top-three-size-deciles universe (p. 825,
 one-day wait) was replicated but unscored (`claims/TABLE9A.md`, sections 53-55). It is a
-scored section of the check now: 44 cells, 19 / 16 / 9 as printed, +27.0, and the total
+scored section of the check now: 44 cells, 22 / 10 / 12 as printed, +27.0, and the total
 moves 262.0 -> 289.0 of 525 (SCORE_LOG row 19).
 
 **Plumbing.** `scripts/03_replicate.py` gains `--table9a-cache <dir>` (default
@@ -3137,9 +3137,9 @@ repository's rule is that paper values are the paper's, so the scored rows compa
 skewness against the printed "Skewness" row and our kurtosis against "Kurtosis"; the
 swapped reading prints on the line below each as an unscored diagnostic. Those two rows
 carry eight of the block's nine misses (kurtosis 4, skewness 4, minimum 1); under the
-swapped reading the block would score 21 / 17 / 6 = 29.5 instead of 19 / 16 / 9 = 27.0.
-Class F takes the block's 28 moment cells (17 / 11 / 0) and class D its 16 shape cells
-(2 / 5 / 9); `REPLICATION_MAP.md` is regenerated to the row-19 base.
+swapped reading the block would score 22 / 11 / 11 = 27.5 instead of 22 / 10 / 12 = 27.0.
+Class F takes the block's 28 moment cells (20 / 8 / 0) and class D its 16 shape cells
+(2 / 2 / 12); `REPLICATION_MAP.md` is regenerated to the row-19 base.
 
 **The sample smoke floor does not move.** The stride-24 sample scorer covers Tables 1-3,
 7 and the 43 factor-free cells of SCORE_LOG row 15 only, and its run executes
