@@ -2941,3 +2941,62 @@ no such key, so their stamp and contents are unchanged (a full rebuild is identi
 file). The CIZ daily import now writes its provenance as `source.json` inside the panel, where
 the legacy import already wrote it and the stamp reads it, instead of `../ui_import_manifest.json`,
 which nothing read.
+
+## 59. PR #64 review follow-up: the note, the wording, and the committed-capital switch (2026-11-15): 262.0 -> 262.0
+
+The review of #64 approved the reading and asked for two documentation fixes and one design
+decision. No scored cell moves: the check, `REPLICATION_CHECK.md`, the score and the full-sample
+threshold (262.0) are untouched, and this section is the record.
+
+The follow-up is documentation only in the literal sense: `src/project/evaluation.py`
+carries no change in this commit. `scripts/rebuild_manifest.json` pins its sha256
+(`66530f87b8b4bb697e482eef12bafca1124e8876ae3e2ba567889f44745a72c4`) and
+`tests/test_score_wrapper.py` enforces the pin, so even a docstring or comment edit
+invalidates it until the manifest is re-pinned and the affected tables rebuilt. The
+decision record therefore lives here, in the note, rather than beside the code it
+describes.
+
+**The conformance note counted four marks, the check moved two.** `tests/replication_conformance.json`
+`full_sample.note` said the change moved "four Table 1 committed cells (Panel A 101-120 and all,
+Panel B top5 and all)". The regenerated check moves exactly two marks, both ~ -> ✓: Panel A 101-120
+(0.62% against 0.68%) and Panel B all. Panel A "all" and Panel B top5 were already ✓ since row 17's
+book compounding and kept their marks. The note now states the two marks and defers to SCORE_LOG
+row 18, which had it right.
+
+**"Tables 3-8 and Figure 4 unchanged by construction" conflated scored cells with the series.**
+`TABLE3_CAPITALS` includes `"committed"`, so Table 3's committed columns do change values under the
+literal reading; they are simply unscored, because the check's Table 3 sections compare the
+fully-invested columns only, which is why no Table 3 line appears in the `REPLICATION_CHECK.md`
+diff. The PR text now says "all scored cells outside Table 1 unchanged; Table 3's unscored
+committed columns move within band", which is the accurate sentence, and the conformance note
+carries the same qualification.
+
+**The `committed` switch stays, and is now documented.** `_has_trade_log` makes
+`capital="committed"` mean two economically different things, keyed on `len(result.trades) > 0`,
+and its docstring used to justify the fallback by the unit-test fixtures. That justification is
+backwards, and this section records the contract instead: every shipped number comes from a
+`simulate_cohort` result, the paths that feed the check are all non-empty by construction
+(`scripts/03_replicate.py`'s `tables` / `table3` / `check` steps, the `t6_engine` control rebuild and
+the `table9b` reader all aggregate stored engine results, whose `trades` frame is populated whenever
+a cohort selects a pair), and a cohort with no selections is numerically identical under both
+readings because there are no payoffs to scale. The reasons it stays rather than becoming
+unconditional:
+
+- The literal branch and the hybrid agree on every cell of the shipped check; the switch is not a
+  numeric freedom, it is an interface guard that keeps `portfolio_*` total for the lightweight
+  result objects the module has always accepted (`test_evaluation`'s five hand-calculation fixtures
+  build them without an engine).
+- Making the literal unconditional rewrites those five fixtures, which compare the hybrid to numbers
+  derived from it. That is a test-fixture change with no production effect, and it does not belong
+  in a documentation follow-up.
+- An explicit `capital`/flag parameter would thread a new keyword through `02`/`03`, the claim
+  scripts and the cache readers for the same reason. If a lightweight replay path is ever wired to
+  a scored cell, the correct fix is to pass engine results to it, not to widen this signature.
+
+**The guard asymmetry stays too, with a reason.** `portfolio_daily` guards the literal branch with
+`sel and _has_trade_log(result)`; `portfolio_monthly` guards with `_has_trade_log(result)` alone.
+The difference is deliberate, not an oversight: the literal branch divides by `len(sel)`, so the
+function that owns that division has to reject an empty selection, and `portfolio_monthly` delegates
+to it, where an empty selection falls through to the historical hybrid and returns an empty series.
+Repeating `sel` in the monthly guard would restate the same rule one frame up rather than add a
+case; this section records it as deliberate.
