@@ -3651,8 +3651,10 @@ other candidate libraries (`crsp`, `crsp_q_stock`, `crsp_q_mutualfunds`, `crsp_q
 `taqmsec`, `taqm_2020`-`taqm_2026`) were accessible, consistent with the earlier acquisition note
 that SBBI is not on WRDS. Correction after review (the coordinator caught an imprecision here):
 the bond legs need no re-sourcing at all - Goyal-Welch's `corpr` and `ltr` ARE Ibbotson's SBBI
-bond series with documented provenance (`IBBOTSON_DATA_SOURCES.md`, 2026-10-10: Goyal and Welch
-attribute both to the SBBI Yearbook, 475 clean months 1963-2002, vintages identical). What is
+bond series with documented provenance. That investigation and the download are the public
+repository's work, inherited here (JaredCohen, 2026-10-10, origin/main commits 8b96686 and
+61ce646: `IBBOTSON_DATA_SOURCES.md` records Goyal and Welch attributing both series to the SBBI
+Yearbook, 475 clean months 1963-2002, vintages identical). What is
 actually unavailable is only SBBI's own **small-company monthly series** and EnCorr's exact
 extraction vintage: the documented route is Morningstar Direct's `IA SBBI US ...` series, which
 needs a Uris or Manhattanville workstation or remote session that was not available, and the
