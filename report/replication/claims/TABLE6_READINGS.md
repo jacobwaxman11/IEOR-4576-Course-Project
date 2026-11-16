@@ -48,17 +48,18 @@ reading that moves cells; every count below is over the 48 cells of Table 6, sco
 check's own rule (within 10% = check, within 25% = tilde), against
 `scripts/claims/table6_paper.json`.
 
-The control log's `max_diff_vector_layer` is 0.173 because the committed
-`claims/TABLE6_control.log` dates from 2026-11-02, before SCORE_LOG row 18:
-`t6_engine.book_months` still builds committed as the book scaled by `n_open / N`
-(reading 1's book-share) while the shipped series is now the literal payoffs, so the
-gap is committed-only (employed differs by 4e-16 on 1999-09). That same comparison
-confirms reading 1 independently: book-share computed through `monthly_series` with an
-empty trade log and through the vector layer agree to 2-4e-16 on four cohort-waits
-(1999-09 both waits, 1975-01 and 1963-07, coordinator check).
+The regenerated control log (`claims/TABLE6_control.log`) prints `max_diff_vector_layer`
+0.173, where the log committed on 2026-11-02 printed 1.3e-15. That log predates SCORE_LOG row
+18, which made the shipped committed series the literal payoffs, while
+`t6_engine.book_months`, the vectorised cross-check, still builds committed as the book scaled
+by `n_open / N`, which is reading 1's book-share. The gap is committed-only (employed agrees to
+4e-16 on 1999-09) and no scored number uses the vector layer. The same comparison confirms
+reading 1 independently: book-share computed through `monthly_series` with an empty trade log
+and through the vector layer agree to 2-4e-16 on four cohort-waits (1999-09 both waits, 1975-01
+and 1963-07, coordinator check).
 
     python scripts/claims/table6_random_pairs.py --mode run --reps 50 --workers 8 \
-      --cache-root <R>/vol_common --out-root /tmp/J/<name> [--pool panel] \
+      --cache-root <R>/vol_common --out-root <scratch>/<name> [--pool panel] \
       [--prior-month trading] [--committed-capital book-share]
 
 ## The four readings, and what each scores
@@ -66,7 +67,7 @@ empty trade log and through the vector layer agree to 2-4e-16 on four cohort-wai
 | reading | option (default first) | 50 reps | 200 reps | the paper's words | verdict |
 |---|---|---|---|---|---|
 | shipped control | all defaults | 11.0 (8 / 6 / 34) | 11.0 (8 / 6 / 34) | - | baseline |
-| committed capital | `--committed-capital literal\|book-share` | 12.5 (8 / 9 / 31) | 13.0 (8 / 10 / 30), /tmp/J/book200 | "value-weighted portfolios of n pairs" (caption, p. 819) | supported: book-share reproduces the paper's committed/fully-invested ratio; +2.0 points |
+| committed capital | `--committed-capital literal\|book-share` | 12.5 (8 / 9 / 31) | 13.0 (8 / 10 / 30), <scratch>/book200 | "value-weighted portfolios of n pairs" (caption, p. 819) | supported: book-share reproduces the paper's committed/fully-invested ratio; +2.0 points |
 | random-stock universe | `--pool formation\|panel` | 16.5 (14 / 5 / 29) | 15.5 (12 / 7 / 29) | "two random securities" (text, p. 818); "within the same last-month performance decile" (caption) | partly supported: committed means then match the paper, but fully-invested means move further away; +4.5 points |
 | which last month | `--prior-month calendar\|trading` | 11.0 (7 / 8 / 33) | not run | "previous month's performance" (text) against "on the day the position is opened" (caption) | contradicted by measurement: no gain, and columns 2-4 drift further |
 | statistics over replications | `--stats replication\|pooled` | unchanged in every configuration | - | "computed over 200 replications" (caption) | neutral: means identical, sd differ by at most 2.2%, medians by at most 0.07 bp; no cell moves (one tilde becomes check in the trading-prior run) |
@@ -90,7 +91,7 @@ payoffs over the pairs *selected*, so a bootstrap replication that draws a stock
 after the open (which happens often) dilutes the mean by the withdrawn pairs, and the sign
 can flip. The value-weighted book scaled by the share of pairs holding a position -- the
 caption's "value-weighted portfolios of n pairs" -- restores 0.69-0.76 at every
-column. It adds 2.0 points (8 / 10 / 30 at 200 replications, /tmp/J/book200; the 50-replication screen gave 8 / 9 / 31), all of them in the
+column. It adds 2.0 points (8 / 10 / 30 at 200 replications, <scratch>/book200; the 50-replication screen gave 8 / 9 / 31), all of them in the
 committed cells, and leaves the fully-invested cells untouched.
 
 One anomaly is the paper's, not ours: B / top 20 / committed / mean is printed as -0.00004,
@@ -160,7 +161,7 @@ Ship nothing on this evidence. If the coordinator wants one of these readings, t
 best-supported by the text and by the ratio evidence is the committed-capital reading
 (reading 1): the caption says "value-weighted portfolios of n pairs" and that reading
 restores the paper's own committed/fully-invested ratio and adds 2.0 points (12.5 was the 50-replication screen;
-13.0 at 200 replications, /tmp/J/book200) without touching a single fully-invested cell. The pool reading scores
+13.0 at 200 replications, <scratch>/book200) without touching a single fully-invested cell. The pool reading scores
 higher (15.5) but is mixed in direction and rests on a sentence that does not name a pool,
 so it should not ship on the score alone. The prior-month and statistics readings change
 nothing worth scoring, and the prior-month reading measurably moves away from the paper.

@@ -3462,15 +3462,25 @@ fully-invested means in every column while ours are near zero. `claims/TABLE6_RE
 measures the four conventions the paper does not pin down, one switch each on
 `scripts/claims/table6_random_pairs.py`, with the shipped behaviour as every default so
 `--mode control` still reproduces the cache exactly (`max_diff_shipped` 0.0, 948 cohort-waits,
-5,688 cells, re-run after the change). Nothing ships: the scored check and SCORE_LOG are `max_diff_vector_layer` is 0.173 because the committed `TABLE6_control.log` dates from 2026-11-02, before SCORE_LOG row 18: `t6_engine.book_months` still builds committed as the book scaled by `n_open / N` (reading 1's book-share) while the shipped series is the literal payoffs, so the gap is committed-only (employed differs by 4e-16 on 1999-09); the same comparison confirms reading 1 independently, since book-share through `monthly_series` and through the vector layer agree to 2-4e-16 on four cohort-waits (1999-09 both waits, 1975-01 and 1963-07).
+5,688 cells, re-run after the change). Nothing ships: the scored check and SCORE_LOG are
 unchanged, which is why this section moves the total 337.0 -> 337.0.
+
+**The control's vector-layer line.** The regenerated `claims/TABLE6_control.log` prints
+`max_diff_vector_layer` 0.173, where the log committed on 2026-11-02 printed 1.3e-15. The log
+predates SCORE_LOG row 18, which made the shipped committed series the literal payoffs, while
+`t6_engine.book_months` (the vectorised cross-check) still builds committed as the book scaled by
+`n_open / N`, which is reading 1's book-share: the gap is committed-only (employed agrees to 4e-16
+on 1999-09), and no scored number uses the vector layer. The same comparison confirms reading 1
+independently: book-share computed through `monthly_series` with an empty trade log and through
+the vector layer agree to 2-4e-16 on four cohort-waits (1999-09 both waits, 1975-01 and 1963-07;
+coordinator check).
 
 | reading | option | 48-cell score | the paper's words | verdict |
 |---|---|---|---|---|
 | shipped control | defaults | 11.0 (8 / 6 / 34) at 200 reps, `vol_common_t6` | - | baseline |
-| committed capital = value-weighted book x share open | `--committed-capital book-share` | 13.0 (8 / 10 / 30) at 200, `/tmp/J/book200` | "value-weighted portfolios of n pairs" (caption, p. 819) | supported: restores 0.69-0.76 at every column where the shipped literal series gives -0.01 to 0.16; +2.0 |
-| random stocks from the whole panel | `--pool panel` | 15.5 (12 / 7 / 29) at 200, `/tmp/J/panel200` | "two random securities" (text, p. 818) | mixed: committed means then match the paper, fully-invested means move further away; +4.5 |
-| last month = 21 trading days before the open | `--prior-month trading` | 11.0 (7 / 8 / 33) at 50, `/tmp/J/prior50` | "previous month's performance" (text) against "on the day the position is opened" (caption) | contradicted: no gain, and columns 2-4 drift further |
+| committed capital = value-weighted book x share open | `--committed-capital book-share` | 13.0 (8 / 10 / 30) at 200, `<scratch>/book200` | "value-weighted portfolios of n pairs" (caption, p. 819) | supported: restores 0.69-0.76 at every column where the shipped literal series gives -0.01 to 0.16; +2.0 |
+| random stocks from the whole panel | `--pool panel` | 15.5 (12 / 7 / 29) at 200, `<scratch>/panel200` | "two random securities" (text, p. 818) | mixed: committed means then match the paper, fully-invested means move further away; +4.5 |
+| last month = 21 trading days before the open | `--prior-month trading` | 11.0 (7 / 8 / 33) at 50, `<scratch>/prior50` | "previous month's performance" (text) against "on the day the position is opened" (caption) | contradicted: no gain, and columns 2-4 drift further |
 | statistics pooled over replications | `--stats pooled` | unchanged in every configuration | "computed over 200 replications" (caption) | neutral: means identical, sd within 2.2%, medians within 0.07 bp |
 
 **The committed reading is the one the text supports.** The caption calls the portfolios
@@ -3499,7 +3509,7 @@ recorded as the next experiment, not adopted.
 **Reproduce.** Each switch is one flag on the claim script; the doc names every run directory:
 
     python scripts/claims/table6_random_pairs.py --mode run --reps 200 --workers 8 \
-      --cache-root <R>/vol_common --out-root /tmp/J/book200 --committed-capital book-share
+      --cache-root <R>/vol_common --out-root <scratch>/book200 --committed-capital book-share
     python scripts/claims/table6_random_pairs.py --mode control --cache-root <R>/vol_common
 
 `--mode control` must print `max_diff_shipped: 0.0`; the 48-cell tallies are read with the
