@@ -19,6 +19,10 @@ of that check.
 Every table and figure in the published paper, and where this replication stands on
 each, is indexed in `COVERAGE.md`.
 
+`REPLICATION_MAP.md` groups the 481 scored cells by the stage that generates them and by the
+cause of each miss, and records the late-sample exchange test (REVIEW_NOTES 57) that closes the
+last untried universe reading of Q5.
+
 ## Graph
 
 Arrows run from a question to the cells it would explain, labelled with the number of ✗ cells.

@@ -6,6 +6,8 @@ It has nine tables and four figures. This file is the index to all thirteen: wha
 measures, whether the replication shows it, where the evidence lives, and what adding it to the
 scored set would cost. The score itself is in `SCORE_LOG.md`; the gaps are in `OPEN_QUESTIONS.md`;
 the 1999 draft, which is a second opinion and never the target, is in `EDITION_1999.md`.
+`REPLICATION_MAP.md` groups the scored cells by the stage of the method that produces them and by
+the cause of each miss.
 
 Status words used below:
 

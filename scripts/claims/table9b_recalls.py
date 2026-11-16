@@ -252,6 +252,7 @@ def recall_flags(
     permnos: list[int],
     trading_days: pd.DatetimeIndex,
     stats_end: dt.date | None = None,
+    sd_multiple: float = 1.0,
 ) -> pd.DataFrame:
     """Wide (trading dates x permno) bool: the short leg's high-volume days.
 
@@ -265,7 +266,8 @@ def recall_flags(
     if wide.empty:
         return pd.DataFrame(False, index=trading_days, columns=permnos)
     stats = wide if stats_end is None else wide.loc[wide.index <= pd.Timestamp(stats_end)]
-    flags = high_volume_days(wide.reindex(index=trading_days), thresholds=volume_thresholds(stats))
+    flags = high_volume_days(wide.reindex(index=trading_days),
+                             thresholds=volume_thresholds(stats, sd_multiple))
     return flags.astype(bool)
 
 
@@ -279,6 +281,8 @@ class Config:
     end: tuple[int, int] = (2002, 12)
     raw_dir: str = ""
     force: bool = False
+    #: the paper's "more than one standard deviation"; other multiples are a sensitivity
+    sd_multiple: float = 1.0
 
 
 def cohort_cache_dir(cfg: Config, year: int, month: int) -> Path:
@@ -356,15 +360,16 @@ def build_cohort(cfg: Config, year: int, month: int) -> dict:
     volume = VolumeSource(cfg.raw_dir).window(permnos, form_start, trade_end)
 
     wide = volume_wide(volume, permnos)
-    thresholds = volume_thresholds(wide)
+    thresholds = volume_thresholds(wide, cfg.sd_multiple)
     no_volume = {int(p) for p in thresholds.index[thresholds.isna()]}
-    rearm_flags = recall_flags(volume, permnos, days)
+    rearm_flags = recall_flags(volume, permnos, days, sd_multiple=cfg.sd_multiple)
     flags = {
         RUN_OFF: None,
         RUN_REARM: rearm_flags,
         RUN_IMMEDIATE: rearm_flags,
         RUN_LOCK: rearm_flags,
-        RUN_WINDOW: recall_flags(volume, permnos, days, stats_end=form_end),
+        RUN_WINDOW: recall_flags(volume, permnos, days, stats_end=form_end,
+                                 sd_multiple=cfg.sd_multiple),
     }
     rearm_runs = (RUN_REARM, RUN_WINDOW)
     lock_runs = (RUN_LOCK,)
@@ -976,7 +981,8 @@ def write_report(
         "cache without rebuilding.",
         "",
     ]
-    path = REPORT_DIR / "TABLE9B.md"
+    # a threshold other than the paper's is a sensitivity run: its report stays in its out-root
+    path = (REPORT_DIR if cfg.sd_multiple == 1.0 else Path(cfg.out_root)) / "TABLE9B.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
@@ -1077,7 +1083,8 @@ def write_outputs(
     tables = build_tables(cfg, cohorts)
     summaries = load_summaries(cfg, cohorts)
     paper = json.loads(PAPER_TARGETS_FILE.read_text())
-    csv_path = write_csv(tables, REPORT_DIR / "table9b_results.csv")
+    report_dir = REPORT_DIR if cfg.sd_multiple == 1.0 else Path(cfg.out_root)
+    csv_path = write_csv(tables, report_dir / "table9b_results.csv")
     report_path = write_report(cfg, cohorts, tables, summaries, paper, runtime, workers)
     for run, frame in tables.items():
         print(f"{run:9s} " + " ".join(f"{p}={100 * float(frame.loc['mean', p]):.3f}%"
@@ -1098,6 +1105,7 @@ def config_from_args(args) -> Config:
         end=parse_month(args.end),
         raw_dir=args.raw_dir or "",
         force=args.force,
+        sd_multiple=float(args.sd_multiple),
     )
 
 
@@ -1117,6 +1125,10 @@ def add_common(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--raw-dir", default=None,
                         help="raw daily_stocks directory (default data/raw/wrds_api/daily_stocks)")
     parser.add_argument("--force", action="store_true", help="rebuild cached cohorts")
+    parser.add_argument("--sd-multiple", type=float, default=1.0,
+                        help="high-volume threshold: mean + this many standard deviations "
+                             "(the paper's rule is 1.0; other values are a sensitivity whose "
+                             "report and CSV are written under --out-root)")
 
 
 def main(argv: list[str] | None = None) -> int:
