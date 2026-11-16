@@ -434,6 +434,22 @@ for _half, _ports in _TABLE8_REGRESSIONS.items():
     for _p, _vals in _ports.items():
         PAPER_TABLE8[_p].update({f"{_half}_{row}": v for row, v in zip(FACTOR_ROWS, _vals)})
 TABLE8_PCT = {f"{h}_{r}" for h in ("pre", "post") for r in ("mean", "std", "intercept")}
+#: The Newey-West t-statistics Table 8 prints on a row under each coefficient (p. 822),
+#: per panel and coefficient, in the table's column order. Scored since SCORE_LOG row 25.
+PAPER_TABLE8_T: dict[str, list[float]] = {
+    "pre_intercept": [1.72, 4.41, 6.54, 4.19],
+    "pre_market": [-4.29, -3.57, -3.80, -7.26],
+    "pre_smb": [-3.75, -2.86, -2.86, -5.76],
+    "pre_hml": [0.64, 0.73, -1.84, -1.97],
+    "pre_momentum": [0.29, -0.50, -2.92, -5.01],
+    "pre_reversal": [4.44, 3.62, 4.05, 7.98],
+    "post_intercept": [2.12, 3.77, 3.01, -0.56],
+    "post_market": [1.68, 1.81, 0.06, -2.43],
+    "post_smb": [-0.10, 1.32, 0.69, -2.83],
+    "post_hml": [0.61, 0.45, 0.50, -2.65],
+    "post_momentum": [-0.13, -1.29, -4.17, -7.59],
+    "post_reversal": [-1.76, -0.67, 0.54, 5.56],
+}
 # Table 8's last column, each factor's standard deviation in the panel. Not scored: it is how
 # the factors are identified (French's market, SMB, HML and momentum match it; the reversal
 # factor does not, REVIEW_NOTES sections 49-50), so it is verified against the PDF.
@@ -464,6 +480,21 @@ PAPER_TABLE4: dict[str, dict[str, float]] = {
                                                          -0.10312, 0.09459, 0.18)))},
     "all": {"sharpe": 0.45, **dict(zip(FACTOR_ROWS, (0.00512, -0.14520, -0.07079, -0.05403,
                                                      -0.18077, 0.20077, 0.54)))},
+}
+#: The Newey-West t-statistics Table 4 prints in parentheses beside each coefficient
+#: (p. 814, six lags), in the table's column order. Scored since SCORE_LOG row 25.
+PAPER_TABLE4_T: dict[str, list[float]] = {
+    "intercept": [3.81, 7.08, 8.66, 5.30],
+    "market": [-1.03, -0.64, -1.77, -3.10],
+    "smb": [-0.71, 0.02, -0.50, -1.66],
+    "hml": [1.37, 1.45, -0.59, -1.82],
+    "momentum": [-0.94, -2.45, -5.83, -8.50],
+    "reversal": [1.50, 1.27, 2.24, 4.34],
+    "ibbotson_intercept": [6.32, 9.25, 9.39, 7.77],
+    "ibbotson_market": [-0.07, 0.74, 0.90, 1.98],
+    "ibbotson_small_premium": [1.32, 2.22, 1.66, 1.93],
+    "ibbotson_default_premium": [1.11, 1.38, 1.81, 2.82],
+    "ibbotson_horizon_premium": [1.55, 1.64, 1.04, 0.77],
 }
 IBBOTSON_ROWS = [f"ibbotson_{r}" for r in ("intercept", *IBBOTSON_FACTORS, "r2")]
 _TABLE4_IBBOTSON = {
@@ -1498,7 +1529,9 @@ def write_reversal_alternative(series: dict[str, pd.Series], factors: pd.DataFra
         out = {}
         for half, part in (("full", s), ("pre", s[s.index <= split]), ("post", s[s.index > split])):
             coef = factor_regression(part, alt)
+            tstat = factor_tstats(part, alt)
             out.update({f"{half}_{r}": float(coef[r]) for r in FACTOR_ROWS})
+            out.update({f"{half}_t_{r}": float(tstat[r]) for r in FACTOR_ROWS if r != "r2"})
         rows[pname] = pd.Series(out)
     frame = pd.DataFrame(rows)
     frame.index.name = "statistic"
@@ -1560,6 +1593,21 @@ def _reversal_alternative_section(out_dir: Path, total: list,
                 fmt = (lambda v: f"{100 * v:.2f}%") if r == "intercept" else (lambda v: f"{v:.3g}")
                 cells.append(f"{fmt(ours)} vs {fmt(paper)} {mark}")
             lines.append(f"| {r} | " + " | ".join(cells) + " |")
+            if r == "r2":
+                continue
+            t_cells = []
+            for p in PORTFOLIOS:
+                i = list(PORTFOLIOS).index(p)
+                paper_t = (PAPER_TABLE4_T[r][i] if half == "full"
+                           else PAPER_TABLE8_T[f"{half}_{r}"][i])
+                ours_t = float(alt.loc[f"{half}_t_{r}", p])
+                scored_t = (float(t4.loc[f"t_{r}", p]) if half == "full"
+                            else float(t8.loc[f"{half}_t_{r}", p]))
+                mark = _mark(ours_t, paper_t)
+                alt_marks.append(mark)
+                scored_marks.append(_mark(scored_t, paper_t))
+                t_cells.append(f"{ours_t:.2f} vs {paper_t:.2f} {mark}")
+            lines.append(f"| t: {r} | " + " | ".join(t_cells) + " |")
         lines.append("")
     def points(m):
         return m.count("✓") + 0.5 * m.count("~")
@@ -1601,6 +1649,8 @@ def write_risk_tables(series: dict[str, pd.Series], factors: pd.DataFrame | None
             coef = factor_regression(s, ibbotson)
             row.update({f"ibbotson_{r}": float(coef[r])
                         for r in ("intercept", *IBBOTSON_FACTORS, "r2")})
+            row.update({f"ibbotson_t_{r}": float(v)
+                        for r, v in factor_tstats(s, ibbotson).items()})
         t4[pname] = pd.Series(row)
     frame = pd.DataFrame(t4)
     frame.index.name = "statistic"
@@ -1719,6 +1769,8 @@ def write_outputs(
                         alt = regression_rows(excess(series, bill), alt_factors)
                         alt_rows.update({f"{side}: {key}": float(alt[key])
                                          for key in FACTOR_ROWS})
+                        alt_rows.update({f"{side}: t_{key}": float(alt[f"t_{key}"])
+                                         for key in FACTOR_ROWS if key != "r2"})
                 t7[pname] = pd.Series(rows)
                 if alt_rows:
                     t7_alt[pname] = pd.Series(alt_rows)
@@ -1996,23 +2048,33 @@ def _portfolio_table(frame: pd.DataFrame, paper_tab: dict, title: str, pct: set,
     return lines
 
 
-def _alpha_t_rows(frame: pd.DataFrame, title: str) -> list[str]:
-    """Unscored rows: the intercepts' Newey-West t-statistics, ours against the paper's.
+def _t_key(stat: str) -> str:
+    """The frame's t-statistic row for a coefficient row of Tables 4, 7 or 8."""
+    if stat.startswith("ibbotson_"):
+        return "ibbotson_t_" + stat[len("ibbotson_"):]
+    if stat.startswith(("pre_", "post_")):
+        half, name = stat.split("_", 1)
+        return f"{half}_t_{name}"
+    return "t_" + stat
 
-    Written "ours vs paper", without the scored cells' " / ", so the scorer skips them.
-    """
-    halves = {"Table 4": [("full", "t_intercept", "full sample")],
-              "Table 8": [("pre", "pre_t_intercept", "before 1989"),
-                          ("post", "post_t_intercept", "after 1988")]}.get(title.split(" (")[0], [])
-    rows = []
-    for half, key, label in halves:
-        if key not in frame.index:
+
+def _coefficient_table(frame: pd.DataFrame, paper_tab: dict, paper_t: dict, title: str,
+                       pct: set, tally: list, digits: int = 2,
+                       spec: dict[str, str] | None = None) -> list[str]:
+    """A check block with each coefficient row followed by its scored t-statistic row."""
+    lines = [f"## {title}", "", "| statistic | " + " | ".join(PORTFOLIOS) + " |",
+             "|---|" + "---|" * len(PORTFOLIOS)]
+    for stat in paper_tab["top5"]:
+        cells = [_cell(float(frame.loc[stat, p]), paper_tab[p][stat], stat in pct, tally,
+                       digits=digits, fmt_spec=(spec or {}).get(stat)) for p in PORTFOLIOS]
+        lines.append(f"| {stat} | " + " | ".join(cells) + " |")
+        if stat not in paper_t:
             continue
-        cells = [f"{float(frame.loc[key, p]):.2f} vs {PAPER_ALPHA_T[half][p]:.2f}"
-                 for p in PORTFOLIOS]
-        rows.append(f"| alpha t-statistic, {label} (Newey-West, 6 lags; unscored) | "
-                    + " | ".join(cells) + " |")
-    return rows
+        tkey = _t_key(stat)
+        t_cells = [_cell(float(frame.loc[tkey, p]), paper_t[stat][i], False, tally,
+                         digits=digits) for i, p in enumerate(PORTFOLIOS)]
+        lines.append(f"| t: {stat} | " + " | ".join(t_cells) + " |")
+    return lines
 
 
 def _table7_regression_block(frame: pd.DataFrame, tally: list) -> list[str]:
@@ -2035,10 +2097,9 @@ def _table7_regression_block(frame: pd.DataFrame, tally: list) -> list[str]:
         if name == "r2":
             continue
         t_key = f"{side}: t_{name}"
-        t_cells = [f"{float(frame.loc[t_key, p]):.2f} vs {PAPER_TABLE7_T[p][key]:.2f}"
+        t_cells = [_cell(float(frame.loc[t_key, p]), PAPER_TABLE7_T[p][key], False, tally)
                    for p in PORTFOLIOS]
-        rows.append(f"| {key}: t-statistic (Newey-West, 6 lags; unscored) | "
-                    + " | ".join(t_cells) + " |")
+        rows.append(f"| t: {key} | " + " | ".join(t_cells) + " |")
     return rows
 
 
@@ -2075,11 +2136,25 @@ def _table7_reversal_block(out_dir: Path, frame: pd.DataFrame,
             fmt = (lambda v: f"{100 * v:.2f}%") if key in TABLE7_PCT else (lambda v: f"{v:.3g}")
             cells.append(f"{fmt(ours)} vs {fmt(paper)} {mark}")
         lines.append(f"| {key} | " + " | ".join(cells) + " |")
+        side, name = key.split(": ", 1)
+        if name == "r2":
+            continue
+        t_key = f"{side}: t_{name}"
+        t_cells = []
+        for p in PORTFOLIOS:
+            ours_t = float(alt.loc[t_key, p])
+            paper_t = PAPER_TABLE7_T[p][key]
+            mark = _mark(ours_t, paper_t)
+            alt_marks.append(mark)
+            scored_marks.append(_mark(float(frame.loc[t_key, p]), paper_t))
+            t_cells.append(f"{ours_t:.2f} vs {paper_t:.2f} {mark}")
+        lines.append(f"| t: {key} | " + " | ".join(t_cells) + " |")
 
     def points(marks: list[str]) -> float:
         return marks.count("✓") + 0.5 * marks.count("~")
 
-    lines += ["", (f"With {label} these 56 cells score {points(alt_marks):.1f} of 56, against "
+    lines += ["", (f"With {label} these {len(alt_marks)} regression cells score "
+               f"{points(alt_marks):.1f} of {len(alt_marks)}, against "
                f"{points(scored_marks):.1f} with {scored_name}."), ""]
     return lines
 
@@ -2576,8 +2651,8 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         lines += ["", _tally_line(tally), "",
                   "The regression block is each book's own monthly return less the 30-day",
                   "bill (Table 7's note, p. 821) on the same five factors Table 4 uses, with",
-                  "Newey-West t-statistics at six lags; coefficients and R2 are scored,",
-                  "the t-statistics are printed beside the paper's and not, as in Tables 4 and 8.",
+                  "Newey-West t-statistics at six lags; coefficients, R2 and the t-statistics are",
+                  "scored (SCORE_LOG row 25).",
                   ""]
         lines += _table7_reversal_block(out_dir, t7, reversal_factor)
         summary.append("Table 7: " + _tally_line(tally))
@@ -2595,9 +2670,9 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         "regressions are OLS on French's market, SMB, HML, momentum and short-term reversal",
         "factors, and on Ibbotson's market, small-stock, default and horizon premia (Ibbotson's",
         "bond returns from Goyal and Welch's data, the small-stock series rebuilt from CRSP by",
-        "its recipe; coefficients and R2 are scored, the paper's Newey-West t-statistics and factor",
-        "standard deviations are not; the intercepts' t-statistics, six lags, are printed beside",
-        "the paper's). Table 4's equity-premium column is French's Mkt-RF, the regressions' market",
+        "its recipe; coefficients, R2 and the Newey-West t-statistics at six lags are scored;",
+        "the factor standard deviations are not, contract I). Table 4's equity-premium column is",
+        "French's Mkt-RF, the regressions' market",
         "factor, which Table 8 names the \"U.S. equity risk-premium\" (REVIEW_NOTES section 50).",
         "French's reversal factor is losers minus winners, the sign",
         "of the paper's printed loadings. The paper built its own reversal factor (French's",
@@ -2611,14 +2686,17 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         "",
     ]
     lines += risk_note
-    for fname, paper_tab, title, pct, digits, spec in (
-        ("table4.csv", PAPER_TABLE4, "Table 4 (systematic risk, one-day wait)", TABLE4_PCT, 3,
-         {}),
-        ("table5_var.csv", PAPER_TABLE5, "Table 5 Panel A (monthly value at risk)",
+    for fname, paper_tab, paper_t, title, pct, digits, spec in (
+        ("table4.csv", PAPER_TABLE4, PAPER_TABLE4_T,
+         "Table 4 (systematic risk, one-day wait)", TABLE4_PCT, 3, {}),
+        ("table5_var.csv", PAPER_TABLE5, None,
+         "Table 5 Panel A (monthly value at risk)",
          {"var_1", "var_5", "var_10", "var_25"}, 3, {}),
-        ("table5b_daily.csv", PAPER_TABLE5B, "Table 5 Panel B (daily value at risk)",
+        ("table5b_daily.csv", PAPER_TABLE5B, None,
+         "Table 5 Panel B (daily value at risk)",
          TABLE5B_PCT, 3, {"serial_correlation": ".2f"}),
-        ("table8_subperiod.csv", PAPER_TABLE8, "Table 8 (subperiod analysis)", TABLE8_PCT, 3, {}),
+        ("table8_subperiod.csv", PAPER_TABLE8, PAPER_TABLE8_T,
+         "Table 8 (subperiod analysis)", TABLE8_PCT, 3, {}),
     ):
         if not (out_dir / fname).exists():
             why = ("Not run (needs a cohort cache at format 7, rebuilt with `--force`, and",
@@ -2627,10 +2705,15 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
             lines += [f"## {title}", "", *why, ""]
             continue
         raw = pd.read_csv(out_dir / fname, index_col=0)
-        frame = raw.reindex(list(paper_tab["top5"]))
+        t_keys = [_t_key(s) for s in paper_tab["top5"] if s in paper_t] if paper_t else []
+        frame = raw.reindex(list(paper_tab["top5"]) + t_keys)
         tally = []
-        lines += _portfolio_table(frame, paper_tab, title, pct, tally, digits=digits, spec=spec)
-        lines += _alpha_t_rows(raw, title)
+        if paper_t is None:
+            lines += _portfolio_table(frame, paper_tab, title, pct, tally, digits=digits,
+                                      spec=spec)
+        else:
+            lines += _coefficient_table(frame, paper_tab, paper_t, title, pct, tally,
+                                        digits=digits, spec=spec)
         if title.startswith("Table 4") and (out_dir / "table4_equity_premium.csv").exists():
             ep = pd.read_csv(out_dir / "table4_equity_premium.csv", index_col=0).iloc[:, 0]
             lines += ["", "| statistic | French's Mkt-RF (ours / paper) |", "|---|---|"]

@@ -1647,6 +1647,204 @@
     "paper": -0.0708,
     "pct": false
    }
+  },
+  "t: hml": {
+   "1": {
+    "paper": 1.37,
+    "pct": false
+   },
+   "2": {
+    "paper": 1.45,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.59,
+    "pct": false
+   },
+   "4": {
+    "paper": -1.82,
+    "pct": false
+   }
+  },
+  "t: ibbotson_default_premium": {
+   "1": {
+    "paper": 1.11,
+    "pct": false
+   },
+   "2": {
+    "paper": 1.38,
+    "pct": false
+   },
+   "3": {
+    "paper": 1.81,
+    "pct": false
+   },
+   "4": {
+    "paper": 2.82,
+    "pct": false
+   }
+  },
+  "t: ibbotson_horizon_premium": {
+   "1": {
+    "paper": 1.55,
+    "pct": false
+   },
+   "2": {
+    "paper": 1.64,
+    "pct": false
+   },
+   "3": {
+    "paper": 1.04,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.77,
+    "pct": false
+   }
+  },
+  "t: ibbotson_intercept": {
+   "1": {
+    "paper": 6.32,
+    "pct": false
+   },
+   "2": {
+    "paper": 9.25,
+    "pct": false
+   },
+   "3": {
+    "paper": 9.39,
+    "pct": false
+   },
+   "4": {
+    "paper": 7.77,
+    "pct": false
+   }
+  },
+  "t: ibbotson_market": {
+   "1": {
+    "paper": -0.07,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.74,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.9,
+    "pct": false
+   },
+   "4": {
+    "paper": 1.98,
+    "pct": false
+   }
+  },
+  "t: ibbotson_small_premium": {
+   "1": {
+    "paper": 1.32,
+    "pct": false
+   },
+   "2": {
+    "paper": 2.22,
+    "pct": false
+   },
+   "3": {
+    "paper": 1.66,
+    "pct": false
+   },
+   "4": {
+    "paper": 1.93,
+    "pct": false
+   }
+  },
+  "t: intercept": {
+   "1": {
+    "paper": 3.81,
+    "pct": false
+   },
+   "2": {
+    "paper": 7.08,
+    "pct": false
+   },
+   "3": {
+    "paper": 8.66,
+    "pct": false
+   },
+   "4": {
+    "paper": 5.3,
+    "pct": false
+   }
+  },
+  "t: market": {
+   "1": {
+    "paper": -1.03,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.64,
+    "pct": false
+   },
+   "3": {
+    "paper": -1.77,
+    "pct": false
+   },
+   "4": {
+    "paper": -3.1,
+    "pct": false
+   }
+  },
+  "t: momentum": {
+   "1": {
+    "paper": -0.94,
+    "pct": false
+   },
+   "2": {
+    "paper": -2.45,
+    "pct": false
+   },
+   "3": {
+    "paper": -5.83,
+    "pct": false
+   },
+   "4": {
+    "paper": -8.5,
+    "pct": false
+   }
+  },
+  "t: reversal": {
+   "1": {
+    "paper": 1.5,
+    "pct": false
+   },
+   "2": {
+    "paper": 1.27,
+    "pct": false
+   },
+   "3": {
+    "paper": 2.24,
+    "pct": false
+   },
+   "4": {
+    "paper": 4.34,
+    "pct": false
+   }
+  },
+  "t: smb": {
+   "1": {
+    "paper": -0.71,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.02,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.5,
+    "pct": false
+   },
+   "4": {
+    "paper": -1.66,
+    "pct": false
+   }
   }
  },
  "Table 5 Panel A (monthly value at risk)": {
@@ -2519,6 +2717,222 @@
     "paper": 0.23,
     "pct": true
    }
+  },
+  "t: long: hml": {
+   "1": {
+    "paper": 7.12,
+    "pct": false
+   },
+   "2": {
+    "paper": 9.36,
+    "pct": false
+   },
+   "3": {
+    "paper": 9.76,
+    "pct": false
+   },
+   "4": {
+    "paper": 7.49,
+    "pct": false
+   }
+  },
+  "t: long: intercept": {
+   "1": {
+    "paper": 0.47,
+    "pct": false
+   },
+   "2": {
+    "paper": 1.27,
+    "pct": false
+   },
+   "3": {
+    "paper": 2.85,
+    "pct": false
+   },
+   "4": {
+    "paper": -1.32,
+    "pct": false
+   }
+  },
+  "t: long: market": {
+   "1": {
+    "paper": 4.6,
+    "pct": false
+   },
+   "2": {
+    "paper": 6.68,
+    "pct": false
+   },
+   "3": {
+    "paper": 10.2,
+    "pct": false
+   },
+   "4": {
+    "paper": 15.0,
+    "pct": false
+   }
+  },
+  "t: long: momentum": {
+   "1": {
+    "paper": -1.48,
+    "pct": false
+   },
+   "2": {
+    "paper": -1.21,
+    "pct": false
+   },
+   "3": {
+    "paper": -3.53,
+    "pct": false
+   },
+   "4": {
+    "paper": -3.53,
+    "pct": false
+   }
+  },
+  "t: long: reversal": {
+   "1": {
+    "paper": 1.83,
+    "pct": false
+   },
+   "2": {
+    "paper": 1.26,
+    "pct": false
+   },
+   "3": {
+    "paper": 4.33,
+    "pct": false
+   },
+   "4": {
+    "paper": 10.4,
+    "pct": false
+   }
+  },
+  "t: long: smb": {
+   "1": {
+    "paper": -1.74,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.8,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.27,
+    "pct": false
+   },
+   "4": {
+    "paper": 3.45,
+    "pct": false
+   }
+  },
+  "t: short: hml": {
+   "1": {
+    "paper": 6.92,
+    "pct": false
+   },
+   "2": {
+    "paper": 9.47,
+    "pct": false
+   },
+   "3": {
+    "paper": 11.5,
+    "pct": false
+   },
+   "4": {
+    "paper": 8.11,
+    "pct": false
+   }
+  },
+  "t: short: intercept": {
+   "1": {
+    "paper": -2.74,
+    "pct": false
+   },
+   "2": {
+    "paper": -3.35,
+    "pct": false
+   },
+   "3": {
+    "paper": -4.26,
+    "pct": false
+   },
+   "4": {
+    "paper": -5.22,
+    "pct": false
+   }
+  },
+  "t: short: market": {
+   "1": {
+    "paper": 6.19,
+    "pct": false
+   },
+   "2": {
+    "paper": 8.44,
+    "pct": false
+   },
+   "3": {
+    "paper": 9.74,
+    "pct": false
+   },
+   "4": {
+    "paper": 12.1,
+    "pct": false
+   }
+  },
+  "t: short: momentum": {
+   "1": {
+    "paper": -0.65,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.1,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.21,
+    "pct": false
+   },
+   "4": {
+    "paper": 2.81,
+    "pct": false
+   }
+  },
+  "t: short: reversal": {
+   "1": {
+    "paper": 1.13,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.55,
+    "pct": false
+   },
+   "3": {
+    "paper": 1.9,
+    "pct": false
+   },
+   "4": {
+    "paper": 2.98,
+    "pct": false
+   }
+  },
+  "t: short: smb": {
+   "1": {
+    "paper": -2.0,
+    "pct": false
+   },
+   "2": {
+    "paper": -1.22,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.95,
+    "pct": false
+   },
+   "4": {
+    "paper": 3.15,
+    "pct": false
+   }
   }
  },
  "Table 8 (subperiod analysis)": {
@@ -2845,6 +3259,222 @@
     "paper": 1.651,
     "pct": true
    }
+  },
+  "t: post_hml": {
+   "1": {
+    "paper": 0.61,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.45,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.5,
+    "pct": false
+   },
+   "4": {
+    "paper": -2.65,
+    "pct": false
+   }
+  },
+  "t: post_intercept": {
+   "1": {
+    "paper": 2.12,
+    "pct": false
+   },
+   "2": {
+    "paper": 3.77,
+    "pct": false
+   },
+   "3": {
+    "paper": 3.01,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.56,
+    "pct": false
+   }
+  },
+  "t: post_market": {
+   "1": {
+    "paper": 1.68,
+    "pct": false
+   },
+   "2": {
+    "paper": 1.81,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.06,
+    "pct": false
+   },
+   "4": {
+    "paper": -2.43,
+    "pct": false
+   }
+  },
+  "t: post_momentum": {
+   "1": {
+    "paper": -0.13,
+    "pct": false
+   },
+   "2": {
+    "paper": -1.29,
+    "pct": false
+   },
+   "3": {
+    "paper": -4.17,
+    "pct": false
+   },
+   "4": {
+    "paper": -7.59,
+    "pct": false
+   }
+  },
+  "t: post_reversal": {
+   "1": {
+    "paper": -1.76,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.67,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.54,
+    "pct": false
+   },
+   "4": {
+    "paper": 5.56,
+    "pct": false
+   }
+  },
+  "t: post_smb": {
+   "1": {
+    "paper": -0.1,
+    "pct": false
+   },
+   "2": {
+    "paper": 1.32,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.69,
+    "pct": false
+   },
+   "4": {
+    "paper": -2.83,
+    "pct": false
+   }
+  },
+  "t: pre_hml": {
+   "1": {
+    "paper": 0.64,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.73,
+    "pct": false
+   },
+   "3": {
+    "paper": -1.84,
+    "pct": false
+   },
+   "4": {
+    "paper": -1.97,
+    "pct": false
+   }
+  },
+  "t: pre_intercept": {
+   "1": {
+    "paper": 1.72,
+    "pct": false
+   },
+   "2": {
+    "paper": 4.41,
+    "pct": false
+   },
+   "3": {
+    "paper": 6.54,
+    "pct": false
+   },
+   "4": {
+    "paper": 4.19,
+    "pct": false
+   }
+  },
+  "t: pre_market": {
+   "1": {
+    "paper": -4.29,
+    "pct": false
+   },
+   "2": {
+    "paper": -3.57,
+    "pct": false
+   },
+   "3": {
+    "paper": -3.8,
+    "pct": false
+   },
+   "4": {
+    "paper": -7.26,
+    "pct": false
+   }
+  },
+  "t: pre_momentum": {
+   "1": {
+    "paper": 0.29,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.5,
+    "pct": false
+   },
+   "3": {
+    "paper": -2.92,
+    "pct": false
+   },
+   "4": {
+    "paper": -5.01,
+    "pct": false
+   }
+  },
+  "t: pre_reversal": {
+   "1": {
+    "paper": 4.44,
+    "pct": false
+   },
+   "2": {
+    "paper": 3.62,
+    "pct": false
+   },
+   "3": {
+    "paper": 4.05,
+    "pct": false
+   },
+   "4": {
+    "paper": 7.98,
+    "pct": false
+   }
+  },
+  "t: pre_smb": {
+   "1": {
+    "paper": -3.75,
+    "pct": false
+   },
+   "2": {
+    "paper": -2.86,
+    "pct": false
+   },
+   "3": {
+    "paper": -2.86,
+    "pct": false
+   },
+   "4": {
+    "paper": -5.76,
+    "pct": false
+   }
   }
  },
  "Table 9 Panel A (top three size deciles, one-day wait)": {
@@ -3048,6 +3678,60 @@
   }
  },
  "Table 9 Panel B (short recalls on high volume, one-day wait)": {
+  "kurtosis": {
+   "1": {
+    "paper": 5.39,
+    "pct": false
+   },
+   "2": {
+    "paper": 6,
+    "pct": false
+   },
+   "3": {
+    "paper": 7.39,
+    "pct": false
+   },
+   "4": {
+    "paper": 19,
+    "pct": false
+   }
+  },
+  "max": {
+   "1": {
+    "paper": 10.5,
+    "pct": true
+   },
+   "2": {
+    "paper": 7.26,
+    "pct": true
+   },
+   "3": {
+    "paper": 10.08,
+    "pct": true
+   },
+   "4": {
+    "paper": 14.17,
+    "pct": true
+   }
+  },
+  "mean (committed)": {
+   "1": {
+    "paper": 0.3,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.35,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.3,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.2,
+    "pct": true
+   }
+  },
   "mean (fully invested)": {
    "1": {
     "paper": 0.62,
@@ -3063,6 +3747,42 @@
    },
    "4": {
     "paper": 0.58,
+    "pct": true
+   }
+  },
+  "median": {
+   "1": {
+    "paper": 0.59,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.7,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.53,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.31,
+    "pct": true
+   }
+  },
+  "min": {
+   "1": {
+    "paper": -9.61,
+    "pct": true
+   },
+   "2": {
+    "paper": -6.59,
+    "pct": true
+   },
+   "3": {
+    "paper": -4.41,
+    "pct": true
+   },
+   "4": {
+    "paper": -3.46,
     "pct": true
    }
   },
@@ -3084,58 +3804,22 @@
     "pct": true
    }
   },
-  "t_stat": {
+  "share_negative": {
    "1": {
-    "paper": 5.39,
+    "paper": 0.39,
     "pct": false
    },
    "2": {
-    "paper": 9.07,
+    "paper": 0.26,
     "pct": false
    },
    "3": {
-    "paper": 7.81,
+    "paper": 0.34,
     "pct": false
    },
    "4": {
-    "paper": 5.95,
+    "paper": 0.37,
     "pct": false
-   }
-  },
-  "median": {
-   "1": {
-    "paper": 0.59,
-    "pct": true
-   },
-   "2": {
-    "paper": 0.7,
-    "pct": true
-   },
-   "3": {
-    "paper": 0.53,
-    "pct": true
-   },
-   "4": {
-    "paper": 0.31,
-    "pct": true
-   }
-  },
-  "std": {
-   "1": {
-    "paper": 2.21,
-    "pct": true
-   },
-   "2": {
-    "paper": 1.49,
-    "pct": true
-   },
-   "3": {
-    "paper": 1.5,
-    "pct": true
-   },
-   "4": {
-    "paper": 1.55,
-    "pct": true
    }
   },
   "skew": {
@@ -3156,94 +3840,40 @@
     "pct": false
    }
   },
-  "kurtosis": {
+  "std": {
+   "1": {
+    "paper": 2.21,
+    "pct": true
+   },
+   "2": {
+    "paper": 1.49,
+    "pct": true
+   },
+   "3": {
+    "paper": 1.5,
+    "pct": true
+   },
+   "4": {
+    "paper": 1.55,
+    "pct": true
+   }
+  },
+  "t_stat": {
    "1": {
     "paper": 5.39,
     "pct": false
    },
    "2": {
-    "paper": 6,
+    "paper": 9.07,
     "pct": false
    },
    "3": {
-    "paper": 7.39,
+    "paper": 7.81,
     "pct": false
    },
    "4": {
-    "paper": 19,
+    "paper": 5.95,
     "pct": false
-   }
-  },
-  "min": {
-   "1": {
-    "paper": -9.61,
-    "pct": true
-   },
-   "2": {
-    "paper": -6.59,
-    "pct": true
-   },
-   "3": {
-    "paper": -4.41,
-    "pct": true
-   },
-   "4": {
-    "paper": -3.46,
-    "pct": true
-   }
-  },
-  "max": {
-   "1": {
-    "paper": 10.5,
-    "pct": true
-   },
-   "2": {
-    "paper": 7.26,
-    "pct": true
-   },
-   "3": {
-    "paper": 10.08,
-    "pct": true
-   },
-   "4": {
-    "paper": 14.17,
-    "pct": true
-   }
-  },
-  "share_negative": {
-   "1": {
-    "paper": 0.39,
-    "pct": false
-   },
-   "2": {
-    "paper": 0.26,
-    "pct": false
-   },
-   "3": {
-    "paper": 0.34,
-    "pct": false
-   },
-   "4": {
-    "paper": 0.37,
-    "pct": false
-   }
-  },
-  "mean (committed)": {
-   "1": {
-    "paper": 0.3,
-    "pct": true
-   },
-   "2": {
-    "paper": 0.35,
-    "pct": true
-   },
-   "3": {
-    "paper": 0.3,
-    "pct": true
-   },
-   "4": {
-    "paper": 0.2,
-    "pct": true
    }
   }
  }
