@@ -3145,3 +3145,50 @@ Class F takes the block's 28 moment cells (20 / 8 / 0) and class D its 16 shape 
 7 and the 43 factor-free cells of SCORE_LOG row 15 only, and its run executes
 `--steps tables,table3`, never the check step, so Table 9 A is outside it by construction;
 the conformance note records this and that `REPLICATION_FULL=1` needs the screened cache.
+## 61. The reversal factor the paper's own Table 8 implies, scored (2026-11-15): 262.0 -> 270.5
+
+The five-factor block is now scored on the losers-only series the paper's Table 8 arithmetic
+implies instead of French's ST_Rev, and ST_Rev is printed unscored beside it. The reading is that the paper's factor can be rebuilt: no long-short construction reaches the printed before-1989
+standard deviation of 0.0723 (ST_Rev: 0.0259), while the equal-weighted bottom three prior-month
+deciles less the T-bill give 0.0685 with correlations +0.84 (market) and +0.77 (SMB) against the
++0.81 and +0.79 that Table 8's loadings, R2 and factor SDs imply, and the 2.19%/month premium the
+mean identity pins (sections 49-51, `REVERSAL_FACTOR_AUDIT.md`, `PAPER_CONSISTENCY.md`).
+This is a hypothesis that the paper's factor lacks its short leg -- the split into six deciles minus bottom three, as the text says, does not fit its own table -- not a settled reading, and `--reversal-factor st_rev` restores row 18's block.
+
+**What moved, cell by cell (52 class-C cells: Table 4's five-factor block 28, Table 8's post-1988
+regressions for top 5 / top 20 / all 21, Figure 4's residual correlations 3).** Class C scores
+7.0 -> 13.0 (check 2 / tilde 10 / cross 40 -> 6 / 14 / 32). Table 4: the "all" market loading and
+the "all" reversal loading move cross -> check, the "all" intercept, the 101-120 market and SMB
+loadings and the 101-120 reversal loading cross -> tilde, and the top-20 momentum loading tilde ->
+check (4.5 points). Table 8 after 1988: the "all" market loading cross -> check, the top-5
+intercept, the "all" momentum loading and the top-5 and "all" reversal loadings cross -> tilde,
+while the top-5 HML loading, the top-20 reversal loading and the top-20 R2 move tilde -> cross
+(1.5 points). Figure 4's three residual correlations do not move (cross, tilde, cross).
+
+**The bigger mover outside class C is class A.** The paper-side pre-1989 regressions move with the
+factor too, from 4.0 to 6.5 (2 / 4 / 33 -> 4 / 5 / 30): two cells cross -> check and one cross ->
+tilde, three tilde/cross pairs swap. That is why the total moves 8.5 points rather than the 6.5 the
+class-C block alone accounts for.
+
+**Objections.** (1) The losers-only series' post-1988 standard deviation is 0.069-0.086, against
+the printed 0.0445, so the fit is a before-1989 fit: the post-1988 block gains only 1.5 of the 6.0
+class-C points. (2) The splice (losers-only before 1989, ST_Rev after) was measured at 15.5 on the
+84 regression cells against 20.0 for pure losers-only (section 53) and is not adopted. (3) The
+scored total reproduces exactly (270.5) from the shipped cache, and `--reversal-factor st_rev`
+reproduces row 18 byte for byte apart from the header paragraph, so no series changed outside the
+regression rows. (4) The option is aggregation-only: it is not in the cache stamp, because no cohort
+is rebuilt, and the cache identity check is unaffected.
+
+**Editions.** The 1999 draft prints no regressions, so `EDITION_1999.md` and its cells are unchanged.
+
+The claims ledger follows the scored series (this section): claim 6's intercepts, claim 14's
+R2 and tally (19/14/27 of 60), claim 15's reversal loadings, claim 16's long-book alphas
+(0.38%/t 2.07 and 0.45%/t 2.73), claim 18's subperiod intercepts and claim 24's post-1988
+intercepts (t 1.98 / 4.26 / 7.58 / 2.12) all quote the losers-only numbers as primary with
+the ST_Rev reading in parentheses, and claim 24's verdict moves from "partly replicated" to
+"replicated in substance" (the top-5 t crosses 1.96: 1.98 against 1.58 under ST_Rev).
+`claims/CLAIM_SENSITIVITY.md` is regenerated with the labels swapped (losers-only now
+"shipped"); its numbers are unchanged. `claims/TABLE7_REGRESSIONS.md` still prints the
+ST_Rev reading of Table 7's book regressions; regenerating it under the scored series is a
+follow-up for its own script, and CLAIMS.md names this file and the sensitivity tables as
+the source of both readings until then.

@@ -868,7 +868,7 @@ def _strategy_series(frame: pd.DataFrame, end_ts: pd.Timestamp) -> pd.Series:
 
 def aggregate(
     monthly: pd.DataFrame, summaries: list[dict], waits: tuple[int, ...], end: tuple[int, int],
-    cohorts: list[tuple[int, int]] | None = None,
+    cohorts: list[tuple[int, int]] | None = None, reversal_factor: str = "losers_only",
 ) -> tuple[dict, dict, dict, pd.Series]:
     """Tables 1 and 2 from cached cohort summaries.
 
@@ -1005,6 +1005,25 @@ def _losers_only_or_none() -> pd.Series | None:
         return None
 
 
+def scored_factors_or_none(reversal_factor: str) -> tuple[pd.DataFrame | None, pd.Series | None]:
+    """The scored five-factor frame and the other reversal series (the unscored block).
+
+    ``losers_only`` (the default) scores the series the paper's own Table 8 regressions imply
+    (``load_losers_only``, REVIEW_NOTES section 61) and leaves French's ST_Rev to the unscored
+    alternative; ``st_rev`` is the row-18 convention, with the roles swapped.
+    """
+    factors = _factors_or_none()
+    if factors is None:
+        return None, None
+    other = _losers_only_or_none()
+    if other is None:
+        return factors, None
+    if reversal_factor == "losers_only":
+        scored = factors.assign(reversal=other.reindex(factors.index)).dropna()
+        return scored, factors["reversal"]
+    return factors, other
+
+
 def write_reversal_alternative(series: dict[str, pd.Series], factors: pd.DataFrame,
                                reversal: pd.Series, out_dir: Path) -> None:
     """Tables 4 and 8's five-factor regressions again, with ``reversal`` as the reversal factor.
@@ -1028,7 +1047,8 @@ def write_reversal_alternative(series: dict[str, pd.Series], factors: pd.DataFra
     frame.to_csv(out_dir / "reversal_alternative.csv")
 
 
-def _reversal_alternative_section(out_dir: Path, total: list) -> list[str]:
+def _reversal_alternative_section(out_dir: Path, total: list,
+                                  reversal_factor: str = "losers_only") -> list[str]:
     """The unscored comparison of the alternative regressions, with what they would score.
 
     Cells read "ours vs paper mark", without the scored cells' " / ", so the scorer skips them.
@@ -1041,15 +1061,27 @@ def _reversal_alternative_section(out_dir: Path, total: list) -> list[str]:
     alt = pd.read_csv(path, index_col=0)
     t4 = pd.read_csv(out_dir / "table4.csv", index_col=0)
     t8 = pd.read_csv(out_dir / "table8_subperiod.csv", index_col=0)
-    lines = ["## Reversal factor: the paper's own, as Table 8 implies it (unscored)", "",
-             "The scored regressions above use French's ST_Rev, the long-short factor the paper",
-             "describes. The paper built its own reversal factor, and its Table 8 regressions are",
-             "consistent only with a factor whose standard deviation is near the printed 0.072",
-             "before 1989 and whose correlation with the market is about +0.8: the profile of a",
-             "long-only portfolio of prior-month losers, not of a long-short factor (REVIEW_NOTES",
-             "section 51, `scripts/audit_reversal_factor.py`). The rows below repeat the regressions",
-             "with that series, French's equal-weighted bottom three prior-month deciles less the",
-             "T-bill, in place of ST_Rev. They are not scored.", ""]
+    if reversal_factor == "losers_only":
+        lines = ["## Reversal factor: French's ST_Rev, the text's long-short factor (unscored)", "",
+                 "The scored regressions above use the losers-only series the paper's own Table 8",
+                 "arithmetic implies, not the long-short factor its text describes: the printed",
+                 "reversal standard deviation is 0.0723 before 1989, which ST_Rev (0.0259) cannot",
+                 "be, while the equal-weighted bottom three prior-month deciles less the T-bill",
+                 "give 0.0685 with the implied +0.81 market and +0.79 SMB correlations (REVIEW_NOTES",
+                 "sections 51 and 61). The rows below repeat the regressions with ST_Rev in place",
+                 "of the scored series. They are not scored.", ""]
+        scored_name = "the losers-only series"
+    else:
+        lines = ["## Reversal factor: the paper's own, as Table 8 implies it (unscored)", "",
+                 "The scored regressions above use French's ST_Rev, the long-short factor the paper",
+                 "describes. The paper built its own reversal factor, and its Table 8 regressions are",
+                 "consistent only with a factor whose standard deviation is near the printed 0.072",
+                 "before 1989 and whose correlation with the market is about +0.8: the profile of a",
+                 "long-only portfolio of prior-month losers, not of a long-short factor (REVIEW_NOTES",
+                 "section 51, `scripts/audit_reversal_factor.py`). The rows below repeat the",
+                 "regressions with that series, French's equal-weighted bottom three prior-month",
+                 "deciles less the T-bill, in place of ST_Rev. They are not scored.", ""]
+        scored_name = "ST_Rev"
     alt_marks, scored_marks = [], []
     for half, label, paper_of, ours_of in (
             ("full", "Table 4, full sample", lambda p, r: PAPER_TABLE4[p][r],
@@ -1075,7 +1107,8 @@ def _reversal_alternative_section(out_dir: Path, total: list) -> list[str]:
         return m.count("✓") + 0.5 * m.count("~")
     scored_total = points(total)
     lines += [(f"With this series the {len(alt_marks)} regression cells would score "
-               f"{points(alt_marks):.1f}, against {points(scored_marks):.1f} with ST_Rev, and the "
+               f"{points(alt_marks):.1f}, against {points(scored_marks):.1f} with {scored_name}, "
+               f"and the "
                f"total {scored_total - points(scored_marks) + points(alt_marks):.1f} instead of "
                f"{scored_total:.1f}."), ""]
     return lines
@@ -1151,6 +1184,7 @@ def write_outputs(
     out_dir: Path,
     composition: dict[str, pd.Series] | None = None,
     uni_summary: pd.Series | None = None,
+    reversal_factor: str = "losers_only",
 ) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1218,7 +1252,7 @@ def write_outputs(
         for fname in DIAGNOSTIC_FILES + RISK_FILES:
             (out_dir / fname).unlink(missing_ok=True)
         if 1 in waits:
-            factors = _factors_or_none()
+            factors, alt_reversal = scored_factors_or_none(reversal_factor)
             var_rows, sub_rows = {}, {}
             split = pd.Timestamp(*SUBPERIOD_SPLIT, 1) + pd.offsets.MonthEnd(0)
             for pname in PORTFOLIOS:
@@ -1245,9 +1279,8 @@ def write_outputs(
                 frame.to_csv(out_dir / fname)
             employed = {p: strategy[1][p]["employed"].dropna() for p in PORTFOLIOS}
             write_risk_tables(employed, factors, out_dir, _ibbotson_or_none())
-            losers = _losers_only_or_none() if factors is not None else None
-            if losers is not None:
-                write_reversal_alternative(employed, factors, losers, out_dir)
+            if alt_reversal is not None:
+                write_reversal_alternative(employed, factors, alt_reversal, out_dir)
 
     if trading:
         t2 = pd.DataFrame(trading)
@@ -1754,11 +1787,38 @@ def _best_offset(joined: pd.DataFrame) -> int:
     return best
 
 
+def _reversal_factor_header(reversal_factor: str) -> list[str]:
+    """The check header's description of the scored reversal factor."""
+    if reversal_factor == "losers_only":
+        return [
+            "The scored five-factor block's reversal factor is our reading, not the paper's",
+            "stated definition. The paper's own series is unidentified: its printed statistics",
+            "pin a 2.19%/month premium at 7.23% monthly volatility, a before-1989 standard",
+            "deviation of 0.0723, and Table 8 Panel A loadings that need a factor correlated",
+            "+0.81 with the market and +0.79 with SMB, which no long-short construction",
+            "reaches (REVIEW_NOTES section 51). The scored rows use the equal-weighted bottom",
+            "three prior-month deciles less the T-bill instead: standard deviation 0.0685",
+            "before 1989, correlations +0.84 with the market and +0.77 with SMB, premium",
+            "1.30%/month against the implied 2.19%. That is a hypothesis that the paper's",
+            "factor lacks its short leg, i.e. an error in the paper, not a settled reading",
+            "(REVIEW_NOTES section 61). French's ST_Rev is printed unscored below;",
+            "--reversal-factor st_rev restores SCORE_LOG.md row 18's block (262.0).",
+        ]
+    return [
+        "The scored five-factor block uses French's ST_Rev, the long-short reversal factor the",
+        "text describes (SCORE_LOG.md row 18); the losers-only series the paper's Table 8",
+        "arithmetic implies is printed unscored below (--reversal-factor losers_only, the",
+        "default since row 20, scores it instead: REVIEW_NOTES section 61).",
+    ]
+
+
 def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
                             short_weights: str,
-                            table9a: pd.DataFrame | None = None) -> Path:
+                            table9a: pd.DataFrame | None = None,
+                            reversal_factor: str = "losers_only") -> Path:
     """Compare Figures 1 and 4 and Tables 1-4, 5A, 7 and 8 with the paper; writes the check."""
     portfolio, disclosure = _short_weight_header(short_weights)
+    reversal = _reversal_factor_header(reversal_factor)
     lines = [
         f"# Replication check: GGR (2006) Figures 1 and 4, Tables 1-4, 5 Panel A, 7 and 8 ({universe})",
         "",
@@ -1793,13 +1853,9 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         "(pp. 807 and 821; REVIEW_NOTES sections 33 and 54).",
         *disclosure,
         "",
-        "The paper's five-factor block rests on a reversal factor it does not name: its",
-        "printed statistics pin a 2.19%/month premium at 7.23% monthly volatility, and the",
-        "Table 8 Panel A loadings need a reversal factor whose variance Mkt-RF/SMB/HML/UMD",
-        "already explain 95% of, where French ST_Rev is 26% explained. That is implausible",
-        "rather than contradictory -- PAPER_CONSISTENCY.md reports the arithmetic, the",
-        "joint test and its rounding sensitivity, and `scripts/paper_consistency.py`",
-        "reproduces them -- so a ✗ in those rows is a gap here as much as in the source.",
+        *reversal,
+        "",
+        "The same arithmetic is in PAPER_CONSISTENCY.md and `scripts/paper_consistency.py`.",
         "",
         "The score total, its history and how it is counted live in SCORE_LOG.md. The",
         "open gaps are in OPEN_QUESTIONS.md; the 1999 NBER draft is scored separately",
@@ -2011,7 +2067,7 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         summary.append("Table 9 Panel A: " + _tally_line(tally9a))
         marks += tally9a
 
-    lines += _reversal_alternative_section(out_dir, marks)
+    lines += _reversal_alternative_section(out_dir, marks, reversal_factor)
 
     if any(marks):
         summary.append(_score_line(marks))
@@ -2485,6 +2541,12 @@ def main() -> None:
              "stock's value since the trade opened",
     )
     parser.add_argument(
+        "--reversal-factor", choices=("st_rev", "losers_only"), default="losers_only",
+        help="the scored reversal factor of the five-factor block: the losers-only series the "
+             "paper's Table 8 arithmetic implies (default), or French's ST_Rev, the long-short "
+             "factor the text describes. The other series is printed unscored",
+    )
+    parser.add_argument(
         "--size-deciles-top", type=_decile_count, default=None,
         help="form pairs only among stocks in the largest N CRSP size deciles at the "
              "formation end (Table 9 Panel A uses 3); default off (no size screen)",
@@ -2595,8 +2657,9 @@ def main() -> None:
         monthly, summaries = load_summaries(cohorts, args.universe)
         if "tables" in steps:
             strategy, trading, composition, uni_summary = aggregate(
-                monthly, summaries, waits, end, cohorts)
-            write_outputs(strategy, trading, waits, len(cohorts), out_dir, composition, uni_summary)
+                monthly, summaries, waits, end, cohorts, reversal_factor=args.reversal_factor)
+            write_outputs(strategy, trading, waits, len(cohorts), out_dir, composition,
+                          uni_summary, args.reversal_factor)
             print(f"Tables 1 and 2 written to {out_dir}", flush=True)
         if "table3" in steps:
             write_table3(*table3_from_cache(monthly, summaries, end), out_dir)
@@ -2615,7 +2678,7 @@ def main() -> None:
         if str(root).lower() != "none":
             table9a = table9a_from_cache(Path(root), args.universe, cohorts, end)
         path = write_replication_check(out_dir, fig_dir, args.universe, args.short_weights,
-                                       table9a)
+                                       table9a, args.reversal_factor)
         print(f"Replication check written to {path}")
 
 
