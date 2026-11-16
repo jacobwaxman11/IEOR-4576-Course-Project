@@ -10,6 +10,8 @@
 #                     stay in ~/.pgpass via scripts/wrds_setup.py)
 #   make table9a    - build the screened (top three size deciles) cohort cache
 #                     Table 9 Panel A is scored from (about 6 minutes)
+#   make table9b    - build the recall cohort cache Table 9 Panel B is scored
+#                     from (scripts/claims/table9b_recalls.py, about 2 minutes)
 #   make table6     - run the random-pair bootstrap (200 replications, eight
 #                     subprocess workers) Table 6 is scored from
 #   make benchmark  - fast: regenerate Tables 1-3 from the full cohort cache
@@ -21,7 +23,7 @@
 
 export PATH := $(CURDIR)/.venv/bin:$(PATH)
 
-.PHONY: test conformance-full build build-data benchmark edition-1999 verify-targets table9a table6
+.PHONY: test conformance-full build build-data benchmark edition-1999 verify-targets table9a table9b table6
 
 test:
 	python -m pytest tests/ -q
@@ -47,6 +49,11 @@ table9a:
 	python scripts/03_replicate.py --steps tables --size-deciles-top 3 --workers 1 \
 		--cache-root data/processed/replication/vol_common_top3 \
 		--out-root data/processed/replication/vol_common_top3_out
+
+table9b:
+	python scripts/claims/table9b_recalls.py run --workers 8 \
+		--cache-root data/processed/replication/vol_common \
+		--out-root data/processed/replication/vol_common_recalls
 
 table6:
 	python scripts/claims/table6_random_pairs.py --mode run --reps 200 \

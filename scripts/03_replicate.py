@@ -1226,6 +1226,8 @@ def table9b_from_cache(cache_root: Path, cohorts: list[tuple[int, int]],
         row["committed_mean"] = float(committed["mean"])
         columns[pname] = row
     return pd.DataFrame(columns)
+
+
 def table6_from_cache(cache_root: Path) -> pd.DataFrame:
     """Table 6's cells, averaged over replications, from the bootstrap's cohort outputs.
 
