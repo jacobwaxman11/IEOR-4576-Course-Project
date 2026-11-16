@@ -31,7 +31,6 @@ class TestParseAndScore:
         result = score_wrapper.parse_and_score(CHECK)
         assert result["valid"] is True
         assert result["total_cells"] == 625
-        assert result["total_cells"] == 569
         assert result["score"] == result["full"] + 0.5 * result["half"]
 
     def test_deleted_row_is_a_structure_change(self, tmp_path):
