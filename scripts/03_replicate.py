@@ -1593,7 +1593,10 @@ def _reversal_alternative_section(out_dir: Path, total: list,
                 fmt = (lambda v: f"{100 * v:.2f}%") if r == "intercept" else (lambda v: f"{v:.3g}")
                 cells.append(f"{fmt(ours)} vs {fmt(paper)} {mark}")
             lines.append(f"| {r} | " + " | ".join(cells) + " |")
-            if r == "r2":
+            scored_key = f"t_{r}" if half == "full" else f"{half}_t_{r}"
+            scored_frame = t4 if half == "full" else t8
+            if r == "r2" or f"{half}_t_{r}" not in alt.index \
+                    or scored_key not in scored_frame.index:
                 continue
             t_cells = []
             for p in PORTFOLIOS:
