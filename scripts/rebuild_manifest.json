@@ -1,4 +1,5 @@
 {
+ "scripts/03_replicate.py": "399ce26b9898bbc2c45ed57b7743faac2326ac47ea771fed94c0bb9158969467",
  "src/project/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
  "src/project/data.py": "f5d93728d5cf5e1da69689077d4ce5d0978c191df9085e5aa40e27e6c9a2b6b7",
  "src/project/evaluation.py": "66530f87b8b4bb697e482eef12bafca1124e8876ae3e2ba567889f44745a72c4",
@@ -7,5 +8,5 @@
  "src/project/paths.py": "4461b6b6de941cf47189f5804b8617de49107c1ce28677a2eb3bacf992fa920a",
  "src/project/plotting.py": "d994d58e2b7a83b6ae230c1c8bcffd0d9cb7853fb80ae16fbd698a571ed869c3",
  "src/project/sectors.py": "3a9e13ce15a7e311dd125a342c0d6c9ac77f61700993fa8302f3527403f934cb",
- "scripts/03_replicate.py": "babc5d132a4ba079cf905567459c61b7233707e98dac66a2621af4a8ca80333b"
+ "src/project/table7.py": "ca760f628fc6efe3acc58fb6c9237e940bff7278b4e6a669610cb10e3e3e14e8"
 }

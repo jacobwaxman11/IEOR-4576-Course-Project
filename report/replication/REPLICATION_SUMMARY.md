@@ -45,7 +45,7 @@ paper's is in parentheses.
 | Table 4 | systematic risk | alphas significant: t 6.2 / 8.7 / 11.0 / 10.0 (3.8 / 7.1 / 8.7 / 5.3); low R² for top 5 / 20 | 16 / 11 / 33 of 60 (21.5) | conclusion replicated; loadings missed |
 | Table 5 A | value at risk | quantiles close for top 5 / 20 | 7 / 6 / 7 of 20 (10.0) | partly |
 | Table 6 | true pairs against random pairs | random pairs, opened and closed with the true trades, lose 0.15-0.34% a month (0.00-0.18%); our true-minus-random gap is 1.00-1.31 times the paper's, positive in every replication | unscored: 8 / 10 / 30 of 48 | replicated in substance |
-| Table 7 | long and short books | top block 23 / 7 / 2; the short book carries more alpha, but the top-20 long alpha is significant (t 2.17) | 23 / 7 / 2 of 32 (26.5) | not replicated as stated (claim 16) |
+| Table 7 | long and short books and their five-factor regressions | books 23 / 7 / 2; regressions 8 / 5 / 43 under the scored losers-only reversal series; the short book carries more alpha, but the top-20 long alpha is significant (t 2.73) | 31 / 12 / 45 of 88 (37.0) | not replicated as stated (claim 16) |
 | Table 8 | subperiods split at 1988 | top 20: 1.172% before (1.181%), 0.381% after (0.375%); alpha significant in both | 11 / 13 / 48 of 72 (17.5) | means replicated; loadings missed |
 | Figure 4 | common factor: top 20 against the 20 after the top 100 | residual correlation 0.28 (0.41); 0.33 before 1989 (0.42), 0.10 after (0.20) | 0 / 2 / 4 of 6 (1.0) | replicated in substance |
 | Table 9 A | top three size deciles only | 0.94 / 0.95 / 0.68 / 0.68% (0.84 / 0.91 / 0.73 / 0.69%), t 7.2-10.9 | unscored: 21 / 17 / 6 of 44 | replicated with numbers |

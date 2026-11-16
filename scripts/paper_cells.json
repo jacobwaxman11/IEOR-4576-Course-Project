@@ -1742,6 +1742,60 @@
   }
  },
  "Table 7 (long and short books, one-day wait)": {
+  "long: hml": {
+   "1": {
+    "paper": 0.484,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.525,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.395,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.257,
+    "pct": false
+   }
+  },
+  "long: intercept": {
+   "1": {
+    "paper": 0.1,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.24,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.29,
+    "pct": true
+   },
+   "4": {
+    "paper": -0.1,
+    "pct": true
+   }
+  },
+  "long: market": {
+   "1": {
+    "paper": 0.374,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.476,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.485,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.586,
+    "pct": false
+   }
+  },
   "long: mean monthly return": {
    "1": {
     "paper": 1.24,
@@ -1760,6 +1814,24 @@
     "pct": true
    }
   },
+  "long: momentum": {
+   "1": {
+    "paper": -0.0543,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.0446,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.109,
+    "pct": false
+   },
+   "4": {
+    "paper": -0.0883,
+    "pct": false
+   }
+  },
   "long: monthly serial correlation": {
    "1": {
     "paper": 0.06,
@@ -1775,6 +1847,60 @@
    },
    "4": {
     "paper": 0.17,
+    "pct": false
+   }
+  },
+  "long: r2": {
+   "1": {
+    "paper": 0.39,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.48,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.78,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.97,
+    "pct": false
+   }
+  },
+  "long: reversal": {
+   "1": {
+    "paper": 0.159,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.096,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.173,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.392,
+    "pct": false
+   }
+  },
+  "long: smb": {
+   "1": {
+    "paper": -0.168,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.0651,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.0112,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.222,
     "pct": false
    }
   },
@@ -1814,6 +1940,60 @@
     "pct": true
    }
   },
+  "short: hml": {
+   "1": {
+    "paper": 0.427,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.48,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.412,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.311,
+    "pct": false
+   }
+  },
+  "short: intercept": {
+   "1": {
+    "paper": -0.44,
+    "pct": true
+   },
+   "2": {
+    "paper": -0.52,
+    "pct": true
+   },
+   "3": {
+    "paper": -0.43,
+    "pct": true
+   },
+   "4": {
+    "paper": -0.61,
+    "pct": true
+   }
+  },
+  "short: market": {
+   "1": {
+    "paper": 0.441,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.508,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.562,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.731,
+    "pct": false
+   }
+  },
   "short: mean monthly return": {
    "1": {
     "paper": 0.5,
@@ -1832,6 +2012,24 @@
     "pct": true
    }
   },
+  "short: momentum": {
+   "1": {
+    "paper": -0.0262,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.00361,
+    "pct": false
+   },
+   "3": {
+    "paper": -0.00589,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.0925,
+    "pct": false
+   }
+  },
   "short: monthly serial correlation": {
    "1": {
     "paper": 0.11,
@@ -1847,6 +2045,60 @@
    },
    "4": {
     "paper": 0.16,
+    "pct": false
+   }
+  },
+  "short: r2": {
+   "1": {
+    "paper": 0.41,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.49,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.75,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.93,
+    "pct": false
+   }
+  },
+  "short: reversal": {
+   "1": {
+    "paper": 0.0566,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.0237,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.0783,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.191,
+    "pct": false
+   }
+  },
+  "short: smb": {
+   "1": {
+    "paper": -0.125,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.0662,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.0345,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.293,
     "pct": false
    }
   },
@@ -2214,93 +2466,21 @@
   }
  },
  "Table 9 Panel A (top three size deciles, one-day wait)": {
-  "mean": {
+  "committed_mean": {
    "1": {
-    "paper": 0.83,
+    "paper": 0.49,
     "pct": true
    },
    "2": {
-    "paper": 0.91,
-    "pct": true
-   },
-   "3": {
-    "paper": 0.73,
-    "pct": true
-   },
-   "4": {
-    "paper": 0.69,
-    "pct": true
-   }
-  },
-  "nw_se": {
-   "1": {
-    "paper": 0.11,
-    "pct": true
-   },
-   "2": {
-    "paper": 0.1,
-    "pct": true
-   },
-   "3": {
-    "paper": 0.07,
-    "pct": true
-   },
-   "4": {
-    "paper": 0.06,
-    "pct": true
-   }
-  },
-  "t_stat": {
-   "1": {
-    "paper": 7.47,
-    "pct": false
-   },
-   "2": {
-    "paper": 9.48,
-    "pct": false
-   },
-   "3": {
-    "paper": 9.66,
-    "pct": false
-   },
-   "4": {
-    "paper": 10.8,
-    "pct": false
-   }
-  },
-  "median": {
-   "1": {
-    "paper": 0.8,
-    "pct": true
-   },
-   "2": {
-    "paper": 0.79,
-    "pct": true
-   },
-   "3": {
-    "paper": 0.61,
-    "pct": true
-   },
-   "4": {
     "paper": 0.51,
     "pct": true
-   }
-  },
-  "std": {
-   "1": {
-    "paper": 1.9,
-    "pct": true
-   },
-   "2": {
-    "paper": 1.46,
-    "pct": true
    },
    "3": {
-    "paper": 1.58,
+    "paper": 0.46,
     "pct": true
    },
    "4": {
-    "paper": 1.29,
+    "paper": 0.4,
     "pct": true
    }
   },
@@ -2322,22 +2502,58 @@
     "pct": false
    }
   },
-  "skew": {
+  "max": {
    "1": {
-    "paper": 7.01,
-    "pct": false
+    "paper": 10.14,
+    "pct": true
    },
    "2": {
-    "paper": 8.2,
-    "pct": false
+    "paper": 10.0,
+    "pct": true
    },
    "3": {
-    "paper": 6.46,
-    "pct": false
+    "paper": 10.64,
+    "pct": true
    },
    "4": {
-    "paper": 11.7,
-    "pct": false
+    "paper": 10.48,
+    "pct": true
+   }
+  },
+  "mean": {
+   "1": {
+    "paper": 0.83,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.91,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.73,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.69,
+    "pct": true
+   }
+  },
+  "median": {
+   "1": {
+    "paper": 0.8,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.79,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.61,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.51,
+    "pct": true
    }
   },
   "min": {
@@ -2358,21 +2574,21 @@
     "pct": true
    }
   },
-  "max": {
+  "nw_se": {
    "1": {
-    "paper": 10.14,
+    "paper": 0.11,
     "pct": true
    },
    "2": {
-    "paper": 10.0,
+    "paper": 0.1,
     "pct": true
    },
    "3": {
-    "paper": 10.64,
+    "paper": 0.07,
     "pct": true
    },
    "4": {
-    "paper": 10.48,
+    "paper": 0.06,
     "pct": true
    }
   },
@@ -2394,22 +2610,58 @@
     "pct": false
    }
   },
-  "committed_mean": {
+  "skew": {
    "1": {
-    "paper": 0.49,
+    "paper": 7.01,
+    "pct": false
+   },
+   "2": {
+    "paper": 8.2,
+    "pct": false
+   },
+   "3": {
+    "paper": 6.46,
+    "pct": false
+   },
+   "4": {
+    "paper": 11.7,
+    "pct": false
+   }
+  },
+  "std": {
+   "1": {
+    "paper": 1.9,
     "pct": true
    },
    "2": {
-    "paper": 0.51,
+    "paper": 1.46,
     "pct": true
    },
    "3": {
-    "paper": 0.46,
+    "paper": 1.58,
     "pct": true
    },
    "4": {
-    "paper": 0.4,
+    "paper": 1.29,
     "pct": true
+   }
+  },
+  "t_stat": {
+   "1": {
+    "paper": 7.47,
+    "pct": false
+   },
+   "2": {
+    "paper": 9.48,
+    "pct": false
+   },
+   "3": {
+    "paper": 9.66,
+    "pct": false
+   },
+   "4": {
+    "paper": 10.8,
+    "pct": false
    }
   }
  }

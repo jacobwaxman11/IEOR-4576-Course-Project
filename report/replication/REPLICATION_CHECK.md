@@ -67,15 +67,15 @@ in EDITION_1999.md.
 - Table 2 Panel A: Cells: 24; ✓ 17 (within 10%), ~ 7 (within 25%), ✗ 0.
 - Table 2 Panel B: Cells: 40; ✓ 28 (within 10%), ~ 1 (within 25%), ✗ 11.
 - Table 3: Cells: 139; ✓ 58 (within 10%), ~ 44 (within 25%), ✗ 37.
-- Table 7: Cells: 32; ✓ 23 (within 10%), ~ 7 (within 25%), ✗ 2.
+- Table 7: Cells: 88; ✓ 31 (within 10%), ~ 12 (within 25%), ✗ 45.
 - Table 4: Cells: 60; ✓ 19 (within 10%), ~ 14 (within 25%), ✗ 27.
 - Table 5 Panel A: Cells: 20; ✓ 7 (within 10%), ~ 6 (within 25%), ✗ 7.
 - Table 8: Cells: 72; ✓ 14 (within 10%), ~ 15 (within 25%), ✗ 43.
 - Figure 4: Cells: 6; ✓ 0 (within 10%), ~ 2 (within 25%), ✗ 4.
 - Table 9 Panel A: Cells: 44; ✓ 22 (within 10%), ~ 10 (within 25%), ✗ 12.
-- Score: 297.5 of 525 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
+- Score: 308.0 of 581 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
 - Tables 1-3 alone: 185.5 of 291, the cell set of SCORE_LOG.md rows 1-13.
-- Tables 1-3 and 7 alone: 212.0 of 323, the cell set of SCORE_LOG.md row 14.
+- Tables 1-3 and 7 alone: 222.5 of 379, the cell set of SCORE_LOG.md row 14.
 
 ## Figure 1 (Kennecott vs Uniroyal, trading Aug 1963 - Jan 1964, no wait)
 
@@ -230,8 +230,64 @@ Cells: 139; ✓ 58 (within 10%), ~ 44 (within 25%), ✗ 37.
 | short: standard error (Newey-West) | 0.20% / 0.18% ~ | 0.19% / 0.17% ✓ | 0.17% / 0.17% ✓ | 0.24% / 0.23% ✓ |
 | short: standard deviation | 3.55% / 3.26% ✓ | 3.40% / 3.16% ✓ | 3.50% / 3.15% ~ | 4.98% / 4.60% ✓ |
 | short: monthly serial correlation | 0.132 / 0.11 ~ | 0.106 / 0.12 ~ | 0.0799 / 0.12 ✗ | 0.136 / 0.16 ~ |
+| long: intercept | 0.38% / 0.10% ✗ | 0.45% / 0.24% ✗ | 0.63% / 0.29% ✗ | 0.36% / -0.10% ✗ |
+| long: intercept: t-statistic (Newey-West, 6 lags; unscored) | 2.07 vs 0.47 | 2.73 vs 1.27 | 6.74 vs 2.85 | 6.74 vs -1.32 |
+| long: market | 0.6 / 0.374 ✗ | 0.633 / 0.476 ✗ | 0.838 / 0.485 ✗ | 0.783 / 0.586 ✗ |
+| long: market: t-statistic (Newey-West, 6 lags; unscored) | 7.42 vs 4.60 | 9.44 vs 6.68 | 13.47 vs 10.23 | 17.09 vs 14.99 |
+| long: smb | 0.0621 / -0.168 ✗ | 0.0553 / -0.0651 ✗ | 0.232 / 0.0112 ✗ | 0.352 / 0.222 ✗ |
+| long: smb: t-statistic (Newey-West, 6 lags; unscored) | 0.70 vs -1.74 | 0.72 vs -0.80 | 3.13 vs 0.27 | 6.46 vs 3.45 |
+| long: hml | 0.59 / 0.484 ~ | 0.605 / 0.525 ~ | 0.521 / 0.395 ✗ | 0.162 / 0.257 ✗ |
+| long: hml: t-statistic (Newey-West, 6 lags; unscored) | 9.05 vs 7.12 | 10.80 vs 9.36 | 9.60 vs 9.76 | 4.44 vs 7.49 |
+| long: momentum | -0.0709 / -0.0543 ✗ | -0.0714 / -0.0446 ✗ | -0.201 / -0.109 ✗ | -0.142 / -0.0883 ✗ |
+| long: momentum: t-statistic (Newey-West, 6 lags; unscored) | -1.61 vs -1.48 | -1.58 vs -1.21 | -4.83 vs -3.53 | -6.22 vs -3.53 |
+| long: reversal | -0.092 / 0.159 ✗ | -0.0739 / 0.096 ✗ | -0.0892 / 0.173 ✗ | 0.256 / 0.392 ✗ |
+| long: reversal: t-statistic (Newey-West, 6 lags; unscored) | -1.32 vs 1.83 | -1.24 vs 1.26 | -1.72 vs 4.33 | 6.73 vs 10.44 |
+| long: r2 | 0.341 / 0.39 ~ | 0.439 / 0.48 ✓ | 0.79 / 0.78 ✓ | 0.967 / 0.97 ✓ |
+| short: intercept | -0.41% / -0.44% ✓ | -0.44% / -0.52% ~ | -0.19% / -0.43% ✗ | -0.27% / -0.61% ✗ |
+| short: intercept: t-statistic (Newey-West, 6 lags; unscored) | -2.49 vs -2.74 | -2.99 vs -3.35 | -2.13 vs -4.26 | -4.75 vs -5.22 |
+| short: market | 0.574 / 0.441 ✗ | 0.655 / 0.508 ✗ | 0.9 / 0.562 ✗ | 0.918 / 0.731 ✗ |
+| short: market: t-statistic (Newey-West, 6 lags; unscored) | 7.07 vs 6.19 | 9.25 vs 8.44 | 17.09 vs 9.74 | 23.75 vs 12.13 |
+| short: smb | 0.00691 / -0.125 ✗ | 0.0675 / -0.0662 ✗ | 0.259 / 0.0345 ✗ | 0.474 / 0.293 ✗ |
+| short: smb: t-statistic (Newey-West, 6 lags; unscored) | 0.07 vs -2.00 | 0.84 vs -1.22 | 3.34 vs 0.95 | 7.77 vs 3.15 |
+| short: hml | 0.582 / 0.427 ✗ | 0.585 / 0.48 ~ | 0.526 / 0.412 ✗ | 0.188 / 0.311 ✗ |
+| short: hml: t-statistic (Newey-West, 6 lags; unscored) | 9.56 vs 6.92 | 10.60 vs 9.47 | 9.77 vs 11.54 | 5.24 vs 8.11 |
+| short: momentum | -0.0119 / -0.0262 ✗ | -0.0277 / 0.00361 ✗ | -0.0692 / -0.00589 ✗ | 0.03 / 0.0925 ✗ |
+| short: momentum: t-statistic (Newey-West, 6 lags; unscored) | -0.28 vs -0.65 | -0.68 vs 0.10 | -1.88 vs -0.21 | 1.47 vs 2.81 |
+| short: reversal | -0.0555 / 0.0566 ✗ | -0.108 / 0.0237 ✗ | -0.173 / 0.0783 ✗ | 0.0448 / 0.191 ✗ |
+| short: reversal: t-statistic (Newey-West, 6 lags; unscored) | -0.82 vs 1.13 | -1.81 vs 0.55 | -3.85 vs 1.90 | 1.21 vs 2.98 |
+| short: r2 | 0.398 / 0.41 ✓ | 0.472 / 0.49 ✓ | 0.775 / 0.75 ✓ | 0.96 / 0.93 ✓ |
 
-Cells: 32; ✓ 23 (within 10%), ~ 7 (within 25%), ✗ 2.
+Cells: 88; ✓ 31 (within 10%), ~ 12 (within 25%), ✗ 45.
+
+The regression block is each book's own monthly return less the 30-day
+bill (Table 7's note, p. 821) on the same five factors Table 4 uses, with
+Newey-West t-statistics at six lags; coefficients and R2 are scored,
+the t-statistics are printed beside the paper's and not, as in Tables 4 and 8.
+
+
+### The same block with French's ST_Rev in the reversal column (unscored)
+
+The scored rows above use the losers-only series. These are the same 56 cells with the
+other series; marked only for comparison, they do not count.
+
+| statistic | top5 | top20 | 101-120 | all |
+|---|---|---|---|---|
+| long: intercept | 0.27% vs 0.10% ✗ | 0.36% vs 0.24% ✗ | 0.51% vs 0.29% ✗ | 0.44% vs -0.10% ✗ |
+| long: market | 0.497 vs 0.374 ✗ | 0.548 vs 0.476 ~ | 0.734 vs 0.485 ✗ | 1.03 vs 0.586 ✗ |
+| long: smb | -0.037 vs -0.168 ✗ | -0.0254 vs -0.0651 ✗ | 0.134 vs 0.0112 ✗ | 0.603 vs 0.222 ✗ |
+| long: hml | 0.57 vs 0.484 ~ | 0.589 vs 0.525 ~ | 0.503 vs 0.395 ✗ | 0.22 vs 0.257 ~ |
+| long: momentum | -0.029 vs -0.0543 ✗ | -0.0346 vs -0.0446 ~ | -0.155 vs -0.109 ✗ | -0.188 vs -0.0883 ✗ |
+| long: reversal | 0.055 vs 0.159 ✗ | 0.0563 vs 0.096 ✗ | 0.0734 vs 0.173 ✗ | 0.114 vs 0.392 ✗ |
+| long: r2 | 0.34 vs 0.39 ~ | 0.439 vs 0.48 ✓ | 0.791 vs 0.78 ✓ | 0.96 vs 0.97 ✓ |
+| short: intercept | -0.47% vs -0.44% ✓ | -0.53% vs -0.52% ✓ | -0.32% vs -0.43% ✗ | -0.22% vs -0.61% ✗ |
+| short: market | 0.514 vs 0.441 ~ | 0.54 vs 0.508 ✓ | 0.719 vs 0.562 ✗ | 0.97 vs 0.731 ✗ |
+| short: smb | -0.0514 vs -0.125 ✗ | -0.0443 vs -0.0662 ✗ | 0.0818 vs 0.0345 ✗ | 0.523 vs 0.293 ✗ |
+| short: hml | 0.57 vs 0.427 ✗ | 0.561 vs 0.48 ~ | 0.488 vs 0.412 ~ | 0.198 vs 0.311 ✗ |
+| short: momentum | 0.00919 vs -0.0262 ✗ | 0.00861 vs 0.00361 ✗ | -0.0166 vs -0.00589 ✗ | 0.00766 vs 0.0925 ✗ |
+| short: reversal | 0.0177 vs 0.0566 ✗ | 0.0165 vs 0.0237 ✗ | 0.00505 vs 0.0783 ✗ | -0.0345 vs 0.191 ✗ |
+| short: r2 | 0.397 vs 0.41 ✓ | 0.467 vs 0.49 ✓ | 0.762 vs 0.75 ✓ | 0.96 vs 0.93 ✓ |
+
+With French's ST_Rev these 56 cells score 14.5 of 56, against 10.5 with the losers-only series.
 
 ## Tables 4, 5 Panel A and 8 and Figure 4: conventions
 
@@ -411,7 +467,7 @@ of the scored series. They are not scored.
 | reversal | -0.0265 vs -0.0626 ✗ | -0.0215 vs -0.0173 ~ | 0.0289 vs 0.024 ~ | 0.117 vs 0.188 ✗ |
 | r2 | 0.102 vs 0.02 ✗ | 0.0347 vs 0.04 ~ | 0.196 vs 0.19 ✓ | 0.663 vs 0.64 ✓ |
 
-With this series the 84 regression cells would score 10.5, against 19.0 with the losers-only series, and the total 289.0 instead of 297.5.
+With this series the 84 regression cells would score 10.5, against 19.0 with the losers-only series, and the total 299.5 instead of 308.0.
 
 ## Figures 2 and 3 (read back from the paper's images, not scored)
 
