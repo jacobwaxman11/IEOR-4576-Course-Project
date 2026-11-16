@@ -67,8 +67,7 @@ def test_check_prints_the_logged_score() -> None:
 def test_history_ends_at_the_logged_score() -> None:
     rows = _rows()
     assert rows, "SCORE_LOG.md has no history rows"
-    numbers = [int(r[0]) for r in rows]
-    assert numbers[0] == 1 and numbers == sorted(set(numbers))
+    assert [int(r[0]) for r in rows] == list(range(1, len(rows) + 1))
     assert float(rows[-1][3]) == _logged()[0]
     for row in rows:
         full, half, miss = (int(v) for v in row[4].split("/"))
