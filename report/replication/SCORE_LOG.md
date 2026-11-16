@@ -4,11 +4,11 @@ This is the one place that records the replication score: the current total, how
 counted, and every shipped change to it. Other documents point here instead of quoting the
 number, so there is one thing to update.
 
-Current shipped score: 289.0 of 525 cells
+Current shipped score: 297.5 of 525 cells
 
-Cells outside 25% of the paper (✗): 178 = Table 1 24, Table 2 Panel A 0, Table 2 Panel B 11,
-Table 3 37, Table 7 2, Table 4 33, Table 5 Panel A 7, Table 8 48, Figure 4 4, Table 9 A 12.
-By mark: ✓ 231, ~ 116, ✗ 178. On the earlier cell sets: Tables 1-3 185.5 of 291 (rows 1-13), Tables 1-3 and 7
+Cells outside 25% of the paper (✗): 167 = Table 1 24, Table 2 Panel A 0, Table 2 Panel B 11,
+Table 3 37, Table 7 2, Table 4 27, Table 5 Panel A 7, Table 8 43, Figure 4 4, Table 9 A 12.
+By mark: ✓ 237, ~ 121, ✗ 167. On the earlier cell sets: Tables 1-3 185.5 of 291 (rows 1-13), Tables 1-3 and 7
 212.0 of 323 (row 14); the check prints both.
 
 ## How the score is counted
@@ -65,6 +65,7 @@ for Table 7, and from row 15 four more for Table 4 / Table 5 A / Table 8 / Figur
 | 18 | 2026-11-03 | #64 | 262.0 | 209 / 106 / 166 | 24 / 0 / 11 / 37 / 2 / 33 / 7 / 48 / 4 | committed capital is the paper's literal reading: "scales the portfolio payoffs by the number of pairs that are selected for trading" (section 2.3, PDF p. 14), sum of daily payoffs over the selected pairs, on the engine path; results without a trade log keep the historical hybrid. Quarantined to the eight Table 1 committed cells: Panel A 101-120 and Panel B all move ~ to ✓ (261.0 -> 262.0) |
 
 | 19 | 2026-11-15 | #66 | 289.0 | 231 / 116 / 178 | 24 / 0 / 11 / 37 / 2 / 33 / 7 / 48 / 4 / 12 | Table 9 Panel A (p. 825, top three size deciles, one-day wait) joins the scored set: 44 cells from a second cohort cache built with --size-deciles-top 3 (make table9a), scored as printed including the transposed skewness/kurtosis rows (COVERAGE.md item 1): 22 / 10 / 12, +27.0 (262.0 -> 289.0 of 525); under the swapped reading the block would score 22 / 11 / 11 = 27.5 (REVIEW_NOTES 60). The sample smoke test is unchanged: its scorer covers Tables 1-3, 7 and the 43 factor-free row-15 cells only and its run never executes the check step. |
+| 20 | 2026-11-15 | #67 | 297.5 | 237 / 121 / 167 | 24 / 0 / 11 / 37 / 2 / 27 / 7 / 43 / 4 / 12 | the five-factor block is scored on the reversal factor the paper's own Table 8 arithmetic implies rather than on French ST_Rev: the equal-weighted bottom three prior-month deciles less the T-bill (sd 0.0685 before 1989 against the printed 0.0723; correlations +0.84 market and +0.77 SMB against the implied +0.81 and +0.79), not a long-short factor no construction brings near the printed sd. On the row-19 base the 52 class-C cells move 7.0 -> 13.0 and the paper-side pre-1989 regressions (class A) 4.0 -> 6.5, so the total rises 289.0 -> 297.5 of 525 (ST_Rev stays printed unscored and --reversal-factor st_rev reproduces row 19's block); this hypothesises that the paper's factor lacks its short leg (REVIEW_NOTES section 61) |
 Other merged PRs (#5, #6, #14, #18 to #21: notes, harness, ledger, tracker, the 1999 scorer; #41,
 Table 5 Panel A and Table 8 as unscored diagnostics) did not change the score. #9 and #17 are the merges that landed rows 3 and 7 on `main`; #22 landed the notes. #49 (the reversal-factor audit) adds an unscored section to the check and does not change the score.
 

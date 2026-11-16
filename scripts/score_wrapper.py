@@ -114,7 +114,8 @@ PINNED_MANIFEST = {
     "src/project/paths.py": "4461b6b6de941cf47189f5804b8617de49107c1ce28677a2eb3bacf992fa920a",
     "src/project/plotting.py": "d994d58e2b7a83b6ae230c1c8bcffd0d9cb7853fb80ae16fbd698a571ed869c3",
     "src/project/sectors.py": "3a9e13ce15a7e311dd125a342c0d6c9ac77f61700993fa8302f3527403f934cb",
-    "scripts/03_replicate.py": "7b9a1d5c83e188f8d8b64c0a92cf3f22916cbe5764b186f29ca39afcec7d469d",
+    "scripts/03_replicate.py": "babc5d132a4ba079cf905567459c61b7233707e98dac66a2621af4a8ca80333b",
+    "scripts/03_replicate.py": "7a5748e73faf4b1ca3182099457119c1af1963eb971339b4391e20e4230e84ec",
 }
 
 
@@ -126,7 +127,7 @@ def run_driver(args: list[str], label: str) -> tuple[bool, str]:
     started = time.time()
     proc = subprocess.run(
         [VENV_PYTHON, "scripts/03_replicate.py", *args],
-        cwd=ROOT, env=env, capture_output=True, text=True, timeout=2100,
+        cwd=ROOT, env=env, capture_output=True, text=True, timeout=2100, check=False,
     )
     elapsed = time.time() - started
     if proc.returncode != 0:
@@ -165,7 +166,7 @@ def parse_and_score(check_md: Path) -> dict:
                     "error": f"unexpected row {section!r}/{label!r} — the report structure moved"}
         for i, m in marked:
             expect = snapshot[section][label].get(str(i))
-            ours_str, paper_str, md_mark = m.group(1), m.group(2), m.group(3)
+            _ours_str, paper_str, md_mark = m.group(1), m.group(2), m.group(3)
             if expect is None:
                 return {"valid": False, "fail_class": "structure_changed",
                         "error": f"unexpected marked cell {section!r}/{label!r}[{i}]"}

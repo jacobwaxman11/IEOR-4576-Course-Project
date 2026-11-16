@@ -1,7 +1,8 @@
 # The paper as a dependency graph: what each cell depends on, and why the misses cluster
 
-Compiled 2026-11-15 against SCORE_LOG row 19 (289.0 of 525 cells), the base after PR #64 and
-after Table 9 Panel A joined the scored set. The other documents answer
+Compiled 2026-11-15 against SCORE_LOG row 20 (297.5 of 525 cells), the base after PR #64,
+after Table 9 Panel A joined the scored set and after the five-factor block moved to the
+losers-only reversal series. The other documents answer
 "how close is cell X" (`REPLICATION_CHECK.md`), "what was tried" (`REVIEW_NOTES.md`) and "what is
 still off" (`OPEN_QUESTIONS.md`). This one answers a prior question: **which cells share a cause**,
 so that the replication can be reported in stages rather than cell by cell, and so that the next
@@ -54,23 +55,23 @@ the ones below. A miss at a pin locates the cause at or above that stage.
 
 ## 2. Census: the 481 cells by cause
 
-Every scored cell of `REPLICATION_CHECK.md` at row 19, assigned to one cause. The assignment is
-mechanical (statistic family, table, column) and the tally reproduces the shipped 289.0.
+Every scored cell of `REPLICATION_CHECK.md` at row 20, assigned to one cause. The assignment is
+mechanical (statistic family, table, column) and the tally reproduces the shipped 297.5.
 
 | class | cells | ✓ | ~ | ✗ | points | rate | what would move it |
 |---|---|---|---|---|---|---|---|
 | **F** location, dispersion, composition, trading statistics, books, Sharpe, equity premium, Figure 1, Table 9 A's moments | 259 | 187 | 60 | 12 | 217.0 | 0.84 | the remaining 12 ✗ are Transportation's mean, t and median (4, Q6), the median of Financials and the t and median of Industrials (5), the "all" column's share of negative months (1) and the two books' monthly serial correlation (2) |
 | **D** shape: skewness, kurtosis, minimum, maximum of Tables 1, 3 and 9 A; Table 5A percentiles | 124 | 26 | 30 | 68 | 41.0 | 0.33 | which pairs hold the top ranks in a few months (section 5); not a parameter |
-| **C** reversal factor: Table 4 five-factor block, Table 8 post-1988 regressions (3 portfolios), Figure 4 residuals | 52 | 2 | 10 | 40 | 7.0 | 0.13 | the paper's factor cannot be rebuilt; the losers-only series the paper's own Table 8 implies scores 20.0 against 13.5 on these rows and is printed unscored |
-| **A** paper-side: Table 8 pre-1989 regressions, Table 8 post-1988 101-120 regression, Table 2B decile-difference row | 39 | 2 | 4 | 33 | 4.0 | 0.10 | nothing: the printed numbers violate an OLS identity or are portfolio-invariant (`PAPER_CONSISTENCY.md`) |
+| **C** reversal factor: Table 4 five-factor block, Table 8 post-1988 regressions (3 portfolios), Figure 4 residuals | 52 | 6 | 14 | 32 | 13.0 | 0.25 | the scored series is the losers-only one the paper's own Table 8 arithmetic implies (REVIEW_NOTES 61); ST_Rev is printed unscored and scores 7.0 on these rows |
+| **A** paper-side: Table 8 pre-1989 regressions, Table 8 post-1988 101-120 regression, Table 2B decile-difference row | 39 | 4 | 5 | 30 | 6.5 | 0.17 | nothing: the printed numbers violate an OLS identity or are portfolio-invariant (`PAPER_CONSISTENCY.md`) |
 | **G** Ibbotson block of Table 4 | 24 | 7 | 7 | 10 | 10.5 | 0.44 | the bond premia are Goyal-Welch's copy of Ibbotson's series and the small-stock premium a rebuild; loadings are small numbers scored as ratios |
 | **B** edition: Table 2A trigger (top 5, top 20), Table 2B top-5/20 sector mix | 12 | 3 | 2 | 7 | 4.0 | 0.33 | nothing on this data: ours matches the 1999 draft's values, the published edition's differ from both (section 4) |
 | **E** late period: Table 8 post-1988 mean and sd, Figure 4 raw correlations | 11 | 2 | 3 | 6 | 3.5 | 0.32 | the 1999-2002 loose-pair population (Q1, Q9) |
 | **H** persistence: Table 5A serial correlation | 4 | 2 | 0 | 2 | 2.0 | 0.50 | same as E (the 101-120 band after 1988) |
-| total | 525 | 231 | 116 | 178 | 289.0 | 0.55 | |
+| total | 525 | 237 | 121 | 167 | 297.5 | 0.57 | |
 
-Every row sums to its cell count and each mark column to the total: check 187+26+2+2+7+3+2+2 = 231,
-tilde 60+30+10+4+7+2+3+0 = 116, cross 12+68+40+33+10+7+6+2 = 178, and 231 + half of 116 is the 289.0
+Every row sums to its cell count and each mark column to the total: check 187+26+6+4+7+3+2+2 = 237,
+tilde 60+30+14+5+7+2+3+0 = 121, cross 12+68+32+30+10+7+6+2 = 167, and 237 + half of 121 is the 297.5
 the check prints. Table 9 Panel A splits 28 cells into F (20 / 8 / 0) and 16 into D (2 / 2 / 12).
 
 **Base note for PR #64 and SCORE_LOG row 19.** This census is regenerated to the row-19 base (289.0 of 525) after
@@ -213,7 +214,7 @@ The two-track reading the census supports:
    edition against its earlier one (12). C: an unrebuildable factor (52). D: the third and fourth
    moments of two windows (108). E and H: the late-period loose pairs (15).
 
-Quoting one number hides this. The check's 289.0 of 525 (55%) and the class-F 217.0 of 259 (84%)
+Quoting one number hides this. The check's 297.5 of 525 (57%) and the class-F 217.0 of 259 (84%)
 should be quoted together, with the census table, so that a reader sees which kind of cell is
 missing. The same table says what further work can and cannot buy: classes A and B cannot move on
 any data; C moves only by adopting a hypothesis about an error in the paper (the losers-only
