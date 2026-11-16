@@ -1,4 +1,4 @@
-# Replication check: GGR (2006) Figures 1 and 4, Tables 1-4, 5 Panel A, 7 and 8 (vol_common)
+# Replication check: GGR (2006) Figures 1 and 4, Tables 1-4, 5 Panel A, 6, 7 and 8 (vol_common)
 
 Cells show ours / paper. ✓ within 10% of the paper, ~ within 25%, ✗ further.
 
@@ -74,7 +74,8 @@ in EDITION_1999.md.
 - Figure 4: Cells: 6; ✓ 0 (within 10%), ~ 2 (within 25%), ✗ 4.
 - Table 9 Panel A: Cells: 44; ✓ 22 (within 10%), ~ 10 (within 25%), ✗ 12.
 - Table 9 Panel B: Cells: 44; ✓ 10 (within 10%), ~ 16 (within 25%), ✗ 18.
-- Score: 326.0 of 625 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
+- Table 6: Cells: 48; ✓ 8 (within 10%), ~ 6 (within 25%), ✗ 34.
+- Score: 337.0 of 673 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
 - Tables 1-3 alone: 185.5 of 291, the cell set of SCORE_LOG.md rows 1-13.
 - Tables 1-3 and 7 alone: 222.5 of 379, the cell set of SCORE_LOG.md row 14.
 
@@ -465,6 +466,34 @@ builds it), with the committed series supplying the last row.
 
 Cells: 44; ✓ 10 (within 10%), ~ 16 (within 25%), ✗ 18.
 
+## Table 6 (random pairs sorted on prior one-month return)
+
+Section 3.6 (pp. 818-819): at each true-pair opening the bootstrap
+replaces the two legs with random securities drawn from the same decile
+of the previous month's return, opens and closes them with the true trade
+and averages each cell over the 200 replications. Our cells are our own
+draws against our own true-pair series from the same cache, not the
+paper's measurement, so this is the least comparable block in the check
+(REVIEW_NOTES section 65). The values come from the per-cohort outputs
+that --table6-cache names (make table6 runs the bootstrap).
+
+| statistic | Top 5 | Top 20 | Top 100-120 | All 120 |
+|---|---|---|---|---|
+| A. No waiting, fully invested: Mean excess return | -0.0020329 / -0.00137 ✗ | -0.0031073 / -0.00111 ✗ | -0.0030622 / -0.00105 ✗ | -0.003397 / -0.00113 ✗ |
+| A. No waiting, fully invested: Standard deviation | 0.041223 / 0.05521 ✗ | 0.021253 / 0.02295 ✓ | 0.021454 / 0.02264 ✓ | 0.010102 / 0.012 ~ |
+| A. No waiting, fully invested: Median | -0.002155 / -0.00192 ~ | -0.0029814 / -0.00153 ✗ | -0.0030097 / -0.00156 ✗ | -0.0031667 / -0.00162 ✗ |
+| A. No waiting, committed capital: Mean excess return | -0.00032655 / -0.00083 ✗ | -0.00012023 / -0.00077 ✗ | -2.8607e-07 / -0.00089 ✗ | 2.4142e-05 / -0.00091 ✗ |
+| A. No waiting, committed capital: Standard deviation | 0.025547 / 0.02635 ✓ | 0.012487 / 0.01358 ✓ | 0.013309 / 0.01443 ✓ | 0.0053953 / 0.0076 ✗ |
+| A. No waiting, committed capital: Median | -0.00059086 / -0.00123 ✗ | -0.00022674 / -0.001 ✗ | -0.000178 / -0.00123 ✗ | -3.7228e-05 / -0.00122 ✗ |
+| B. Wait one day, fully invested: Mean excess return | -0.0020042 / -0.00177 ~ | -0.0029029 / -4e-05 ✗ | -0.0030179 / -0.00154 ✗ | -0.0033719 / -0.00156 ✗ |
+| B. Wait one day, fully invested: Standard deviation | 0.041328 / 0.05966 ✗ | 0.021457 / 0.0531 ✗ | 0.021202 / 0.02404 ~ | 0.0099892 / 0.01213 ~ |
+| B. Wait one day, fully invested: Median | -0.0021427 / -0.00241 ~ | -0.0028034 / -0.00172 ✗ | -0.0030588 / -0.00206 ✗ | -0.0031578 / -0.00201 ✗ |
+| B. Wait one day, committed capital: Mean excess return | -0.00017891 / -0.00103 ✗ | 2.6749e-05 / -0.00094 ✗ | 2.3515e-05 / -0.00112 ✗ | 4.8626e-05 / -0.00112 ✗ |
+| B. Wait one day, committed capital: Standard deviation | 0.02605 / 0.02811 ✓ | 0.012569 / 0.01363 ✓ | 0.013129 / 0.01449 ✓ | 0.0053322 / 0.00761 ✗ |
+| B. Wait one day, committed capital: Median | -0.00058375 / -0.00152 ✗ | -0.00012112 / -0.00118 ✗ | -0.00011304 / -0.00148 ✗ | -2.9109e-05 / -0.00139 ✗ |
+
+Cells: 48; ✓ 8 (within 10%), ~ 6 (within 25%), ✗ 34.
+
 ## Reversal factor: French's ST_Rev, the text's long-short factor (unscored)
 
 The scored regressions above use the losers-only series the paper's own Table 8
@@ -505,7 +534,7 @@ of the scored series. They are not scored.
 | reversal | -0.0265 vs -0.0626 ✗ | -0.0215 vs -0.0173 ~ | 0.0289 vs 0.024 ~ | 0.117 vs 0.188 ✗ |
 | r2 | 0.102 vs 0.02 ✗ | 0.0347 vs 0.04 ~ | 0.196 vs 0.19 ✓ | 0.663 vs 0.64 ✓ |
 
-With this series the 84 regression cells would score 10.5, against 19.0 with the losers-only series, and the total 317.5 instead of 326.0.
+With this series the 84 regression cells would score 10.5, against 19.0 with the losers-only series, and the total 328.5 instead of 337.0.
 
 ## Figures 2 and 3 (read back from the paper's images, not scored)
 

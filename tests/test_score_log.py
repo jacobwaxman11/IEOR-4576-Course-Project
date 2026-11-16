@@ -67,7 +67,11 @@ def test_check_prints_the_logged_score() -> None:
 def test_history_ends_at_the_logged_score() -> None:
     rows = _rows()
     assert rows, "SCORE_LOG.md has no history rows"
-    assert [int(r[0]) for r in rows] == list(range(1, len(rows) + 1))
+    ids = [int(r[0]) for r in rows]
+    # Rows are numbered in the coordinator's merge order, and a branch can land
+    # before its predecessors, leaving their numbers unassigned (SCORE_LOG row 23
+    # rows are unique and in order.
+    assert ids == sorted(set(ids)), "SCORE_LOG.md history rows must be strictly increasing"
     assert float(rows[-1][3]) == _logged()[0]
     for row in rows:
         full, half, miss = (int(v) for v in row[4].split("/"))
