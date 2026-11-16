@@ -3110,3 +3110,38 @@ function that owns that division has to reject an empty selection, and `portfoli
 to it, where an empty selection falls through to the historical hybrid and returns an empty series.
 Repeating `sel` in the monthly guard would restate the same rule one frame up rather than add a
 case; this section records it as deliberate.
+
+## 60. Table 9 Panel A joins the scored set, as printed (2026-11-15): 262.0 -> 289.0
+
+Contract B. The paper's robustness table on the top-three-size-deciles universe (p. 825,
+one-day wait) was replicated but unscored (`claims/TABLE9A.md`, sections 53-55). It is a
+scored section of the check now: 44 cells, 19 / 16 / 9 as printed, +27.0, and the total
+moves 262.0 -> 289.0 of 525 (SCORE_LOG row 19).
+
+**Plumbing.** `scripts/03_replicate.py` gains `--table9a-cache <dir>` (default
+`data/processed/replication/vol_common_top3`, `none` leaves the section out) and a
+`make table9a` target that builds the screened cache with `--size-deciles-top 3`. The
+check step aggregates that cache with the same `summary_stats` the Table 1 section uses,
+and stops with an error naming the build command when the cache is absent, exactly as
+`--aggregate-only` does for the main cache. The screened cache this run scored is the one
+sections 53-55 built (`.review/wt/claims-t9a/.private/t9a/top3`, 475 cohort directories);
+the stamp accepts it because the formation flags and CACHE_FORMAT are unchanged, and a
+copy lives at the default path for `REPLICATION_FULL=1`. The paper's 44 values are typed
+as `PAPER_TABLE9A` and re-read from the PDF by a new `table9a` parser in
+`scripts/verify_paper_targets.py` (`make verify-targets` passes).
+
+**The transposed rows, scored as the paper prints them.** Panel A's kurtosis row reads
+0.02-1.77 and its skewness row 7.01-11.67 -- the labels are swapped against Table 1's own
+scale (COVERAGE.md, "Where the published version contradicts itself", item 1). The
+repository's rule is that paper values are the paper's, so the scored rows compare our
+skewness against the printed "Skewness" row and our kurtosis against "Kurtosis"; the
+swapped reading prints on the line below each as an unscored diagnostic. Those two rows
+carry eight of the block's nine misses (kurtosis 4, skewness 4, minimum 1); under the
+swapped reading the block would score 21 / 17 / 6 = 29.5 instead of 19 / 16 / 9 = 27.0.
+Class F takes the block's 28 moment cells (17 / 11 / 0) and class D its 16 shape cells
+(2 / 5 / 9); `REPLICATION_MAP.md` is regenerated to the row-19 base.
+
+**The sample smoke floor does not move.** The stride-24 sample scorer covers Tables 1-3,
+7 and the 43 factor-free cells of SCORE_LOG row 15 only, and its run executes
+`--steps tables,table3`, never the check step, so Table 9 A is outside it by construction;
+the conformance note records this and that `REPLICATION_FULL=1` needs the screened cache.

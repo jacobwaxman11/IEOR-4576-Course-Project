@@ -244,6 +244,31 @@ PAPER_UNIVERSE = {
     "mean_pairs_opened_wait1": 1944.22,
 }
 
+#: Table 9 Panel A (p. 824), as printed: pairs formed only from stocks in the top
+#: three size deciles, the one-day wait. The paper prints its skewness and kurtosis
+#: rows the wrong way round against Table 1's (COVERAGE.md, "where the published
+#: version contradicts itself" 1): the row labelled "Kurtosis" reads 0.02-1.77 and
+#: the one labelled "Skewness" 7.01-11.67, where Table 1 prints skewness 0.3-3.3 and
+#: an absolute kurtosis 7.8-25.7. These are the printed rows, and the block is scored
+#: as printed; the swapped reading is printed below it as an unscored diagnostic.
+PAPER_TABLE9A: dict[str, dict[str, float]] = {
+    "top5": {"mean": 0.00835, "nw_se": 0.00112, "t_stat": 7.47, "median": 0.008,
+             "std": 0.01904, "kurtosis": 0.02, "skew": 7.01, "min": -0.10894,
+             "max": 0.10144, "share_negative": 0.32, "committed_mean": 0.00493},
+    "top20": {"mean": 0.00914, "nw_se": 0.00096, "t_stat": 9.48, "median": 0.00793,
+              "std": 0.01464, "kurtosis": 0.98, "skew": 8.2, "min": -0.05646,
+              "max": 0.10003, "share_negative": 0.26, "committed_mean": 0.00514},
+    "101-120": {"mean": 0.00728, "nw_se": 0.00075, "t_stat": 9.66, "median": 0.00614,
+                "std": 0.01579, "kurtosis": 0.8, "skew": 6.46, "min": -0.03803,
+                "max": 0.10642, "share_negative": 0.33, "committed_mean": 0.00462},
+    "all": {"mean": 0.0069, "nw_se": 0.00064, "t_stat": 10.85, "median": 0.00508,
+            "std": 0.01294, "kurtosis": 1.77, "skew": 11.67, "min": -0.0268,
+            "max": 0.10478, "share_negative": 0.27, "committed_mean": 0.00401},
+}
+
+#: The row labels the paper prints for the two rows Panel A transposes.
+TABLE9A_SWAP_LABELS = {"skew": "Kurtosis", "kurtosis": "Skewness"}
+
 PANEL_OF_WAIT = {0: "A", 1: "B"}
 
 PAPER_TABLE3: dict[str, dict[str, list[float]]] = {
@@ -904,6 +929,48 @@ def table3_from_cache(
     counts = pd.DataFrame([s["sector_counts"] for s in summaries]).fillna(0)
     return pd.DataFrame(rows), counts
 
+
+
+def table9a_from_cache(cache_root: Path, universe: str, cohorts: list[tuple[int, int]],
+                       end: tuple[int, int]) -> pd.DataFrame:
+    """Table 9 Panel A's statistics from the screened (top three size deciles) cache.
+
+    The screened universe is a second, complete cohort cache built with
+    ``--size-deciles-top 3`` (Section 3.9, p. 824), so the check step can read it
+    without rebuilding the main one. The statistics are ``summary_stats`` over the
+    same one-day-wait series the Table 1 Panel B section uses -- ``employed`` for
+    every row and the ``committed`` series for the last one -- so the two sections
+    cannot drift apart.
+    """
+    global CACHE_ROOT_OVERRIDE
+    root = Path(cache_root)
+    if not (root / "cohorts").is_dir():
+        raise SystemExit(
+            f"Table 9 Panel A needs the screened cohort cache, and {root} has no "
+            "cohorts/ directory. Build it with:\n"
+            f"  python scripts/03_replicate.py --steps tables --size-deciles-top 3 "
+            f"--cache-root {root} --workers 1\n"
+            "or pass --table9a-cache <dir> (--table9a-cache none leaves the section out)."
+        )
+    saved = CACHE_ROOT_OVERRIDE
+    CACHE_ROOT_OVERRIDE = root
+    try:
+        monthly, _summaries = load_summaries(cohorts, universe)
+    finally:
+        CACHE_ROOT_OVERRIDE = saved
+    end_ts = pd.Timestamp(month_end(*end))
+    t1 = monthly[(monthly["table"] == "t1") & (monthly["wait"] == 1)]
+    columns: dict[str, pd.Series] = {}
+    for pname in PORTFOLIOS:
+        part = t1[t1["portfolio"] == pname]
+        employed = summary_stats(
+            _strategy_series(part[part["capital"] == "employed"], end_ts))
+        committed = summary_stats(
+            _strategy_series(part[part["capital"] == "committed"], end_ts))
+        row = employed.copy()
+        row["committed_mean"] = float(committed["mean"])
+        columns[pname] = row
+    return pd.DataFrame(columns)
 
 
 def _monthly_autocorr(series: pd.Series) -> float:
@@ -1688,7 +1755,8 @@ def _best_offset(joined: pd.DataFrame) -> int:
 
 
 def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
-                            short_weights: str) -> Path:
+                            short_weights: str,
+                            table9a: pd.DataFrame | None = None) -> Path:
     """Compare Figures 1 and 4 and Tables 1-4, 5A, 7 and 8 with the paper; writes the check."""
     portfolio, disclosure = _short_weight_header(short_weights)
     lines = [
@@ -1901,6 +1969,47 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         lines += ["", _tally_line(tally), ""]
         summary.append("Figure 4: " + _tally_line(tally))
         marks += tally
+
+    if table9a is not None:
+        tally9a: list = []
+        lines += [
+            "## Table 9 Panel A (top three size deciles, one-day wait)",
+            "",
+            "Section 3.9 (p. 824): pairs formed only from stocks in the top three size",
+            "deciles. The rows are Table 1 Panel B's statistics over that screened",
+            "universe, from the cache --table9a-cache names (make table9a builds it).",
+            "",
+            "The printed skewness and kurtosis rows are scored as printed: our skewness",
+            "against the row labelled Skewness, our kurtosis against Kurtosis. Those two",
+            "rows contradict Table 1's (COVERAGE.md, where the published version",
+            "contradicts itself, 1: the row labelled Kurtosis reads 0.02-1.77 and the",
+            "one labelled Skewness 7.01-11.67). The swapped reading is printed below as",
+            "an unscored diagnostic; the paper's values are the paper's.",
+            "",
+            "| statistic | " + " | ".join(PORTFOLIOS) + " |",
+            "|---|" + "---|" * len(PORTFOLIOS),
+        ]
+        for stat in PAPER_TABLE9A["top5"]:
+            cells = []
+            for p in PORTFOLIOS:
+                ours = float(table9a.loc[stat, p])
+                cells.append(_cell(ours, PAPER_TABLE9A[p][stat],
+                                   stat in PCT_STATS, tally9a))
+            lines.append("| " + stat + " | " + " | ".join(cells) + " |")
+        lines += ["", "The two transposed rows, read swapped (unscored):", ""]
+        lines.append("| statistic | " + " | ".join(PORTFOLIOS) + " |")
+        lines.append("|---|" + "---|" * len(PORTFOLIOS))
+        for stat in ("skew", "kurtosis"):
+            other = "kurtosis" if stat == "skew" else "skew"
+            cells = []
+            for p in PORTFOLIOS:
+                ours = float(table9a.loc[stat, p])
+                cells.append(f"{ours:.2f} vs {PAPER_TABLE9A[p][other]:.2f}")
+            label = TABLE9A_SWAP_LABELS[stat]
+            lines.append(f"| {stat} vs printed {label} | " + " | ".join(cells) + " |")
+        lines += ["", _tally_line(tally9a), ""]
+        summary.append("Table 9 Panel A: " + _tally_line(tally9a))
+        marks += tally9a
 
     lines += _reversal_alternative_section(out_dir, marks)
 
@@ -2399,6 +2508,12 @@ def main() -> None:
         help="build/aggregate every Nth cohort (deterministic samples for benchmarks)",
     )
     parser.add_argument(
+        "--table9a-cache", default=None, metavar="DIR",
+        help="screened cohort cache (--size-deciles-top 3) the check reads Table 9 "
+             "Panel A from; default data/processed/replication/vol_common_top3, "
+             "the value none leaves the section out",
+    )
+    parser.add_argument(
         "--cache-root", default=None,
         help="redirect the cohort cache (and its stamp) to this directory",
     )
@@ -2493,7 +2608,14 @@ def main() -> None:
         print(f"Figure 1: rank {info['rank']}, trades {info['trades']}, saved {info['png']}")
 
     if "check" in steps:
-        path = write_replication_check(out_dir, fig_dir, args.universe, args.short_weights)
+        table9a = None
+        root = args.table9a_cache
+        if root is None:
+            root = str(ROOT / "data" / "processed" / "replication" / "vol_common_top3")
+        if str(root).lower() != "none":
+            table9a = table9a_from_cache(Path(root), args.universe, cohorts, end)
+        path = write_replication_check(out_dir, fig_dir, args.universe, args.short_weights,
+                                       table9a)
         print(f"Replication check written to {path}")
 
 

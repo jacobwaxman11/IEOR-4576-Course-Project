@@ -4,20 +4,21 @@ This is the one place that records the replication score: the current total, how
 counted, and every shipped change to it. Other documents point here instead of quoting the
 number, so there is one thing to update.
 
-Current shipped score: 262.0 of 481 cells
+Current shipped score: 289.0 of 525 cells
 
-Cells outside 25% of the paper (✗): 166 = Table 1 24, Table 2 Panel A 0, Table 2 Panel B 11,
-Table 3 37, Table 7 2, Table 4 33, Table 5 Panel A 7, Table 8 48, Figure 4 4. By mark: ✓ 209,
-~ 106, ✗ 166. On the earlier cell sets: Tables 1-3 185.5 of 291 (rows 1-13), Tables 1-3 and 7
+Cells outside 25% of the paper (✗): 175 = Table 1 24, Table 2 Panel A 0, Table 2 Panel B 11,
+Table 3 37, Table 7 2, Table 4 33, Table 5 Panel A 7, Table 8 48, Figure 4 4, Table 9 A 9.
+By mark: ✓ 228, ~ 122, ✗ 175. On the earlier cell sets: Tables 1-3 185.5 of 291 (rows 1-13), Tables 1-3 and 7
 212.0 of 323 (row 14); the check prints both.
 
 ## How the score is counted
 
 - A cell is one ours / paper comparison in `REPLICATION_CHECK.md`: Table 1 (88), Table 2
   Panel A (24), Table 2 Panel B (40), Table 3 (139), Table 7 (32), Table 4 (60), Table 5 Panel A
-  (20), Table 8 (72) and Figure 4 (6) = 481. Figure 1 is pass or fail and is not counted;
+  (20), Table 8 (72), Figure 4 (6) and Table 9 Panel A (44) = 525. Figure 1 is pass or fail and is not counted;
   Figures 2 and 3 are compared through readings of their images and carry no marks. Table 7
-  joined the scored set in row 14, Tables 4, 5 Panel A and 8 and Figure 4 in row 15. Rows that
+  joined the scored set in row 14, Tables 4, 5 Panel A and 8 and Figure 4 in row 15,
+  Table 9 Panel A in row 19. Rows that
   repeat a scored row (means, standard deviations, Table 4's serial correlation, Table 5's loss
   probability and minimum) are not counted twice; regression t-statistics and Table 8's factor
   standard deviations are not counted.
@@ -63,6 +64,7 @@ for Table 7, and from row 15 four more for Table 4 / Table 5 A / Table 8 / Figur
 | 17 | 2026-11-02 | #61 | 261.0 | 207 / 108 / 166 | 24 / 0 / 11 / 37 / 2 / 33 / 7 / 48 / 4 | two readings the paper's own text requires: Tables 1 and 3 compound the long and the short book to monthly returns before subtracting (§2.3, p. 805; Table 1 Panel B equals Table 7 long minus short, pp. 807 and 821), and Table 2 Panel B's "average decile difference for mixed pairs" averages the mixed pairs only (§3.2 and Table 2, p. 809). Table 1 +1.5, Table 5 Panel A +0.5, Table 2 Panel B -0.5, Table 3 -3.5, Table 4 -2.5, Table 8 -2.0. CACHE_FORMAT 6. An independent implementation (public PR #8 at 5d137c3, `--specification legacy --monthly-aggregation books`) gives identical marks on every cell (REVIEW_NOTES 54) |
 | 18 | 2026-11-03 | #64 | 262.0 | 209 / 106 / 166 | 24 / 0 / 11 / 37 / 2 / 33 / 7 / 48 / 4 | committed capital is the paper's literal reading: "scales the portfolio payoffs by the number of pairs that are selected for trading" (section 2.3, PDF p. 14), sum of daily payoffs over the selected pairs, on the engine path; results without a trade log keep the historical hybrid. Quarantined to the eight Table 1 committed cells: Panel A 101-120 and Panel B all move ~ to ✓ (261.0 -> 262.0) |
 
+| 19 | 2026-11-15 | #67 | 289.0 | 228 / 122 / 175 | 24 / 0 / 11 / 37 / 2 / 33 / 7 / 48 / 4 / 9 | Table 9 Panel A (p. 825, top three size deciles, one-day wait) joins the scored set: 44 cells from a second cohort cache built with --size-deciles-top 3 (make table9a), scored as printed including the transposed skewness/kurtosis rows (COVERAGE.md item 1): 19 / 16 / 9, +27.0 (262.0 -> 289.0 of 525); under the swapped reading the block would score 29.5 (REVIEW_NOTES 60). The sample smoke test is unchanged: its scorer covers Tables 1-3, 7 and the 43 factor-free row-15 cells only and its run never executes the check step. |
 Other merged PRs (#5, #6, #14, #18 to #21: notes, harness, ledger, tracker, the 1999 scorer; #41,
 Table 5 Panel A and Table 8 as unscored diagnostics) did not change the score. #9 and #17 are the merges that landed rows 3 and 7 on `main`; #22 landed the notes. #49 (the reversal-factor audit) adds an unscored section to the check and does not change the score.
 

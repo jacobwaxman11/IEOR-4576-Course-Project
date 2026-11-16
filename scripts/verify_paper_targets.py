@@ -13,7 +13,7 @@ article by hand. This script re-reads those numbers out of the PDF (layout text
 via ``pdftotext``), parses Tables 1-3 positionally and compares them with
 ``PAPER_TABLE1``, ``PAPER_TABLE2A``, ``PAPER_TABLE2B``, ``PAPER_TABLE3``,
 ``PAPER_TABLE4``, ``PAPER_EQUITY_PREMIUM``, ``PAPER_TABLE5``, ``PAPER_TABLE7``,
-``PAPER_TABLE8``, ``PAPER_FIGURE4`` and ``PAPER_SECTOR_COUNTS``. It prints every value that differs by more than 0.2%
+``PAPER_TABLE8``, ``PAPER_TABLE9A``, ``PAPER_FIGURE4`` and ``PAPER_SECTOR_COUNTS``. It prints every value that differs by more than 0.2%
 and exits non-zero if there is one, so a mis-typed target cannot silently
 become an unreachable cell.
 
@@ -429,6 +429,48 @@ def table7(lines: list[str], mod) -> int:
     return report("Table 7", typed, paper, rows=len(keys) * 2, cols=4)
 
 
+def table9a(lines: list[str], mod) -> int:
+    """Table 9 Panel A (top three size deciles): eleven rows for four portfolios.
+
+    Panel B below repeats the row labels, so the parse stops at its header. The
+    printed skewness and kurtosis rows are scored as printed (COVERAGE.md item 1);
+    the typed constants carry the printed assignment too, so the swap is not the
+    parser's business.
+    """
+    rows = [("mean monthly return (fully invested)", "mean"),
+            ("standard error (newey-west)", "nw_se"),
+            ("t-statistic", "t_stat"),
+            ("median", "median"),
+            ("standard deviation", "std"),
+            ("kurtosis", "kurtosis"),
+            ("skewness", "skew"),
+            ("minimum", "min"),
+            ("maximum", "max"),
+            ("observations with excess return < 0", "share_negative"),
+            ("mean excess return on committed capital", "committed_mean")]
+    start = next((i for i, l in enumerate(lines) if l.strip() == "A. Top three deciles"), None)
+    if start is None:
+        raise SystemExit("no 'A. Top three deciles' line in the text layer")
+    end = next((i for i, l in enumerate(lines[start:], start) if l.strip().startswith("B. Short recalls")), None)
+    if end is None:
+        raise SystemExit("no 'B. Short recalls' line after Table 9 Panel A")
+    found: dict[str, list[float]] = {}
+    for line in lines[start:end]:
+        s = line.strip().lower()
+        for label, key in rows:
+            if s.startswith(label) and key not in found:
+                vals = tokens(line)
+                if len(vals) < 4:
+                    raise SystemExit(f"Table 9 Panel A: {label!r} parsed {len(vals)} values, want 4")
+                found[key] = vals[-4:]
+    missing = [key for _, key in rows if key not in found]
+    if missing:
+        raise SystemExit(f"Table 9 Panel A: no row for {missing}")
+    typed = [[mod.PAPER_TABLE9A[p][key] for p in PORTS] for _, key in rows]
+    parsed = [found[key] for _, key in rows]
+    return report("Table 9 Panel A", typed, parsed, rows=len(rows), cols=4)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--pdf", type=Path, default=PDF)
@@ -437,7 +479,8 @@ def main() -> int:
     identify(lines, args.pdf)
     mod = constants()
     bad = (table1(lines, mod) + table2(lines, mod) + table3(lines, mod) + table4(lines, mod)
-           + table5(lines, mod) + table7(lines, mod) + table8(lines, mod) + figure4(lines, mod))
+           + table5(lines, mod) + table7(lines, mod) + table8(lines, mod) + table9a(lines, mod)
+           + figure4(lines, mod))
     counts = " ".join(f"{k} {v}" for k, v in mod.PAPER_SECTOR_COUNTS.items())
     print(f"  sector counts (Table 3 caption): {counts}; sum "
           f"{sum(mod.PAPER_SECTOR_COUNTS.values())}")
