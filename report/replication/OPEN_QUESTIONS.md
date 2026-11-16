@@ -1189,6 +1189,26 @@ Panel A's 101-120 mean and standard error 11-13% low together, with the t-statis
 against 11.54, is a level effect, not an inference one), which is the universe/era-split
 question Q8, not this one.
 
+## Not shipped: contract G score hunt (2026-11-16)
+
+Contract G tested three leads for marks and shipped nothing; `REVIEW_NOTES` 66 has the evidence.
+
+- **Borderline marks (73 cells).** Every scored cell within 3 points of a mark band edge (54 at check,
+  19 at tilde) was audited from the committed check. Each one's input that could move it is a shipped
+  convention or an unavailable dataset, never a reading the paper's text or printed numbers prefer;
+  switching any of them to move the mark would be reading-shopping. The full cell table is
+  `REVIEW_NOTES` 66. Rejected, not re-run.
+- **Ibbotson block (24 cells, class G).** The SBBI monthly series is not on this account's WRDS
+  (`sbbi` and `ibbotson` schemas returned `SchemaNotFoundError`; `report/data_review/B_results/B5d_entitlements.csv`),
+  and Morningstar Direct is unavailable, so the block stays on Goyal-Welch's bond premia plus the
+  CRSP DFSCX rebuild.
+- **Old-base levers.** The fitted trigger constant (176.5), the Nasdaq-only universe (174.0), payoff
+  counts (184.5), the closed PR #36 count/book hybrid (185.0) and the gross-book base (184.5) stay
+  rejected: their rejection was defensibility (no anchor in the paper's text or printed numbers), not
+  data availability, so contract G's retry rule does not apply.
+
+No SCORE_LOG row: the score is unchanged at 326.0 of 625.
+
 ## How to update
 
 1. A new difference gets the next Q number, a row in the tracker, a node and edges in the graph.
