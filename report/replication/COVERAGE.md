@@ -25,7 +25,7 @@ Status words used below:
 | Table 3 | the same distribution inside each of the four sectors, plus stocks per cohort | scored | 139 | check, `table3.csv` |
 | Table 4 | systematic risk: Sharpe and persistence, then Fama-French + momentum + reversal, then Ibbotson factors | scored (Sharpe, five-factor block, Ibbotson block, equity-premium column as French's Mkt-RF); the intercepts' Newey-West t-statistics printed beside the paper's, unscored; the five-factor block repeated with the reversal factor Table 8 implies, unscored | 60 | check, `table4.csv`, `table4_equity_premium.csv`, `reversal_alternative.csv`, `REVERSAL_FACTOR_AUDIT.md`; REVIEW_NOTES 32, 49, 50, 51 |
 | Table 5 Panel A | monthly value at risk: 1/5/10/25 percentiles, serial correlation | scored | 20 | check, `table5_var.csv` |
-| Table 5 Panel B | the same on daily returns | measured | 36 | OPEN_QUESTIONS, cross-checks round two |
+| Table 5 Panel B | the same on daily returns: mean, standard deviation, serial correlation, four quantiles, loss probability and worst day of the daily fully-invested series | scored (the "all" column reported, not adjusted) | 36 (26 / 8 / 2) | check, `table5b_daily.csv`; REVIEW_NOTES 62 |
 | Table 6 | the same rule on *random* pairs, a null distribution | scored (against our own draws, so the least comparable block) | 48 | check, `--table6-cache` (`make table6`); `TABLE6.md`/`TABLE6.csv`; REVIEW_NOTES 65 |
 | Table 7 | the long and the short book of each portfolio, and their factor loadings | scored (books and the five-factor regression block; t-statistics unscored; the block repeated with French's ST_Rev, unscored) | 88 | check, `table7.csv`, `table7_reversal_alternative.csv`; REVIEW_NOTES 32, 63 |
 | Table 8 | mean and standard deviation before 1989 and after 1988, and a five-factor regression in each half | scored (factor standard deviations and t-statistics not; the intercepts' t-statistics are printed beside the paper's; regressions repeated with the implied reversal factor, unscored) | 72 | check, `table8_subperiod.csv`, `reversal_alternative.csv`; REVIEW_NOTES 50, 51 |
@@ -55,16 +55,19 @@ cells. The serial correlation (a repeat of Table 5 Panel A's row) matches only f
 the Table 1 Panel B series, so its rows that repeat Table 1 (the loss probability and the minimum)
 are left out.
 
-**Table 5 Panel B (daily VaR).** Measured and close for three of the four portfolios: daily standard
-deviation 0.495 / 0.302 / 0.290% against 0.492 / 0.296 / 0.277%, the 1% quantile -1.18 / -0.64 /
--0.65% against -1.24 / -0.65 / -0.65%, the other quantiles within 5%, the minima -10.0 / -5.9 /
--1.9% against -10.1 / -6.7 / -2.0%. The "all" column does not follow: our daily standard deviation
-is 0.243% against the paper's 0.169%, and every quantile is about 1.4x. That is the one place where
-the paper's own panels are hard to reconcile with each other (its monthly "all" standard deviation
-is 1.577%, which is 9.3 monthly units of its daily 0.169%, where the other columns imply 4-7), so
-the "all" daily column is as much a question about the paper as about us. Scoring the whole block
-would add 36 cells at roughly two thirds of them matching - close to the current rate, but it needs
-a daily panel in the cache, which the driver does not store today.
+**Table 5 Panel B (daily VaR).** Scored: 36 cells, 26 within 10%, 8 within 25% and 2 outside 25%
+(the 101-120 daily serial correlation, which the paper prints as a rounded "0.00", and the "all"
+minimum). The series is the same one-day-wait fully-invested return one level down: each trading
+day's equal-weighted mean over the cohorts trading that day, Table 1 Panel B's overlap average at
+daily frequency, which the cohort cache stores since format 7. The three named columns agree on
+every row: daily standard deviation 0.496 / 0.302 / 0.288% against 0.492 / 0.296 / 0.277%, the 1%
+quantile -1.21 / -0.67 / -0.67% against -1.24 / -0.65 / -0.65%, the worst day -10.0 / -6.0 /
+-1.8% against -10.1 / -6.7 / -2.0%. The "all" column does not follow: our daily standard deviation
+is 0.191% against the paper's 0.169% (1.13 times) and each quantile 1.1-1.2 times, while the
+minimum is 1.38 times the paper's. That is the one place where the paper's own panels are hard to
+reconcile with each other (item 4 below: its monthly "all" standard deviation is 9.3 of its own
+daily units, where the other columns imply 4-7), so the column is reported, not adjusted
+(REVIEW_NOTES 62).
 
 **Table 6 (random pairs).** Not replicated. It is the paper's null: the same opening rule applied to
 random stocks drawn from the same prior-month-return decile, which is what makes "the matched pair

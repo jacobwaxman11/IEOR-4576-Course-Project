@@ -3193,6 +3193,129 @@ ST_Rev reading of Table 7's book regressions; regenerating it under the scored s
 follow-up for its own script, and CLAIMS.md names this file and the sensitivity tables as
 the source of both readings until then.
 
+## 62. Table 5 Panel B (daily value at risk) joins the scored set (2026-11-16): 297.5 -> 327.5; 337.0 -> 367.0 of 709 on main
+
+Table 5 Panel B is the nine statistics of Panel A applied to the DAILY returns of the one-day-wait
+fully invested portfolios, and it is now scored: 36 cells, 26 within 10%, 8 within 25% and 2 outside
+(SCORE_LOG row 24). The note under Table 5 says the rows are "Monthly and daily VAR percentiles of
+pairs trading strategies between July 1963 and December 2002 (474 months)" under "the rule that
+opens a position in a pair on the day following the day on which the prices of the stocks in the
+pair diverge by two historical standard deviations" (p. 816), and the text reads "Panel B shows that
+on its worst day, the top five portfolio recorded a 10.08% loss, compared to a 6.72% loss of the top
+20 portfolio. On average, only once every hundred days did these portfolios lose more than 1.24% and
+0.65%, respectively" (p. 816). Panel B's row labels are "Mean excess return", "Standard deviation",
+"Serial correlation", the four percentiles under "VAR", "Probability of return below 0" and
+"Minimum historical observation". All 36 printed values are typed into `PAPER_TABLE5B`, added to
+`scripts/paper_cells.json`, and re-read out of the PDF text layer by
+`scripts/verify_paper_targets.py` ("Table 5 Panel B: 36 values compared"; `make verify-targets`).
+
+**The measurement, and why it is a cache change.** The cohort cache stores, since format 7, each
+cohort's `daily.parquet`: the daily fully-invested return of the four one-day-wait portfolios
+(date, portfolio, ret), the series `portfolio_daily(result, ranks, "employed", short_weights)`
+whose monthly compounding `cohort_monthly` already caches for Tables 1 and 3. `aggregate` files the
+daily overlap average under `strategy[1][portfolio][DAILY_CAPITAL]`: each trading day's
+equal-weighted mean over the cohorts trading that day, which is `overlap_average` unchanged applied
+to daily timestamps, not a second aggregation rule. A day on which a cohort holds no position is NaN
+in that cohort's series and is skipped, exactly as a NaN month is skipped in the monthly average, so
+the daily series is Panel B's object one level down rather than a new strategy. `write_outputs`
+writes `table5b_daily.csv`, `write_replication_check` prints it between Tables 5 A and 8, and the
+section's note states the conventions below. The daily rows are additional output: Tables 1-4,
+Table 5 Panel A, Tables 7, 8 and 9 A and Figure 4 are byte-identical to the row-20 check, and the
+diff between the two files has five hunks only (the title line, one sentence of the header
+paragraph, the summary block, the new section, and the auto-derived total in the
+`reversal_alternative` paragraph, 289.0 -> 319.0 and 297.5 -> 327.5).
+
+**Conventions the paper does not state.** (1) Percentiles are linearly interpolated, pandas'
+default, the same estimator Panel A uses (section 15). (2) Serial correlation is the lag-1
+autocorrelation of consecutive trading days: the series is reindexed to the exchange calendar
+between its first and last day, so a gap never pairs two days that are not trading-day neighbours,
+the daily counterpart of `_monthly_autocorr` (section 15). (3) The standard deviation is the sample
+one (ddof=1), as in Panel A. (4) "Probability of return below 0" is the share of days with a strictly
+negative return. (5) The paper prints the 101-120 serial correlation as "0.00" (p. 816), a rounded
+zero, where a ratio of covariance to variance is undefined; `_cell` therefore marks a cell whose
+paper value is exactly zero on whether ours prints the same value at the paper's own precision.
+That is new code, not a change to `_mark` (within 10% = check, within 25% = tilde), and it fires only here: no other scored cell has a paper value of exactly zero, so no
+existing mark can move.
+
+**Marks, cell by cell.**
+
+| statistic | top5 | top20 | 101-120 | all |
+|---|---|---|---|---|
+| mean | ✓ | ✓ | ✓ | ✓ |
+| standard deviation | ✓ | ✓ | ✓ | ~ |
+| serial correlation | ~ | ✓ | ✗ | ✓ |
+| 1% VaR | ✓ | ✓ | ✓ | ~ |
+| 5% VaR | ✓ | ✓ | ✓ | ~ |
+| 10% VaR | ✓ | ✓ | ✓ | ~ |
+| 25% VaR | ✓ | ✓ | ✓ | ~ |
+| probability of return below 0 | ✓ | ✓ | ✓ | ✓ |
+| minimum | ✓ | ~ | ~ | ✗ |
+
+Marks are 26 / 8 / 2. The top five column is check in eight of nine cells, its serial
+correlation (-0.1078 against -0.12, 10.2% off) the exception; the top twenty in eight, its
+worst day (-5.96% against -6.72%) the exception; 101-120 in seven. The values behind the table: mean 0.035 /
+0.043 / 0.037 / 0.029% against 0.033 / 0.040 / 0.035 / 0.027%; standard deviation 0.496 / 0.302 /
+0.288 / 0.191% against 0.492 / 0.296 / 0.277 / 0.169%; 1% quantile -1.21 / -0.67 / -0.67 / -0.40%
+against -1.24 / -0.65 / -0.65 / -0.33%; 5% -0.70 / -0.41 / -0.40 / -0.25% against -0.71 / -0.40 /
+-0.40 / -0.20%; 10% -0.51 / -0.30 / -0.30 / -0.18% against -0.50 / -0.29 / -0.29 / -0.15%; 25%
+-0.24 / -0.13 / -0.14 / -0.08% against -0.24 / -0.13 / -0.13 / -0.07%; probability below zero 0.47 /
+0.44 / 0.45 / 0.45 against 0.47 / 0.44 / 0.45 / 0.46; worst day -10.02 / -5.96 / -1.79 / -1.47%
+against -10.08 / -6.72 / -1.99 / -1.07%. The two ✗ are the 101-120 serial correlation, 0.04 against
+a printed zero, and the "all" worst day, 1.38 times the paper's.
+
+**The "all" column.** The three named columns agree on every row; the "all" column is where the
+block loses its marks, and the disagreement is inside the paper. COVERAGE.md item 4 records that
+the paper's monthly "all" standard deviation (1.577%) is 9.3 of its own daily units where the other
+three columns imply 4-7, so a daily "all" column consistent with the paper's monthly "all" would
+have a standard deviation near 0.104%, and ours (0.191%) sits between the two: the paper's daily
+"all" is narrower than its own monthly "all" admits. Its worst day, -1.07%, is narrower than the
+101-120 portfolio's -1.99% although the "all" column has a lower standard deviation than 101-120
+(0.169 against 0.277%), which no population of pairs produces. The column is reported, not
+adjusted, exactly as section 29 reported its predecessor (0.243%, 1.44 times, under the
+value-weighted short).
+
+**Objections and what is left.** (1) The block rests on the cache, not on the driver alone: a
+format-6 cache is refused by name, so `make benchmark` and `REPLICATION_FULL=1` need a rebuild with
+`--force`. The shared cache at `data/processed/replication/vol_common` is rebuilt at merge by the
+coordinator; until then `scripts/rebuild_manifest.json` and `PINNED_MANIFEST` in
+`scripts/score_wrapper.py` are re-pinned together to the code that produced this check, and the PR
+says the shared rebuild is pending (section 31 for why a stale pin is worse than none).
+(2) The stride-24 conformance sample does not score the block: the sample scorer reads table1,
+table2_panelA/B, table3, table7, table4's Sharpe row, table5_var, table8's moments and figure4 only,
+and a daily average over about 1.7 cohorts a trading day is far noisier than the full sample's (in
+the smoke cache the block scored 6 / 1 / 29), so it is excluded from the sample with this note and
+the sample threshold stays 110.0 while `full_sample.threshold` moves to 327.5 (367.0 after the rebase). (3) The daily series
+averages the cohorts trading each day (about 36 in the full sample), so the block inherits whatever
+population Table 1 Panel B measures: it adds no formation or trading rule and no parameter was
+tuned. (4) The 1999 draft prints no daily panel, so `EDITION_1999.md` is unchanged. (5) The
+SCORE_LOG row is 24 per the round-2 addendum; rows 21-23 (Table 7's regression block, Table 9 B,
+Table 6) landed first through #68, #69 and #71.
+
+**Reproduce.**
+
+    python scripts/03_replicate.py --universe vol_common --workers 16 --force \
+      --cache-root data/processed/replication/vol_common --out-root <worktree>/.private/out \
+      --steps tables,table3,figure1,check
+    python scripts/03_replicate.py --universe vol_common --aggregate-only --workers 1 \
+      --cache-root data/processed/replication/vol_common --table9a-cache data/processed/replication/vol_common_top3 \
+      --table9b-cache data/processed/replication/vol_common_recalls \
+      --table6-cache data/processed/replication/vol_common_t6 \
+      --out-root results/replication --steps tables,table3,figure1,check
+    python scripts/replication_score.py    # 367.0 of 709
+    python scripts/verify_paper_targets.py # Table 5 Panel B: 36 values compared
+
+**Rebased onto main after #71 (2026-11-16, coordinator).** The branch was written on the row-20
+base (297.5 of 525) and rebased onto main at 337.0 of 673, after rows 21-23 had added Table 7's
+regression block, Table 9 Panel B and Table 6. The check was regenerated from the format-7 cache
+with all three side caches, not hand-merged. Against main's committed check, every one of the 673
+scored marks is unchanged; the lines that differ are the title, the header note, the summary
+block, the new Table 5 Panel B section, the figure path, and the auto-derived total in the
+ST_Rev paragraph (328.5 instead of 337.0 becomes 358.5 instead of 367.0). The block adds 26 / 8 / 2
+= +30.0, so the total is 367.0 of 709 (✓ 289, ~ 156, ✗ 264). One merge fix: main's `_cell` gained
+a `sig` argument (Table 6's significant digits) in the position this branch's `_portfolio_table`
+passed its format spec, so the spec is now passed by keyword (`fmt_spec=`); without it the Table 2
+Panel A block raised "Format specifier missing precision".
+
 ## 63. Table 7's regression block joins the scored set on the scored reversal series (2026-11-16): 297.5 -> 308.0
 
 Table 7 prints, for each of the four portfolios, the long and the short book; the bottom half of

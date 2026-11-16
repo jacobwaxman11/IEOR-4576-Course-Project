@@ -95,7 +95,12 @@ Not tested:
 - The conclusion's call for "further examination of the nature of this common factor"
   (p. 826), which is a direction for research.
 
-Table 5 Panel A (value at risk, 7/6/7 of 20) is descriptive and carries no separate claim.
+Table 5 Panel A (value at risk, 7/6/7 of 20) is descriptive and carries no separate claim. Table 5
+Panel B (daily value at risk, 26/8/2 of 36) is the same reading on the daily series and is scored too
+(SCORE_LOG row 24): the text's sentence on p. 816, "on its worst day, the top five portfolio recorded
+a 10.08% loss, compared to a 6.72% loss of the top 20 portfolio" and "only once every hundred days
+did these portfolios lose more than 1.24% and 0.65%", is exactly its worst-day and 1% cells, which
+score check and check for the top five and tilde and check for the top twenty (REVIEW_NOTES 62).
 
 ## How to read the verdicts
 
@@ -204,7 +209,12 @@ Not tested:
 - The conclusion's call for "further examination of the nature of this common factor"
   (p. 826), which is a direction for research.
 
-Table 5 Panel A (value at risk, 7/6/7 of 20) is descriptive and carries no separate claim.
+Table 5 Panel A (value at risk, 7/6/7 of 20) is descriptive and carries no separate claim. Table 5
+Panel B (daily value at risk, 26/8/2 of 36) is the same reading on the daily series and is scored too
+(SCORE_LOG row 24): the text's sentence on p. 816, "on its worst day, the top five portfolio recorded
+a 10.08% loss, compared to a 6.72% loss of the top 20 portfolio" and "only once every hundred days
+did these portfolios lose more than 1.24% and 0.65%", is exactly its worst-day and 1% cells, which
+score check and check for the top five and tilde and check for the top twenty (REVIEW_NOTES 62).
 
 ## How to read the verdicts
 

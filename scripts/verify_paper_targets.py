@@ -12,7 +12,7 @@ The check compares our engine with numbers that were typed from the published
 article by hand. This script re-reads those numbers out of the PDF (layout text
 via ``pdftotext``), parses Tables 1-3 positionally and compares them with
 ``PAPER_TABLE1``, ``PAPER_TABLE2A``, ``PAPER_TABLE2B``, ``PAPER_TABLE3``,
-``PAPER_TABLE4``, ``PAPER_EQUITY_PREMIUM``, ``PAPER_TABLE5``, ``PAPER_TABLE7``,
+``PAPER_TABLE4``, ``PAPER_EQUITY_PREMIUM``, ``PAPER_TABLE5``, ``PAPER_TABLE5B``, ``PAPER_TABLE5B``, ``PAPER_TABLE7``,
 ``PAPER_TABLE8``, ``PAPER_TABLE9A``, ``PAPER_TABLE6``, ``PAPER_FIGURE4`` and ``PAPER_SECTOR_COUNTS``. It prints every value that differs by more than 0.2%
 and exits non-zero if there is one, so a mis-typed target cannot silently
 become an unreachable cell.
@@ -216,39 +216,60 @@ def table3(lines: list[str], mod) -> int:
 
 
 def table5(lines: list[str], mod) -> int:
-    """Table 5 Panel A: serial correlation and the 1/5/10/25 percentiles.
+    """Table 5 Panels A and B: the moments, the serial correlation and the 1/5/10/25
+    percentiles of the monthly and then the daily series.
 
     The percentile rows begin with their own label ("1%", "25%"), so the four
-    portfolio values are the last four numbers on the line. Only the monthly panel
-    is read; the daily panel below it repeats the same row labels.
+    portfolio values are the last four numbers on the line; "Probability of return
+    below 0" reads as four numbers because its bare "0" is not a decimal. Panel B
+    repeats Panel A's row labels one panel down, so the two are read in one pass
+    with the panel marker deciding which dictionary a row lands in. Panel A's mean,
+    standard deviation, loss probability and minimum repeat Table 1 Panel B and are
+    not typed into ``PAPER_TABLE5``; Panel B's nine rows are all typed into
+    ``PAPER_TABLE5B``, because no monthly table prints daily statistics.
     """
     labels = {"serial_correlation": "serial correlation"}
     labels.update({f"var_{pct}": f"{pct}%" for pct in (1, 5, 10, 25)})
+    labels_b = dict(mean="mean excess return", std="standard deviation", **labels)
+    labels_b.update({"share_negative": "probability of return below 0",
+                     "min": "minimum historical observation"})
     start = next((i for i, l in enumerate(lines) if l.startswith("Table 5")), None)
     if start is None:
         raise SystemExit("no line starting with 'Table 5' in the text layer")
-    rows, monthly = {}, False
+    rows, rows_b, panel = {}, {}, None
     for line in lines[start:]:
         s = line.strip()
-        if s.startswith("B. Daily"):
-            break
         if s.startswith("A. Monthly"):
-            monthly = True
+            panel = "A"
             continue
-        if not monthly:
+        if s.startswith("B. Daily"):
+            panel = "B"
             continue
-        for key, label in labels.items():
+        if s.startswith("Monthly and daily VAR"):
+            break  # the table's own caption; later tables repeat these row labels
+        if panel is None or s.startswith("Table 5"):
+            continue
+        for key, label in (labels if panel == "A" else labels_b).items():
             if s.lower().startswith(label):
                 vals = tokens(s)
                 if len(vals) < 4:
-                    raise SystemExit(f"Table 5 Panel A: {label!r} parsed {len(vals)} values")
-                rows[key] = vals[-4:]
+                    raise SystemExit(f"Table 5 Panel {panel}: {label!r} parsed "
+                                     f"{len(vals)} values")
+                (rows if panel == "A" else rows_b)[key] = vals[-4:]
+    bad = 0
     missing = set(labels) - set(rows)
     if missing:
         raise SystemExit(f"Table 5 Panel A: no row for {sorted(missing)}")
     keys = list(labels)
     typed = [[mod.PAPER_TABLE5[p][k] for p in PORTS] for k in keys]
-    return report("Table 5 Panel A", typed, [rows[k] for k in keys], rows=len(keys), cols=4)
+    bad += report("Table 5 Panel A", typed, [rows[k] for k in keys], rows=len(keys), cols=4)
+    missing = set(labels_b) - set(rows_b)
+    if missing:
+        raise SystemExit(f"Table 5 Panel B: no row for {sorted(missing)}")
+    keys_b = list(labels_b)
+    typed_b = [[mod.PAPER_TABLE5B[p][k] for p in PORTS] for k in keys_b]
+    return bad + report("Table 5 Panel B", typed_b, [rows_b[k] for k in keys_b],
+                        rows=len(keys_b), cols=4)
 
 
 def table8(lines: list[str], mod) -> int:
