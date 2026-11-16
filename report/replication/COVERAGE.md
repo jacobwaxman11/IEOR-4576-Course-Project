@@ -29,7 +29,7 @@ Status words used below:
 | Table 6 | the same rule on *random* pairs, a null distribution | not replicated | 48 | - |
 | Table 7 | the long and the short book of each portfolio, and their factor loadings | scored (books and the five-factor regression block; t-statistics unscored; the block repeated with French's ST_Rev, unscored) | 88 | check, `table7.csv`, `table7_reversal_alternative.csv`; REVIEW_NOTES 32, 63 |
 | Table 8 | mean and standard deviation before 1989 and after 1988, and a five-factor regression in each half | scored (factor standard deviations and t-statistics not; the intercepts' t-statistics are printed beside the paper's; regressions repeated with the implied reversal factor, unscored) | 72 | check, `table8_subperiod.csv`, `reversal_alternative.csv`; REVIEW_NOTES 50, 51 |
-| Table 9 | robustness: top-three-decile universe (A), short recalls on high volume (B) | scored (A) 19/16/9 as printed, not replicated (B) | 44 + 44 | SCORE_LOG row 19, REVIEW_NOTES 60; OPEN_QUESTIONS for (B) |
+| Table 9 | robustness: top-three-decile universe (A), short recalls on high volume (B) | scored (A) 22/10/12 as printed, scored (B) 10/16/18 as printed | 44 + 44 | SCORE_LOG rows 19 and 21, REVIEW_NOTES 60 and 64 |
 | Figure 1 | Kennecott and Uniroyal, trading August 1963 to January 1964 | scored pass/fail | 3 | check, `figure1.json` |
 | Figure 2 | monthly excess returns of the top 20, drawn as bars | printed (read back from the image), unscored | 8 rows | check, `figure2_bars.csv` |
 | Figure 3 | cumulative excess return of the top 20 (one-day wait) against the S&P 500 | printed (both pairs curves as levels), unscored | 5 rows | check, `figure3_curves.csv`; REVIEW_NOTES 42 |

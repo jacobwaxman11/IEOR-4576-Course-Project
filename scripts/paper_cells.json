@@ -2664,5 +2664,205 @@
     "pct": false
    }
   }
+ },
+ "Table 9 Panel B (short recalls on high volume, one-day wait)": {
+  "mean (fully invested)": {
+   "1": {
+    "paper": 0.62,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.85,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.66,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.58,
+    "pct": true
+   }
+  },
+  "nw_se": {
+   "1": {
+    "paper": 0.11,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.09,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.08,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.1,
+    "pct": true
+   }
+  },
+  "t_stat": {
+   "1": {
+    "paper": 5.39,
+    "pct": false
+   },
+   "2": {
+    "paper": 9.07,
+    "pct": false
+   },
+   "3": {
+    "paper": 7.81,
+    "pct": false
+   },
+   "4": {
+    "paper": 5.95,
+    "pct": false
+   }
+  },
+  "median": {
+   "1": {
+    "paper": 0.59,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.7,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.53,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.31,
+    "pct": true
+   }
+  },
+  "std": {
+   "1": {
+    "paper": 2.21,
+    "pct": true
+   },
+   "2": {
+    "paper": 1.49,
+    "pct": true
+   },
+   "3": {
+    "paper": 1.5,
+    "pct": true
+   },
+   "4": {
+    "paper": 1.55,
+    "pct": true
+   }
+  },
+  "skew": {
+   "1": {
+    "paper": 0.15,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.48,
+    "pct": false
+   },
+   "3": {
+    "paper": 1.03,
+    "pct": false
+   },
+   "4": {
+    "paper": 2.82,
+    "pct": false
+   }
+  },
+  "kurtosis": {
+   "1": {
+    "paper": 5.39,
+    "pct": false
+   },
+   "2": {
+    "paper": 6,
+    "pct": false
+   },
+   "3": {
+    "paper": 7.39,
+    "pct": false
+   },
+   "4": {
+    "paper": 19,
+    "pct": false
+   }
+  },
+  "min": {
+   "1": {
+    "paper": -9.61,
+    "pct": true
+   },
+   "2": {
+    "paper": -6.59,
+    "pct": true
+   },
+   "3": {
+    "paper": -4.41,
+    "pct": true
+   },
+   "4": {
+    "paper": -3.46,
+    "pct": true
+   }
+  },
+  "max": {
+   "1": {
+    "paper": 10.5,
+    "pct": true
+   },
+   "2": {
+    "paper": 7.26,
+    "pct": true
+   },
+   "3": {
+    "paper": 10.08,
+    "pct": true
+   },
+   "4": {
+    "paper": 14.17,
+    "pct": true
+   }
+  },
+  "share_negative": {
+   "1": {
+    "paper": 0.39,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.26,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.34,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.37,
+    "pct": false
+   }
+  },
+  "mean (committed)": {
+   "1": {
+    "paper": 0.3,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.35,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.3,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.2,
+    "pct": true
+   }
+  }
  }
 }

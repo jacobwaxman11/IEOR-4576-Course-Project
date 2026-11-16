@@ -4,21 +4,21 @@ This is the one place that records the replication score: the current total, how
 counted, and every shipped change to it. Other documents point here instead of quoting the
 number, so there is one thing to update.
 
-Current shipped score: 308.0 of 581 cells
+Current shipped score: 326.0 of 625 cells
 
 Cells outside 25% of the paper (✗): 210 = Table 1 24, Table 2 Panel A 0, Table 2 Panel B 11,
 Table 3 37, Table 7 45, Table 4 27, Table 5 Panel A 7, Table 8 43, Figure 4 4, Table 9 A 12.
-By mark: ✓ 245, ~ 126, ✗ 210. On the earlier cell sets: Tables 1-3 185.5 of 291 (rows 1-13), Tables 1-3 and 7
+By mark: ✓ 255, ~ 142, ✗ 228. On the earlier cell sets: Tables 1-3 185.5 of 291 (rows 1-13), Tables 1-3 and 7
 222.5 of 379 (row 14); the check prints both.
 
 ## How the score is counted
 
 - A cell is one ours / paper comparison in `REPLICATION_CHECK.md`: Table 1 (88), Table 2
   Panel A (24), Table 2 Panel B (40), Table 3 (139), Table 7 (88), Table 4 (60), Table 5 Panel A
-  (20), Table 8 (72), Figure 4 (6) and Table 9 Panel A (44) = 581. Figure 1 is pass or fail and is not counted;
+  (20), Table 8 (72), Figure 4 (6), Table 9 Panel A (44) and Table 9 Panel B (44) = 625. Figure 1 is pass or fail and is not counted;
   Figures 2 and 3 are compared through readings of their images and carry no marks. Table 7
   joined the scored set in row 14 and its regression block in row 21, Tables 4, 5 Panel A and 8 and Figure 4 in row 15,
-  Table 9 Panel A in row 19. Rows that
+  Table 9 Panel A in row 19, Table 9 Panel B in row 22. Rows that
   repeat a scored row (means, standard deviations, Table 4's serial correlation, Table 5's loss
   probability and minimum) are not counted twice; regression t-statistics and Table 8's factor
   standard deviations are not counted.
@@ -67,6 +67,7 @@ for Table 7, and from row 15 four more for Table 4 / Table 5 A / Table 8 / Figur
 | 19 | 2026-11-15 | #66 | 289.0 | 231 / 116 / 178 | 24 / 0 / 11 / 37 / 2 / 33 / 7 / 48 / 4 / 12 | Table 9 Panel A (p. 825, top three size deciles, one-day wait) joins the scored set: 44 cells from a second cohort cache built with --size-deciles-top 3 (make table9a), scored as printed including the transposed skewness/kurtosis rows (COVERAGE.md item 1): 22 / 10 / 12, +27.0 (262.0 -> 289.0 of 525); under the swapped reading the block would score 22 / 11 / 11 = 27.5 (REVIEW_NOTES 60). The sample smoke test is unchanged: its scorer covers Tables 1-3, 7 and the 43 factor-free row-15 cells only and its run never executes the check step. |
 | 20 | 2026-11-15 | #67 | 297.5 | 237 / 121 / 167 | 24 / 0 / 11 / 37 / 2 / 27 / 7 / 43 / 4 / 12 | the five-factor block is scored on the reversal factor the paper's own Table 8 arithmetic implies rather than on French ST_Rev: the equal-weighted bottom three prior-month deciles less the T-bill (sd 0.0685 before 1989 against the printed 0.0723; correlations +0.84 market and +0.77 SMB against the implied +0.81 and +0.79), not a long-short factor no construction brings near the printed sd. On the row-19 base the 52 class-C cells move 7.0 -> 13.0 and the paper-side pre-1989 regressions (class A) 4.0 -> 6.5, so the total rises 289.0 -> 297.5 of 525 (ST_Rev stays printed unscored and --reversal-factor st_rev reproduces row 19's block); this hypothesises that the paper's factor lacks its short leg (REVIEW_NOTES section 61) |
 | 21 | 2026-11-16 | this PR | 308.0 | 245 / 126 / 210 | 24 / 0 / 11 / 37 / 45 / 27 / 7 / 43 / 4 / 12 | Table 7's regression block (intercept, five loadings, R2 for the long and the short book of each portfolio; 56 cells) joins the scored set: each book less French's RF on the driver's frame (`--reversal-factor`, six Newey-West lags), coefficients and R2 scored, t-statistics unscored as in Tables 4 and 8. Under the default losers-only series the block scores 8 / 5 / 43 = 10.5, so the total rises 297.5 -> 308.0 of 581; French's ST_Rev reading of the same 56 cells is printed unscored (10 / 9 / 37 = 14.5) and `--reversal-factor st_rev` restores it. The 525 existing marks are byte-identical (REVIEW_NOTES section 63) |
+| 22 | 2026-11-16 | #69 | 326.0 | 255 / 142 / 228 | 24 / 0 / 11 / 37 / 45 / 27 / 7 / 43 / 4 / 12 / 18 | Table 9 Panel B (p. 825: short recalls on high volume, the one-day wait) joins the scored set: 44 cells from the recall cache `scripts/claims/table9b_recalls.py` writes (`make table9b`), scored as printed, 10 / 16 / 18, +18.0, so the total rises 297.5 -> 315.5 of 569. The section reads the claim script's primary reading -- a recalled short ends the pair, it is re-entered only on a new episode, threshold one standard deviation over the cohort's 18 months, flag on day t and close at the close of t+1 -- and its note records that 69% of closes are recalls at this threshold and that the fully-invested row's direction is a property of our measure under that re-entry (REVIEW_NOTES 58 and 64). The sample smoke test does not move: its scorer covers Tables 1-3, 7 and the 43 factor-free row-15 cells and never runs the check step; `REPLICATION_FULL=1` needs the recall cache at data/processed/replication/vol_common_recalls |
 Other merged PRs (#5, #6, #14, #18 to #21: notes, harness, ledger, tracker, the 1999 scorer; #41,
 Table 5 Panel A and Table 8 as unscored diagnostics) did not change the score. #9 and #17 are the merges that landed rows 3 and 7 on `main`; #22 landed the notes. #49 (the reversal-factor audit) adds an unscored section to the check and does not change the score.
 
