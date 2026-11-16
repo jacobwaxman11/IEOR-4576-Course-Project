@@ -14,6 +14,8 @@
 #                     from (scripts/claims/table9b_recalls.py, about 2 minutes)
 #   make table6     - run the random-pair bootstrap (200 replications, eight
 #                     subprocess workers) Table 6 is scored from
+#   make delist100  - build the delisting-loss cohort cache footnote 4's two
+#                     cells are scored from (--long-delisting-loss, about 25 minutes)
 #   make benchmark  - fast: regenerate Tables 1-3 from the full cohort cache
 #                     and score them (writes eval/score.json)
 #   make edition-1999 - score the cohort cache against the 1999 NBER draft's
@@ -23,7 +25,7 @@
 
 export PATH := $(CURDIR)/.venv/bin:$(PATH)
 
-.PHONY: test conformance-full build build-data benchmark edition-1999 verify-targets table9a table9b table6
+.PHONY: test conformance-full build build-data benchmark edition-1999 verify-targets table9a table9b table6 delist100
 
 test:
 	python -m pytest tests/ -q
@@ -58,6 +60,11 @@ table9b:
 table6:
 	python scripts/claims/table6_random_pairs.py --mode run --reps 200 \
 		--workers 8 --out-root data/processed/replication/vol_common_t6
+
+delist100:
+	python scripts/03_replicate.py --steps tables --long-delisting-loss --workers 1 \
+		--cache-root data/processed/replication/vol_common_delist100 \
+		--out-root data/processed/replication/vol_common_delist100_out
 
 verify-targets:
 	python scripts/verify_paper_targets.py
