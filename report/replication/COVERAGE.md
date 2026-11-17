@@ -4,9 +4,9 @@ The target is the published article: *The Review of Financial Studies* 19(3), 20
 doi:10.1093/rfs/hhj020 (`pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf`).
 It has nine tables and four figures. This file is the index to all thirteen: what each one
 measures, whether the replication shows it, where the evidence lives, and what adding it to the
-scored set would cost. The score itself is in `SCORE_LOG.md`; the gaps are in `OPEN_QUESTIONS.md`;
+scored set would cost. The score itself is in `SCORE_LOG.md`; the gaps are in `GAPS.md`;
 the 1999 draft, which is a second opinion and never the target, is in `EDITION_1999.md`.
-`REPLICATION_MAP.md` groups the scored cells by the stage of the method that produces them and by
+`GAPS.md` groups the scored cells by the stage of the method that produces them and by
 the cause of each miss.
 
 Status words used below:
@@ -20,6 +20,7 @@ Status words used below:
 "Printed" counts the numbers the paper prints; where a table prints a caption count as well the
 two are both listed. The totals and the arithmetic are in "How the numbers reconcile" below.
 
+<!-- The "scored" column is generated from REPLICATION_CHECK.md by scripts/docs_sync.py. -->
 | item | printed | scored | excluded, with reason | where |
 |---|---|---|---|---|
 | Table 1 (p. 807) | 88 | 88 | - | check, `table1.csv` |
@@ -38,7 +39,7 @@ two are both listed. The totals and the arithmetic are in "How the numbers recon
 | Figure 3 (p. 817) | curves only | - | image: the digitised levels are shown unscored | check, `figure3_curves.csv` |
 | Figure 4 (p. 823; correlations in the text, pp. 822-823) | 6 correlations | 6 | - | check, `figure4.csv` |
 | text and captions | 6 result numbers | 6 (row 26) | - | check, "Numbers printed in the text" |
-| **total** | **881 table values + 12** | **865** | **28 duplicates**, plus the derived text numbers, parameters, outside estimates and the image readings (`CEILING.md`) | SCORE_LOG rows 1-26 |
+| **total** | **881 table values + 12** | **865** | **28 duplicates**, plus the derived text numbers, parameters, outside estimates and the image readings (see "How the numbers reconcile" below) | SCORE_LOG rows 1-26 |
 
 
 ## Tables beyond 1-3 and 7, one by one
@@ -178,34 +179,73 @@ zero (0.0399 / 0.0449 in the draft against our 0.0409 / 0.0467, where the RFS pr
 and matches neither) and the by-sector matching - and it disagrees with the RFS on the top-5 sector
 mix, which is why that row (Q5) is recorded as an edition difference rather than a defect.
 
-## How the numbers reconcile
+## How the numbers reconcile: the ceiling
 
-The paper prints 893 result numbers about its tables, figures and text: 881 inside the tables
-(Table 3's 135 plus the 4 stocks-per-sector counts in its caption), 6 in Figure 4's text and 6 in the text and captions
-(pairs per cohort, the hold-out sentence's three, footnote 4's two). Of those,
+The scored denominator is the paper, not a choice. The published article (RFS 19(3), 2006; printed
+page = PDF page + 796) prints **893** result numbers in its tables, Figure 4's text and its text and
+captions: 881 inside the tables (Table 3's 135 plus the 4 stocks-per-sector counts in its caption),
+6 in Figure 4's text and 6 in the text and captions (the pairs-per-cohort count, the hold-out
+sentence's three, footnote 4's two). **28** of them repeat another printed cell, so it prints **865
+distinct results**, and since SCORE_LOG row 26 the check scores exactly those 865 - 853 table cells
+plus Figure 4's 6 and the text's 6 - so the denominator is the paper and from row 26 on only the
+numerator can move. `scripts/paper_ceiling.json` is the machine-readable record and
+`tests/test_ceiling.py` pins it: to the article (a mechanical re-count of the nine tables from the
+text layer, `scripts/paper_ceiling.py`, 881 values), to its own arithmetic (printed = scored +
+duplicates for every block) and to the committed check (each block's `Cells: N` and the score line's
+total). A PR that drops, adds or double-counts a cell fails that test.
 
-- **865 are scored** (SCORE_LOG row 26): 853 table cells plus Figure 4's 6 and the text's 6; the
-  check's summary counts them as check 316 / tilde 180 / cross 369 for 406.0.
-- **28 are duplicates**, scored once where they first appear: Table 4's 12 (mean and sd of the
-  four portfolios, serial correlation) and Table 5 Panel A's 16 (mean, sd, loss probability,
-  minimum). 881 = 853 + 28.
-- Every other number the text prints is classified in `CEILING.md` (`scripts/paper_ceiling.json`):
-  a **duplicate** of a table cell (the section 3.2 figures, the sector means, the VaR sentences,
-  118 -> 38 and 67 -> 42 bp), **derived** arithmetic on table cells (the abstract's 11%, the 71 and
-  124 negative months, the 30-55 and 20-35 bp drops, the section 3.3 profit decomposition, the
-  10-20, 2 and 4-13 bp differences), a rule **parameter** (12 and 6 months, 474 months, 200
-  replications) or an **external** estimate the paper quotes (37 bp, the 4-15 bp rebate). The
-  derived numbers are tested in `CLAIMS.md`, not scored a second time; the image readings of
-  Figures 2 and 3 are shown unscored; Figure 1's three checks are pass/fail.
+### Blocks
 
-So 865 = 893 printed result numbers less the 28 duplicates, and the scored set equals it: the
-denominator is the paper, and from row 26 on only the numerator can move. The 1999 NBER draft's 136
-cells stay a separate target and are never added.
+| block | page | printed | scored | duplicates (scored once, where they first appear) |
+|---|---|---|---|---|
+| Table 1 | 807 | 88 | 88 | - |
+| Table 2 Panel A | 809 | 24 | 24 | - |
+| Table 2 Panel B | 809 | 40 | 40 | - |
+| Table 3 | 812 | 139 (135 in the table, 4 stocks-per-sector counts in its caption) | 139 | - |
+| Table 4 | 814 | 116 | 104 | 8: mean excess return, standard deviation (4 portfolios) (= Table 1 Panel B); 4: monthly serial correlation (4 portfolios) (= Table 5 Panel A) |
+| Table 5 Panel A | 815 | 36 | 20 | 16: mean, standard deviation, probability of return below 0, minimum historical observation (= Table 1 Panel B) |
+| Table 5 Panel B | 815 | 36 | 36 | - |
+| Table 6 | 819 | 48 | 48 | - |
+| Table 7 | 821 | 136 | 136 | - |
+| Table 8 | 822 | 130 | 130 | - |
+| Table 9 Panel A | 825 | 44 | 44 | - |
+| Table 9 Panel B | 825 | 44 | 44 | - |
+| Figure 4 | 822-823 | 6 | 6 | - |
+| Numbers printed in the text | 800, 804, 807 | 6 | 6 | - |
+| **total** | | **893** | **865** | **28** |
+
+881 = 853 + 28; every other number the text prints outside the tables is classified below, so each
+number the paper prints about its results is scored or excluded here, and nothing is left out.
+
+### Numbers outside the tables
+
+The manifest classifies every result-like number the text prints outside the tables (78 entries:
+percentages, decimals, basis-point and month counts), each with its page, the quoted words and its
+twin or its reason:
+
+| status | entries | what it means | examples |
+|---|---|---|---|
+| scored | 12 | a cell of the check (Figure 4's six correlations, the six numbers of the "Numbers printed in the text" block) | hold-out 10.4% / 3.8% / t 4.82 (p. 800); footnote 4's 1.32% and 1.9% (p. 804); 2057 pairs |
+| duplicate | 42 | repeats a scored table cell; not scored twice | 1.44% and t 11.56 (p. 806, Table 1 A); the VaR sentences (p. 816, Table 5); 118 -> 38 bp (p. 820, Table 8) |
+| derived | 17 | arithmetic on table cells; tested in `CLAIMS.md`, not scored | the abstract's 11% (p. 797); 71 and 124 negative months (p. 806); 324 / 162 / 81 bp (p. 810); 4-13 bp (p. 824) |
+| parameter | 5 | an input of the rule or the sample | 12- and 6-month periods; 474 months; 200 replications; the -100% delisting assumption |
+| external | 2 | another study's estimate the paper quotes | the 37 bp CRSP effective spread (p. 810); the 4-15 bp rebate (p. 825) |
+
+Figures 2 and 3 print no numbers (their digitised readings are shown in the check, unscored), and
+Figure 1's three checks (pair rank, trades, day-0 levels) are pass or fail and not counted. The
+1999 NBER draft's cells are a separate target (`EDITION_1999.md`) and are never added.
+
+### Keeping it true
+
+- A PR that scores a new block must add it to `scripts/paper_ceiling.json` with its printed count,
+  and the re-count must still reproduce the article.
+- A PR that changes how many cells a block scores must change the manifest in the same commit; the
+  test compares the two.
+- Run `python scripts/paper_ceiling.py` to re-count the tables from the PDF (needs `pdftotext`).
 
 ## If the goal is a higher score
 
 Nothing the paper prints about its results is left out of the scored set: each number is scored
-or excluded above, and `CEILING.md` lists the exclusions.
-What no further work can buy is the paper's universe and its CRSP edition: those are the causes
-the census in `REPLICATION_MAP.md` names, not missing cells. What is left to try in that sense is
-that map's section 7.
+or excluded above. What no further work can buy is the paper's universe and its CRSP edition:
+those are the causes the census in `GAPS.md` names, not missing cells. What is left to try in
+that sense is that page's section 7.

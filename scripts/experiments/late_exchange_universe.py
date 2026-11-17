@@ -1,6 +1,6 @@
 """Late-sample universe as one exchange's file: build the 1997-07..2002-12 cohorts on a
 Nasdaq-only or NYSE+AMEX-only formation universe and compare them with the shipped cache and
-with the late sample the published edition implies (REVIEW_NOTES section 57, REPLICATION_MAP.md
+with the late sample the published edition implies (REVIEW_NOTES section 57, GAPS.md.md
 section 4).
 
     python scripts/experiments/late_exchange_universe.py build Q  --root /tmp/late_Q

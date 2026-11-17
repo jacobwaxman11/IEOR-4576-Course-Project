@@ -284,7 +284,7 @@ def report(result: dict, command: str) -> str:
     add("## 5. The effect against our own baseline")
     add("")
     add("Our levels sit above the paper's for reasons already documented (the era "
-        "split in the stock universe, OPEN_QUESTIONS Q8, and the return tails of "
+        "split in the stock universe, GAPS.md Q8, and the return tails of "
         "REVIEW_NOTES section 52), so the claim is tested on our decomposition beside "
         "the paper's, not on the levels. The pair alpha is the control regression's "
         "intercept - the shipped Table 4 alpha - and the books' are Table 7's. A "

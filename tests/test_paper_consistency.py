@@ -1,6 +1,6 @@
 """Pin what the paper's printed statistics imply about its unnamed reversal factor.
 
-`report/replication/PAPER_CONSISTENCY.md` records diagnostics rather than verdicts: the
+`report/replication/GAPS.md` (section 11) records diagnostics rather than verdicts: the
 paper's Tables 1, 2, 4 and 8 constrain each other, and the gap that matters is in the
 factor we cannot observe. Numbers like that rot silently, so the headline figures are
 asserted here and a changed data vintage, factor vintage or edit fails the test instead of
@@ -136,7 +136,7 @@ def test_seven_of_eight_printed_factor_sds_reproduce(paper, samples):
         hits += factor_sd_matches(PAPER_FACTOR_SD[half][:4], samples["measured_sd"][half])
     assert hits == THREE_DP_MATCHES, (
         f"{hits} of 8 printed FF/momentum sds match at three decimals; "
-        "PAPER_CONSISTENCY.md says 7")
+        "GAPS.md says 7")
 
 
 def test_reversal_factor_is_not_french_st_rev(paper, samples):

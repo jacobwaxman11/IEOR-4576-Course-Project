@@ -129,7 +129,7 @@ Each cell reads `ours / paper mark`: a tick within 10%, a tilde within 25%, a cr
 
 ## 5. The effect against our own baseline
 
-Our levels sit above the paper's for reasons already documented (the era split in the stock universe, OPEN_QUESTIONS Q8, and the return tails of REVIEW_NOTES section 52), so the claim is tested on our decomposition beside the paper's, not on the levels. The pair alpha is the control regression's intercept - the shipped Table 4 alpha - and the books' are Table 7's. A book's share is its alpha over the pair alpha, so the two shares exceed one by the legs' covariance term.
+Our levels sit above the paper's for reasons already documented (the era split in the stock universe, GAPS.md Q8, and the return tails of REVIEW_NOTES section 52), so the claim is tested on our decomposition beside the paper's, not on the levels. The pair alpha is the control regression's intercept - the shipped Table 4 alpha - and the books' are Table 7's. A book's share is its alpha over the pair alpha, so the two shares exceed one by the legs' covariance term.
 
 | portfolio | pair alpha (ours / paper) | long alpha (ours / paper) | short contribution (ours / paper) | long share (ours / paper) | t(long) ours / paper | t(short) ours / paper |
 |---|---|---|---|---|---|---|

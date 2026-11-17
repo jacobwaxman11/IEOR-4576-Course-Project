@@ -48,7 +48,7 @@ reading that moves cells; every count below is over the 48 cells of Table 6, sco
 check's own rule (within 10% = check, within 25% = tilde), against
 `scripts/claims/table6_paper.json`.
 
-The regenerated control log (`claims/TABLE6_control.log`) prints `max_diff_vector_layer`
+The regenerated control log (claims/logs/TABLE6_control.log) prints `max_diff_vector_layer`
 0.173, where the log committed on 2026-11-02 printed 1.3e-15. That log predates SCORE_LOG row
 18, which made the shipped committed series the literal payoffs, while
 `t6_engine.book_months`, the vectorised cross-check, still builds committed as the book scaled

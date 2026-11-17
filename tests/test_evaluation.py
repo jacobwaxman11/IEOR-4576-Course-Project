@@ -23,7 +23,7 @@ from project.evaluation import (
 
 @dataclass
 class CohortStub:
-    """Local stub with the CohortResult fields from INTERFACES.md."""
+    """Local stub with the CohortResult fields from METHOD.md."""
 
     pair_returns: pd.DataFrame
     opened: pd.Series

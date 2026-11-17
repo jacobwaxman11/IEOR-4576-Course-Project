@@ -314,7 +314,7 @@ def test_control_rebuilds_a_shipped_cohort_exactly():
         assert row["payoff_max_diff"] < 1e-12
 
 def test_account_treats_a_missing_return_as_no_change():
-    # INTERFACES.md: a missing return inside the trading period is no change, so
+    # METHOD.md: a missing return inside the trading period is no change, so
     # a NaN day must not poison the run (the engine paths that carry NaN arrays
     # rely on this).
     r = np.array([[0.0, 0.0], [np.nan, np.nan], [0.0, 0.0]])

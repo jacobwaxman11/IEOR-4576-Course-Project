@@ -18,6 +18,9 @@
 #                     cells are scored from (--long-delisting-loss, about 25 minutes)
 #   make benchmark  - fast: regenerate Tables 1-3 from the full cohort cache
 #                     and score them (writes eval/score.json)
+#   make outputs   - regenerate report/replication/outputs/ (the committed
+#                     tables and figures) and the generated parts of the
+#                     replication pages from the check
 #   make edition-1999 - score the cohort cache against the 1999 NBER draft's
 #                     Tables I-II (second opinion; see report/replication/EDITION_1999.md)
 #
@@ -25,7 +28,7 @@
 
 export PATH := $(CURDIR)/.venv/bin:$(PATH)
 
-.PHONY: test conformance-full build build-data benchmark edition-1999 verify-targets table9a table9b table6 delist100
+.PHONY: test conformance-full build build-data benchmark edition-1999 verify-targets table9a table9b table6 delist100 outputs
 
 test:
 	python -m pytest tests/ -q
@@ -46,6 +49,11 @@ benchmark:
 
 edition-1999:
 	python scripts/edition_1999.py
+
+outputs:
+	python scripts/03_replicate.py --universe vol_common --aggregate-only --steps tables,table3,figure1
+	python scripts/replication_figures.py
+	python scripts/docs_sync.py --outputs
 
 table9a:
 	python scripts/03_replicate.py --steps tables --size-deciles-top 3 --workers 1 \

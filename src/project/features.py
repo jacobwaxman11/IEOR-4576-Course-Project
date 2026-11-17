@@ -1,6 +1,6 @@
 """Pair formation for the GGR (2006) replication.
 
-Implements the formation-stage mechanics of INTERFACES.md / paper §2.1:
+Implements the formation-stage mechanics of METHOD.md / paper §2.1:
 normalized cumulative total-return prices, the pairwise sum-of-squared-deviations
 matrix, and exhaustive minimum-distance pairing.
 
@@ -18,7 +18,7 @@ def normalized_prices(returns: pd.DataFrame) -> pd.DataFrame:
 
     ``P_t = prod_{s <= t} (1 + r_s)`` with ``P_0 = 1``: the first row of the
     window is the rebasing day, so its own return is not applied. NaN returns
-    are treated as 0 (price unchanged) for compounding, per INTERFACES.md
+    are treated as 0 (price unchanged) for compounding, per METHOD.md
     ("missing return inside the trading period").
     """
     if returns.empty:
