@@ -497,9 +497,12 @@ def test_risk_tables_take_the_equity_premium_from_mkt_rf_and_print_alpha_t(tmp_p
     t4 = pd.read_csv(tmp_path / "table4.csv", index_col=0)
     want = rep.factor_tstats(series["top20"], factors)
     assert t4.loc["t_intercept", "top20"] == pytest.approx(want["intercept"])
-    rows = rep._alpha_t_rows(t4, "Table 4 (systematic risk, one-day wait)")
-    assert len(rows) == 1 and " / " not in rows[0]  # unscored: the scorer skips rows without " / "
-    assert f"{t4.loc['t_intercept', 'top5']:.2f} vs 3.81" in rows[0]
+    t_keys = [rep._t_key(s) for s in rep.PAPER_TABLE4["top5"] if s in rep.PAPER_TABLE4_T]
+    frame = t4.reindex(list(rep.PAPER_TABLE4["top5"]) + t_keys)
+    block = rep._coefficient_table(frame, rep.PAPER_TABLE4, rep.PAPER_TABLE4_T,
+                                   "Table 4", rep.TABLE4_PCT, [])
+    row = next(line for line in block if line.startswith("| t: intercept |"))
+    assert " / 3.81" in row.strip("|").split("|")[1]  # top 5, scored
 
 
 def test_reversal_alternative_is_reported_but_not_scored(tmp_path):
@@ -513,7 +516,10 @@ def test_reversal_alternative_is_reported_but_not_scored(tmp_path):
     rep.write_risk_tables(series, factors, tmp_path)
     rep.write_reversal_alternative(series, factors, losers, tmp_path)
     alt = pd.read_csv(tmp_path / "reversal_alternative.csv", index_col=0)
-    assert {f"{h}_{r}" for h in ("full", "pre", "post") for r in rep.FACTOR_ROWS} == set(alt.index)
+    assert set(alt.index) == (
+        {f"{h}_{r}" for h in ("full", "pre", "post") for r in rep.FACTOR_ROWS}
+        | {f"{h}_t_{r}" for h in ("full", "pre", "post")
+           for r in rep.FACTOR_ROWS if r != "r2"})
     want = rep.factor_regression(series["top5"], factors.assign(reversal=losers))
     assert alt.loc["full_reversal", "top5"] == pytest.approx(want["reversal"])
     frame = pd.DataFrame(rep.PAPER_TABLE8)
@@ -525,7 +531,7 @@ def test_reversal_alternative_is_reported_but_not_scored(tmp_path):
     assert not [line for line in lines if line.startswith("|") and " / " in line]
     # the closing line sets the alternative's total against the scored total passed in
     tail = lines[-2]
-    assert tail.startswith("With this series the 84 regression cells would score")
+    assert tail.startswith("With this series the 108 regression cells would score")
     assert "instead of 1.5." in tail
 
 

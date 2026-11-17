@@ -4,27 +4,28 @@ This is the one place that records the replication score: the current total, how
 counted, and every shipped change to it. Other documents point here instead of quoting the
 number, so there is one thing to update.
 
-Current shipped score: 367.0 of 709 cells
+Current shipped score: 393.0 of 849 cells
 
-Cells outside 25% of the paper (✗): 264 = Table 1 24, Table 2 Panel A 0, Table 2 Panel B 11,
-Table 3 37, Table 7 45, Table 4 27, Table 5 Panel A 7, Table 8 43, Figure 4 4, Table 9 A 12,
+Cells outside 25% of the paper (✗): 367 = Table 1 24, Table 2 Panel A 0, Table 2 Panel B 11,
+Table 3 37, Table 7 82, Table 4 54, Table 5 Panel A 7, Table 8 82, Figure 4 4, Table 9 A 12,
 Table 9 B 18, Table 6 34, Table 5 Panel B 2.
-By mark: ✓ 289, ~ 156, ✗ 264. On the earlier cell sets: Tables 1-3 185.5 of 291 (rows 1-13), Tables 1-3 and 7
-222.5 of 379 (row 14); the check prints both.
+By mark: ✓ 304, ~ 178, ✗ 367. On the earlier cell sets: Tables 1-3 185.5 of 291 (rows 1-13), Tables 1-3 and 7
+212.0 of 323 (row 14); the check prints both.
 
 ## How the score is counted
 
 - A cell is one ours / paper comparison in `REPLICATION_CHECK.md`: Table 1 (88), Table 2
-  Panel A (24), Table 2 Panel B (40), Table 3 (139), Table 7 (88), Table 4 (60), Table 5 Panel A
-  (20), Table 5 Panel B (36), Table 8 (72), Figure 4 (6), Table 9 Panel A (44), Table 9 Panel B (44)
-  and Table 6 (48) = 709. Figure 1 is pass or fail and is not counted;
+  Panel A (24), Table 2 Panel B (40), Table 3 (139), Table 7 (136), Table 4 (104), Table 5 Panel A
+  (20), Table 5 Panel B (36), Table 8 (120), Figure 4 (6), Table 9 Panel A (44), Table 9 Panel B (44)
+  and Table 6 (48) = 849. Figure 1 is pass or fail and is not counted;
   Figures 2 and 3 are compared through readings of their images and carry no marks. Table 7
   joined the scored set in row 14 and its regression block in row 21, Tables 4, 5 Panel A and 8 and Figure 4 in row 15,
   Table 9 Panel A in row 19, Table 9 Panel B in row 22, Table 6 in row 23, Table 5 Panel B in
-  row 24. Rows that repeat a scored row (means, standard deviations, Table 4's serial correlation,
+  row 24, the printed regression t-statistics in row 25. Rows that repeat a scored row (means, standard deviations, Table 4's serial correlation,
   Table 5 Panel A's loss probability and minimum, which re-measure Table 1 Panel B) are not counted
   twice; Table 5 Panel B's nine rows are all functions of the daily series, so none of them repeats
-  a monthly row; regression t-statistics and Table 8's factor standard deviations are not counted.
+  a monthly row; Table 8's factor standard deviations are not counted (contract I). The regression
+  t-statistics are scored since row 25.
 - ✓ (within 10% of the paper) = 1, ~ (within 25%) = ½, ✗ = 0. Score = ✓ + ½·~.
 - The same rule is written in three places that must agree: the `Score:` line that
   `scripts/03_replicate.py` prints in the check summary, `scripts/replication_score.py`
@@ -75,6 +76,7 @@ Table 5 B from row 24.
 | 22 | 2026-11-16 | #69 | 326.0 | 255 / 142 / 228 | 24 / 0 / 11 / 37 / 45 / 27 / 7 / 43 / 4 / 12 / 18 | Table 9 Panel B (p. 825: short recalls on high volume, the one-day wait) joins the scored set: 44 cells from the recall cache `scripts/claims/table9b_recalls.py` writes (`make table9b`), scored as printed, 10 / 16 / 18, +18.0, so the total rises 297.5 -> 315.5 of 569. The section reads the claim script's primary reading -- a recalled short ends the pair, it is re-entered only on a new episode, threshold one standard deviation over the cohort's 18 months, flag on day t and close at the close of t+1 -- and its note records that 69% of closes are recalls at this threshold and that the fully-invested row's direction is a property of our measure under that re-entry (REVIEW_NOTES 58 and 64). The sample smoke test does not move: its scorer covers Tables 1-3, 7 and the 43 factor-free row-15 cells and never runs the check step; `REPLICATION_FULL=1` needs the recall cache at data/processed/replication/vol_common_recalls |
 | 23 | 2026-11-16 | #71 | 337.0 | 263 / 148 / 262 | 24 / 0 / 11 / 37 / 45 / 27 / 7 / 43 / 4 / 12 / 18 / 34 | Table 6 (p. 818, returns to random pairs) joins the scored set: 48 cells from the bootstrap `scripts/claims/table6_random_pairs.py` already ran for CLAIMS claim 3, now read by the check through `--table6-cache` (default `data/processed/replication/vol_common_t6`, `make table6` rebuilds it; one `.npz` per cohort beside `run_params.json`). The block scores 8 / 6 / 34 = 11.0, so the total rises 326.0 -> 337.0 of 673 (the row-21 base 308.0 plus row 22's Table 9 Panel B, 18.0). The cells average our own random draws against our own true-pair series, not the paper's, so they are the least comparable in the check (REVIEW_NOTES section 65); the shared cache changed with row 18's #64 rebuild, so the regenerated TABLE6.md/TABLE6.csv differ from the committed ones. Every earlier cell is byte-identical |
 | 24 | 2026-11-16 | pending | 367.0 | 289 / 156 / 264 | 24 / 0 / 11 / 37 / 45 / 27 / 7 / 43 / 4 / 12 / 18 / 34 / 2 | Table 5 Panel B (daily value at risk, p. 816) joins the scored set: the cache now stores each cohort's daily fully-invested return for the one-day-wait portfolios (CACHE_FORMAT 7, `daily.parquet`), `aggregate` adds the daily overlap average of that series, and the 36 cells (nine statistics x four portfolios) score 26 / 8 / 2 = +30.0, so the total rises 337.0 -> 367.0 of 709. Percentiles are linearly interpolated and serial correlation is the lag-1 autocorrelation of consecutive trading days, neither of which the paper states; the paper prints the 101-120 serial correlation as a rounded "0.00", so that cell is marked on the two decimals it prints. The three named columns match on every row; the "all" column is the loosest (its daily standard deviation 1.13 times the paper's, its minimum 1.38 times) and is reported, not adjusted (COVERAGE.md item 4; REVIEW_NOTES 62). Every other cell of the check is byte-identical, the daily rows being additional output; the shared cache must be rebuilt to format 7 and the manifest re-pinned at merge, which the coordinator does |
+| 25 | 2026-11-16 | pending | 393.0 | 304 / 178 / 367 | 24 / 0 / 11 / 37 / 82 / 54 / 7 / 82 / 4 / 12 / 18 / 34 / 2 | the 140 Newey-West t-statistics the paper prints for its regression coefficients join the scored set (Table 4 44: 24 five-factor + 20 Ibbotson; Table 7 48; Table 8 48), typed as PAPER_TABLE4_T and PAPER_TABLE8_T and re-read from the PDF by verify_paper_targets, six lags as the paper states. They score 15 / 22 / 103 = 26.0, so the total rises 367.0 -> 393.0 of 849; every existing mark is unchanged, and the t-statistics raise the ✗ counts of Tables 7, 4 and 8 in place rather than adding columns. The unscored alpha-t rows are replaced by the scored rows; the ST_Rev alternative blocks keep their t rows unscored. The row-14 subset line now counts Table 7's 32 performance cells only (212.0 of 323; it had counted the whole of Table 7 since #68) (REVIEW_NOTES section 67) |
 Other merged PRs (#5, #6, #14, #18 to #21: notes, harness, ledger, tracker, the 1999 scorer; #41,
 Table 5 Panel A and Table 8 as unscored diagnostics) did not change the score. #9 and #17 are the merges that landed rows 3 and 7 on `main`; #22 landed the notes. #49 (the reversal-factor audit) adds an unscored section to the check and does not change the score.
 
