@@ -11,6 +11,7 @@ import statsmodels.api as sm
 
 from project import evaluation
 from project.evaluation import (
+    BOOK_BASES,
     CAPITAL_CHOICES,
     VW_CAPITALS,
     cohort_monthly,
@@ -440,10 +441,25 @@ def test_engine_payoffs_match_the_return_rebuild():
     res = simulate_cohort(pairs, rets, pd.DataFrame(False, index=idx, columns=rets.columns))
     assert len(res.trades)
     rebuilt = type(res)(pair_returns=res.pair_returns, opened=res.opened, trades=res.trades)
-    for capital in sorted(set(CAPITAL_CHOICES) - VW_CAPITALS):
+    # The two book bases divide by the value of the legs, which this rebuilt result does
+    # not carry: test_book_bases_need_the_engines_legs covers that guard (REVIEW_NOTES 77).
+    for capital in sorted(set(CAPITAL_CHOICES) - VW_CAPITALS - BOOK_BASES):
         a = portfolio_daily(res, None, capital).to_numpy()
         b = portfolio_daily(rebuilt, None, capital).to_numpy()
         np.testing.assert_allclose(a, b, rtol=1e-12, atol=1e-15, equal_nan=True)
+
+
+def test_book_bases_need_the_engines_legs():
+    """A result without the per-leg values cannot be scored on the book bases."""
+    from types import SimpleNamespace
+
+    idx = pd.bdate_range("2020-01-01", periods=3)
+    res = SimpleNamespace(pair_returns=pd.DataFrame({1: [0.0, 0.1, 0.0]}, index=idx),
+                          opened=pd.Series({1: True}),
+                          trades=pd.DataFrame(columns=["rank", "open_date", "close_date"]))
+    for capital in sorted(BOOK_BASES):
+        with pytest.raises(ValueError, match="per-leg values"):
+            portfolio_daily(res, None, capital)
 
 
 def _legs_stub(long_pay, long_val, short_pay, short_val, idx, short_pos=None):

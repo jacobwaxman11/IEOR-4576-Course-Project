@@ -4045,3 +4045,95 @@ these notes and the archived rounds: REPLICATION_SUMMARY -> README, INTERFACES/P
 RULE_PROVENANCE -> METHOD, REPLICATION_MAP/OPEN_QUESTIONS/PAPER_CONSISTENCY/REVERSAL_FACTOR_AUDIT
 -> GAPS (sections) and analysis/reversal_factor_audit.md, CEILING -> COVERAGE's ceiling section.
 Old names in REVIEW_NOTES sections 1-70 are historical and left as written.
+
+## 77. The code-only readings, measured on all 865 cells (2026-11-17): 411.0 -> 411.0 (investigation)
+
+Contracts S and R6-A. Thirteen readings that earlier rounds had rejected on Tables 1-3 (291
+cells), 323 or 481 cells had never been scored against the whole paper. Each is now one flag
+on `scripts/03_replicate.py` whose default leaves every output byte-identical, so the shipped
+411.0 stands and every earlier number stands with it. The measurements, the per-block deltas,
+the paper quotes and the verdicts are in `claims/FULLSET_RESCORE.md` (one home per fact; this
+section records the conventions and the infrastructure).
+
+The flags, all defaulting to the shipped reading:
+
+- `--trigger-mult SIGMAS` (default 2.0). The entry and exit band in formation sigmas. The
+  printed average trigger row of Table 2 Panel A is the band times the pairs' sigma, so a run
+  that moves the band moves that row with it (`trading_components` takes the multiplier
+  instead of the literal 2.0 it used to hardcode).
+- `--fresh-divergence` (default off). A pair already outside the band on the trading period's
+  first day has not diverged inside the period, so it waits until the spread returns inside the
+  band before it can arm. The engine's `disarmed` state, set at day 0.
+- `--demote-frozen none|one|both` and `--demote-frozen-share SHARE` (default none / 0.90). Pairs with
+  a frozen-quote leg move to the end of the ranking, pool intact: every pair keeps its distance
+  and its place in "all", only the top ranks are affected. A leg counts as frozen when its quote
+  is unchanged on more than that share of the formation window's days, on the same day rule the
+  near-frozen-quote screen uses.
+- `--cohort-weights equal|positions|selected` (default equal). How the six overlapping cohorts
+  are weighted into one monthly series. `selected` weights a cohort by the pairs it selected for
+  that portfolio, `positions` by the pairs holding a position in each of its months (read from
+  the cached one-day-wait trade log). Table 3's sector engines keep no trade log, so they take
+  the unrestricted portfolio's weights, and Table 9 Panel A - which reads its own screened cache
+  through `_strategy_series` - takes the main cache's weights. Both approximations favour the
+  shipped reading and are stated in `weighted_overlap_average`'s docstring.
+- `--capital-base book|count|gross|long` (default book). Which series the fully invested cells
+  read: the value-weighted books (shipped), the payoff counts the cache already holds
+  (`sum(pi)/n_t`), or one of the two book-scaling bases, `2 sum(dL-dS)/(sum L + sum S)` and
+  `sum(dL-dS)/sum L`, which a build caches as extra capital columns for that run only.
+- `--panel-a-cohorts complete|all` (default complete). Table 2 Panel A's cross-cohort moments
+  over the cohorts whose window completes, or over every cohort with censored windows included.
+- `--share-classes common|wide` and `--share-classes-file PARQUET` (default common). The
+  formation universe's share filter: `NS` only, or those plus the classes the map names
+  (`scripts/experiments/share_class_map.py --classes SB,AD,CE --out <path>` writes it from
+  the raw daily extract; 1690 permnos today: ADR, shares of beneficial interest,
+  certificates; it is derived, so it is not committed, and `--classes` splits it for the
+  variant runs). The added permnos get the universe's own day rule and every screen, so
+  the only thing that changes is the share filter.
+
+Two stamp rules are new, both so that a cache can never be read under the wrong reading:
+`capital_base` is stamped only for the bases that add a column to the cache (`count` selects a
+series every default cache already holds, and stamping it would refuse the shared cache for no
+reason); and a wide run stamps the share-class map's sha256, because two maps with the same
+`share_classes=wide` stamp would otherwise share a cache.
+
+Nothing here touched the shared caches: every build wrote `/tmp/S/<id>` (474 cohorts each) and
+every re-score read them or the shipped cache with `--aggregate-only`. Baseline re-verified
+before measuring: `sh /tmp/S/check.sh` prints 411.0 of 865 on the restored worktree.
+
+## 81. S7, the formation universe without the share-type filter: PROPOSED, not landed (2026-11-17): 411.0 -> 417.5 (proposal)
+
+Written for contract R6-A's outcome rule ("if any reading beats 411.0, prepare it as a scored
+change"). The reading is prepared but deliberately **not** applied: the shipped score on this
+branch stays 411.0 and this section is the record the coordinator needs to decide. Its numbers
+and its five-variant sensitivity table are in `claims/FULLSET_RESCORE.md` section 4.
+
+What the paper says, p. 802, section 2.1, the complete screen list: "In each pairs formation
+period, we screen out all stocks from the CRSP daily files that have one or more days with no
+trade. This serves to identify relatively liquid stocks as well as to facilitate pairs
+formation." No share-type restriction appears anywhere in the paper. Our universe row carries
+one (`sharetype='NS'`, METHOD.md), which is our convention.
+
+What was measured: `--share-classes wide` over all the share types the raw files carry, 417.5 of
+865 (+6.5; Table 2 A +0.5, Table 5 A +0.5, Table 7 +4.5, Table 8 +4.0, numbers in the text
++1.0, Table 2 B -1.0, Table 3 -3.0, Table 4 -3.0), against 411.0.
+
+What stops it shipping here, in one line each:
+
+- The reading is a family, and the family straddles the baseline by ten points: shares of
+  beneficial interest alone 408.0, ADRs alone 418.0, both 414.5, all three classes 417.5. The
+  best of the five (ADRs alone) is the one the paper's printed handles do not support, so taking
+  it would be selection by score.
+- Under the reading 147 marks change (40 tilde-to-check, 39 cross-to-tilde, 34 check-to-tilde,
+  26 tilde-to-cross, 4 each way between the extremes) for a net +3.5: a sixth of the marked set
+  churns and the total moves half a percent.
+- Its printed support is half a support: p. 812's counts move toward the paper for Utilities and
+  Financials and away for Transportation and Industrials, and the count marks do not move;
+  the one printed number that does move hard is Table 2 Panel A's 1.94e3 pairs per period
+  (ours 1.88e3 on `NS`, 1.95e3 wide).
+
+To adopt it, in this order: rebuild the shared main cache (474 cohorts) and the Table 9 A / Table
+6 side caches under `--share-classes wide`; set the threshold in
+`tests/replication_conformance.json` from 411.0 to 417.5; add the `SCORE_LOG.md` row 30; re-pin
+`scripts/rebuild_manifest.json` and `PINNED_MANIFEST` together after the rebuild; regenerate the
+check and `REPLICATION_CHECK.md`. The row is not prepared here because a row that says 417.5 over a
+check that says 411.0 fails `tests/test_score_log.py`, and 411.0 is what this branch ships.

@@ -85,7 +85,8 @@ def _empty_result(dates: pd.Index) -> CohortResult:
 
 @numba.njit(cache=True, error_model="numpy")
 def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait, RC, use_recall, recall_lock,
-                      recall_rearm, long_delisting_loss=0):
+                      recall_rearm, long_delisting_loss=0, trigger_mult=2.0,
+                      fresh_divergence=0):
     """Day loop of the trading rule; see ``simulate_cohort`` for the conventions.
 
     ``RC`` (days x stock columns, bool) marks the high-volume days of a short
@@ -136,6 +137,15 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait, RC, use_re
     tr_payoff = np.empty(cap)
     m = 0
 
+    if fresh_divergence == 1:
+        # "Open a position when prices diverge" read as an event: a pair that
+        # already sits outside the band at the end of formation (day 0 under the
+        # continued normalization) has not diverged inside the trading period,
+        # so it waits until its spread has come back inside the band.
+        for k in range(n):
+            if abs(P[0, col1[k]] - P[0, col2[k]]) > trigger_mult * sigma[k]:
+                disarmed[k] = True
+
     for t in range(T):
         last_day = t == T - 1
         for k in range(n):
@@ -165,7 +175,7 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait, RC, use_re
             term_t = term[t, a] or term[t, b]
             lastrow_t = last_valid[a] == t or last_valid[b] == t
             alive = last_valid[a] >= t and last_valid[b] >= t
-            if disarmed[k] and abs(spread) <= 2.0 * sigma[k]:
+            if disarmed[k] and abs(spread) <= trigger_mult * sigma[k]:
                 disarmed[k] = False
 
             if is_open[k]:
@@ -230,7 +240,7 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait, RC, use_re
                 and alive
                 and not term_t
                 and not lastrow_t
-                and abs(spread) > 2.0 * sigma[k]
+                and abs(spread) > trigger_mult * sigma[k]
             ):
                 if wait == 0:
                     if t + 1 <= T - 1:
@@ -271,6 +281,8 @@ def simulate_cohort(
     recall_lock: bool = False,
     recall_rearm: bool = False,
     long_delisting_loss: bool = False,
+    trigger_mult: float = 2.0,
+    fresh_divergence: bool = False,
 ) -> CohortResult:
     """Simulate one cohort's 6-month trading period.
 
@@ -403,6 +415,8 @@ def simulate_cohort(
         int(recall_lock),
         int(recall_rearm),
         int(long_delisting_loss),
+        float(trigger_mult),
+        int(fresh_divergence),
     )
 
     rank_index = pd.Index(ranks, name="rank")

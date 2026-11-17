@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import calendar
+import hashlib
 import json
 import os
 
@@ -70,6 +71,7 @@ from project.data import (
     pin_arrow_threads,
     processed_source_identity,
     trading_calendar,
+    universe_flags,
 )
 from project.evaluation import (
     PORTFOLIOS,
@@ -83,6 +85,7 @@ from project.evaluation import (
     summary_stats,
     trading_components,
     trading_stats_from_components,
+    weighted_overlap_average,
 )
 from project.factors import (
     FACTORS,
@@ -94,7 +97,12 @@ from project.factors import (
     load_ibbotson_factors,
     load_losers_only,
 )
-from project.features import normalized_prices, select_pairs, select_pairs_within_groups
+from project.features import (
+    demote_frozen_pairs,
+    normalized_prices,
+    select_pairs,
+    select_pairs_within_groups,
+)
 from project.models import simulate_cohort
 from project.paths import ROOT
 from project.plotting import plot_pair_trading_period, position_indicator
@@ -762,6 +770,12 @@ PRIMARY_UNIVERSE = "vol_common"
 STEPS = ("tables", "table3", "figure1", "check")
 _SIC_FALLBACKS: tuple[pd.Series, ...] | None = None
 
+#: ``--cohort-weights``: how the overlapping cohorts are weighted into one
+#: monthly series ("equal", the shipped Jegadeesh-Titman average).
+COHORT_WEIGHTS = "equal"
+#: {(wait, portfolio): {cohort: weight}} when ``COHORT_WEIGHTS`` is not "equal".
+_COHORT_WEIGHTS: dict | None = None
+
 CACHE_ROOT_OVERRIDE: Path | None = None
 OUT_ROOT_OVERRIDE: Path | None = None
 FORMATION_OPTIONS: dict = {}
@@ -797,6 +811,16 @@ T1_CAPITALS = ("committed", "employed", "committed_count", "employed_count", "em
 #: The capital convention and key under which ``aggregate`` files each portfolio's
 #: daily fully-invested strategy series (the daily counterpart of "employed").
 DAILY_CAPITAL = "employed_daily"
+#: ``--capital-base``: the series Tables 1, 3, 4, 5 Panel A and 8 and Figure 4 read
+#: as "fully invested" ("employed", the value-weighted books, shipped) and as
+#: "committed" ("committed", the paper's own one-pair-in-N scaling). The readings
+#: of REVIEW_NOTES sections 25, 29 and 76 name the other bases.
+T1_FI = "employed"
+T1_COMMITTED = "committed"
+T3_FI = "employed"
+#: Extra capital series a run caches when its base is not one of the shipped ones
+#: (empty by default, so a default cache keeps exactly the rows it always had).
+EXTRA_CAPITALS: tuple[str, ...] = ()
 
 
 def read_cache_meta(universe: str) -> dict | None:
@@ -837,6 +861,9 @@ def verify_cache(universe: str, continued: bool) -> None:
         )
     for key in ("exclude_same_issuer", "max_stale_share", "telephone_sic", "trigger_sigma",
                 "short_weights", "size_deciles_top", "long_delisting_loss", "waste_sic",
+                "trigger_mult", "fresh_divergence", "capital_base",
+                "demote_frozen", "demote_frozen_share", "share_classes",
+                "share_classes_map",
                 "processed_source"):
         if meta.get(key) != want.get(key):
             built = f"{key}={meta[key]}" if key in meta else f"no {key} stamp"
@@ -907,6 +934,21 @@ class Job:
     long_delisting_loss: bool = False
     #: Sector of waste management (SIC 4950-4959): ``industrials`` or ``utilities``.
     waste_sic: str = "industrials"
+    #: Entry threshold in formation sigmas (default 2.0, the paper's 2-sigma rule).
+    trigger_mult: float = 2.0
+    #: "Fresh divergence" reading of the entry rule (default off).
+    fresh_divergence: bool = False
+    #: Capital series to cache on top of the shipped ones (``--capital-base``).
+    extra_capitals: tuple[str, ...] = ()
+    #: Demote pairs with a frozen-quote leg from the ranking: ``none`` (shipped),
+    #: ``one`` (either leg) or ``both`` (REVIEW_NOTES section 40).
+    demote_frozen: str = "none"
+    #: A leg counts as frozen when its quote is unchanged on more than this share
+    #: of the formation window's days.
+    demote_frozen_share: float = 0.90
+    #: Parquet map of the permnos the wide share-class reading adds
+    #: (``--share-classes wide``); None keeps the shipped share filter.
+    share_classes_file: str | None = None
 
 
 def init_worker(fallbacks: tuple[pd.Series, ...] | None = None) -> None:
@@ -950,6 +992,46 @@ def _sic_fallbacks(cohorts_root: str | None = None) -> tuple[pd.Series, ...]:
             header = pd.Series(dtype="float64", name="siccd")
         _SIC_FALLBACKS = (header, earliest_known_sic(cache_path=sic_cache_path(cohorts_root)))
     return _SIC_FALLBACKS
+
+
+_SHARE_CLASS_CACHE: dict[str, pd.Index] = {}
+
+
+def _share_class_permnos(path: str | None) -> pd.Index | None:
+    """The permnos a wide share-class run adds to ``common`` (None: nobody)."""
+    if _no_path(path):
+        return None
+    key = str(Path(path))
+    if key not in _SHARE_CLASS_CACHE:
+        frame = pd.read_parquet(key, columns=["permno"])
+        _SHARE_CLASS_CACHE[key] = pd.Index(frame["permno"].to_numpy(dtype=np.int64))
+    return _SHARE_CLASS_CACHE[key]
+
+
+def _no_path(path: str | None) -> bool:
+    """True when ``path`` names no file for this run."""
+    return path is None or str(path).strip().lower() in ("", "none")
+
+
+def _frozen_quote_permnos(panel: pd.DataFrame, universe: str, share: float) -> pd.Index:
+    """Permnos whose formation quote is unchanged on more than ``share`` of its days.
+
+    The same day definition the near-frozen-quote screen uses (no recorded
+    volume and an unchanged price), read only over the rows that pass the
+    universe's own flags, so the demotion and the screen cannot disagree about
+    which days count as quote-only.
+    """
+    columns = ["permno", "vol_zero", "vol_pos", "ret"]
+    missing = [c for c in columns if c not in panel.columns]
+    if missing:
+        raise SystemExit(
+            f"--demote-frozen needs the formation panel's {missing}; "
+            "it is read with --max-stale-share set (the default 0.95 does)"
+        )
+    rows = panel.loc[universe_flags(panel, universe), columns]
+    stale = ~rows["vol_zero"] & ~rows["vol_pos"] & rows["ret"].fillna(0.0).eq(0.0)
+    frac = stale.groupby(rows["permno"]).mean()
+    return frac.index[frac > share]
 
 
 def _issuer_series() -> pd.Series:
@@ -1026,7 +1108,7 @@ def build_cohort(job: Job) -> tuple[int, int]:
     form_panel = load_daily(form_start, form_end, formation_cols)
     universe = formation_universe(
         form_start, form_end, universe=job.universe, max_stale_share=job.max_stale_share,
-        panel=form_panel,
+        panel=form_panel, extra_permnos=_share_class_permnos(job.share_classes_file),
     )
     if job.size_deciles_top is not None:
         # Table 9 Panel A's size screen: pairs form only inside the top deciles.
@@ -1035,17 +1117,30 @@ def build_cohort(job: Job) -> tuple[int, int]:
         universe = restrict_to_size_deciles(
             universe, row["cap"], row["exch"], row["common"], job.size_deciles_top
         )
+    frozen = (
+        _frozen_quote_permnos(form_panel, job.universe, job.demote_frozen_share)
+        if job.demote_frozen != "none" else None
+    )
     form = form_panel.loc[form_panel["permno"].isin(set(universe)), ["permno", "date", "ret"]]
     del form_panel
     prices = normalized_prices(form.pivot(index="date", columns="permno", values="ret").sort_index())
     del form
     issuers = _issuer_series() if job.exclude_same_issuer else None
     pairs = select_pairs(prices, issuers, job.trigger_sigma)
+    if frozen is not None:
+        pairs = demote_frozen_pairs(pairs, frozen, job.demote_frozen)
 
     labels = sectors_for(row["siccd"].reindex(universe).fillna(0),
                          *_sic_fallbacks(job.cohorts_root), telephone=job.telephone_sic,
                          waste=job.waste_sic)
     sector_pairs = select_pairs_within_groups(prices, labels, issuers, job.trigger_sigma)
+    if frozen is not None:
+        sector_pairs = pd.concat(
+            [demote_frozen_pairs(g.drop(columns="group"), frozen, job.demote_frozen)
+             .assign(group=label)
+             for label, g in sector_pairs.groupby("group", sort=True)],
+            ignore_index=True,
+        )
     levels = prices.iloc[-1] if job.continued else None
     del prices
 
@@ -1088,18 +1183,21 @@ def build_cohort(job: Job) -> tuple[int, int]:
         summary["size_deciles_top"] = job.size_deciles_top
     for wait in job.waits:
         result = simulate_cohort(pairs, rets, term, wait=wait, start_levels=levels,
-                                 long_delisting_loss=job.long_delisting_loss)
+                                 long_delisting_loss=job.long_delisting_loss,
+                                 trigger_mult=job.trigger_mult,
+                                 fresh_divergence=job.fresh_divergence)
         result.trades.to_parquet(coh_dir / f"w{wait}_trades.parquet")
         result.opened.rename("opened").to_frame().to_parquet(coh_dir / f"w{wait}_opened.parquet")
         for pname, ranks in PORTFOLIOS.items():
-            for capital in T1_CAPITALS:
+            for capital in (*T1_CAPITALS, *job.extra_capitals):
                 monthly = portfolio_monthly(result, ranks, capital, job.short_weights)
                 rows += _monthly_rows("t1", "", wait, pname, capital, monthly)
             long_daily, short_daily = portfolio_legs(result, ranks, job.short_weights)
             for name, daily in zip(LEG_CAPITALS, (long_daily, short_daily)):
                 rows += _monthly_rows("t1", "", wait, pname, name, cohort_monthly(daily))
             if wait == 1:
-                summary["trading"][pname] = trading_components(result, sigma, ranks)
+                summary["trading"][pname] = trading_components(
+                    result, sigma, ranks, job.trigger_mult)
                 # Table 5 Panel B's series: the fully-invested ("employed") daily
                 # return, the long book minus the short book with a day on which no
                 # pair holds a position left out (``portfolio_daily`` returns NaN,
@@ -1127,11 +1225,13 @@ def build_cohort(job: Job) -> tuple[int, int]:
         if sp.empty:
             continue
         result = simulate_cohort(sp, rets, term, wait=1, start_levels=levels,
-                                 long_delisting_loss=job.long_delisting_loss)
+                                 long_delisting_loss=job.long_delisting_loss,
+                                 trigger_mult=job.trigger_mult,
+                                 fresh_divergence=job.fresh_divergence)
         for pname, ranks in TABLE3_PORTFOLIOS.items():
             if ranks is not None and len(sp) < max(ranks):
                 continue
-            for capital in TABLE3_CAPITALS:
+            for capital in (*TABLE3_CAPITALS, *job.extra_capitals):
                 monthly = portfolio_monthly(result, ranks, capital, job.short_weights)
                 rows += _monthly_rows("t3", sector, 1, pname, capital, monthly)
 
@@ -1163,13 +1263,88 @@ def load_summaries(cohorts: list[tuple[int, int]], universe: str) -> tuple[pd.Da
 
 
 def _strategy_series(frame: pd.DataFrame, end_ts: pd.Timestamp) -> pd.Series:
-    """Overlap-average one key's cohort monthly returns to the strategy series."""
+    """Overlap-average one key's cohort monthly returns to the strategy series.
+
+    Equal-weighted by cohort (the shipped reading) unless ``--cohort-weights``
+    selected another one, in which case ``_COHORT_WEIGHTS`` carries this
+    portfolio's per-cohort weights (REVIEW_NOTES sections 27 and 76).
+    """
     months = {
         cohort: pd.Series(g["ret"].to_numpy(), index=pd.DatetimeIndex(g["month_end"]))
         for cohort, g in frame.groupby("cohort", sort=True)
     }
-    strat = overlap_average(months)
+    weights = _cohort_weights_for(frame) if COHORT_WEIGHTS != "equal" else None
+    strat = (
+        weighted_overlap_average(months, weights) if weights is not None
+        else overlap_average(months)
+    )
     return strat[strat.index <= end_ts]
+
+
+def _cohort_weights_for(frame: pd.DataFrame) -> dict | None:
+    """This frame's per-cohort weights under ``--cohort-weights``, or None."""
+    if _COHORT_WEIGHTS is None or frame.empty:
+        return None
+    row = frame.iloc[0]
+    if "table" not in frame.columns or row["table"] not in ("t1", "t3"):
+        # Table 9 Panel A reads the screened side cache and Table 5 Panel B the
+        # daily series; neither carries a trade log for this reading, so both
+        # keep the equal-weighted average (REVIEW_NOTES section 76).
+        return None
+    table = _COHORT_WEIGHTS.get((int(row["wait"]), row["portfolio"]))
+    return table
+
+
+def cohort_weight_table(
+    kind: str, cohorts: list[tuple[int, int]], universe: str, waits: tuple[int, ...],
+) -> dict[tuple[int, str], dict]:
+    """Per-cohort weights for the overlap average (``--cohort-weights``).
+
+    ``selected``: the number of pairs the cohort selected for that portfolio
+    (the pool size for "all", the rank count otherwise), one weight for the
+    cohort's whole window. ``positions``: the number of the portfolio's pairs
+    holding a position in each of its months, read from the cached one-day-wait
+    trade log of the same wait -- one pooled book, the reading of the paper's
+    "one of six traders" sentence. Returns {(wait, portfolio): {cohort: weight}}.
+
+    Table 3's sector engines keep no trade log in the cache, so their monthly
+    rows take the unrestricted portfolio's weights for the same wait (the one
+    approximation this reading makes; REVIEW_NOTES section 76 says so).
+    """
+    out: dict[tuple[int, str], dict] = {}
+    for year, month in cohorts:
+        coh = cohort_dir(universe) / f"{year:04d}-{month:02d}"
+        pool = int(json.loads((coh / "summary.json").read_text())["pairs"])
+        cohort_ts = pd.Timestamp(year, month, 1) + pd.offsets.MonthEnd(0)
+        for wait in waits:
+            path = coh / f"w{wait}_trades.parquet"
+            trades = pd.read_parquet(path) if kind == "positions" else None
+            for pname, ranks in PORTFOLIOS.items():
+                sel = list(ranks) if ranks is not None else list(range(1, pool + 1))
+                sel = [r for r in sel if r <= pool]
+                if kind == "selected":
+                    weight = float(len(sel))
+                else:
+                    weight = _open_counts_by_month(trades, sel, cohort_ts)
+                out.setdefault((wait, pname), {})[cohort_ts] = weight
+    return out
+
+
+def _open_counts_by_month(
+    trades: pd.DataFrame, sel: list[int], cohort_ts: pd.Timestamp,
+) -> pd.Series:
+    """Pairs of ``sel`` holding a position on each month-end of the window."""
+    months = pd.date_range(cohort_ts, periods=6, freq="ME")
+    if trades is None or trades.empty:
+        return pd.Series(0.0, index=months)
+    part = trades[trades["rank"].isin(sel)]
+    opens = pd.to_datetime(part["open_date"])
+    closes = pd.to_datetime(part["close_date"])
+    counts = []
+    for end in months:
+        start = end - pd.offsets.MonthBegin(1)
+        counts.append(float(((opens <= end) & (closes >= start)).sum()))
+    return pd.Series(counts, index=months, dtype=float)
 
 
 def load_daily_returns(
@@ -1206,6 +1381,7 @@ def aggregate(
     monthly: pd.DataFrame, summaries: list[dict], waits: tuple[int, ...], end: tuple[int, int],
     cohorts: list[tuple[int, int]] | None = None, reversal_factor: str = "losers_only",
     daily: dict[str, dict[pd.Timestamp, pd.Series]] | None = None,
+    panel_a_cohorts: str = "complete",
 ) -> tuple[dict, dict, dict, pd.Series]:
     """Tables 1 and 2 from cached cohort summaries, and the daily strategy series.
 
@@ -1228,7 +1404,7 @@ def aggregate(
         w: {
             p: {
                 c: _strategy_series(groups[(w, p, c)], end_ts) if (w, p, c) in groups else empty
-                for c in (*T1_CAPITALS, *LEG_CAPITALS)
+                for c in (*T1_CAPITALS, *LEG_CAPITALS, *EXTRA_CAPITALS)
             }
             for p in PORTFOLIOS
         }
@@ -1249,7 +1425,9 @@ def aggregate(
     if 1 in waits:
         labels = [f"{year:04d}-{month:02d}" for year, month in cohorts] if cohorts else None
         trading = {
-            p: trading_stats_from_components([s["trading"][p] for s in summaries], labels)
+            p: trading_stats_from_components(
+                [s["trading"][p] for s in summaries], labels,
+                completed=panel_a_cohorts == "complete")
             for p in PORTFOLIOS
         }
     composition = {
@@ -1776,7 +1954,7 @@ def write_outputs(
     frames = []
     for wait in waits:
         for pname in PORTFOLIOS:
-            for capital in T1_CAPITALS:
+            for capital in (*T1_CAPITALS, *EXTRA_CAPITALS):
                 s = strategy[wait][pname][capital]
                 frames.append(
                     pd.DataFrame(
@@ -1797,8 +1975,8 @@ def write_outputs(
             if wait not in waits:
                 continue
             for pname in PORTFOLIOS:
-                employed = summary_stats(strategy[wait][pname]["employed"])
-                committed = summary_stats(strategy[wait][pname]["committed"])
+                employed = summary_stats(strategy[wait][pname][T1_FI])
+                committed = summary_stats(strategy[wait][pname][T1_COMMITTED])
                 row = employed.copy()
                 row["committed_mean"] = committed["mean"]
                 row["mean_employed_literal"] = summary_stats(
@@ -1873,7 +2051,7 @@ def write_outputs(
             var_rows, sub_rows = {}, {}
             split = pd.Timestamp(*SUBPERIOD_SPLIT, 1) + pd.offsets.MonthEnd(0)
             for pname in PORTFOLIOS:
-                s = strategy[1][pname]["employed"].dropna()
+                s = strategy[1][pname][T1_FI].dropna()
                 var_rows[pname] = pd.Series({
                     "serial_correlation": _monthly_autocorr(s),
                     **{f"var_{q}": float(s.quantile(q / 100)) for q in (1, 5, 10, 25)},
@@ -1894,7 +2072,7 @@ def write_outputs(
                 frame = pd.DataFrame(rows)
                 frame.index.name = "statistic"
                 frame.to_csv(out_dir / fname)
-            employed = {p: strategy[1][p]["employed"].dropna() for p in PORTFOLIOS}
+            employed = {p: strategy[1][p][T1_FI].dropna() for p in PORTFOLIOS}
             # Table 5 Panel B: the same nine statistics on the daily series the
             # cache stores since format 7 (REVIEW_NOTES section 62).
             panel_b = pd.DataFrame(
@@ -1922,7 +2100,7 @@ def write_outputs(
     # than recomputing the aggregation.
     hold = {}
     for wait in waits:
-        s = strategy[wait]["top20"]["employed"].dropna()
+        s = strategy[wait]["top20"][T1_FI].dropna()
         part = s[(s.index >= pd.Timestamp("1999-01-31"))
                  & (s.index <= pd.Timestamp("2002-12-31"))]
         st = summary_stats(part)
@@ -1979,7 +2157,7 @@ def write_comparison(
                 if metric == "committed_mean":
                     ours = summary_stats(strategy[wait][pname]["committed"])["mean"]
                 else:
-                    ours = summary_stats(strategy[wait][pname]["employed"])[metric]
+                    ours = summary_stats(strategy[wait][pname][T1_FI])[metric]
                 cells.append(_fmt(ours, paper))
             lines.append(f"| {metric} | " + " | ".join(cells) + " |")
         lines.append("")
@@ -2728,7 +2906,7 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
             for i, stat in enumerate(PAPER_TABLE3_ROWS):
                 cells = []
                 for p in ports:
-                    key = (sector, p, "employed")
+                    key = (sector, p, T3_FI)
                     ours = float(t3.loc[key, stat]) if key in t3.index else np.nan
                     cells.append(_cell(ours, ports[p][i], stat in PCT_STATS, tally))
                 lines.append(f"| {stat} | " + " | ".join(cells) + " |")
@@ -3111,7 +3289,8 @@ def job_to_shard(job: Job) -> dict:
 
 def job_from_shard(data: dict) -> Job:
     """The inverse of :func:`job_to_shard`."""
-    return Job(**{**data, "end": tuple(data["end"]), "waits": tuple(data["waits"])})
+    return Job(**{**data, "end": tuple(data["end"]), "waits": tuple(data["waits"]),
+                  "extra_capitals": tuple(data.get("extra_capitals") or ())})
 
 
 def cohort_status_file(shard_dir: Path, job: Job) -> Path:
@@ -3420,6 +3599,40 @@ def parse_month(text: str) -> tuple[int, int]:
     return int(y), int(m)
 
 
+def _share_classes_path(reading: str, path: str | None) -> str | None:
+    """The permno map a ``--share-classes wide`` run reads (None: no widening)."""
+    if reading == "common":
+        return None
+    return path or str(ROOT / "data" / "raw" / "shareclass_sb_ad.parquet")
+
+
+def _share_classes_stamp(path: str | None) -> str | None:
+    """The map's identity for the cache stamp (12 hex digits), None without a map."""
+    if path is None or str(path).strip().lower() in ("", "none"):
+        return None
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12]
+
+
+def _capital_base_options(base: str) -> None:
+    """Point the tables at the requested fully-invested base (``--capital-base``).
+
+    ``book`` is the shipped reading and leaves every global untouched. ``count``
+    swaps in the payoff-count series the cache already holds; ``gross`` and
+    ``long`` are the two book-scaling bases, which have to be built, so they are
+    added to the cache's capital columns for this run only.
+    """
+    global T1_FI, T1_COMMITTED, T3_FI, EXTRA_CAPITALS
+    if base == "book":
+        return
+    if base == "count":
+        T1_FI, T1_COMMITTED, T3_FI = "employed_count", "committed_count", "employed_count"
+        return
+    name = "gross_base" if base == "gross" else "long_base"
+    T1_FI = name
+    T3_FI = name
+    EXTRA_CAPITALS = (name,)
+
+
 def formation_options(args: argparse.Namespace) -> dict:
     """The cache stamp's formation and engine options, each recorded with its value
     so that two builds differing in any setting never share a stamp."""
@@ -3436,6 +3649,23 @@ def formation_options(args: argparse.Namespace) -> dict:
         options["long_delisting_loss"] = True
     if getattr(args, "waste_sic", "industrials") != "industrials":
         options["waste_sic"] = args.waste_sic
+    if getattr(args, "trigger_mult", 2.0) != 2.0:
+        options["trigger_mult"] = args.trigger_mult
+    if getattr(args, "fresh_divergence", False):
+        options["fresh_divergence"] = True
+    # Stamped only for the bases that add a column to the cache: "count" selects
+    # a series every cache already holds, so it reads the default cache as is.
+    if getattr(args, "capital_base", "book") != "book" and EXTRA_CAPITALS:
+        options["capital_base"] = args.capital_base
+    if getattr(args, "demote_frozen", "none") != "none":
+        options["demote_frozen"] = args.demote_frozen
+        options["demote_frozen_share"] = args.demote_frozen_share
+    if getattr(args, "share_classes", "common") != "common":
+        options["share_classes"] = args.share_classes
+        digest = _share_classes_stamp(_share_classes_path(
+            args.share_classes, getattr(args, "share_classes_file", None)))
+        if digest:
+            options["share_classes_map"] = digest
     # A panel chosen with GGR_PROCESSED_DIR (another data vintage) is stamped by its
     # provenance file, so its cohorts never share a cache with the default panel's.
     source = processed_source_identity()
@@ -3511,6 +3741,59 @@ def main() -> None:
              "stock's value since the trade opened",
     )
     parser.add_argument(
+        "--trigger-mult", type=float, default=2.0, metavar="SIGMAS",
+        help="entry and exit band in formation sigmas (default 2.0, the paper's "
+             "2-sigma rule; 2.33 is the reading that reproduces the paper's printed "
+             "average trigger, REVIEW_NOTES sections 40 and 76)",
+    )
+    parser.add_argument(
+        "--demote-frozen", choices=("none", "one", "both"), default="none",
+        help="rank pairs whose leg(s) are frozen quotes after the rest, pool intact: "
+             "off (default), when either leg is frozen, or only when both are "
+             "(REVIEW_NOTES sections 40 and 77)",
+    )
+    parser.add_argument(
+        "--demote-frozen-share", type=float, default=0.90, metavar="SHARE",
+        help="a leg is frozen when its quote is unchanged on more than this share of "
+             "the formation window's days (default 0.90)",
+    )
+    parser.add_argument(
+        "--share-classes", choices=("common", "wide"), default="common",
+        help="the share filter of the formation universe: CRSP's ordinary common "
+             "shares only (default), or those plus the shares-of-beneficial-interest "
+             "and ADR classes the map names (REVIEW_NOTES section 77)",
+    )
+    parser.add_argument(
+        "--share-classes-file", default=None, metavar="PARQUET",
+        help="permno map --share-classes wide adds; default "
+             "data/raw/shareclass_sb_ad.parquet, the value none the shipped filter",
+    )
+    parser.add_argument(
+        "--capital-base", choices=("book", "count", "gross", "long"), default="book",
+        help="the fully-invested series Tables 1, 3, 4, 5 Panel A and 8 and Figure 4 read: "
+             "the value-weighted books (default), the payoff counts sum(pi)/n_t, the "
+             "gross-book base 2 sum(dL-dS)/(sum L + sum S) or the long-book base "
+             "sum(dL-dS)/sum L (REVIEW_NOTES sections 25, 29 and 77)",
+    )
+    parser.add_argument(
+        "--cohort-weights", choices=("equal", "positions", "selected"), default="equal",
+        help="weight the overlapping cohorts equally (default, the Jegadeesh-Titman "
+             "average the paper describes) or by the pairs a cohort holds in each "
+             "month / by the pairs it selected (REVIEW_NOTES sections 27 and 76)",
+    )
+    parser.add_argument(
+        "--panel-a-cohorts", choices=("complete", "all"), default="complete",
+        help="Table 2 Panel A's cross-cohort moments over the cohorts whose six-month "
+             "window completes inside the sample (default, as the row's 'per six-month "
+             "period' wording asks) or over all of them, censored windows included",
+    )
+    parser.add_argument(
+        "--fresh-divergence", action="store_true",
+        help="open only on a divergence inside the trading period: a pair whose "
+             "spread is already outside the band at the end of formation waits "
+             "until the spread returns inside it (default off)",
+    )
+    parser.add_argument(
         "--reversal-factor", choices=("st_rev", "losers_only"), default="losers_only",
         help="the scored reversal factor of the five-factor block: the losers-only series the "
              "paper's Table 8 arithmetic implies (default), or French's ST_Rev, the long-short "
@@ -3579,6 +3862,7 @@ def main() -> None:
         help="internal: build the cohorts of one shard file and exit (see run_jobs)",
     )
     args = parser.parse_args()
+    _capital_base_options(args.capital_base)
     if args.build_shard is not None:
         raise SystemExit(main_shard(args))
     if args.workers is None:
@@ -3596,6 +3880,8 @@ def main() -> None:
     waits = tuple(int(w) for w in args.wait.split(","))
     continued = args.normalization == "continued"
     global CACHE_ROOT_OVERRIDE, OUT_ROOT_OVERRIDE, FORMATION_OPTIONS
+    global COHORT_WEIGHTS, _COHORT_WEIGHTS
+    _capital_base_options(args.capital_base)
     exclude_same_issuer = args.same_issuer == "exclude"
     FORMATION_OPTIONS = formation_options(args)
     cohorts_root = None
@@ -3605,6 +3891,7 @@ def main() -> None:
     if args.out_root:
         OUT_ROOT_OVERRIDE = Path(args.out_root).resolve()
     args.cohorts_root = cohorts_root
+    share_classes_file = _share_classes_path(args.share_classes, args.share_classes_file)
     cohorts = cohort_months(start, end)
     if args.stride > 1:
         cohorts = cohorts[:: args.stride]
@@ -3612,6 +3899,9 @@ def main() -> None:
         cohorts = cohorts[: args.limit_cohorts]
     out_dir = tables_dir(args.universe)
     fig_dir = figures_dir(args.universe)
+    if args.cohort_weights != "equal" and ("tables" in steps or "table3" in steps):
+        COHORT_WEIGHTS = args.cohort_weights
+        _COHORT_WEIGHTS = cohort_weight_table(args.cohort_weights, cohorts, args.universe, waits)
 
     if "tables" in steps or "table3" in steps:
         if args.aggregate_only:
@@ -3634,7 +3924,13 @@ def main() -> None:
                     exclude_same_issuer, args.max_stale_share, args.telephone_sic,
                     args.trigger_sigma, args.short_weights,
                     size_deciles_top=args.size_deciles_top,
-                    long_delisting_loss=args.long_delisting_loss, waste_sic=args.waste_sic)
+                    long_delisting_loss=args.long_delisting_loss, waste_sic=args.waste_sic,
+                    trigger_mult=args.trigger_mult,
+                    fresh_divergence=args.fresh_divergence,
+                    extra_capitals=EXTRA_CAPITALS,
+                    demote_frozen=args.demote_frozen,
+                    demote_frozen_share=args.demote_frozen_share,
+                    share_classes_file=share_classes_file)
                 for y, m in cohorts
                 if args.force or not cohort_cache_complete(y, m, waits, args.universe)
             ]
@@ -3650,7 +3946,8 @@ def main() -> None:
             daily = load_daily_returns(cohorts, args.universe) if 1 in waits else None
             strategy, trading, composition, uni_summary = aggregate(
                 monthly, summaries, waits, end, cohorts,
-                reversal_factor=args.reversal_factor, daily=daily)
+                reversal_factor=args.reversal_factor, daily=daily,
+                panel_a_cohorts=args.panel_a_cohorts)
             write_outputs(strategy, trading, waits, len(cohorts), out_dir, composition,
                           uni_summary, args.reversal_factor)
             print(f"Tables 1 and 2 written to {out_dir}", flush=True)
