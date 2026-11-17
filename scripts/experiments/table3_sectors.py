@@ -62,6 +62,8 @@ READING_NOTES = {
     "481x": "4810-4819 are telephone utilities (the older SIC manual), so 4810/4812/4813 "
             "leave Industrials for Utilities",
 }
+#: The claim-9 readings: what "loosely matched pairs" are allowed to be.
+C9_CONVENTIONS = ("last_px", "minpx5", "samesector")
 #: Pair splits for the attribution, as (variable, level) keys.
 ATTR_VARS = ("sic", "exch", "size", "frozen", "rank")
 PAPER_TABLE3 = {  # mean excess return, printed cells (p. 812)
@@ -199,7 +201,8 @@ def _terciles(values: pd.Series) -> pd.Series:
 
 
 def pair_splits(pairs: pd.DataFrame, sic: pd.Series, cap: pd.Series, exch: pd.Series,
-                frozen: pd.Series) -> dict[str, list[np.ndarray]]:
+                frozen: pd.Series, groups: pd.Series | None = None,
+                ) -> dict[str, list[np.ndarray]]:
     """One level label per pair, per split, aligned to ``pairs`` row order."""
     a, b = pairs["permno_1"].to_numpy(), pairs["permno_2"].to_numpy()
     sa = sic.reindex(a).fillna(0).to_numpy()
@@ -222,9 +225,14 @@ def pair_splits(pairs: pd.DataFrame, sic: pd.Series, cap: pd.Series, exch: pd.Se
     rank_level = np.select(
         [rank <= 5, rank <= 20, rank <= 100, rank <= 120],
         ["1-5", "6-20", "21-100", "101-120"], default="121+").astype(object)
-    return pd.DataFrame({"sic": sic_level, "exch": exch_level, "size": size_level,
-                         "frozen": frozen_level, "rank": rank_level},
-                        index=pairs["rank"].to_numpy())
+    out = pd.DataFrame({"sic": sic_level, "exch": exch_level, "size": size_level,
+                        "frozen": frozen_level, "rank": rank_level},
+                       index=pairs["rank"].to_numpy())
+    if groups is not None:
+        ga = pd.Series(groups).reindex(a).fillna("none").to_numpy(dtype=object)
+        gb = pd.Series(groups).reindex(b).fillna("none").to_numpy(dtype=object)
+        out["group"] = np.where(ga == gb, "within", "cross")
+    return out
 
 
 def _book_pieces(result, ranks, short_weights="position"):
@@ -364,6 +372,8 @@ def build_one(year, month, out_dir: Path, header, earliest) -> dict:
             form_start=form_start, cal=cal, header=header, earliest=earliest)
         key = repr(list(labels.to_numpy())) + repr(list(labels.index))
         if key in seen:
+            # A reading whose labels equal an earlier reading's labels produces the
+            # same rows; they are stored already labelled, so the label survives.
             t3_rows.extend(seen[key])
             continue
         pairs = rep.select_pairs_within_groups(prices, labels, issuers)
@@ -400,8 +410,8 @@ def build_one(year, month, out_dir: Path, header, earliest) -> dict:
                     if table is not None and len(table):
                         attr_frames.append(table)
                         book_frames.append(book)
-        seen[key] = produced
-        t3_rows.extend({**row, "reading": reading} for row in produced)
+        seen[key] = [{**item, "reading": reading} for item in produced]
+        t3_rows.extend(seen[key])
 
     tag = f"{year:04d}-{month:02d}"
     pd.DataFrame(t3_rows).to_parquet(out_dir / "frag" / f"{tag}-t3.parquet")
@@ -417,6 +427,109 @@ def build_one(year, month, out_dir: Path, header, earliest) -> dict:
         books.to_parquet(out_dir / "frag" / f"{tag}-book.parquet")
     return {"cohort": tag, "stocks": len(universe),
             "reads": {r: None for r in READINGS}}
+
+
+# ---------------------------------------------------------------- the unrestricted book
+
+RAW_PRICE_DIR = (ROOT / "data" / "raw" / "wrds_api" / "daily_stocks")
+_PRICE_CACHE: dict[int, pd.DataFrame] = {}
+
+
+def _raw_prices(year: int) -> pd.DataFrame:
+    """{date: {permno: |dlyprc|}} for one year of the raw CIZ daily files.
+
+    The processed panel keeps the price flag but not the price, and the claim-9
+    attribution needs the dollar level to answer the minimum-price hypothesis.
+    """
+    if year not in _PRICE_CACHE:
+        path = RAW_PRICE_DIR / f"{year}.parquet"
+        frame = pd.read_parquet(path, columns=["permno", "dlycaldt", "dlyprc"])
+        frame["dlycaldt"] = pd.to_datetime(frame["dlycaldt"])
+        _PRICE_CACHE[year] = frame
+    return _PRICE_CACHE[year]
+
+
+def price_levels(form_end) -> pd.Series:
+    """The last positive dollar price of each permno on the formation's last day."""
+    frame = _raw_prices(pd.Timestamp(form_end).year)
+    day = frame[frame["dlycaldt"] == pd.Timestamp(form_end)]
+    day = day[day["dlyprc"].abs().gt(0)]
+    return (day.assign(px=day["dlyprc"].abs())
+            .drop_duplicates("permno", keep="last")
+            .set_index("permno")["px"].astype("float64"))
+
+
+def build_one_all(year, month, out_dir: Path, header, earliest) -> dict:
+    """One cohort of the *unrestricted* book (Table 1 and Table 8), attributed.
+
+    Table 3's sector books answer the sector question; claim 9 is about the
+    unrestricted all-pairs book, which the sector labels never touch, so it
+    needs its own pass. Saved per cohort: the four portfolios' monthly rows, the
+    pair-kind attribution of the all and 101-120 books, each book's monthly long
+    and short legs, and one row per pair with the facts the splits are built on
+    (dollar price of each leg, size, exchange, SIC relation, distance, and
+    whether a leg delisted inside the trading window).
+    """
+    base = cohort_frame(year, month)
+    rep, row, universe = base["rep"], base["row"], base["universe"]
+    form_start, prices, frozen = base["form_start"], base["prices"], base["frozen"]
+    cal = base["cal"]
+    issuers = rep._issuer_series()
+    levels = prices.iloc[-1]
+    pairs = rep.select_pairs(prices, issuers)
+    tag = f"{year:04d}-{month:02d}"
+    if pairs.empty:
+        return {"cohort": tag, "pairs": 0}
+    permnos = sorted(set(pairs["permno_1"]) | set(pairs["permno_2"]))
+    trd = rep.load_daily(cal[0], cal[-1], ["permno", "date", "ret", "terminal"],
+                         permnos=permnos)
+    rets = trd.pivot(index="date", columns="permno", values="ret").reindex(
+        index=cal, columns=permnos)
+    term = trd.pivot(index="date", columns="permno", values="terminal").reindex(
+        index=cal, columns=permnos).eq(True)
+    del trd
+    result = rep.simulate_cohort(pairs, rets, term, wait=1, start_levels=levels)
+    px = price_levels(base["form_cal"][-1]).reindex(
+        sorted(set(pairs["permno_1"]) | set(pairs["permno_2"])))
+    splits = pair_splits(pairs, sectors_for_sic(rep, row, universe, header, earliest),
+                         row["cap"].reindex(universe), row["exch"].reindex(universe),
+                         frozen, groups=sectors_for(rep, universe, row, header, earliest))
+    pa = px.reindex(pairs["permno_1"].to_numpy()).to_numpy(float)
+    pb = px.reindex(pairs["permno_2"].to_numpy()).to_numpy(float)
+    low = np.fmin(pa, pb)
+    splits["price"] = np.select(
+        [~np.isfinite(low), low < 1.0, low < 5.0, low < 15.0],
+        ["unknown", "under1", "1to5", "5to15"], default="over15").astype(object)
+    rows, attr_frames, book_frames = [], [], []
+    for pname, ranks in TABLE3_PORTFOLIOS.items():
+        if ranks is not None and len(pairs) < max(ranks):
+            continue
+        monthly = rep.portfolio_monthly(result, ranks, "employed", "position")
+        for ts, value in monthly.items():
+            rows.append({"sector": "", "portfolio": pname, "capital": "employed",
+                         "month_end": ts, "ret": float(value), "reading": "shipped"})
+        table, book = attribute(result, ranks, splits, "", pname)
+        if table is not None and len(table):
+            attr_frames.append(table)
+            book_frames.append(book)
+    pair_facts = pairs.assign(px_1=pa, px_2=pb, low_px=low,
+                              opened=pairs["rank"].map(result.opened).fillna(False)
+                              .astype(bool))
+    pair_facts["cohort"] = tag
+    pd.DataFrame(rows).to_parquet(out_dir / "frag" / f"{tag}-t1.parquet")
+    if attr_frames:
+        pd.concat(attr_frames, ignore_index=True).to_parquet(
+            out_dir / "frag" / f"{tag}-attr1.parquet")
+    if book_frames:
+        books = pd.concat([pd.DataFrame({"sector": b["sector"], "portfolio": b["portfolio"],
+                                         "month": b["long_month"].index,
+                                         "long_month": b["long_month"].to_numpy(),
+                                         "short_month": b["short_month"].to_numpy()})
+                           for b in book_frames], ignore_index=True)
+        books.to_parquet(out_dir / "frag" / f"{tag}-book1.parquet")
+    pair_facts.to_parquet(out_dir / "frag" / f"{tag}-pairs.parquet")
+    return {"cohort": tag, "pairs": len(pairs),
+            "opened": int(pair_facts["opened"].sum())}
 
 
 # ---------------------------------------------------------------- the shipped cache
@@ -568,8 +681,133 @@ def assemble(cache: Path, root: Path, reading: str, dest: Path) -> None:
     print(f"{reading}: {written} cohorts written under {out}")
 
 
+# ---------------------------------------------------------------- the claim-9 readings
+
+
+def c9_pairs(rep, prices, issuers, conv, labels, px):
+    """The pair set of one claim-9 reading, re-ranked by distance."""
+    pairs = rep.select_pairs(prices, issuers)
+    if pairs.empty:
+        return pairs
+    if conv == "minpx5":
+        low = np.fmin(px.reindex(pairs["permno_1"].to_numpy()).to_numpy(float),
+                      px.reindex(pairs["permno_2"].to_numpy()).to_numpy(float))
+        pairs = pairs[np.isfinite(low) & (low >= 5.0)]
+    elif conv == "samesector":
+        la = labels.reindex(pairs["permno_1"].to_numpy()).to_numpy(dtype=object)
+        lb = labels.reindex(pairs["permno_2"].to_numpy()).to_numpy(dtype=object)
+        same = pd.notna(la) & pd.notna(lb) & (la == lb)
+        pairs = pairs[same]
+    pairs = pairs.sort_values(["distance", "permno_1", "permno_2"], kind="mergesort")
+    pairs = pairs.reset_index(drop=True)
+    pairs["rank"] = np.arange(1, len(pairs) + 1)
+    return pairs
+
+
+def build_one_c9(year, month, out_dir: Path, header, earliest, conv: str) -> dict:
+    """One cohort of the unrestricted and sector books under one claim-9 convention.
+
+    ``last_px``   a delisted leg closes at its last available price: the terminal row's
+                  return is zeroed, so no delisting return enters the payoff (the paper's
+                  "using the delisting return, or the last available price", p. 804 fn. 5).
+    ``minpx5``    a pair whose cheaper leg traded below $5 on the formation's last day is
+                  not formed (the loosely matched names carry the deep book).
+    ``samesector`` both legs must share a group, and the joint ranking is the deep book.
+    """
+    base = cohort_frame(year, month)
+    rep, row, universe = base["rep"], base["row"], base["universe"]
+    form_cal, prices, frozen = base["form_cal"], base["prices"], base["frozen"]
+    cal = base["cal"]
+    issuers = rep._issuer_series()
+    levels = prices.iloc[-1]
+    labels = sectors_for(rep, universe, row, header, earliest)
+    px = price_levels(form_cal[-1])
+    rows = []
+    for sector_filter in (None, *SECTORS):
+        if sector_filter is None:
+            pairs = c9_pairs(rep, prices, issuers, conv, labels, px)
+        else:
+            cols = [c for c in prices.columns if labels.get(c) == sector_filter]
+            sp = (c9_pairs(rep, prices[cols], issuers, conv if conv == "minpx5" else "none",
+                           labels, px) if cols else None)
+            pairs = sp
+        if pairs is None or pairs.empty:
+            continue
+        permnos = sorted(set(pairs["permno_1"]) | set(pairs["permno_2"]))
+        trd = rep.load_daily(cal[0], cal[-1], ["permno", "date", "ret", "terminal"],
+                             permnos=permnos)
+        rets = trd.pivot(index="date", columns="permno", values="ret").reindex(
+            index=cal, columns=permnos)
+        term = trd.pivot(index="date", columns="permno", values="terminal").reindex(
+            index=cal, columns=permnos).eq(True)
+        del trd
+        if conv == "last_px":
+            # "or the last available price": the delisting row's own return is dropped and
+            # the position closes at the last traded price, so the leg keeps its cumulated
+            # value up to that day.
+            rets = rets.mask(term, 0.0)
+        result = rep.simulate_cohort(pairs, rets, term, wait=1, start_levels=levels)
+        for pname, ranks in TABLE3_PORTFOLIOS.items():
+            if ranks is not None and len(pairs) < max(ranks):
+                continue
+            monthly = rep.portfolio_monthly(result, ranks, "employed", "position")
+            for ts, value in monthly.items():
+                rows.append({"sector": sector_filter or "", "portfolio": pname,
+                             "capital": "employed", "month_end": ts, "ret": float(value),
+                             "table": "t3" if sector_filter else "t1"})
+    tag = f"{year:04d}-{month:02d}"
+    pd.DataFrame(rows).to_parquet(out_dir / "frag" / f"{tag}-c9.parquet")
+    return {"cohort": tag, "conv": conv}
+
+
+def sectors_for(rep, universe, row, header, earliest):
+    """The shipped group labels as a permno -> sector Series."""
+    from project.sectors import sectors_for as _sectors_for
+
+    primary = row["siccd"].reindex(universe).fillna(0) if "siccd" in row.columns else pd.Series(
+        0, index=universe)
+    labels = _sectors_for(primary, header, earliest)
+    return pd.Series(labels.to_numpy(), index=labels.index)
+
+
+def assemble_c9(cache: Path, root: Path, conv: str, dest: Path) -> None:
+    """A complete cohort cache with Table 1's and Table 3's employed rows replaced."""
+    import json
+    import shutil
+
+    frames = []
+    for path in sorted((Path(root) / "frag").glob("*-c9.parquet")):
+        frame = pd.read_parquet(path)
+        frame["cohort"] = path.name[:7]
+        frames.append(frame)
+    rows = pd.concat(frames, ignore_index=True)
+    src = Path(cache) / "cohorts"
+    out = Path(dest) / "cohorts"
+    out.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(Path(cache) / "cohorts" / "cache_meta.json", out / "cache_meta.json")
+    written = 0
+    for coh in sorted(p for p in src.iterdir() if p.is_dir()):
+        target = out / coh.name
+        target.mkdir(parents=True, exist_ok=True)
+        replace = rows[rows["cohort"] == coh.name]
+        for path in coh.iterdir():
+            if path.name != "monthly.parquet":
+                shutil.copy2(path, target / path.name)
+                continue
+            monthly = pd.read_parquet(path)
+            keep = ~(monthly["table"].isin(("t1", "t3"))
+                     & (monthly["capital"] == "employed") & (monthly["wait"] == 1))
+            new = replace[["table", "sector", "portfolio", "capital", "month_end", "ret"]].copy()
+            new["wait"] = 1
+            monthly = pd.concat([monthly[keep],
+                                 new[["table", "sector", "wait", "portfolio", "capital",
+                                      "month_end", "ret"]]], ignore_index=True)
+            monthly.to_parquet(target / "monthly.parquet")
+            written += 1
+    print(f"{conv}: {written} cohorts written under {out}")
+
+
 def report(root: Path, cache: Path, out_dir: Path) -> None:
-    t3, attr, book = load_fragments(root)
     out_dir.mkdir(parents=True, exist_ok=True)
     means = reading_means(t3, cache)
     means.to_csv(out_dir / "table3_readings.csv", index=False)
@@ -622,10 +860,14 @@ def _cohort_list(limit: int | None = None) -> list[tuple[int, int]]:
 
 
 def run_build(root: Path, workers: int, shard: str | None, limit: int | None,
-              mode: str = "build") -> None:
+              mode: str = "build", conv: str | None = None) -> None:
     (root / "frag").mkdir(parents=True, exist_ok=True)
-    work = count_one if mode == "counts" else build_one
-    suffix = "-counts.parquet" if mode == "counts" else "-t3.parquet"
+    work, suffix = {
+        "counts": (count_one, "-counts.parquet"),
+        "all": (build_one_all, "-t1.parquet"),
+        "claim9": (lambda year, month, out, header, earliest: build_one_c9(
+            year, month, out, header, earliest, conv), "-c9.parquet"),
+    }.get(mode, (build_one, "-t3.parquet"))
     if shard:
         index, count = (int(x) for x in shard.split("/"))
         months = [m for i, m in enumerate(_cohort_list(limit)) if i % count == index]
@@ -643,7 +885,8 @@ def run_build(root: Path, workers: int, shard: str | None, limit: int | None,
         return
     procs = [subprocess.Popen([sys.executable, __file__, mode, "--root", str(root),
                                "--shard", f"{i}/{workers}"]
-                              + (["--limit", str(limit)] if limit else []))
+                              + (["--limit", str(limit)] if limit else [])
+                              + (["--conv", conv] if conv else []))
              for i in range(workers)]
     for proc in procs:
         proc.wait()
@@ -665,11 +908,27 @@ def main() -> None:
     counts.add_argument("--workers", type=int, default=1)
     counts.add_argument("--shard", default=None)
     counts.add_argument("--limit", type=int, default=None)
+    whole = sub.add_parser("all")
+    whole.add_argument("--root", required=True, type=Path)
+    whole.add_argument("--workers", type=int, default=1)
+    whole.add_argument("--shard", default=None)
+    whole.add_argument("--limit", type=int, default=None)
     asm = sub.add_parser("assemble")
     asm.add_argument("--cache", required=True, type=Path)
     asm.add_argument("--root", required=True, type=Path)
     asm.add_argument("--reading", required=True, choices=READINGS)
     asm.add_argument("--dest", required=True, type=Path)
+    c9 = sub.add_parser("claim9")
+    c9.add_argument("--root", required=True, type=Path)
+    c9.add_argument("--workers", type=int, default=1)
+    c9.add_argument("--shard", default=None)
+    c9.add_argument("--limit", type=int, default=None)
+    c9.add_argument("--conv", required=True, choices=C9_CONVENTIONS)
+    c9asm = sub.add_parser("assemble9")
+    c9asm.add_argument("--cache", required=True, type=Path)
+    c9asm.add_argument("--root", required=True, type=Path)
+    c9asm.add_argument("--conv", required=True, choices=C9_CONVENTIONS)
+    c9asm.add_argument("--dest", required=True, type=Path)
     rep = sub.add_parser("report")
     rep.add_argument("--root", required=True, type=Path)
     rep.add_argument("--cache", required=True, type=Path)
@@ -681,6 +940,13 @@ def main() -> None:
         run_build(args.root, args.workers, args.shard, args.limit)
     elif args.mode == "counts":
         run_build(args.root, args.workers, args.shard, args.limit, mode="counts")
+    elif args.mode == "all":
+        run_build(args.root, args.workers, args.shard, args.limit, mode="all")
+    elif args.mode == "claim9":
+        run_build(args.root, args.workers, args.shard, args.limit, mode="claim9",
+                  conv=args.conv)
+    elif args.mode == "assemble9":
+        assemble_c9(args.cache, args.root, args.conv, args.dest)
     elif args.mode == "assemble":
         assemble(args.cache, args.root, args.reading, args.dest)
     else:

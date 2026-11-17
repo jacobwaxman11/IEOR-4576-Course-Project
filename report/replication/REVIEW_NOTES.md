@@ -4264,3 +4264,40 @@ regenerated from the shared caches with the new defaults; the round-4 code (`mod
 options, the vintage loader, the Table 6 draw switches, the opt-in `--reversal-factor csv`) leaves every
 default output byte-identical, which a staging rebuild of `vol_common` confirmed file for file before
 both manifest copies were re-pinned.
+## 83. Table 3 under seven label readings, and claim 9 settled as a pre-1989 population difference (2026-11-17): 411.0 -> 411.0 (investigation)
+
+Contract R6-C finished T's Table 3 attribution and settled claim 9. No cell moves: the one reading that
+gains anything (`formstart`, 411.5) moves a single cell and has no textual support, so nothing ships.
+`scripts/experiments/table3_sectors.py` gains a label-reading build, a counts pass, an unrestricted-book
+pass and the claim-9 conventions; none of them is on the manifest, which is therefore not re-pinned.
+
+**Table 3's seven readings** (`claims/TABLE3_SECTORS.md`): the group label read from the dated SIC on the
+last formation day (shipped), the header SIC, the dated SIC on the first formation day, the dated SIC on
+the first trading day, the modal 18-month SIC, dropping the unknown-SIC stocks, and 481x telephone. On
+the whole 865-cell check they score 411.0 / 404.5 / 411.5 / 375.0 / 405.5 / 399.5 / 401.5. The
+interesting negatives: `tradestart` collapses Industrials' all column to 0.00200 and costs 35.5 points;
+`nosic_drop` overshoots Industrials' all to 0.00833 and leaves Financials' all 29% high; `481x` matches
+the caption's Utilities count (154.7 against 156) but not its means. No reading fixes the three cells
+that decide the block, because the label cannot reach them: the "all" column is 73-94% ranks 121+ in
+every era, Industrials' all-portfolio shortfall sits in 1989-98 and 1999-2002 (0.00037 and 0.00008)
+while its pre-1989 mean 0.00891 is *above* the paper's full-sample 0.00715, and the top pairs' excess is
+carried by high-cap, low-frozen, cross-2-digit names. That is GAPS.md Q1/Q6/Q9 territory, not a label.
+
+**Claim 9** (`claims/CLAIM9_PRE1989.md`). The arithmetic: all-pairs mean 0.629% against the paper's
+0.715%, Newey-West se 0.090% both sides, so the net six-month figure is 59 bp against 113 bp and
+t_net 1.10 against 2.09; crossing 1.96 needs a mean of 0.703% (+11.8%), 72% of it before 1989. Three
+readings were built over all 474 cohorts and scored: `last_px` (a delisted leg closes at its last
+available price, no delisting return: footnote 4's second clause, p. 804) takes t_net to 1.22 and the
+whole check to 412.5 (+1.5, one and a half cells, no support: the sentence names the delisting return
+first, which is what ships); `minpx5` (a $5 floor on the cheaper leg) takes it to 0.66 and scores 398.0; `samesector` (both legs in one group) raises the all-pairs mean to 0.69% and scores 394.5. None is
+defensible as the paper's Table 1 rule (`samesector`
+contradicts "in addition to 'unrestricted' pairs", p. 803; `last_px` is the robustness variant, not the
+stated rule; `minpx5` has no sentence behind it) and none closes the gap.
+
+What the attribution leaves: the pre-1989 unrestricted book holds 1680 pairs per cohort against the
+paper's 2057 (Table 8's caption, p. 822) and its standard deviation is 13% low - a scaled-down version of
+the paper's book - while the whole-sample pair count (2009) and the Table 2 B composition match. The
+1999 draft, measured on its own 1963-1997 sample and its own capital basis, shows the same shortfall
+(0.0266 against 0.0297 on employed, 0.0254 against 0.0288 on committed, with the top 20 matching), so the
+residual is not the RFS window and not a rule we can identify: it is the pre-1989 deep-pair population.
+Claim 9 stays **partly**, now with a named cause rather than an unexplained cell.
