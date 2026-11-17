@@ -242,7 +242,8 @@ def main() -> int:
         for name, row in table.iterrows():
             print(fmt_row(name, row))
         summary = (
-            f"{int((table['P'] < 2).sum())} of {len(table)} beat the shipped series on P; "
+            f"summary, {label} factors: {int((table['P'] < 2).sum())} of {len(table)} beat the "
+            f"shipped series on P; "
             f"{int(table['sign'].sum())} have fewer wrong signs, {int(table['size'].sum())} a "
             f"smaller reversal gap, {int(table['beta'].sum())} a smaller market gap, "
             f"{int(table['table8'].sum())} a Table 8 distance no worse; "

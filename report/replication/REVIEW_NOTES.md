@@ -4347,11 +4347,15 @@ wrong signs, R 1.4665, M 1.8629, and the pre-registered distance d 0.7176 with t
 the d columns below are section 73's own arithmetic, not a second implementation of it.
 
 **No construction passes the ship test: 0 of 72.** Forty-eight of the 72 are closer to Table 7
-than the shipped series on the pre-registered key P (P < 2); 34 have fewer wrong-sign reversal
-loadings, 48 a smaller reversal-loading gap and 47 a smaller market-beta gap. But only the shipped
-series itself has a Table 8 distance no worse than the shipped series' (d <= 0.7176 in the 2005
-vintage and <= 0.8510 with today's factors): every other construction buys Table 7 with Table 8.
-Gate (e) alone rejects all 71 of them, and gate (a) rejects the ranking leader before that.
+than the shipped series on the pre-registered key P (P < 2), in both factor frames. In the 2005
+frame - the primary one, the frame the scored block regresses on - 34 have fewer wrong-sign reversal
+loadings, 48 a smaller reversal-loading gap and 47 a smaller market-beta gap; with today's factors
+the same three counts are 32, 48 and 46. The script prints one labelled summary per frame, so the
+two sets are not interchangeable, and every count in this paragraph names its frame. But only the
+shipped series itself has a Table 8 distance no worse than the shipped series' in the same frame
+(d <= 0.7176 with the 2005 factors; the today-frame threshold is that frame's own 0.8510, the
+shipped series' distance there): every other construction buys Table 7 with Table 8. Gate (e) alone
+rejects all 71 of them, and gate (a) rejects the ranking leader before that.
 
 | candidate | s | R | M | P | d | d(today) | p.813 support | gate |
 |---|---|---|---|---|---|---|---|---|

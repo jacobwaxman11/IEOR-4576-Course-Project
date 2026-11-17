@@ -992,8 +992,9 @@ cross coefficient cells mostly are.
 `claims/REVERSAL_SUBPERIODS.md` on that half without rebuilding anything: the books are
 already in the shipped cache, so a candidate only changes the reversal column of the
 regression. The result (`REVIEW_NOTES` 82) is a clean negative. 48 of the 72 come closer
-to Table 7 than the shipped series does (34 with fewer wrong signs, 47 with a smaller
-market-beta gap), but **only the shipped series itself has a Table 8 distance no worse
+to Table 7 than the shipped series does (under the 2005 factors 34 have fewer wrong signs
+and 47 a smaller market-beta gap; with today's, 32 and 46), but **only the shipped series
+itself has a Table 8 distance no worse
 than its own**: every construction that fixes Table 7's sign - the value-weighted legs
 and the long-short spreads - has a pre-1989 standard deviation of a few percent, so
 Table 8's printed 0.0723 moves from 0.72 to 3.4-9.0 on the pre-registered distance. The
