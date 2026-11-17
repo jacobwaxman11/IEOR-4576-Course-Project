@@ -3475,6 +3475,56 @@
     "paper": -5.76,
     "pct": false
    }
+  },
+  "factor sd: market": {
+   "1": {
+    "paper": 0.0458,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.0439,
+    "pct": false
+   }
+  },
+  "factor sd: smb": {
+   "1": {
+    "paper": 0.02923,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.03856,
+    "pct": false
+   }
+  },
+  "factor sd: hml": {
+   "1": {
+    "paper": 0.02597,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.03641,
+    "pct": false
+   }
+  },
+  "factor sd: momentum": {
+   "1": {
+    "paper": 0.03506,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.04926,
+    "pct": false
+   }
+  },
+  "factor sd: reversal": {
+   "1": {
+    "paper": 0.07228,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.04448,
+    "pct": false
+   }
   }
  },
  "Table 9 Panel A (top three size deciles, one-day wait)": {
@@ -3874,6 +3924,44 @@
    "4": {
     "paper": 5.95,
     "pct": false
+   }
+  }
+ },
+ "Numbers printed in the text": {
+  "the average number of pairs in the all-pair portfolio": {
+   "1": {
+    "paper": 2057.0,
+    "pct": false
+   }
+  },
+  "annual excess return": {
+   "1": {
+    "paper": 10.4,
+    "pct": true
+   }
+  },
+  "annual standard deviation": {
+   "1": {
+    "paper": 3.8,
+    "pct": true
+   }
+  },
+  "Newey-West t-statistic": {
+   "1": {
+    "paper": 4.82,
+    "pct": false
+   }
+  },
+  "mean monthly return": {
+   "1": {
+    "paper": 1.32,
+    "pct": true
+   }
+  },
+  "standard deviation": {
+   "1": {
+    "paper": 1.9,
+    "pct": true
    }
   }
  }

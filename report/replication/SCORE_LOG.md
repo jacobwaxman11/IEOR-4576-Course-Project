@@ -4,28 +4,31 @@ This is the one place that records the replication score: the current total, how
 counted, and every shipped change to it. Other documents point here instead of quoting the
 number, so there is one thing to update.
 
-Current shipped score: 393.0 of 849 cells
+Current shipped score: 406.0 of 865 cells
 
-Cells outside 25% of the paper (✗): 367 = Table 1 24, Table 2 Panel A 0, Table 2 Panel B 11,
-Table 3 37, Table 7 82, Table 4 54, Table 5 Panel A 7, Table 8 82, Figure 4 4, Table 9 A 12,
-Table 9 B 18, Table 6 34, Table 5 Panel B 2.
-By mark: ✓ 304, ~ 178, ✗ 367. On the earlier cell sets: Tables 1-3 185.5 of 291 (rows 1-13), Tables 1-3 and 7
+Cells outside 25% of the paper (✗): 369 = Table 1 24, Table 2 Panel A 0, Table 2 Panel B 11,
+Table 3 37, Table 7 82, Table 4 54, Table 5 Panel A 7, Table 8 83, Figure 4 4, Table 9 A 12,
+Table 9 B 18, Table 6 34, Table 5 Panel B 2, printed text 1.
+By mark: ✓ 316, ~ 180, ✗ 369. On the earlier cell sets: Tables 1-3 185.5 of 291 (rows 1-13), Tables 1-3 and 7
 212.0 of 323 (row 14); the check prints both.
 
 ## How the score is counted
 
 - A cell is one ours / paper comparison in `REPLICATION_CHECK.md`: Table 1 (88), Table 2
   Panel A (24), Table 2 Panel B (40), Table 3 (139), Table 7 (136), Table 4 (104), Table 5 Panel A
-  (20), Table 5 Panel B (36), Table 8 (120), Figure 4 (6), Table 9 Panel A (44), Table 9 Panel B (44)
-  and Table 6 (48) = 849. Figure 1 is pass or fail and is not counted;
+  (20), Table 5 Panel B (36), Table 8 (130), Figure 4 (6), Table 9 Panel A (44), Table 9 Panel B (44),
+  Table 6 (48) and the numbers printed in the text (6) = 865, the paper's distinct printed results
+  (`CEILING.md`). Figure 1 is pass or fail and is not counted;
   Figures 2 and 3 are compared through readings of their images and carry no marks. Table 7
   joined the scored set in row 14 and its regression block in row 21, Tables 4, 5 Panel A and 8 and Figure 4 in row 15,
   Table 9 Panel A in row 19, Table 9 Panel B in row 22, Table 6 in row 23, Table 5 Panel B in
-  row 24, the printed regression t-statistics in row 25. Rows that repeat a scored row (means, standard deviations, Table 4's serial correlation,
+  row 24, the printed regression t-statistics in row 25, Table 8's factor standard deviations and the
+  numbers printed in the text in row 26. Rows that repeat a scored row (means, standard deviations, Table 4's serial correlation,
   Table 5 Panel A's loss probability and minimum, which re-measure Table 1 Panel B) are not counted
   twice; Table 5 Panel B's nine rows are all functions of the daily series, so none of them repeats
-  a monthly row; Table 8's factor standard deviations are not counted (contract I). The regression
-  t-statistics are scored since row 25.
+  a monthly row. Since row 26 every distinct number the paper prints about its results is scored;
+  what is left out (duplicates, derived text arithmetic, parameters, other papers' numbers, the
+  images of Figures 2 and 3) is listed with its reason in `CEILING.md`.
 - ✓ (within 10% of the paper) = 1, ~ (within 25%) = ½, ✗ = 0. Score = ✓ + ½·~.
 - The same rule is written in three places that must agree: the `Score:` line that
   `scripts/03_replicate.py` prints in the check summary, `scripts/replication_score.py`
@@ -46,8 +49,8 @@ One row per change that moved the shipped full-sample check (all 474 cohorts, `v
 The score is recomputed from the committed `REPLICATION_CHECK.md` at that commit. ✗ columns are
 cells outside 25%: Table 1 / Table 2 A / Table 2 B / Table 3, from row 14 on a fifth column
 for Table 7, from row 15 four more for Table 4 / Table 5 A / Table 8 / Figure 4, then one per
-added block at the end: Table 9 A from row 19, Table 9 B from row 22, Table 6 from row 23 and
-Table 5 B from row 24.
+added block at the end: Table 9 A from row 19, Table 9 B from row 22, Table 6 from row 23,
+Table 5 B from row 24 and the printed text numbers from row 26.
 
 | # | Date | PR | Score | ✓ / ~ / ✗ | ✗ by table | What moved it |
 |---|---|---|---|---|---|---|
@@ -77,6 +80,7 @@ Table 5 B from row 24.
 | 23 | 2026-11-16 | #71 | 337.0 | 263 / 148 / 262 | 24 / 0 / 11 / 37 / 45 / 27 / 7 / 43 / 4 / 12 / 18 / 34 | Table 6 (p. 818, returns to random pairs) joins the scored set: 48 cells from the bootstrap `scripts/claims/table6_random_pairs.py` already ran for CLAIMS claim 3, now read by the check through `--table6-cache` (default `data/processed/replication/vol_common_t6`, `make table6` rebuilds it; one `.npz` per cohort beside `run_params.json`). The block scores 8 / 6 / 34 = 11.0, so the total rises 326.0 -> 337.0 of 673 (the row-21 base 308.0 plus row 22's Table 9 Panel B, 18.0). The cells average our own random draws against our own true-pair series, not the paper's, so they are the least comparable in the check (REVIEW_NOTES section 65); the shared cache changed with row 18's #64 rebuild, so the regenerated TABLE6.md/TABLE6.csv differ from the committed ones. Every earlier cell is byte-identical |
 | 24 | 2026-11-16 | pending | 367.0 | 289 / 156 / 264 | 24 / 0 / 11 / 37 / 45 / 27 / 7 / 43 / 4 / 12 / 18 / 34 / 2 | Table 5 Panel B (daily value at risk, p. 816) joins the scored set: the cache now stores each cohort's daily fully-invested return for the one-day-wait portfolios (CACHE_FORMAT 7, `daily.parquet`), `aggregate` adds the daily overlap average of that series, and the 36 cells (nine statistics x four portfolios) score 26 / 8 / 2 = +30.0, so the total rises 337.0 -> 367.0 of 709. Percentiles are linearly interpolated and serial correlation is the lag-1 autocorrelation of consecutive trading days, neither of which the paper states; the paper prints the 101-120 serial correlation as a rounded "0.00", so that cell is marked on the two decimals it prints. The three named columns match on every row; the "all" column is the loosest (its daily standard deviation 1.13 times the paper's, its minimum 1.38 times) and is reported, not adjusted (COVERAGE.md item 4; REVIEW_NOTES 62). Every other cell of the check is byte-identical, the daily rows being additional output; the shared cache must be rebuilt to format 7 and the manifest re-pinned at merge, which the coordinator does |
 | 25 | 2026-11-16 | pending | 393.0 | 304 / 178 / 367 | 24 / 0 / 11 / 37 / 82 / 54 / 7 / 82 / 4 / 12 / 18 / 34 / 2 | the 140 Newey-West t-statistics the paper prints for its regression coefficients join the scored set (Table 4 44: 24 five-factor + 20 Ibbotson; Table 7 48; Table 8 48), typed as PAPER_TABLE4_T and PAPER_TABLE8_T and re-read from the PDF by verify_paper_targets, six lags as the paper states. They score 15 / 22 / 103 = 26.0, so the total rises 367.0 -> 393.0 of 849; every existing mark is unchanged, and the t-statistics raise the ✗ counts of Tables 7, 4 and 8 in place rather than adding columns. The unscored alpha-t rows are replaced by the scored rows; the ST_Rev alternative blocks keep their t rows unscored. The row-14 subset line now counts Table 7's 32 performance cells only (212.0 of 323; it had counted the whole of Table 7 since #68) (REVIEW_NOTES section 67) |
+| 26 | 2026-11-17 | pending | 406.0 | 316 / 180 / 369 | 24 / 0 / 11 / 37 / 82 / 54 / 7 / 83 / 4 / 12 / 18 / 34 / 2 / 1 | the last printed numbers join the scored set: Table 8's "Factor sd" column (10 cells: the sample standard deviation of the driver's scored factor frame over the two panels' own months; 9 / 0 / 1, the reversal's after-1988 cell the hypothesis of row 20), the captions' pairs per cohort (1, ✓), section 1.2's hold-out sentence for 1999-2002 on the no-wait rule (3: 6.53% / 4.45% / t 4.25 against 10.4% / 3.8% / 4.82, so 0 / 2 / 1; the one-day-wait reading prints unscored), and footnote 4's delisting result from the new `--delist-cache` (2, both ✓). 16 cells, +13.0, so the total rises 393.0 -> 406.0 of 865 (849 -> 865), every distinct printed result of the paper; COVERAGE.md is rewritten as the full-coverage inventory, CLAIMS.md's duplicated ledger keeps one copy, and the conformance note loses its triplicated sentence (REVIEW_NOTES 68) |
 Other merged PRs (#5, #6, #14, #18 to #21: notes, harness, ledger, tracker, the 1999 scorer; #41,
 Table 5 Panel A and Table 8 as unscored diagnostics) did not change the score. #9 and #17 are the merges that landed rows 3 and 7 on `main`; #22 landed the notes. #49 (the reversal-factor audit) adds an unscored section to the check and does not change the score.
 

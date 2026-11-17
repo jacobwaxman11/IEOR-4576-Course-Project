@@ -246,6 +246,21 @@ PAPER_UNIVERSE = {
     "mean_pairs_opened_wait1": 1944.22,
 }
 
+#: The hold-out sentence, section 1.2 (p. 800): "Using the original model, but the
+#: post-1988 data, we found that over the 1999-2002 period, the excess return of the
+#: fully invested portfolio of the top 20 pairs averaged 10.4% per annum, with an
+#: annual standard deviation of 3.8% and a large and significant Newey-West-adjusted
+#: t-statistic of 4.82." Scored on the no-wait rule, the reading REVIEW_NOTES section
+#: 17 recorded before any of these cells existed; the one-day-wait reading prints
+#: beside it, unscored.
+PAPER_HOLDOUT = {"mean_annual": 0.104, "sd_annual": 0.038, "t_stat": 4.82}
+
+#: Footnote 4 (p. 804): under the assumption that only a long stock returns -100% on
+#: delisting, "the average monthly return on the top 20 pairs portfolio is 1.32% with
+#: a standard deviation of 1.9%" (no wait). Scored from the cache built with
+#: --long-delisting-loss (--delist-cache, make delist100).
+PAPER_FOOTNOTE4 = {"mean": 0.0132, "std": 0.019}
+
 #: Table 9 Panel A (p. 824), as printed: pairs formed only from stocks in the top
 #: three size deciles, the one-day wait. The paper prints its skewness and kurtosis
 #: rows the wrong way round against Table 1's (COVERAGE.md, "where the published
@@ -1405,6 +1420,47 @@ def table6_from_cache(cache_root: Path) -> pd.DataFrame:
     return frame
 
 
+def delist100_from_cache(cache_root: Path, cohorts: list[tuple[int, int]],
+                         end: tuple[int, int]) -> pd.Series:
+    """Footnote 4's numbers from the --long-delisting-loss cache (no wait, top 20).
+
+    The cache is a complete second cohort cache built with --long-delisting-loss
+    (the extreme delisting assumption of footnote 4, p. 804); the driver reads its
+    no-wait top-20 fully invested monthly series and summarises it the way the
+    footnote does -- a mean and a standard deviation in percent a month.
+    """
+    global CACHE_ROOT_OVERRIDE
+    root = Path(cache_root)
+    meta_path = root / "cohorts" / "cache_meta.json"
+    if not meta_path.is_file():
+        raise SystemExit(
+            f"Footnote 4 needs the delisting-loss cohort cache, and {root} has no "
+            "cohorts/cache_meta.json. Build it with:\n"
+            f"  make delist100  (python scripts/03_replicate.py --steps tables "
+            f"--long-delisting-loss --cache-root {root} --workers 1)\n"
+            "or pass --delist-cache <dir> (--delist-cache none leaves the cells out)."
+        )
+    meta = json.loads(meta_path.read_text())
+    if not meta.get("long_delisting_loss"):
+        raise SystemExit(
+            f"{root} was not built with --long-delisting-loss (its stamp says "
+            f"{meta.get('long_delisting_loss')!r}); rebuild it with make delist100."
+        )
+    saved = CACHE_ROOT_OVERRIDE
+    CACHE_ROOT_OVERRIDE = root
+    try:
+        monthly, _summaries = load_summaries(cohorts, PRIMARY_UNIVERSE)
+    finally:
+        CACHE_ROOT_OVERRIDE = saved
+    end_ts = pd.Timestamp(month_end(*end))
+    t1 = monthly[(monthly["table"] == "t1") & (monthly["wait"] == 0)]
+    part = t1[(t1["portfolio"] == "top20") & (t1["capital"] == "employed")]
+    series = _strategy_series(part, end_ts)
+    stats = summary_stats(series)
+    return pd.Series({"mean": float(stats["mean"]), "std": float(stats["std"]),
+                      "n_months": int(series.notna().sum())})
+
+
 def _monthly_autocorr(series: pd.Series) -> float:
     """Lag-1 autocorrelation over calendar-adjacent months.
 
@@ -1686,6 +1742,24 @@ def write_risk_tables(series: dict[str, pd.Series], factors: pd.DataFrame | None
     fig4.index.name = "statistic"
     fig4.to_csv(out_dir / "figure4.csv")
 
+    if factors is not None:
+        # Table 8's published "Factor sd" column, for comparison with the same factor
+        # frame the regressions use (the option's reversal series included). The windows
+        # are the scored series' own months, so the standard deviations are measured
+        # over exactly the months Table 8's two panels regress.
+        window = series["top20"].index
+        frame = factors.reindex(window)
+        sd_rows = {}
+        for name in FACTORS:
+            s = frame[name].dropna()
+            sd_rows[name] = {
+                "pre": float(s[s.index <= split].std(ddof=1)),
+                "post": float(s[s.index > split].std(ddof=1)),
+            }
+        sd_frame = pd.DataFrame(sd_rows).T
+        sd_frame.index.name = "factor"
+        sd_frame.to_csv(out_dir / "table8_factor_sd.csv")
+
 
 def write_outputs(
     strategy: dict,
@@ -1841,6 +1915,24 @@ def write_outputs(
         t2b = pd.DataFrame(composition)
         t2b.index.name = "statistic"
         t2b.to_csv(out_dir / "table2_panelB.csv")
+
+    # Section 1.2's hold-out sentence: the top 20 portfolio, fully invested, over
+    # 1999-2002. The no-wait series is the scored reading and the one-day-wait series
+    # prints beside it, unscored; both are written so the check step reads them rather
+    # than recomputing the aggregation.
+    hold = {}
+    for wait in waits:
+        s = strategy[wait]["top20"]["employed"].dropna()
+        part = s[(s.index >= pd.Timestamp("1999-01-31"))
+                 & (s.index <= pd.Timestamp("2002-12-31"))]
+        st = summary_stats(part)
+        hold[f"wait{wait}"] = {
+            "mean_annual": 12.0 * float(st["mean"]),
+            "sd_annual": float(np.sqrt(12.0) * st["std"]),
+            "t_stat": float(st["t_stat"]),
+            "n_months": int(part.size),
+        }
+    pd.DataFrame(hold).T.rename_axis("reading").to_csv(out_dir / "holdout_1999.csv")
 
     if uni_summary is not None:
         uni = uni_summary.rename("value").to_frame()
@@ -2503,6 +2595,7 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
                             table9a: pd.DataFrame | None = None,
                             table9b: pd.DataFrame | None = None,
                             table6: pd.DataFrame | None = None,
+                            delist100: pd.Series | None = None,
                             reversal_factor: str = "losers_only") -> Path:
     """Compare Figures 1 and 4 and Tables 1-4, 5 Panels A and B, 7 and 8 with the paper."""
     portfolio, disclosure = _short_weight_header(short_weights)
@@ -2678,8 +2771,8 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         "regressions are OLS on French's market, SMB, HML, momentum and short-term reversal",
         "factors, and on Ibbotson's market, small-stock, default and horizon premia (Ibbotson's",
         "bond returns from Goyal and Welch's data, the small-stock series rebuilt from CRSP by",
-        "its recipe; coefficients, R2 and the Newey-West t-statistics at six lags are scored;",
-        "the factor standard deviations are not, contract I). Table 4's equity-premium column is",
+        "its recipe; coefficients, R2 and the Newey-West t-statistics at six lags are scored,",
+        "and its factor standard deviations are too (under Table 8). Table 4's equity-premium column is",
         "French's Mkt-RF, the regressions' market",
         "factor, which Table 8 names the \"U.S. equity risk-premium\" (REVIEW_NOTES section 50).",
         "French's reversal factor is losers minus winners, the sign",
@@ -2731,6 +2824,24 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
                                      stat in {"mean", "std"}, tally, digits=digits) + " |")
         if fname == "table5b_daily.csv":
             lines += ["", *_table5b_note()]
+        if title.startswith("Table 8") and (out_dir / "table8_factor_sd.csv").exists():
+            fsd = pd.read_csv(out_dir / "table8_factor_sd.csv", index_col=0)
+            lines += ["", "Table 8's published \"Factor sd\" column: these cells measure the factor",
+                      "inputs the regressions above are built from, over the same months.",
+                      "The first four match French's series to three decimals (REVIEW_NOTES",
+                      "section 49); the reversal cell is the hypothesis of section 61 (the",
+                      "losers-only series), which is why its after-1988 value is the one",
+                      "that misses.", "",
+                      "| statistic | before 1989 | after 1988 |", "|---|---|---|"]
+            for name in FACTORS:
+                cells = []
+                for half in ("pre", "post"):
+                    ours = float(fsd.loc[name, half])
+                    paper = PAPER_TABLE8_FACTOR_SD[half][name]
+                    mark = _mark(ours, paper)
+                    tally.append(mark)
+                    cells.append(f"{ours:.5f} / {paper:.5f} {mark}")
+                lines.append(f"| factor sd: {name} | " + " | ".join(cells) + " |")
         lines += ["", _tally_line(tally), ""]
         summary.append(f"{title.split(' (')[0]}: " + _tally_line(tally))
         marks += tally
@@ -2746,6 +2857,74 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         lines += ["", _tally_line(tally), ""]
         summary.append("Figure 4: " + _tally_line(tally))
         marks += tally
+
+    text_tally: list = []
+    lines += [
+        "## Numbers printed in the text",
+        "",
+        "The paper prints three result numbers outside its tables: the all-pair",
+        "portfolio's average size in the captions of Tables 1, 5, 8 and 9 (\"The",
+        "average number of pairs in the all-pair portfolio is 2057\"), section 1.2's",
+        "hold-out sentence (p. 800), and footnote 4's delisting result (p. 804). Each",
+        "is scored once here.",
+        "",
+        "| check | ours / paper |",
+        "|---|---|",
+    ]
+    uni_path = out_dir / "universe_summary.csv"
+    if uni_path.exists():
+        uni = pd.read_csv(uni_path, index_col=0)["value"]
+        ours_pairs = float(uni["mean_pairs_per_cohort"])
+        paper_pairs = PAPER_UNIVERSE["mean_pairs_per_cohort"]
+        mark = _mark(ours_pairs, paper_pairs)
+        text_tally.append(mark)
+        lines.append("| the average number of pairs in the all-pair portfolio | "
+                     f"{ours_pairs:.0f} / {paper_pairs:.0f} {mark} |")
+    hold_path = out_dir / "holdout_1999.csv"
+    if hold_path.exists():
+        hold = pd.read_csv(hold_path, index_col=0)
+        lines += [
+            "",
+            "Section 1.2's hold-out sentence (top 20, fully invested, 1999-2002): the",
+            "scored reading is the no-wait rule, as REVIEW_NOTES section 17 recorded",
+            "before these cells were scored; annual figures are twelve times the monthly",
+            "mean and the square root of twelve times the monthly standard deviation,",
+            "and the t-statistic is the six-lag Newey-West t of the monthly mean.",
+            "",
+            "| statistic | ours / paper |",
+            "|---|---|",
+        ]
+        labels = {"mean_annual": "annual excess return",
+                  "sd_annual": "annual standard deviation",
+                  "t_stat": "Newey-West t-statistic"}
+        for key, label in labels.items():
+            lines.append(f"| {label} | "
+                         + _cell(float(hold.loc["wait0", key]), PAPER_HOLDOUT[key],
+                                 key != "t_stat", text_tally) + " |")
+        if "wait1" in hold.index:
+            alt = hold.loc["wait1"]
+            lines += ["",
+                      ("One-day-wait reading, unscored: "
+                      f"{100 * float(alt['mean_annual']):.1f}% vs {100 * PAPER_HOLDOUT['mean_annual']:.1f}%; "
+                      f"{100 * float(alt['sd_annual']):.1f}% vs {100 * PAPER_HOLDOUT['sd_annual']:.1f}%; "
+                      f"t {float(alt['t_stat']):.1f} vs {PAPER_HOLDOUT['t_stat']:.2f}.")]
+    if delist100 is not None:
+        lines += [
+            "",
+            "Footnote 4's delisting assumption (top 20, no wait), from the cache",
+            "--delist-cache names (make delist100 builds it with --long-delisting-loss):",
+            "",
+            "| statistic | ours / paper |",
+            "|---|---|",
+        ]
+        for key, label in (("mean", "mean monthly return"),
+                           ("std", "standard deviation")):
+            lines.append(f"| {label} | "
+                         + _cell(float(delist100[key]), PAPER_FOOTNOTE4[key], True,
+                                 text_tally) + " |")
+    lines += ["", _tally_line(text_tally), ""]
+    summary.append("Numbers printed in the text: " + _tally_line(text_tally))
+    marks += text_tally
 
     if table9a is not None:
         tally9a: list = []
@@ -3381,6 +3560,13 @@ def main() -> None:
              "section out",
     )
     parser.add_argument(
+        "--delist-cache", default=None, metavar="DIR",
+        help="cohort cache built with --long-delisting-loss, which the check reads "
+             "footnote 4's two cells from; default "
+             "data/processed/replication/vol_common_delist100, the value none leaves "
+             "them out",
+    )
+    parser.add_argument(
         "--cache-root", default=None,
         help="redirect the cohort cache (and its stamp) to this directory",
     )
@@ -3496,8 +3682,15 @@ def main() -> None:
             t6_root = str(ROOT / "data" / "processed" / "replication" / "vol_common_t6")
         if str(t6_root).lower() != "none":
             table6 = table6_from_cache(Path(t6_root))
+        delist100 = None
+        root = args.delist_cache
+        if root is None:
+            root = str(ROOT / "data" / "processed" / "replication" / "vol_common_delist100")
+        if str(root).lower() != "none":
+            delist100 = delist100_from_cache(Path(root), cohorts, end)
         path = write_replication_check(out_dir, fig_dir, args.universe, args.short_weights,
-                                       table9a, table9b, table6, args.reversal_factor)
+                                       table9a, table9b, table6=table6, delist100=delist100,
+                                       reversal_factor=args.reversal_factor)
         print(f"Replication check written to {path}")
 
 

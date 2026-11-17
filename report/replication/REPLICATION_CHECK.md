@@ -76,12 +76,13 @@ in EDITION_1999.md.
 - Table 4: Cells: 104; ✓ 27 (within 10%), ~ 23 (within 25%), ✗ 54.
 - Table 5 Panel A: Cells: 20; ✓ 7 (within 10%), ~ 6 (within 25%), ✗ 7.
 - Table 5 Panel B: Cells: 36; ✓ 26 (within 10%), ~ 8 (within 25%), ✗ 2.
-- Table 8: Cells: 120; ✓ 16 (within 10%), ~ 22 (within 25%), ✗ 82.
+- Table 8: Cells: 130; ✓ 25 (within 10%), ~ 22 (within 25%), ✗ 83.
 - Figure 4: Cells: 6; ✓ 0 (within 10%), ~ 2 (within 25%), ✗ 4.
+- Numbers printed in the text: Cells: 6; ✓ 3 (within 10%), ~ 2 (within 25%), ✗ 1.
 - Table 9 Panel A: Cells: 44; ✓ 22 (within 10%), ~ 10 (within 25%), ✗ 12.
 - Table 9 Panel B: Cells: 44; ✓ 10 (within 10%), ~ 16 (within 25%), ✗ 18.
 - Table 6: Cells: 48; ✓ 8 (within 10%), ~ 6 (within 25%), ✗ 34.
-- Score: 393.0 of 849 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
+- Score: 406.0 of 865 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
 - Tables 1-3 alone: 185.5 of 291, the cell set of SCORE_LOG.md rows 1-13.
 - Tables 1-3 and 7 alone: 212.0 of 323, the cell set of SCORE_LOG.md row 14.
 
@@ -319,8 +320,8 @@ correlation of calendar-adjacent months; the paper states neither estimator. The
 regressions are OLS on French's market, SMB, HML, momentum and short-term reversal
 factors, and on Ibbotson's market, small-stock, default and horizon premia (Ibbotson's
 bond returns from Goyal and Welch's data, the small-stock series rebuilt from CRSP by
-its recipe; coefficients, R2 and the Newey-West t-statistics at six lags are scored;
-the factor standard deviations are not, contract I). Table 4's equity-premium column is
+its recipe; coefficients, R2 and the Newey-West t-statistics at six lags are scored,
+and its factor standard deviations are too (under Table 8). Table 4's equity-premium column is
 French's Mkt-RF, the regressions' market
 factor, which Table 8 names the "U.S. equity risk-premium" (REVIEW_NOTES section 50).
 French's reversal factor is losers minus winners, the sign
@@ -455,7 +456,22 @@ Cells: 36; ✓ 26 (within 10%), ~ 8 (within 25%), ✗ 2.
 | t: post_reversal | -3.02 / -1.76 ✗ | -0.122 / -0.67 ✗ | 1.28 / 0.54 ✗ | 9.29 / 5.56 ✗ |
 | post_r2 | 0.123 / 0.02 ✗ | 0.0283 / 0.04 ✗ | 0.203 / 0.19 ✓ | 0.692 / 0.64 ✓ |
 
-Cells: 120; ✓ 16 (within 10%), ~ 22 (within 25%), ✗ 82.
+Table 8's published "Factor sd" column: these cells measure the factor
+inputs the regressions above are built from, over the same months.
+The first four match French's series to three decimals (REVIEW_NOTES
+section 49); the reversal cell is the hypothesis of section 61 (the
+losers-only series), which is why its after-1988 value is the one
+that misses.
+
+| statistic | before 1989 | after 1988 |
+|---|---|---|
+| factor sd: market | 0.04595 / 0.04580 ✓ | 0.04449 / 0.04390 ✓ |
+| factor sd: smb | 0.02919 / 0.02923 ✓ | 0.03885 / 0.03856 ✓ |
+| factor sd: hml | 0.02601 / 0.02597 ✓ | 0.03359 / 0.03641 ✓ |
+| factor sd: momentum | 0.03497 / 0.03506 ✓ | 0.04941 / 0.04926 ✓ |
+| factor sd: reversal | 0.06852 / 0.07228 ✓ | 0.06857 / 0.04448 ✗ |
+
+Cells: 130; ✓ 25 (within 10%), ~ 22 (within 25%), ✗ 83.
 
 ## Figure 4 (top 20 against 101-120, correlations printed in the text)
 
@@ -466,6 +482,42 @@ Cells: 120; ✓ 16 (within 10%), ~ 22 (within 25%), ✗ 82.
 | correlation, after 1988 | 0.0541 / 0.18 ✗ | 0.0976 / 0.2 ✗ |
 
 Cells: 6; ✓ 0 (within 10%), ~ 2 (within 25%), ✗ 4.
+
+## Numbers printed in the text
+
+The paper prints three result numbers outside its tables: the all-pair
+portfolio's average size in the captions of Tables 1, 5, 8 and 9 ("The
+average number of pairs in the all-pair portfolio is 2057"), section 1.2's
+hold-out sentence (p. 800), and footnote 4's delisting result (p. 804). Each
+is scored once here.
+
+| check | ours / paper |
+|---|---|
+| the average number of pairs in the all-pair portfolio | 2009 / 2057 ✓ |
+
+Section 1.2's hold-out sentence (top 20, fully invested, 1999-2002): the
+scored reading is the no-wait rule, as REVIEW_NOTES section 17 recorded
+before these cells were scored; annual figures are twelve times the monthly
+mean and the square root of twelve times the monthly standard deviation,
+and the t-statistic is the six-lag Newey-West t of the monthly mean.
+
+| statistic | ours / paper |
+|---|---|
+| annual excess return | 6.53% / 10.40% ✗ |
+| annual standard deviation | 4.45% / 3.80% ~ |
+| Newey-West t-statistic | 4.25 / 4.82 ~ |
+
+One-day-wait reading, unscored: 3.7% vs 10.4%; 4.4% vs 3.8%; t 2.4 vs 4.82.
+
+Footnote 4's delisting assumption (top 20, no wait), from the cache
+--delist-cache names (make delist100 builds it with --long-delisting-loss):
+
+| statistic | ours / paper |
+|---|---|
+| mean monthly return | 1.27% / 1.32% ✓ |
+| standard deviation | 1.87% / 1.90% ✓ |
+
+Cells: 6; ✓ 3 (within 10%), ~ 2 (within 25%), ✗ 1.
 
 ## Table 9 Panel A (top three size deciles, one-day wait)
 
@@ -626,7 +678,7 @@ of the scored series. They are not scored.
 | t: reversal | -1.15 vs -1.76 ✗ | -1.07 vs -0.67 ✗ | 1.50 vs 0.54 ✗ | 5.28 vs 5.56 ✓ |
 | r2 | 0.102 vs 0.02 ✗ | 0.0347 vs 0.04 ~ | 0.196 vs 0.19 ✓ | 0.663 vs 0.64 ✓ |
 
-With this series the 156 regression cells would score 16.0, against 28.5 with the losers-only series, and the total 380.5 instead of 393.0.
+With this series the 156 regression cells would score 16.0, against 28.5 with the losers-only series, and the total 393.5 instead of 406.0.
 
 ## Figures 2 and 3 (read back from the paper's images, not scored)
 

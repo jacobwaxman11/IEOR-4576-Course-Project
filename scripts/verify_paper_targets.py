@@ -642,6 +642,41 @@ def table6(lines: list[str], mod) -> int:
     return report("Table 6", typed, parsed, rows=len(keys), cols=4)
 
 
+def text_numbers(lines: list[str], mod) -> int:
+    """The three result numbers printed in prose rather than in a table.
+
+    The captions of Tables 1, 5, 8 and 9 state the all-pair portfolio's average size;
+    section 1.2 (p. 800) prints the hold-out sentence; footnote 4 (p. 804) prints the
+    delisting assumption's result. The values are compared in the paper's units, the
+    typed constants being fractions.
+    """
+    flat = " ".join(" ".join(lines).split())
+    bad = report("pairs per cohort (captions)", [[mod.PAPER_UNIVERSE["mean_pairs_per_cohort"]]],
+                 [[float(re.search(
+                     r"average number of pairs in the all-pair portfolio is ([\d,]+)",
+                     flat).group(1).replace(",", ""))]], rows=1, cols=1)
+    m = re.search(
+        r"over the 1999-2002 period, the excess return of the fully invested portfolio of "
+        r"the top 20 pairs averaged ([\d.]+)% per annum, with an annual standard deviation "
+        r"of ([\d.]+)% and a large and significant Newey-\s*West-adjusted t-statistic of "
+        r"([\d.]+)", flat)
+    if m is None:
+        raise SystemExit("no hold-out sentence (1999-2002) in the text layer")
+    hold = [100.0 * mod.PAPER_HOLDOUT["mean_annual"],
+            100.0 * mod.PAPER_HOLDOUT["sd_annual"], mod.PAPER_HOLDOUT["t_stat"]]
+    bad += report("hold-out sentence (section 1.2)", [hold],
+                  [[float(m.group(i)) for i in (1, 2, 3)]], rows=1, cols=3)
+    m = re.search(
+        r"average monthly return on the top 20 pairs portfolio is ([\d.]+)% with a "
+        r"standard deviation of ([\d.]+)%", flat)
+    if m is None:
+        raise SystemExit("no footnote 4 delisting result in the text layer")
+    foot = [100.0 * mod.PAPER_FOOTNOTE4[k] for k in ("mean", "std")]
+    bad += report("footnote 4 (delisting)", [foot],
+                  [[float(m.group(1)), float(m.group(2))]], rows=1, cols=2)
+    return bad
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--pdf", type=Path, default=PDF)
@@ -651,7 +686,7 @@ def main() -> int:
     mod = constants()
     bad = (table1(lines, mod) + table2(lines, mod) + table3(lines, mod) + table4(lines, mod)
            + table5(lines, mod) + table7(lines, mod) + table8(lines, mod) + table9a(lines, mod)
-           + table9b(lines, mod) + table6(lines, mod) + figure4(lines, mod))
+           + table9b(lines, mod) + table6(lines, mod) + figure4(lines, mod) + text_numbers(lines, mod))
     counts = " ".join(f"{k} {v}" for k, v in mod.PAPER_SECTOR_COUNTS.items())
     print(f"  sector counts (Table 3 caption): {counts}; sum "
           f"{sum(mod.PAPER_SECTOR_COUNTS.values())}")
