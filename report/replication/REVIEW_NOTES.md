@@ -4320,6 +4320,22 @@ Nothing here touched the shared caches: every build wrote `/tmp/S/<id>` (474 coh
 every re-score read them or the shipped cache with `--aggregate-only`. Baseline re-verified
 before measuring: `sh /tmp/S/check.sh` prints 411.0 of 865 on the restored worktree.
 
+## 78-80. Reserved for round-5 contracts T, C and G; not used
+
+Round 5 reserved these three numbers for its contracts T (Table 3's sectors), C (the claims under
+round 4's readings) and G (the currency of `GAPS.md` and `METHOD.md`). None of the three landed
+under its number, so nothing is missing here:
+
+- **78, T.** Table 3's attribution was finished by round 6's contract R6-C and is section 83
+  (`claims/TABLE3_SECTORS.md`).
+- **79, C.** The claims ledger under round 4's readings is round 7's contract B, section 85.
+- **80, G.** G's currency pass (commit `b419b3e` on `replication/pages-currency`, never merged)
+  lands with round 7's page-currency PR (contract R7-C), ported onto `49e4529`, every statement
+  re-checked against the row-29 check and the code. That PR also regenerates `GAPS.md` section 2's
+  census at row 29 with a script, `scripts/experiments/gaps_census.py`, which reproduces the row-26
+  table from that row's check before it is run on the current one. No cell moves; the score stays
+  411.0.
+
 ## 81. S7, the formation universe without the share-type filter: PROPOSED, not landed (2026-11-17): 411.0 -> 417.5 (proposal)
 
 Written for contract R6-A's outcome rule ("if any reading beats 411.0, prepare it as a scored

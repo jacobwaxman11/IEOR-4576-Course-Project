@@ -19,7 +19,14 @@ it may veto a reading, it cannot justify one.
 Compiled 2026-10-26 against `replication/round-nine-evidence` (`708fa9ed`). Corrected the
 same day: rows 5, 13, 16 (split into 16 and 16b), 17 and 18, the tally, and the
 references to "R" nodes, which belonged to an untracked local file rather than to the
-repository's gap tracker (now `GAPS.md`).
+repository's gap tracker (now `GAPS.md`). Brought current on 2026-11-17 against SCORE_LOG row 29
+and the engine at `49e4529`: rows 5, 13, 15, 16b, 17 and 19, the tally, the class-D numbers below,
+section 2's pair and sector counts and section 3's superseded conventions; each changed row says
+what it read before. The same pass re-read every page citation below against the published
+edition's own text layer (`paper_rfs.txt`, printed pages 797-827): rows 1-5, 10, 12, 18, 19 and 21
+carried page numbers that are not this edition's - mostly one page out, and for Table 2's text the
+page of the paragraph rather than of the table - and now give the page the quoted words are printed
+on. Every quote in the table was re-checked against that layer at the same time.
 
 Purpose: every cell in `REPLICATION_CHECK.md` rests on an operational rule. This
 document quotes the final paper for each rule, quotes the 1999 NBER draft where the
@@ -38,8 +45,8 @@ Sources, all on disk:
 
 | file | role here |
 |---|---|
-| `pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf` (RFS 19(3), p. 801-824) | **the target**. Page numbers below are this edition's |
-| `Pairs_Trading_RV_Arbitrage_Rule.pdf` (Yale ICF 08-03, Feb 2006) | same paper, checked wherever it was the easier grep; no wording difference found |
+| `pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf` (RFS 19(3), pp. 797-827) | **the target**. Page numbers below are this edition's, printed page = PDF page + 796, and every quote below is read from its text layer (`paper_rfs.txt`) |
+| `Pairs_Trading_RV_Arbitrage_Rule.pdf` (Yale ICF 08-03, Feb 2006) | **not a source**: the working paper, not the published article. It carries no target and supplies no quote or page number here; `scripts/verify_paper_targets.py` rejects it by name (`identify()`), and `COVERAGE.md` records that its values were checked against the article once, on 2026-10-21 |
 | `report/replication/reference/NBER_w7032_1999_draft.pdf` | tiebreaker only, per `EDITION_1999.md`: it may veto a reading, it cannot justify one |
 | `src/project/*.py`, `scripts/03_replicate.py`, `configs/config.yaml` | the engine as shipped |
 
@@ -58,11 +65,11 @@ Verdict classes:
 
 | # | rule | the final paper's words | engine | verdict |
 |---|---|---|---|---|
-| 1 | formation and trading horizons | p. 802: "We form pairs over a 12-month period (formation period) and trade them in the next 6-month period (trading period). Both 12 months and 6 months are chosen arbitrarily" | `formation_months: 12`, `trading_months: 6`, `COHORT_TRADING_MONTHS = 6` | **MATCH** |
-| 2 | overlapping cohorts | p. 805: "trading the pairs at the beginning of every month in the sample period, with the exception of the first 12 months ... The result is a time series of overlapping six-month trading period excess returns. We correct for the correlation induced by overlap by averaging monthly returns across trading strategies that start one month apart as in Jegadeesh and Titman (1993)" | `evaluation.py` equal-weights the cohorts whose trading window covers month *m* | **MATCH**. This is the rule that makes 474 observations out of 474 cohorts; the reproduction of 474 is itself the evidence |
-| 3 | liquidity screen | p. 802: "we screen out all stocks from the CRSP daily files that have one or more days with no trade. This serves to identify relatively liquid stocks as well as to facilitate pairs formation" | no-trade day = recorded zero volume (`vol_common`); plus two exclusions the paper does not have (never-moving price; no volume and unchanged price on >95% of formation days) | **DEVIATION, disclosed** ("The paper states none of these three exclusions beyond screening out stocks with a no-trade day") |
-| 4 | normalization | p. 802: "construct a cumulative total returns index for each stock over the formation period ... normalized daily 'price' space, where price includes reinvested dividends" | cumulative total-return index, dividends reinvested | **MATCH** |
-| 5 | pairing | p. 802: "choose a matching partner **for each stock** by finding the security that minimizes the sum of squared deviations between the two normalized price series. Pairs are thus formed by exhaustive matching" | `select_pairs`: nearest neighbour per stock, duplicate legs allowed, ranked by distance | **MATCH**. "For each stock" settles the duplicate-leg question textually, which section 2.2 of this page had settled only by measurement (0.875 pairs per stock against the paper's 2,057 / 2,317 = 0.888; a one-pair-per-stock rule would give at most 0.5) |
+| 1 | formation and trading horizons | p. 803: "We form pairs over a 12-month period (formation period) and trade them in the next 6-month period (trading period). Both 12 months and 6 months are chosen arbitrarily" | `formation_months: 12`, `trading_months: 6`, `COHORT_TRADING_MONTHS = 6` | **MATCH** |
+| 2 | overlapping cohorts | p. 806: "trading the pairs at the beginning of every month in the sample period, with the exception of the first 12 months ... The result is a time series of overlapping six-month trading period excess returns. We correct for the correlation induced by overlap by averaging monthly returns across trading strategies that start one month apart as in Jegadeesh and Titman (1993)" | `evaluation.py` equal-weights the cohorts whose trading window covers month *m* | **MATCH**. This is the rule that makes 474 observations out of 474 cohorts; the reproduction of 474 is itself the evidence |
+| 3 | liquidity screen | p. 803: "we screen out all stocks from the CRSP daily files that have one or more days with no trade. This serves to identify relatively liquid stocks as well as to facilitate pairs formation" | no-trade day = recorded zero volume (`vol_common`); plus two exclusions the paper does not have (never-moving price; no volume and unchanged price on >95% of formation days) | **DEVIATION, disclosed** ("The paper states none of these three exclusions beyond screening out stocks with a no-trade day") |
+| 4 | normalization | p. 803: "construct a cumulative total returns index for each stock over the formation period ... normalized daily 'price' space, where price includes reinvested dividends" | cumulative total-return index, dividends reinvested | **MATCH** |
+| 5 | pairing | p. 803: "choose a matching partner **for each stock** by finding the security that minimizes the sum of squared deviations between the two normalized price series. Pairs are thus formed by exhaustive matching" | `select_pairs`: nearest neighbour per stock, duplicate legs allowed, ranked by distance | **MATCH**. "For each stock" settles the duplicate-leg question textually, which section 2.2 of this page had settled only by measurement (0.876 pairs per stock, 2,009 from 2,293, against the paper's 2,057 / 2,317 = 0.888; a one-pair-per-stock rule would give at most 0.5) |
 | 6 | sector-restricted pairs | p. 803: "we restrict both stocks to belong to the same broad industry categories defined by Standard and Poors: Utilities, Transportation, Financial, and Industrials. Each stock is assigned to one of these four groups, based on the stock's SIC code. The minimum-distance criterion is then used to match stocks within each of the groups" | `select_pairs_within_groups`, same four labels; SIC membership from `sectors.py` (4811 telephone -> Utilities, 495x -> Industrials) | **MATCH** on the method. The SIC ranges are ours: "the paper gives no SIC ranges" (disclosed) |
 | 7 | portfolio definitions | p. 803: "the top 5 and 20 pairs with the smallest historical distance measure, in addition to the 20 pairs after the top 100 (pairs 101-120)"; Table 2 note: "the portfolio '101-120' includes the 20 pairs after the top 100" | `pair_counts: [5, 20, 100]`; 101-120 = ranks 101-120, left empty when the sector has 101-119 | **MATCH** |
 
@@ -72,30 +79,30 @@ Verdict classes:
 |---|---|---|---|---|
 | 8 | entry trigger | p. 804: "We open a position in a pair when prices diverge by more than **two historical standard deviations, as estimated during the pairs formation period**"; Table 2 note: "Average deviation to trigger opening of pair is the cross-sectional average of two standard deviations of the **pair prices difference**" | 2 x `sigma`, where `sigma` is the formation spread's **root mean square about zero**, `sqrt(SSD/N)` (`features.py`, `sigma="rms"`, the default) | **DEVIATION, disclosed** ("The trigger's sigma is the formation spread's root mean square about zero, sqrt(SSD/N), not its standard deviation about its mean"). Because `rms^2 = std^2 + mean^2` pair by pair, `rms >= std` always, so the paper's literal estimator would put the Table 2A trigger row *below* our 4.09% and *widen* the gap to the paper's 4.76%. The deviation is chosen against the paper's words and still does not close the gap - it is the closest of the readings, not a match |
 | 9 | exit rule | p. 804: "We unwind the position at the next crossing of the prices. If prices do not cross before the end of the trading interval, gains or losses are calculated at the end of the last trading day of the trading interval. If a stock in a pair is delisted from CRSP, we close the position in that pair, using the delisting return, or the last available price" | trade reasons `converged` / `end` / `delisted`, with the delisting row as terminal | **MATCH** |
-| 10 | position sizes | p. 804: "we open a long-short position ... payoffs by going **one dollar short** in the higher-priced stock and **one dollar long** in the lower-priced stock" | `L = np.ones(n)`, `S = np.ones(n)`; both reset to 1.0 on every reopen | **MATCH**. The long leg is the *lower*-priced stock, which is what the sign convention of the spread test already encodes |
+| 10 | position sizes | pp. 804-805: "we open a long-short position ... payoffs by going **one dollar short** in the higher-priced stock and **one dollar long** in the lower-priced stock" | `L = np.ones(n)`, `S = np.ones(n)`; both reset to 1.0 on every reopen | **MATCH**. The long leg is the *lower*-priced stock, which is what the sign convention of the spread test already encodes |
 | 11 | entry and exit timing (no wait) | p. 806: "positions are opened at the end of the day that prices diverge and closed at the end of the day of price convergence" | open at the signal close, returns accrue from the next day; close at the crossing close | **MATCH** |
-| 12 | **the one-day wait** | **contradictory.** Table 1 note, p. 806: "The results in Panel B correspond to a strategy that **delays the opening** of the pairs position by one day." Body, p. 812: "the pairs are traded with a one-day delay before **opening and closing** a position to minimize the effect of the bid-ask bounce." Table 7 note, p. 821: "formed and traded according to the **'wait one day'** rule" | wait 1 opens at the close of the following day and closes at the close of the day after the crossing | **CONTRADICTORY**; the engine follows the body text and Table 7, and the 1999 draft agrees explicitly: "we initiate positions in each pair on the day following the divergence and liquidate on the day following the crossing" |
-| 13 | wait-1 pending entry | **silent** in both editions. The draft states the rule without any persistence condition: "initiate positions in each pair on the day following the divergence" | "skipping signals whose prices **cross on that intervening day**" (`models.py`, wait=1 docstring) | **SILENT, undisclosed**, and **score-neutral**. Measured on the shipped engine, 2026-10-26 (full 474-cohort rebuild with the clause removed, everything else at `708fa9ed` defaults): Tables 1-3 stay at 187.0 of 291 and the total at 213.5 of 323, with no cell changing its mark. Values move by a basis point or less (Table 1 Panel B top 5 mean 0.69% both ways, top 20 0.88% -> 0.87%; Table 2 Panel A top 5 round trips 2.24 -> 2.26), and Figure 1 is unaffected (it is no-wait). The clause therefore has neither a textual nor a measured reason. Numbers quoted elsewhere for it (180.0 alone, 182.5 with 495x, against 184.5) come from a local experimental lineage with payoff-count returns that was never shipped, and do not apply to this engine |
+| 12 | **the one-day wait** | **contradictory.** Table 1 note, p. 807: "The results in Panel B correspond to a strategy that **delays the opening** of the pairs position by one day." Body, p. 811: "the pairs are traded with a one-day delay before **opening and closing** a position to minimize the effect of the bid-ask bounce." Table 7 note, p. 821: "formed and traded according to the **'wait one day'** rule" | wait 1 opens at the close of the following day and closes at the close of the day after the crossing | **CONTRADICTORY**; the engine follows the body text and Table 7, and the 1999 draft agrees explicitly: "we initiate positions in each pair on the day following the divergence and liquidate on the day following the crossing" |
+| 13 | wait-1 pending entry | **silent** in both editions. The draft states the rule without any persistence condition: "initiate positions in each pair on the day following the divergence" | "skipping signals whose prices **cross on that intervening day**" (`models.py`, wait=1 docstring) | **SILENT**, **disclosed** in the check header since `REVIEW_NOTES` 47 ("the paper states no such condition, and dropping it changes no mark"; this row read *undisclosed* until 2026-11-17), and **score-neutral**. Measured on the shipped engine, 2026-10-26 (full 474-cohort rebuild with the clause removed, everything else at `708fa9ed` defaults): Tables 1-3 stay at 187.0 of 291 and the total at 213.5 of 323, with no cell changing its mark. Values move by a basis point or less (Table 1 Panel B top 5 mean 0.69% both ways, top 20 0.88% -> 0.87%; Table 2 Panel A top 5 round trips 2.24 -> 2.26), and Figure 1 is unaffected (it is no-wait). The clause therefore has neither a textual nor a measured reason. Numbers quoted elsewhere for it (180.0 alone, 182.5 with 495x, against 184.5) come from a local experimental lineage with payoff-count returns that was never shipped, and do not apply to this engine |
 | 14 | same-issuer pairs | **silent** | a stock is never matched with another security of the same `permco` | **DEVIATION, disclosed** |
 
 #### Return computation
 
 | # | rule | the final paper's words | engine | verdict |
 |---|---|---|---|---|
-| 15 | portfolio weighting | p. 805, eq. (2)-(3): `r_P,t = sum_i w_i,t r_i,t / sum_i w_i,t`, `w_i,t = w_i,t-1 (1 + r_i,t-1)`; "The daily returns on the long and short positions are calculated as value-weighted returns in the following way ... the daily returns are compounded to obtain monthly returns. This has the simple interpretation of a **buy-and-hold strategy**" | value-weighted daily returns with compounding weights; `CACHE_FORMAT = 5` | **MATCH** at portfolio level |
+| 15 | portfolio weighting | p. 805, eq. (2)-(3): `r_P,t = sum_i w_i,t r_i,t / sum_i w_i,t`, `w_i,t = w_i,t-1 (1 + r_i,t-1)`; "The daily returns on the long and short positions are calculated as value-weighted returns in the following way ... the daily returns are compounded to obtain monthly returns. This has the simple interpretation of a **buy-and-hold strategy**" | value-weighted daily returns with compounding weights; `CACHE_FORMAT = 7` | **MATCH** at portfolio level |
 | 16 | reversal factor | **stated** as the top three prior-month deciles minus the bottom three (p. 813, footnote 7: Carhart 1997 with a one-month sort), but **silent** on the short leg the Table 8 regressions fit | "constructing a short-term reversal factor measured as the excess return of stocks in the top three deciles of prior-month return minus the return on stocks in the bottom three deciles" | the equal-weighted bottom three prior-month deciles less the T-bill (losers only), by default | **DEVIATION, disclosed**: no long-short construction reaches the printed before-1989 factor sd of 0.0723 (ST_Rev 0.0259), while the losers-only series gives 0.0685 with the +0.81/+0.79 implied market/SMB correlations. That hypothesises an error in the paper, so it is a hypothesis rather than a reading; ST_Rev is printed unscored and --reversal-factor st_rev restores row 18 (REVIEW3_NOTES sections 51 and 61) |
 | 16 | **short leg weighting** | eq. (3), `w_i,t = w_i,t-1 (1 + r_i,t-1)`, is stated for "the long and short positions" without saying whether `r` is a shorted stock's return or the short position's | `--short-weights position` (default): the short's weight compounds at the position's own return, `prod(1 - r_short)`, floored at 0; `--short-weights value` compounds at the shorted stock's return | **SILENT, reading disclosed** in the check header ("The short-position weight is also our reading ... SCORE_LOG.md row 12"). Measured both ways (REVIEW_NOTES 29, SCORE_LOG rows 12-13): `value` scores 183.5 of 291 against 187.0 (Table 1 +5.0, Table 3 -8.5). Table 7 does **not** separate them: on the full sample our long-minus-short exceeds our Table 1 Panel B mean by 3.2 / 1.2 / 1.5 / 2.6 bp under `position` and by 3.1 / 1.2 / 1.4 / 1.4 bp under `value`, against the paper's -0.1 / 0 / 0 / 0. That residual is row 16b, not this row. Table 7's short-book level leans to `position`: "all" 0.878% (`position`) and 0.708% (`value`) against the paper's 0.908% |
-| 16b | **monthly aggregation of the two books** | p. 805: "the daily returns are compounded to obtain monthly returns"; Table 7 long - short = Table 1 Panel B to one basis point (top 5: 0.01245 - 0.00501 = 0.00744 against 0.00745; the other three columns agree to the last digit) | Table 1 compounds the **daily difference** of the two books (`cohort_monthly(portfolio_daily(...))`); Table 7 compounds each book separately | **DEVIATION, undisclosed in the check header** (recorded in REVIEW_NOTES 33). The paper's identity says it compounds each book and then differences. Doing that for Table 1 too scores 184.0 of 291 against 187.0 (REVIEW_NOTES 33): it closes a third of every Table 1 mean gap but costs Table 3 3.5 points. This, not the short weight, is the convention the paper's arithmetic contradicts |
-| 17 | committed vs fully invested | p. 805: "The former scales the portfolio payoffs by the number of pairs that are selected for trading, the latter divides the payoffs by the number of pairs that open during the trading period" | committed divides by pairs selected; fully invested divides by pairs holding a position that day | **MATCH**, with a documented caveat: the paper's words for the fully invested measure say "open during the trading period", the engine divides by pairs *open that day*. The daily reading is confirmed by the paper's daily Table 5 Panel B (REVIEW_NOTES 19.2). The two means' ratio is close but not equal: 1.61-2.02 against the paper's 1.58-1.81, with the "all" column furthest off (disclosed in the check header) |
+| 16b | **monthly aggregation of the two books** | p. 805: "the daily returns are compounded to obtain monthly returns"; Table 7 long - short = Table 1 Panel B to one basis point (top 5: 0.01245 - 0.00501 = 0.00744 against 0.00745; the other three columns agree to the last digit) | `portfolio_monthly` compounds **each book** to a monthly return and subtracts (`REVIEW_NOTES` 54, `CACHE_FORMAT` 6 onwards); Table 7 compounds the same two books | **MATCH**, and the check header says so ("Tables 1 and 3 compound the long and the short book to monthly returns and then subtract"). This row read **DEVIATION, undisclosed** until it was brought current on 2026-11-17; the engine had compounded the daily *difference* of the books for Tables 1 and 3 until SCORE_LOG row 17 (2026-11-02), when the paper's own order replaced it (`REVIEW_NOTES` 54; the book-first order had scored 184.0 of 291 against 187.0 when first measured, `REVIEW_NOTES` 33). The only series still built on the literal §2.3 daily difference is the *committed* capital on the engine path, which is what the paper's §2.3 sentence describes |
+| 17 | committed vs fully invested | p. 805: "The former scales the portfolio payoffs by the number of pairs that are selected for trading, the latter divides the payoffs by the number of pairs that open during the trading period" | committed divides by pairs selected; fully invested divides by pairs holding a position that day | **MATCH**, with a documented caveat: the paper's words for the fully invested measure say "open during the trading period", the engine divides by pairs *open that day*. The daily reading is confirmed by the paper's daily Table 5 Panel B (REVIEW_NOTES 19.2). The two means' ratio is close but not equal: recomputed from `table1.csv` on 2026-11-17 it is 1.54-1.75 against the paper's own printed means' 1.59-1.80, five of the eight columns within 5%, with the two top-20 ratios the furthest off (-8.7% and -8.1%) and Panel B's "all" 6.3% low, rather than the "all" column alone. The check header still describes committed returns as the fully-invested return scaled by the share of selected pairs holding a position - the hybrid that SCORE_LOG row 18 replaced on the engine path with the paper's payoffs over the pairs selected (`evaluation.py`, `portfolio_monthly`) - and still quotes the older 1.61-2.02 range with the "all" column furthest off. That sentence is generated by `scripts/03_replicate.py`, outside this page; it is recorded here and not changed, because changing it regenerates the check |
 
 #### Composition tables
 
 | # | rule | the final paper's words | engine | verdict |
 |---|---|---|---|---|
-| 18 | size deciles | p. 806: "belong to the top three size deciles **using CRSP breakpoints**" | `size_deciles(caps, breakpoint_caps)`, integer decile 1 = largest; breakpoints from NYSE + AMEX common stocks | **SILENT on which breakpoints, settled by measurement.** "CRSP breakpoints" does not distinguish all-stock from NYSE-only; the engine states its reading ("NYSE + AMEX common securities, per the paper's 'using CRSP breakpoints'"). Every build also computes the alternative, deciles on every panel row (`*_allpanel` in `table2_panelB.csv`): `avg_size_decile` 1.88 / 1.90 / 2.21 / 3.47 and `weight_top3_deciles` 0.89 / 0.89 / 0.83 / 0.60 against the paper's 2.54 / 2.71 / 3.41 / 4.57 and 0.78 / 0.74 / 0.58 / 0.40, 14-50% off, where the NYSE + AMEX set is within 10% on seven of the eight (the eighth is 10.1%). The neighbouring rows pick the breakpoints |
-| 19 | **average decile difference** | Table 2B row label p. 807: "Average decile difference for **mixed pairs**", values 0.97 / 0.97 / 0.97 / 0.98; text p. 806: "the stocks in mixed pairs differ on average by a single decile" | `avg_decile_diff_mixed_pairs` and `avg_decile_diff_all_pairs`, both computed over **all** pairs - the two rows of `results/replication/tables/table2_panelB.csv` are identical: 1.116, 1.219, 1.611, 2.146 | **BUG, and a composition gap that no decile definition closes.** The bug: one of two rows is miscomputed (the duplicate assignment). Measured against every reading, 2026-10-26 (see `DECILE_PROBE` below): integer all-pairs 1.116 / 1.219 / 1.611 / 2.146, integer mixed-only 1.671 / 1.744 / 2.168 / 2.635, continuous mixed-only 1.570 / 1.653 / 2.141 / 2.603, continuous all-pairs 1.145 / 1.250 / 1.673 / 2.181. The paper's 0.97 / 0.97 / 0.97 / 0.98 is reachable under none of them, and continuous positions also move `avg_size_decile` from 2.65 to 2.13 against the paper's 2.54, i.e. from ✓ to ✗. So the row is not a decile-definition artifact: **our pairs span more size deciles than the paper's do**, which is the same pair-selection gap that shows up in the sector weights of rows 21 and in the tail moments. Relabelling the field is correct bookkeeping, not a fix |
-| 20 | share of mixed pairs | Table 2B row: "Average **weight** of pairs from different deciles" 0.66 / 0.69 / 0.75 / 0.82; text: "About two-thirds of the **pairs** combine stocks from different size deciles" | `share_mixed_decile_pairs` (a count share) | **MATCH in effect.** The label says weight, the text says count; equal-weighted pairs make the two identical, so the row is unambiguous once the portfolios are equal-weighted |
-| 21 | sector weights, Table 2B | p. 807 Table 2B Panel B, Utilities 0.72 / 0.71 / 0.32 / 0.08 etc. | `sector_of` on every stock; unknown SIC = 0 = Industrials | **MATCH** on the method (see row 6 for the SIC ranges) |
+| 18 | size deciles | p. 809: "belong to the top three size deciles **using CRSP breakpoints**" | `size_deciles(caps, breakpoint_caps)`, integer decile 1 = largest; breakpoints from NYSE + AMEX common stocks | **SILENT on which breakpoints, settled by measurement.** "CRSP breakpoints" does not distinguish all-stock from NYSE-only; the engine states its reading ("NYSE + AMEX common securities, per the paper's 'using CRSP breakpoints'"). Every build also computes the alternative, deciles on every panel row (`*_allpanel` in `table2_panelB.csv`): `avg_size_decile` 1.88 / 1.90 / 2.21 / 3.47 and `weight_top3_deciles` 0.89 / 0.89 / 0.83 / 0.60 against the paper's 2.54 / 2.71 / 3.41 / 4.57 and 0.78 / 0.74 / 0.58 / 0.40, 14-50% off, where the NYSE + AMEX set is within 10% on seven of the eight (the eighth is 10.1%). The neighbouring rows pick the breakpoints |
+| 19 | **average decile difference** | Table 2B row label p. 809: "Average decile difference for **mixed pairs**", values 0.97 / 0.97 / 0.97 / 0.98; text p. 809: "the stocks in mixed pairs differ on average by a single decile" | `avg_decile_diff_mixed_pairs` (the mean gap **among mixed pairs**, the paper's row) and `avg_decile_diff_all_pairs`, kept beside it in `table2_panelB.csv`; the scored row reads 1.67 / 1.74 / 2.17 / 2.64 | **FIXED, and a composition gap that no decile definition closes.** The duplicate assignment this row reported until 2026-11-17 made both fields print the all-pairs mean; it was fixed in SCORE_LOG row 17 and the scored row now carries the quantity the paper names (`REVIEW_NOTES` 54). Measured against every reading, 2026-10-26 (see `DECILE_PROBE` below): integer all-pairs 1.116 / 1.219 / 1.611 / 2.146, integer mixed-only 1.671 / 1.744 / 2.168 / 2.635, continuous mixed-only 1.570 / 1.653 / 2.141 / 2.603, continuous all-pairs 1.145 / 1.250 / 1.673 / 2.181. The paper's 0.97 / 0.97 / 0.97 / 0.98 is reachable under none of them, and continuous positions also move `avg_size_decile` from 2.65 to 2.13 against the paper's 2.54, i.e. from ✓ to ✗. So the row is not a decile-definition artifact: **our pairs span more size deciles than the paper's do**, which is the same pair-selection gap that shows up in the sector weights of rows 21 and in the tail moments. The relabelling fixes the bookkeeping and the composition gap of the row itself stays. |
+| 20 | share of mixed pairs | Table 2B row, p. 809: "Average **weight** of pairs from different deciles" 0.66 / 0.69 / 0.75 / 0.82; text p. 809: "About two-thirds of the **pairs** combine stocks from different size deciles" | `share_mixed_decile_pairs` (a count share) | **MATCH in effect.** The label says weight, the text says count; equal-weighted pairs make the two identical, so the row is unambiguous once the portfolios are equal-weighted |
+| 21 | sector weights, Table 2B | p. 809 Table 2B Panel B, Utilities 0.72 / 0.71 / 0.32 / 0.08 etc. | `sector_of` on every stock; unknown SIC = 0 = Industrials | **MATCH** on the method (see row 6 for the SIC ranges) |
 
 #### Statistics with no stated definition
 
@@ -108,13 +115,12 @@ Verdict classes:
 
 | verdict | rows |
 |---|---|
-| MATCH | 12: 1, 2, 4, 5, 6, 7, 9, 10, 11, 15, 17, 21 (6 and 21 on the method; the SIC ranges are ours and disclosed) |
+| MATCH | 14: 1, 2, 4, 5, 6, 7, 9, 10, 11, 15, 16b, 17, 19, 21 (6 and 21 on the method; the SIC ranges are ours and disclosed; 16b and 19 follow the paper's own order as of REVIEW_NOTES 54) |
 | MATCH in effect | 1: 20 |
 | CONTRADICTORY, engine follows the body text and the draft | 1: 12 |
 | DEVIATION, disclosed in the check header | 3: 3, 8, 14 |
-| DEVIATION, undisclosed | 1: 16b (Table 1's daily-difference compounding) |
-| SILENT | 5: 13 (undisclosed, score-neutral), 16 (reading disclosed), 18 (settled by the neighbouring rows), 22, 23 |
-| BUG, plus a composition gap | 1: 19 |
+| SILENT | 5: 13 (disclosed since `REVIEW_NOTES` 47, score-neutral), 16 (reading disclosed), 18 (settled by the neighbouring rows), 22, 23 |
+| no longer a verdict: the undisclosed 16b and the row-19 bug | 0 (both fixed; see the rows) |
 
 ### What this diff changed
 
@@ -134,16 +140,18 @@ Verdict classes:
    1.12 / 1.67 / 1.57 / 1.14 at the top 5, against the paper's 0.97; continuous
    positions also move `avg_size_decile` away from the paper (2.65 -> 2.13 against
    2.54), breaking a row that passes today. The gap is in the pairs, not the deciles.
-   Relabelling is still correct bookkeeping, but it is not the fix and the decile
-   definition is not either.
+   Relabelling was the fix for the duplicated field (SCORE_LOG row 17, REVIEW_NOTES 54):
+   `avg_decile_diff_mixed_pairs` now averages mixed pairs only and the scored row is
+   4 ✗, as the composition gap predicts. The decile definition is still not the fix.
 3. **The paper's Table 1 = Table 7 identity is about aggregation, not the short weight**
    (rows 16 and 16b). The first draft of this document read the identity as deciding
    `value` over `position`. Measured on both full builds, it does not: our two books
    overshoot our Table 1 Panel B mean by 1-3 bp under either weight, because Table 1
    compounds the daily difference of the books while the paper evidently compounds each
-   book first (REVIEW_NOTES 33, 184.0 if Table 1 follows it). The short weight remains a
-   disclosed reading (row 16) with a measured trade-off (Table 1 +5.0, Table 3 -8.5 for
-   `value`); the aggregation is the undisclosed one (row 16b).
+   book first (REVIEW_NOTES 33, 184.0 if Table 1 follows it). That is now the shipped
+   aggregation (REVIEW_NOTES 54), so row 16b is a MATCH and the short weight is the only
+   one of the two left as a disclosed reading (row 16), with a measured trade-off
+   (Table 1 +5.0, Table 3 -8.5 for `value`).
 4. **Two rules that were settled by measurement are settled by the text** as well:
    duplicate legs are licensed by "choose a matching partner *for each stock*" (row 5;
    section 2.2 of this page had settled it by the pair count), and the
@@ -156,8 +164,10 @@ Rows 8, 13, 16, 18, 22 and 23 are genuine silences: the paper does not say which
 denominator, whether a wait-1 signal must survive the intervening day, which return
 compounds a short position's weight, which decile breakpoints, which autocorrelation
 estimator, or how a round trip is counted (row 18 is settled by the neighbouring
-rows). Rows 3, 6, 14 and 16b are deviations the engine makes on purpose; 3, 6 and 14
-are disclosed in the check header, 16b is not, and neither is row 13's reading.
+rows). Rows 3, 6 and 14 are deviations the engine makes on purpose and all three are
+disclosed in the check header; row 16b stopped being one when the paper's own aggregation
+became the shipped one (REVIEW_NOTES 54), and row 13's reading is disclosed in the check header
+(`REVIEW_NOTES` 47) and score-neutral as measured.
 Nothing in the paper's
 bibliography bears on any of them: its 32 references are cointegration theory
 (Bossaerts, Engle-Granger, Connor-Korajczyk), factor benchmarks (Fama-French,
@@ -166,10 +176,10 @@ Geczy, Jones-Lamont, Peterson-Fialkowski, Keim-Madhavan), none of which defines 
 operational rule. The 1999 draft is the only useful second document, and it is
 already in the repository and already scored.
 
-The remaining large gap, the distribution shape (`GAPS.md` Q1 and Q2: 92 of the
-291 cells are skewness, kurtosis, minimum or maximum and carry 28.5 of the 187.0
-points, as measured in #44; our worst one-day-wait "all" month is -4.02% against the
-paper's -2.95%),
+The remaining large gap, the distribution shape (`GAPS.md` section 2: class D is 160 of the
+865 cells and carries 65.5 points at SCORE_LOG row 29; on the 291-cell set of #44 it was 92 cells and 28.5 of
+187.0 points; the check's worst one-day-wait "all" month is -3.98% against the paper's
+-2.95%),
 is not a wording problem at all. No amount of prose settles which pairs sit in the
 tight bands on this CRSP pull.
 
@@ -274,8 +284,10 @@ and 20 pairs with the smallest historical distance measure, in addition to the
   nearest neighbours count once.
 - Pairs are ranked by `D` ascending; ties break on (permno_1, permno_2).
 
-**Check.** This rule gives pairs ≈ 0.875 × stocks (2,013 pairs from 2,301
-stocks per cohort under `vol_common`). The paper's own numbers give
+**Check.** This rule gives pairs ≈ 0.876 × stocks (2,009 pairs from 2,293
+stocks per cohort under `vol_common`, the mean over 474 cohorts; it read 0.875, 2,013 from
+2,301, when this section was written on 2026-10-16, before the same-issuer and near-frozen-quote
+exclusions of `REVIEW_NOTES` 18). The paper's own numbers give
 2,057 / 2,317 = 0.888 (2,057 pairs: notes to Tables 5, 8 and 9, PDF pp. 39,
 42, 43; 2,317 stocks: Table 3 caption, PDF p. 37).
 A rule that paired each stock only once would give ≤ 0.5 × stocks.
@@ -304,10 +316,13 @@ of the trading window. σ was recomputed independently for the top-20 pairs of
 **Review point B: ddof.** With 252 observations, ddof = 0 vs 1 changes σ by
 0.2%; immaterial, but the paper does not say.
 
-**Review point C: open gap.** The average top-20 trigger is 0.041 vs the
-paper's 0.0528 (101–120: 0.068 vs 0.0756; all pairs: 0.165 vs 0.169). Our
-top pairs are closer than GGR's. Neither A nor B is large enough to explain
-22%. Stale-quote stocks (flat prices, tiny σ) are part of it under
+**Review point C: open gap.** On the shipped RMS trigger the four columns read
+0.0409 / 0.0466 / 0.0715 / 0.173 against the paper's 0.0476 / 0.0528 / 0.0756 / 0.169
+(top 5 / top 20 / 101-120 / all, the check's Table 2 A row); this paragraph read
+0.041 / 0.068 / 0.165 (top 20 / 101-120 / all) when it was written on 2026-10-16, while the
+trigger was still the spread's standard deviation (row 8; RMS since `REVIEW_NOTES` 21). Our
+top pairs are closer than GGR's. Neither A nor B is large enough to explain the gap.
+Stale-quote stocks (flat prices, tiny σ) are part of it under
 `vol_common`, but the stage-1 universe without them is also low (0.0436).
 
 ### 4. Sector mapping
@@ -385,7 +400,7 @@ Financials / Industrials per cohort):
 | map | U | T | F | I | worst cell |
 |---|---:|---:|---:|---:|---|
 | shipped until 2026-10-24: U = 4811 + 49xx | 144 | 61.4 | 347 | 1,740 | U −7.7% |
-| shipped from 2026-10-24: 495x moved to Industrials | 137 | 61.4 | 347 | 1,755 | U −12.2% |
+| shipped from 2026-10-24: 495x moved to Industrials | 137 | 61.4 | 347 | 1,748 | U −12.1% |
 
 The change moves seven Utilities stocks to Industrials and leaves Financials alone; the earlier
 draft of this section read 161 / 350 / 1,723 for the pre-change row, which was the 2026-10-17
@@ -453,21 +468,25 @@ Table 3 results are therefore not reported here. With either return reading,
 the less-similar pairs (every sector's "all" portfolio, and Transportation,
 whose ~49 pairs per cohort are mostly such pairs) earn about twice the
 paper's returns; the cause is under investigation and is not the sector map
-(Transportation's stock count matches: 61.3 vs 61).
+(Transportation's stock count matches: 61.4 vs 61).
 
 ## 3. The working interface (historical)
 
 What follows is the interface the three replication workers coded against in
 October 2026, kept verbatim because tests, docstrings and `REVIEW_NOTES.md`
 sections still cite it. It is **historical**: where it differs from the shipped
-engine, section 1's rows win and the difference is named there. The three that
+engine, section 1's rows win and the difference is named there. The five that
 matter: the spread σ is the formation spread's root mean square about zero, not
 the `std(P_i − P_j)` this spec first wrote (row 8; `--trigger-sigma rms`); the
+no-trade day is recorded zero volume, not `dlyprcflg == 'TR'` (row 3;
+`--universe vol_common`); trading prices continue the formation normalization
+rather than being rebased to 1 ("Trading-price normalization" below); the
 one-day wait delays the exit too, corrected inside this spec on 2026-10-16 (row
 12); and Tables 1 and 3 compound each book to a monthly return before
-subtracting (row 16b), a reading this spec's portfolio-return row predates. The
-worker lanes and memory notes below describe an abandoned coordination scheme,
-not the current workflow.
+subtracting (row 16b), a reading this spec's portfolio-return row predates. Rows
+of the conventions table that the shipped engine contradicts carry a
+**superseded** note. The worker lanes and memory notes below describe an
+abandoned coordination scheme, not the current workflow.
 
 All three replication workers code against this file. The coordinator owns it; if a worker
 needs a change, it must `ask` rather than edit. Paper references are to
@@ -486,15 +505,15 @@ one day.
 |---|---|
 | Universe (row level, time-varying) | `securitytype='EQTY' AND securitysubtype='COM' AND sharetype='NS' AND primaryexch IN ('N','A','Q')` |
 | Trading calendar | The dates in `data/raw/wrds_api/daily_indexes.parquet` (`dlycaldt`). |
-| Traded day | `dlyprcflg == 'TR'` and `dlyprc > 0`. |
+| Traded day (**superseded**: this is the stage-1 `price_common` universe ("Universe variants" below), not the shipped `vol_common`, whose no-trade day is recorded zero volume - row 3 above) | `dlyprcflg == 'TR'` and `dlyprc > 0`. |
 | Daily total return | `dlyret`. On the terminal row (`dlydelflg == 'Y'`), `dlyret` already includes the delisting return, so **never add `delisting.delret`**. If `dlyret` is null on that row, use 0.0, which closes at the last available price (paper §2.2). The −30% and −100% long-leg variants are later sensitivity runs, not the base case. |
 | Formation eligibility (§2.1) | The stock passes the universe filter, and on **every** calendar date in the 12-month formation window it has a row with traded day = True. One missing or non-traded day excludes it, and so does a zero return on every day of the window (a price that never moves: no evidence of trading, and a constant normalized price that pairs at distance zero). It is also excluded when more than 95% of its formation days have no recorded volume and an unchanged price (`--max-stale-share`, near-frozen quotes), and a stock is never matched with another security of the same issuer (same permco, `--same-issuer`); both are our reading, see REVIEW_NOTES section 18. |
 | Cohorts | One cohort starts every month. Formation is months [m−12, m−1] and trading is months [m, m+5]. The first trading month is 1963-07 (formation 1962-07..1963-06). The last cohort starts 2002-12, and only its months up to 2002-12 are used. |
-| Normalized price | Cumulative total-return index `P_t = Π_{s≤t}(1+r_s)`, rebased to 1 on the first day of the window. Formation and trading are rebased separately: trading starts at 1 on the first trading-period day, as in Figure 1. |
+| Normalized price (**superseded** for the trading window: "Trading-price normalization" below is the shipped `--normalization continued` reading, in which trading prices continue the formation index instead of being rebased) | Cumulative total-return index `P_t = Π_{s≤t}(1+r_s)`, rebased to 1 on the first day of the window. Formation and trading are rebased separately: trading starts at 1 on the first trading-period day, as in Figure 1. |
 | Distance | `D_ij = Σ_t (P_it − P_jt)²` over the formation window, using normalized formation prices. |
 | Pairing | Each eligible stock i is matched with `j* = argmin_{j≠i} D_ij`. The set of pairs is the unique unordered {i, j*}. Pairs are ranked by `D`, ascending, and ties are broken by (permno_lo, permno_hi). A stock may appear in more than one pair. |
 | Portfolios | top 5 = ranks 1–5; top 20 = ranks 1–20; "101–120" = ranks 101–120; "all" = every pair. |
-| Spread σ | `σ_ij = std(P_i − P_j)` over the formation window (ddof=0). |
+| Spread σ (**superseded**: row 8 above is the shipped estimator, the root mean square about zero, `sqrt(SSD/N)`) | `σ_ij = std(P_i − P_j)` over the formation window (ddof=0). |
 | Entry (§2.2) | The position is closed and `|P_i,t − P_j,t| > 2σ_ij` at the close of day t, using trading-normalized prices. Go $1 long the lower-priced stock and $1 short the higher-priced one. |
 | Wait rule | `wait=0`: open at the close of signal day t, so returns accrue from t+1. `wait=1` (Panel B): open at the close of t+1, so returns accrue from t+2; skip if the prices crossed on t+1. `wait=0` closes at the close of the first day the sign of `P_i − P_j` differs from its sign at opening (a crossing); **`wait=1` closes at the close of the day after the crossing** (paper §3.3: "postpone the trades to the day following the crossing"; corrected 2026-10-16, the original spec delayed only the entry). Forced exits are never delayed. |
 | Forced exits | At the close of the last trading-period day; or on a stock's terminal row (`dlydelflg=='Y'`), or its last available row, whichever comes first. That day's return is included, then the pair is closed and cannot reopen. |
@@ -726,9 +745,15 @@ One script produces every replication output; `--steps` picks a subset of
   cached as the `long_book` / `short_book` capitals. Since SCORE_LOG row 15 it also scores Table 4,
   Table 5 Panel A, Table 8 and Figure 4's printed correlations (`write_risk_tables`). It states the conventions that are our reading of the paper (n̄, continued
   normalization, the zero-volume no-trade rule).
-- **Cache stamp** `cache_meta.json` = `{"normalization", "format": 5}` plus every formation and
-  engine option with its value (`exclude_same_issuer`, `max_stale_share` when set,
-  `telephone_sic`, `trigger_sigma`, `short_weights`). Building stamps the cache
+- **Cache stamp** `cache_meta.json` = `{"normalization", "format": 7, "monthly_aggregation":
+  "books"}` plus every formation and engine option with its value (`exclude_same_issuer`,
+  `max_stale_share` when set, `telephone_sic`, `trigger_sigma`, `short_weights`, and, only when
+  they are not the default, `size_deciles_top`, `long_delisting_loss`, `waste_sic`, `trigger_mult`,
+  `fresh_divergence`, `capital_base`, `demote_frozen` / `demote_frozen_share`, `share_classes` /
+  `share_classes_map` and `processed_source`; `formation_options` in `scripts/03_replicate.py`).
+  Format 7 adds each cohort's `daily.parquet`, the series Table 5 Panel B scores (`REVIEW_NOTES`
+  62); format 6 added the book-first monthly aggregation (row 16b). This item read
+  `{"normalization", "format": 5}` until it was brought current on 2026-11-17. Building stamps the cache
   first and refuses to build into a cache stamped differently unless `--force`; reading
   (`--aggregate-only`, `figure1`) only verifies and never writes the stamp.
 - **Engine and evaluation are array code.** `simulate_cohort` runs its day loop in a numba
