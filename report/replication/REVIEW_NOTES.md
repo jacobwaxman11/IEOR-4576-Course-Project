@@ -4264,3 +4264,72 @@ regenerated from the shared caches with the new defaults; the round-4 code (`mod
 options, the vintage loader, the Table 6 draw switches, the opt-in `--reversal-factor csv`) leaves every
 default output byte-identical, which a staging rebuild of `vol_common` confirmed file for file before
 both manifest copies were re-pinned.
+
+## 84. What a recall forgoes: the positions the R1 rule closes, measured (2026-11-17): 411.0 -> 411.0 (investigation)
+
+Claim 20 (b) says short recalls cost "4-13 bp per month" of profit, and every one of the twelve
+readings in sections 58 and 74 *raises* our fully invested row instead. What no note had measured
+is the quantity that decides the sign: what the position the rule closes would have earned had it
+been left open. Contract R6-D measured it on the no-recall path over the full sample
+(`scripts/claims/recall_diagnostic.py`, `claims/RECALL_DIAGNOSTIC.md`,
+`claims/recall_diagnostic.csv`).
+
+**What was measured.** Every position of the no-recall run (the shipped wait-one-day rule) is
+asked whether the R1 flag fires on its short leg after it opens; if it does, the position's own
+return is compounded from the recall day's close to its natural close. The return is the paper's
+per-trade return -- $1 long and $1 short, bought and held, so `r_long - r_short` per day and
+`prod(1 + r_long) - prod(1 + r_short)` over the window -- not the account-based `pi / w` quotient,
+which divides by a value that can cross zero. Positions are attributed to the era of the cohort
+that formed them.
+
+**The controls, all exact.** 474 of 474 cohorts reproduce the shipped cache's trade log; the base
+series of the closing counterfactual reproduce the shipped monthly rows for both the fully invested
+and the committed rows (max gap 0.0); the flag counts are the shipped R1 cache's own, 10,510,416
+flag-days; and the engine's own recall run closes 969,993 of the 978,132 predicted positions on
+the predicted day (0 on another day; 8,139 are absent because an earlier recall of the same pair
+disarmed it before the episode could open).
+
+**What the recalled positions earn afterwards.**
+
+| portfolio | 1963-72 | 1973-82 | 1983-88 | 1989-98 | 1999-2002 | all | t (NW 6) |
+|---|---|---|---|---|---|---|---|
+| top5 | +2.72 | +3.38 | +2.56 | +0.53 | +0.11 | +1.91 | 6.02 |
+| top20 | +3.13 | +4.83 | +3.31 | +1.31 | +1.56 | +2.79 | 8.34 |
+| 101-120 | +1.36 | +4.51 | +4.62 | +1.58 | +5.12 | +2.86 | 7.38 |
+| all | +0.52 | +4.14 | +3.21 | +1.50 | +0.05 | +1.89 | 5.90 |
+
+Mean post-recall-day return, bp per day, over 959,560 recalled positions (1,477,939 no-recall
+positions, 66.2% of them closed by the rule, 61.7% of open position-days). It is positive in 4 of 4
+portfolios and 20 of 20 portfolio-era cells: **+39.8 bp per month of position life** for the
+all-pairs portfolio, and +38.7 bp per position over the 48.3 days that remain on average (median
++357.7; 59.6% of positions finish the window in the black). Read as the trade's dollar payoff the
+same positions are -1.41 bp per day for the all-pairs portfolio, because eq. (3) weights each leg
+by its accumulated value and the all-pairs tail is where the legs have drifted furthest apart; the
+three smaller portfolios stay positive on that reading too (+2.29 / +3.12 / +2.23 bp per day).
+
+**What closing them does to our rows.** The same enumeration was pushed through both of our rows: the book is rebuilt with every recalled position taken out from the day after its recall day, and
+the two overlap-averaged series are differenced. Change in bp per month, all eras:
+
+| row | top5 | top20 | 101-120 | all |
+|---|---|---|---|
+| pinned fully invested | +18.6 | +45.6 | +34.9 | +87.7 |
+| committed (`sum pi / N`) | -15.3 | -23.3 | -24.5 | -4.9 |
+| shipped R1 run, fully invested | +5.5 | +20.6 | +20.2 | +62.0 |
+| shipped R1 run, committed | -11.0 | -17.2 | -19.5 | +1.2 |
+| paper (Table 9 B minus Table 1 B), fully invested | -12.6 | -4.1 | -13.0 | -13.0 |
+| paper (Table 9 B minus Table 1 B), committed | -15.9 | -17.3 | -20.7 | -19.4 |
+
+**The verdict: claim 20 (b) is partly replicated, with the sign explained -- and the explanation is
+the row, not the positions.** The positions the rule closes are not losers thrown out at their
+worst: they keep earning a positive spread return afterwards (+1.89 bp per day, t = 5.9), so the
+recall really does cost the strategy the profit the paper's "opportunity cost" sentence describes.
+On the paper's committed row that cost is there, with the paper's sign in 4 of 4 portfolios and at
+1.0-1.4 times its size in three of them; on our pinned fully invested row the same close *raises*
+the mean, because a closed position takes its accumulated long and short values out of both
+denominators of that value-weighted book (sections 33 and 54). No closing rule can therefore
+produce the paper's decline on the fully invested row under our definition, but the decline is not
+evidence against the paper's mechanism -- it is what the committed row measures and our fully
+invested row does not.
+
+The proposed `CLAIMS.md` wording for claim 20 (b) is section 6 of
+`claims/RECALL_DIAGNOSTIC.md`; the coordinator applies it. No cell moves with this diagnostic.
