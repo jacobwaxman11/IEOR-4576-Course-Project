@@ -114,7 +114,7 @@ END = (2002, 12)
 UNIVERSE = "vol_common"
 MAX_STALE_SHARE = 0.95
 #: Table 6 close rules: with the true trade (primary) or the drawn stocks' own crossing.
-CLOSE_RULES = ("true", "own")
+CLOSE_RULES = ("true", "own", "own-rebase")
 #: Table 6's four open readings (CONTRACT_J): the committed-capital definition, the
 #: pool the random stocks come from, which "last month" ranks them, and whether the
 #: statistics are averaged over replications or pooled across them. The first value
@@ -123,6 +123,10 @@ COMMITTED_MODES = ("literal", "book-share")
 POOL_MODES = ("formation", "panel")
 PRIOR_MODES = ("calendar", "trading")
 STAT_MODES = ("replication", "pooled")
+#: Table 6's draw readings (CONTRACT_M): where the decile breakpoints come from.
+#: ``universe`` (shipped) ranks the formation universe on its own; ``panel``
+#: takes them from every common CRSP stock with a prior-month return.
+DECILE_MODES = ("universe", "panel")
 #: Trading days in the "previous month" when it is read as the 21 days before the open.
 PRIOR_DAYS = 21
 DEFAULT_SEED = 20060101
@@ -390,7 +394,7 @@ class CohortPanel:
 
 
 def cohort_panel(cache_root: Path, year: int, month: int, pool: str = "formation",
-                 prior: str = "calendar") -> CohortPanel:
+                 prior: str = "calendar", decile_breaks: str = "universe") -> CohortPanel:
     """Formation universe, formation levels and trading-window data for a cohort.
 
     The universe is the cohort's own formation universe (the pipeline's
@@ -405,6 +409,8 @@ def cohort_panel(cache_root: Path, year: int, month: int, pool: str = "formation
         raise ValueError(f"pool must be one of {POOL_MODES}, got {pool!r}")
     if prior not in PRIOR_MODES:
         raise ValueError(f"prior must be one of {PRIOR_MODES}, got {prior!r}")
+    if decile_breaks not in DECILE_MODES:
+        raise ValueError(f"decile_breaks must be one of {DECILE_MODES}")
     start, end = trade_window(year, month)
     dates = trading_calendar(start, end)
     if pool == "panel":
@@ -448,13 +454,29 @@ def cohort_panel(cache_root: Path, year: int, month: int, pool: str = "formation
     monthly = monthly[monthly["month_code"].isin(months)
                       & monthly["permno"].isin(set(permnos.tolist()))]
     col_of = {int(p): i for i, p in enumerate(permnos)}
+    all_monthly = monthly_frame()
+    all_monthly = all_monthly[all_monthly["month_code"].isin(months)]
+    all_monthly = all_monthly.dropna(subset=["mthret"])
     deciles: dict[int, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
     for code, group in monthly.groupby("month_code", sort=True):
         group = group.dropna(subset=["mthret"]).sort_values(["mthret", "permno"])
         cols = np.array([col_of[int(p)] for p in group["permno"]], dtype=np.int64)
         n = cols.size
-        # decile d holds the rank positions [d*n/10, (d+1)*n/10)
-        edges = (np.arange(DECILES + 1) * n) // DECILES
+        if decile_breaks == "panel":
+            # Breakpoints from every common CRSP stock with a prior-month
+            # return; the draws stay in the formation universe (D4).
+            every = all_monthly.loc[all_monthly["month_code"].eq(int(code)), "mthret"]
+            cuts = np.quantile(every.to_numpy(float),
+                               np.arange(1, DECILES) / DECILES)
+            values = group["mthret"].to_numpy(float)
+            dec = np.searchsorted(cuts, values, side="right")
+            order = np.lexsort((values, dec))
+            cols = cols[order]
+            counts = np.bincount(dec, minlength=DECILES)
+            edges = np.concatenate(([0], np.cumsum(counts))).astype(np.int64)
+        else:
+            # decile d holds the rank positions [d*n/10, (d+1)*n/10)
+            edges = (np.arange(DECILES + 1) * n) // DECILES
         # where each stock sits in the sorted order (-1: no return that month)
         rank_of = np.full(permnos.size, -1, dtype=np.int64)
         rank_of[cols] = np.arange(n, dtype=np.int64)
@@ -523,7 +545,8 @@ def decile_range(panel: CohortPanel, code: int, col: int,
 
 
 def draw_legs(rng: np.random.Generator, events: pd.DataFrame, panel: CohortPanel,
-              reps: int, prior: str = "calendar") -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
+              reps: int, prior: str = "calendar", near: int = 0,
+              complete: bool = False) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
     """Draw two random universe stocks per opening, one per true leg's decile.
 
     Each leg of a true pair is replaced by a stock drawn uniformly from the decile
@@ -532,6 +555,10 @@ def draw_legs(rng: np.random.Generator, events: pd.DataFrame, panel: CohortPanel
     stock (rejection sampling).
     """
     n = len(events)
+    if near > 0 or complete:
+        import t6_draws
+        return t6_draws.draw_general(rng, events, panel, reps, prior, near, complete,
+                                     prior_entry)
     stats = {"events": n, "no_decile": 0, "bucket_too_small": 0}
     col_of = {int(p): i for i, p in enumerate(panel.permnos)}
     long_ids = np.array([col_of[int(p)] for p in events["long_permno"]], dtype=np.int64)
@@ -633,7 +660,8 @@ def true_pair_series(cache_root: Path, panel: CohortPanel, wait: int,
 
 def run_cohort(cache_root: Path, year: int, month: int, reps: int, seed: int,
                chunk: int = 25, close_rule: str = "true", pool: str = "formation",
-               prior: str = "calendar", committed: str = "literal") -> dict:
+               prior: str = "calendar", committed: str = "literal", near: int = 0,
+               complete: bool = False, decile_breaks: str = "universe") -> dict:
     """Bootstrap and true-pair series of one cohort, both panels.
 
     ``close_rule`` "true" closes each random position with the true trade it
@@ -647,7 +675,8 @@ def run_cohort(cache_root: Path, year: int, month: int, reps: int, seed: int,
                                  ("committed", committed, COMMITTED_MODES)):
         if value not in allowed:
             raise ValueError(f"{name} must be one of {allowed}, got {value!r}")
-    panel = cohort_panel(cache_root, year, month, pool=pool, prior=prior)
+    panel = cohort_panel(cache_root, year, month, pool=pool, prior=prior,
+                         decile_breaks=decile_breaks)
     months = np.unique(panel.month_of_day)
     month_index = pd.DatetimeIndex([month_timestamp(int(k)) for k in months])
     random = np.full((reps, months.size, len(SERIES)), np.nan)
@@ -663,9 +692,11 @@ def run_cohort(cache_root: Path, year: int, month: int, reps: int, seed: int,
             "long_permno": trades["long_permno"].to_numpy(np.int64),
             "short_permno": trades["short_permno"].to_numpy(np.int64),
             "prior_month": [month_of(d) - 1 for d in pd.to_datetime(trades["open_date"])],
+            "close_day": trades["close_day"].to_numpy(np.int64),
         })
         rng = np.random.default_rng(np.random.SeedSequence([seed, year * 12 + month, wait]))
-        c1, c2, usable, draw_stats = draw_legs(rng, events, panel, reps, prior=prior)
+        c1, c2, usable, draw_stats = draw_legs(rng, events, panel, reps, prior=prior,
+                                               near=near, complete=complete)
         open_all = np.repeat(events["open_day"].to_numpy(np.int64),
                             reps).reshape(len(events), reps)
         can_trade = usable[:, None] & (c1 >= 0) & (c2 >= 0)
@@ -694,7 +725,12 @@ def run_cohort(cache_root: Path, year: int, month: int, reps: int, seed: int,
                                         panel.levels[ids_l.ravel()])
             ps = eng.prices_from_returns(panel.returns[:, ids_s.ravel()],
                                         panel.levels[ids_s.ravel()])
-            if close_rule == "own":
+            if close_rule in ("own", "own-rebase"):
+                if close_rule == "own-rebase":
+                    base_l = pl[opens, np.arange(pl.shape[1])]
+                    base_s = ps[opens, np.arange(ps.shape[1])]
+                    pl = pl / np.where(base_l == 0, 1.0, base_l)[None, :]
+                    ps = ps / np.where(base_s == 0, 1.0, base_s)[None, :]
                 close, reason = eng.resolve_closes(
                     opens, pl, ps, panel.terminal[:, ids_l.ravel()],
                     panel.terminal[:, ids_s.ravel()], panel.last_valid[ids_l.ravel()],
@@ -746,10 +782,20 @@ def cohort_output_path(out_root: Path, year: int, month: int) -> Path:
 RUN_STAMP = "run_params.json"
 
 
+STAMP_DEFAULTS = {"near": 0, "complete_legs": False, "decile_breaks": "universe"}
+
+
+def stamp_key(params: dict) -> dict:
+    """Fill in the draw-reading keys a pre-CONTRACT_M stamp does not carry."""
+    return {**STAMP_DEFAULTS, **params}
+
+
 def run_params(args) -> dict:
     return {"close_rule": args.close, "seed": int(args.seed), "reps": int(args.reps),
             "pool": args.pool, "prior": args.prior_month,
-            "committed": args.committed_capital}
+            "committed": args.committed_capital, "near": int(args.draw_near),
+            "complete_legs": bool(args.complete_legs),
+            "decile_breaks": args.decile_breaks}
 
 
 def check_run_stamp(out_root: Path, params: dict) -> None:
@@ -761,7 +807,7 @@ def check_run_stamp(out_root: Path, params: dict) -> None:
     path = out_root / RUN_STAMP
     if path.exists():
         found = json.loads(path.read_text())
-        if found != params:
+        if stamp_key(found) != stamp_key(params):
             raise SystemExit(f"{out_root} holds a run with {found}, not {params}; "
                              "use a new --out-root")
         return
@@ -786,7 +832,9 @@ def run_shard(args, cohorts: list[tuple[int, int]], shard: int, shards: int) -> 
         started = time.time()
         payload = run_cohort(cache_root, year, month, args.reps, args.seed,
                              close_rule=args.close, pool=args.pool, prior=args.prior_month,
-                             committed=args.committed_capital)
+                             committed=args.committed_capital,
+                             near=args.draw_near, complete=args.complete_legs,
+                             decile_breaks=args.decile_breaks)
         tmp = path.with_suffix(".npz.tmp")
         with open(tmp, "wb") as handle:
             np.savez_compressed(handle, **payload)
@@ -811,9 +859,13 @@ def run_all(args, cohorts: list[tuple[int, int]]) -> int:
                "--reps", str(args.reps), "--seed", str(args.seed), "--close", args.close,
                "--pool", args.pool, "--prior-month", args.prior_month,
                "--committed-capital", args.committed_capital,
+               "--draw-near", str(args.draw_near),
+               "--decile-breaks", args.decile_breaks,
                "--shard", str(shard), "--shards", str(workers)]
         if args.force:
             cmd.append("--force")
+        if args.complete_legs:
+            cmd.append("--complete-legs")
         if args.limit_cohorts is not None:
             cmd += ["--limit-cohorts", str(args.limit_cohorts)]
         procs.append(subprocess.Popen(cmd))
@@ -954,6 +1006,15 @@ def main() -> int:
     parser.add_argument("--stats", choices=STAT_MODES, default="replication",
                         help="average each replication's statistic (default) or take the "
                              "statistic of all replications' months pooled")
+    parser.add_argument("--draw-near", type=int, default=0, metavar="K",
+                        help="draw each leg from the K stocks nearest the true leg's rank "
+                             "inside its decile (CONTRACT_M D2); 0 draws from the decile")
+    parser.add_argument("--complete-legs", action="store_true",
+                        help="draw only stocks with a return on every day of the true trade's "
+                             "holding window (CONTRACT_M D3)")
+    parser.add_argument("--decile-breaks", choices=DECILE_MODES, default="universe",
+                        help="take the decile breakpoints from the formation universe (default) "
+                             "or from every common CRSP stock with a prior-month return (D4)")
     args = parser.parse_args()
 
     cache_root = Path(args.cache_root).resolve()
@@ -971,7 +1032,8 @@ def main() -> int:
         import table6_report as report
         out_root = Path(args.out_root).resolve()
         stamp = out_root / RUN_STAMP
-        if not stamp.exists() or json.loads(stamp.read_text()) != run_params(args):
+        if not stamp.exists() or stamp_key(json.loads(stamp.read_text())) != stamp_key(
+            run_params(args)):
             raise SystemExit(f"{out_root} was not run with {run_params(args)} ({RUN_STAMP})")
         if args.close != "true":
             # t6_template.md describes the primary design (REVIEW_NOTES section 54).
