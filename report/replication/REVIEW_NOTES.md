@@ -4320,6 +4320,22 @@ Nothing here touched the shared caches: every build wrote `/tmp/S/<id>` (474 coh
 every re-score read them or the shipped cache with `--aggregate-only`. Baseline re-verified
 before measuring: `sh /tmp/S/check.sh` prints 411.0 of 865 on the restored worktree.
 
+## 78-80. Reserved for round-5 contracts T, C and G; not used
+
+Round 5 reserved these three numbers for its contracts T (Table 3's sectors), C (the claims under
+round 4's readings) and G (the currency of `GAPS.md` and `METHOD.md`). None of the three landed
+under its number, so nothing is missing here:
+
+- **78, T.** Table 3's attribution was finished by round 6's contract R6-C and is section 83
+  (`claims/TABLE3_SECTORS.md`).
+- **79, C.** The claims ledger under round 4's readings is round 7's contract B, section 85.
+- **80, G.** G's currency pass (commit `b419b3e` on `replication/pages-currency`, never merged)
+  lands with round 7's page-currency PR (contract R7-C), ported onto `49e4529`, every statement
+  re-checked against the row-29 check and the code. That PR also regenerates `GAPS.md` section 2's
+  census at row 29 with a script, `scripts/experiments/gaps_census.py`, which reproduces the row-26
+  table from that row's check before it is run on the current one. No cell moves; the score stays
+  411.0.
+
 ## 81. S7, the formation universe without the share-type filter: PROPOSED, not landed (2026-11-17): 411.0 -> 417.5 (proposal)
 
 Written for contract R6-A's outcome rule ("if any reading beats 411.0, prepare it as a scored
@@ -4769,3 +4785,278 @@ carry the mean gap; what the paper's cross-group pairs earn (our cross-group boo
 but the paper prints no such split and its mixed-sector share is 33% against our 29.7%); and the
 reversal reading the paper itself used. None is measurable from what either edition prints, and none
 is claimed here.
+
+## 86. Does anything outside the score support S7? Referee tests (2026-11-17): 411.0 -> 411.0 (support test; S7all reads 415.0)
+
+Contract R7-D. Section 81 proposes S7 (drop `sharetype='NS'` from the formation universe) at 417.5
+against 411.0, and section 81's five-variant table already shows the family straddling the baseline.
+This section asks the question section 81 could not: does anything the score does not reward -- the
+paper's printed counts, and the 1999 NBER draft -- point the same way? Full tables, sources and the
+reproduce commands are in `claims/S7_SUPPORT.md`; the tests are `scripts/experiments/s7_support.py`
+(`check` records the driver's own `_mark` arguments at full precision, `report` builds the tables).
+
+**Conventions.** A "wide" reading means `--share-classes wide` over the non-`NS` share types inside
+CRSP's EQTY/COM: SB (shares of beneficial interest), AD (ADRs), CE, and for the complete map UG
+(units). `s7all` = SB+AD+CE (1,690 permnos), `s7ad` = 1,378, `s7` = SB+AD (1,677), `s7sb` = 299, and
+`s7full` = all four (2,079), the reading the paper's own sentence implies, read from contract R7-A's
+`wide_main`. Every check holds the four side caches (`vol_common_top3`, `_recalls_r1`, `_t6_book`,
+`_delist100`) at their shipped NS versions, so only the formation universe moves; the factor vintage
+is the shipped 2005 one (`grep -c "2005 archives"` = 1 on all six). The draft comparison maps the
+published edition's first 408 cohorts to the draft's 408 (1963-07..1997-06); the draft caption's own
+dates (2/1963-12/1997) are 419 months, and the mapping is corroborated by the draft's trigger row,
+which our first 408 cohorts reproduce to four digits (0.0399 against 0.0399).
+
+**The score is +4.0, not +6.5, and the family is 407.5 to 415.0.** On the shipped vintage: `ns` 411.0,
+`s7sb` 407.5, `s7` 411.0, `s7full` 412.0, `s7all` 415.0, `s7ad` 415.0. R6-A's 417.5/414.5/418.0 came
+from checks aggregated with today's factor files (their `base.md` has no "2005 archives" paragraph and
+differs from the shipped check in Tables 4, 7 and 8); the base reads 411.0 on both vintages by
+coincidence. The reading that gains most is the one the paper's words do **not** single out (ADRs
+alone, +4.0 = the same as all three classes), and the literal no-filter map is worth +1.0.
+
+**Printed counts (p. 807's 2,057 pairs; p. 812's 156/61/371/1,729 stocks; the draft's 1,870).**
+
+| handle (window) | printed | `ns` | `s7all` | `s7full` |
+|---|---|---|---|---|
+| pairs per cohort, 474 (1963-07..2002-12) | 2,057 | 2,008.9 (-2.3%) | 2,086.7 (+1.4%) | 2,103.0 (+2.2%) |
+| pairs per cohort, first 408 (draft) | 1,870 | 1,787.7 (-4.4%) | 1,844.6 (-1.4%) | 1,858.4 (-0.6%) |
+| pairs per cohort, last 66 (implied 3,213, hypothesis) | 3,213 | 3,376.8 (+5.1%) | 3,583.4 (+11.5%) | 3,614.9 (+12.5%) |
+| stocks per cohort, 474 (sum of p. 812's four groups) | 2,317 | 2,293.1 (-1.0%) | 2,381.6 (+2.8%) | 2,400.1 (+3.6%) |
+| Table 2 A pairs traded, all (wait 1, 469 cohorts, p. 809) | 1,944.22 | 1,881.02 (-3.3%) | 1,953.24 (+0.5%) | 1,968.95 (+1.3%) |
+
+The pair counts move toward the paper in three windows and away in the implied late one; the stock
+count moves away in every variant, and `ns` is already within 1.0% of it. The four sector levels are
+a wash (Financials -6.6% -> +2.7% and Industrials +1.1% -> +4.0%; mean |gap| 3.97% against 4.03%),
+and Utilities is 10-12% short in every reading, so it cannot discriminate. By sector **mix** (derived
+from the printed counts, not printed) the wide readings do land closer: Financials 16.00 against
+16.01 per cent, Industrials 75.5 against 74.6, `ns` 15.12 and 76.23. Both pair-count cells already
+score ✓ under `ns` (the band is 10%), so these handles are evidence about direction and cannot carry
+the +4.0.
+
+**The 1999 draft falls 5.5.** Its 136 cells on the same 408 cohorts: `ns` 83.0, `s7all` 77.5
+(Table I -4.5, Table II B -1.0, II A unchanged at 23.5), `s7full` 78.5, `s7` 78.0, `s7sb` 79.5,
+`s7ad` 82.0. Every wide reading lowers it. The registered draft level is 77.0 (SCORE_LOG row 13), but
+the shipped scorer returns 83.0 on the current shared cache with no argument changed (Table I 39.0
+against 32.0 registered), so the cache refresh moved the level; all six rows above are one cache, and
+only the differences are used. Per the user's rule this is counter-evidence to record, not a block.
+
+**The +4.0 is edge churn.** 107 marks change under `s7all` (59 up, 48 down). The 26 cells within one
+percentage point of the band edge they cross carry +4.0; the other 81 changes net exactly 0.0, and
+the 28 that are more than 5pp from every edge net +0.5. For `s7full` the edge cells carry +5.5 and
+everything else nets -4.5 (-7.5 beyond 2.5pp). The values move hard as well: 697 of 865 cells change value
+and 696 of them by more than 0.01% relative, the median changed cell moves its gap by 9.9 percentage points, 53 by more
+than 10pp and 17 by more than 25pp -- e.g. Industrials top-5 kurtosis 4.75 -> 14.23 (✓ -> ✗) and
+`t: smb` at 101-120 -0.52 -> -1.17 (✓ -> ✗), against one ✗ -> ✓ flip between two near-zero reversal
+loadings. By block the gain is Table 7 +3.0 (2.5 of it in the 101-120 column), Table 8 +2.5, the text
+cells +1.0, offset by Table 4 -2.5 and Table 3 -0.5.
+
+**What the added stocks are, and the controls.** 715 of the 1,690 mapped permnos ever become a leg
+(489 ADR, 217 SB, 9 CE; 69% not US-incorporated; 350 NYSE, 301 Nasdaq, 64 AMEX; 177 REIT issuers),
+88.5 a cohort. They hold 0.39 of the 5 top-5 slots, 1.41 of the 20 top-20 slots and 7.3 of the 20
+101-120 slots (1.72 with an added leg, 5.60 NS pairs moved in by rank shifts), the last being where a
+third of the window's membership changes. Across 2,370 cohort-variant comparisons there are **0** new
+pairs with two NS legs and **0** NS legs lost, so every changed pair traces to an added security; the
+`s7sb` cache leaves 65 cohorts untouched and all 65 reproduce the shipped `monthly.parquet` exactly,
+so the wide caches are the same engine on a wider panel.
+
+**The verdict: neither.** S7 is a reading the paper's words allow (p. 803's screens name a no-trade
+screen and no share type -- the same sentence section 81 quotes at the working paper's p. 802) and its
+numbers do not corroborate: the counts are mixed, the stock count and the second edition both move the
+wrong way, and the score gain sits on the bands. Nothing here prevents the coordinator adopting S7 for
+faithfulness; it cannot be adopted as supported.
+
+Everything above: `claims/S7_SUPPORT.md`; run artefacts in `.review/r7/D/report`
+(`counts_windows.csv`, `table2a.csv`, `edition1999.json`, `added.csv`, `slots.csv`, `checks.csv`,
+`margins.md`, `changes_*.csv`) and the six checks in `.review/wt/r7-D/.private/s7d2/<variant>/`.
+
+## 87. S7 as one consistent universe, re-measured: 411.0 -> 411.0 (investigation)
+
+Section 81 proposed S7 (the formation universe with no share-type filter) at 417.5 of 865, +6.5 on
+the shipped score. The proposal does not survive being made consistent. Its map was never pinned
+(section 81 says 1690 permnos, but the flag it says produced that number resolves to a 1677-permno
+file), its four side caches were the shipped `NS` ones, and R6-A's scores were made on today's
+factor files, not the 2005 archives the check ships with. Rebuilt as one universe applied to all
+five caches, S7 scores **411.0 of 865, exactly the shipped score**, with **139 of the 865 marks
+moving for a net of zero**. Nothing is adopted; the shipped score stays 411.0.
+
+**What the paper says.** Section 2.1, printed p. 803 of the RFS text layer
+(`.review/paper_rfs.txt`): "In each pairs formation period, we screen out all stocks from the CRSP
+daily files that have one or more days with no trade. This serves to identify relatively liquid
+stocks as well as to facilitate pairs formation." That is the whole screen; no share-type
+restriction appears anywhere in the article. Our `sharetype='NS'` is our convention (METHOD.md's
+universe row), with an independent, non-fitted basis: `report/data_review/A_FINDINGS.md` records
+that `EQTY`/`COM`/`NS` is the legacy SHRCD 10/11 equivalence the paper's "common stocks" reads as,
+and that `AD` is the SHRCD-30xx analogue the shipped filter drops. Section 81 and
+`FULLSET_RESCORE.md` section 4 cited p. 802 for this sentence; in the RFS text layer it is p. 803
+(the p. 802 footer closes the page before it). Sections 77 and 81 are left as written; this
+section supersedes their map description and their score.
+
+**What the raw files carry.** Every `securitytype`/`securitysubtype`/`sharetype` triple in the raw
+WRDS daily extract on the exchanges the panel keeps (N, A, Q), permnos and daily rows:
+
+| type triple | all years (1961-2026) | 1962-2002 |
+|---|---|---|
+| EQTY / COM / NS | 30,036 permnos, 80,834,069 rows | 22,449 permnos, 52,098,131 rows |
+| EQTY / COM / AD | 1,378, 3,668,195 | 775, 1,471,213 |
+| EQTY / COM / UG | 394, 1,015,774 | 202, 403,429 |
+| EQTY / COM / SB | 299, 865,930 | 268, 629,151 |
+| EQTY / COM / CE | 13, 38,176 | 13, 29,947 |
+
+Six other triples lie outside the `EQTY`/`COM` pair (FUND/CEF with `NS`, `SB`, `UG` or `CE`;
+FUND/ETF `NS`; DERV/ATR `NS`) and stay out, as they do under the shipped filter. Inside `EQTY`/`COM` there are therefore **five**
+share types, not the three R6-A's `--classes SB,AD,CE` took: `UG` (units) was missed.
+"No share-type filter" is defined here as every type the files carry under the existing
+`securitytype`/`securitysubtype`/exchange filters with no selection among them, which is
+`SB` + `AD` + `UG` + `CE` = **2,079 permnos** (1,256 of them have 1962-2002 rows; 1,254 of
+the 1,256 carry a non-`NS` type inside the sample, the other two being mapped by a post-2002
+type).
+
+**The map, pinned.** `share_class_map.py --classes all` writes the union, and one command
+regenerates it byte for byte. The map this section scores:
+
+| item | value |
+|---|---|
+| file | `.review/r7/A/maps/shareclass_all.parquet` (scratch; not committed) |
+| sha256 | `5433e8b4be8dbe30bd5d2253953aafeed24fcec4402914101959613defb0b0a7` (stamp `5433e8b4be8d`) |
+| permnos | 2,079 = AD 1,378 + SB 299 + UG 394 + CE 13 less the overlaps (SB&UG 4, CE&UG 1) |
+| equals the union of the raw files' non-`NS` `EQTY`/`COM` permnos | yes, 0 permnos either way (an independent scan, `verify_enum.py`) |
+| in-sample coverage | 1,256 permnos with 1962-2002 rows; those rows add 2,535,904 daily rows beyond the `NS` filter |
+
+**What the permno map adds beyond the row-level definition, measured.** The map is per permno, so
+a mapped permno is admitted on every day the day rule passes, whatever its type that day. Of the
+2,535,904 in-sample rows the map adds, **2,164 rows (1 permno) are outside the row-level definition**
+- `EQTY`/`COM` with `NS`, `SB`, `AD`, `UG` or `CE`. The permno is 56979, and its history is a
+reclassification rather than a stray fund: `EQTY`/`COM`/`NS` 1973 to mid-1986, `EQTY`/`COM`/`SB`
+mid-1986 to mid-1994, `FUND`/`CEF`/`SB` mid-1994 to 2006. The leak rows are its 1994-2002
+certificate-fund days, and the permno is a leg in the selected pairs of 150 of the 474 cohorts.
+The per-permno map keeps it on its fund-typed days; a row-level rule would not. That convention
+is not a rounding detail: a 474-cohort rebuild under the same map with that one permno removed
+(stamp `865f64a48233`) scores **406.0** against 412.0 for the same set with it, 18 marks
+flipping (8 check-to-tilde, 7 tilde-to-cross, 2 cross-to-tilde, 1 tilde-to-check). One security
+out of 2,079 is worth 6.0 points - more than every share class in the debate is worth combined.
+
+**Why R6-A's two S7 directories disagree (414.5 vs 417.5).** `--share-classes wide` without
+`--share-classes-file` resolves to `<repo>/data/raw/shareclass_sb_ad.parquet`: that file holds
+**1,677** permnos (SB 299 + AD 1,378, no `CE`, no `UG`), sha256 `178de40c806b`. R6-A's `s7` (414.5)
+is that default; `s7all` (417.5) passed `--share-classes-file /tmp/allcls.parquet`, which holds
+1,690 (SB + AD + CE) and is stamped `share_classes_map: 2749b4168e8a`. The 3.0-point gap is
+therefore the **13 `CE` permnos**, not a map that changed between runs - and it is 4.0 points, not
+3.0, when both caches are re-aggregated on the 2005 archives (411.0 -> 415.0), which is the third
+reason the pair cannot be compared with 411.0. That two runs of the same flag differ by 3-4 points
+across 13 of 2,079 permnos is the fragility signal itself: on the 2005 vintage those 13 permnos
+move 16 marks (8 tilde-to-check, 4 cross-to-tilde, 2 check-to-tilde, 2 tilde-to-cross), taking
+Table 3 Financials +1.5, Transportation +1.0, Table 4 +1.0, Table 2 B +0.5, against Table 8 0.0,
+Table 5 A 0.0 and Table 3 Industrials 0.0. The `s7` and `s7sb` stamps name the flag but not the map
+because they were written at 13:31 and 13:43, before the driver in R6-A's worktree wrote
+`share_classes_map`; the 13:50 and 13:57 stamps carry it. `s7ad` is `/tmp/ad_only.parquet`
+(1,378, `9275cc56eb96`) and `s7sb` is `/tmp/sb_only.parquet` (299, `8dd63b32da98`).
+
+**The consistent build.** Five caches, all stamped `share_classes_map: 5433e8b4be8d`, all in
+`.review/r7/A/`: `wide_main` (474 cohorts, `--force`, 67 s at 6 workers), `wide_top3` (Table 9 A
+recipe, `--size-deciles-top 3`, 41 s), `wide_recalls_r1` (Table 9 B, `--reading R1`, 6 shards),
+`wide_t6_book` (Table 6, 200 reps, 623 s), `wide_delist100` (footnote 4 recipe,
+`--long-delisting-loss`, 59 s). Which scripts had to be told about the universe:
+
+- `scripts/03_replicate.py` already carries `--share-classes wide --share-classes-file`, and the
+  map enters the *formation* only (`Job.share_classes_file`), so an aggregate-only re-score reads
+  each cache's own pairs and the flag affects nothing but the stamp.
+- `table9b_recalls.py` needs no pass-through: it takes its permnos from the cohort cache's
+  `pairs.parquet` (line 405), so a wide cache gives a wide recall run. Its 132-row results differ
+  from the shipped cache in 121 rows, so the rebuild is real.
+- `table6_random_pairs.py` had no share-class option: the bootstrap drew its random legs from the
+  shipped `common` pool even over a wide cohort cache, so a true leg of an added class was missing
+  from the draw pool. The pass-through added here is **default off** (`--share-classes-file`,
+  `share_class_permnos`, `formation_universe(..., extra_permnos=...)`); a run without it stamps and
+  draws exactly as before (its `run_params.json` gains `share_classes_map` only when a map is
+  passed), and `tests/test_table6.py` pins both behaviours.
+
+**The scores, all on the 2005 archives.** Aggregate-only over each cache set:
+
+| main cache | side caches | score | marks moved vs shipped |
+|---|---|---|---|
+| `NS` (shipped) | `NS` | 411.0 | - |
+| SB+AD, 1,677 (`/tmp/S/s7`) | `NS` | 411.0 | 103 |
+| + CE, 1,690 (`/tmp/S/s7all`) | `NS` | 415.0 | 107 |
+| + UG + CE, 2,079 (this contract) | `NS` | 412.0 | 116 |
+| + UG + CE, 2,079 | **wide** | **411.0** | **139** |
+
+The fully consistent check, against the shipped score, per block (✓/~/✗):
+
+| block | shipped | consistent wide | delta |
+|---|---|---|---|
+| Table 1 | 49/15/24 | 47/16/25 | -1.5 |
+| Table 2 A | 17/7/0 | 18/6/0 | +0.5 |
+| Table 2 B | 28/1/11 | 28/1/11 | 0.0 |
+| Table 3 | 58/44/37 | 59/37/43 | -2.5 |
+| Table 4 | 28/22/54 | 23/23/58 | -4.5 |
+| Table 5 A | 7/6/7 | 9/3/8 | +0.5 |
+| Table 5 B | 26/8/2 | 27/7/2 | +0.5 |
+| Table 6 | 8/10/30 | 9/9/30 | +0.5 |
+| Table 7 | 34/20/82 | 42/11/83 | +3.5 |
+| Table 8 | 27/19/84 | 25/27/78 | +2.0 |
+| Table 9 A | 22/10/12 | 22/12/10 | +1.0 |
+| Table 9 B | 15/12/17 | 12/13/19 | -2.5 |
+| Figure 4 | 0/2/4 | 0/3/3 | +0.5 |
+| Numbers in the text | 3/2/1 | 6/0/0 | +2.0 |
+| **total** | **411.0** | **411.0** | **0.0** |
+
+**The churn.** 139 of 865 marks (16.1%) move: 45 tilde-to-check, 35 check-to-tilde, 23
+tilde-to-cross, 23 cross-to-tilde, 9 check-to-cross, 4 cross-to-check; net 0.0. Read as a chain,
+each step isolates one change (2005 archives throughout):
+
+- the map's SB+AD permnos: 411.0 -> 411.0, 103 marks move (32 tilde-to-check, 27 check-to-tilde,
+  19 cross-to-tilde, 18 tilde-to-cross, 5 check-to-cross, 2 cross-to-check), net 0.0. `SB`+`AD`
+  alone are already a wash, not a no-op: an eighth of the marked set churns.
+- the 13 `CE` permnos: 411.0 -> 415.0, 16 marks, net +4.0, cells listed above.
+- `UG` plus the leak row: 415.0 -> 412.0, 60 marks, net -3.0. Table 3 Utilities -2.0, Table 4 -2.0,
+  Table 1 B -1.5, Table 3 Transportation -1.0, Financials -1.0, Table 8 -0.5, against Industrials
+  +2.0 and the text's numbers +1.0.
+- the four side caches: 412.0 -> 411.0, 23 marks, net -1.0 - Table 9 B -2.5 (the recall run now
+  covers the added permnos), Table 9 A +1.0, Table 6 +0.5. Only those three blocks move, which is
+  what a side-cache-only change should do.
+
+**Where section 81's +6.5 went.** Three places, none of them a property of the paper: 3-4 points
+from scoring on today's factor files rather than the 2005 archives (the same caches read 411.0 and
+415.0 here, 414.5 and 417.5 there); about 2 points that a partially wide universe earned and the
+complete one does not (`UG` and its leak row cost 3.0 against the `CE` gain); and 1.0 point that
+came from side caches built on the `NS` universe, which the consistent rebuild removes. The
+complete definition - the one with no free parameter, which section 81 called "the defensible
+choice" - is worth 0.0.
+
+**Verdict: S7 is not a gain, and the family is the reason to leave the universe alone.** On one
+vintage the defensible variants span 7.5 points: `SB` alone 407.5, `SB`+`AD` 411.0, `AD` alone
+415.0, `SB`+`AD`+`CE` 415.0, all four types 411.0-412.0. A definitional choice that swings the
+score by 7.5 points across its own options and lands on the baseline when all the options are
+taken cannot be adopted by taking the top of the range; that would be selection by score. The
+printed support also splits: the p. 812 industry counts move toward the paper for Utilities and
+Financials and away for Transportation and Industrials, and the count marks do not move at all;
+the one printed number that moves hard is Table 2 A's pairs per period (1.88e3 on `NS`, 1.95e3
+wide, against the paper's 1.94e3). The honest summary is that a wider universe is *plausible*
+from the paper's silence about share types, and *unmeasurable* as a score gain: the check's 865
+marks cannot tell the two universes apart.
+
+**To adopt it anyway**, if the user wants the paper's literal screen rather than the score: rebuild
+the shared main cache and the four side caches under the pinned map, set
+`tests/replication_conformance.json` to 411.0 (unchanged - the row would be a rebuild with no score
+move), add a `SCORE_LOG.md` row recording 411.0 of 865 under the wide universe, re-pin
+`scripts/rebuild_manifest.json` and `PINNED_MANIFEST` after the rebuild, and regenerate the check
+and `REPLICATION_CHECK.md`. The commands are in section 6 of `claims/FULLSET_RESCORE.md`. None of
+that is done here.
+
+**To reproduce** (from `.review/wt/r7-A`, about four minutes at six workers plus two aggregate-only
+passes):
+
+    Q=/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish
+    A=$Q/.review/r7/A
+    $Q/.venv/bin/python scripts/experiments/share_class_map.py --classes all --out $A/maps/shareclass_all.parquet
+    sh $A/scripts/stage.sh main; sh $A/scripts/stage.sh t9a; sh $A/scripts/stage.sh delist
+    $Q/.venv/bin/python scripts/claims/table9b_recalls.py run --workers 6 --reading R1 \
+      --cache-root $A/wide_main --out-root $A/wide_recalls_r1
+    $Q/.venv/bin/python scripts/claims/table6_random_pairs.py --mode run --reps 200 \
+      --committed-capital book-share --workers 6 --cache-root $A/wide_main \
+      --out-root $A/wide_t6_book --share-classes-file $A/maps/shareclass_all.parquet
+    sh $A/scripts/stage.sh check-wide; sh $A/scripts/stage.sh check-mixed
+
+The checks are `.private/check_wide` (411.0) and `.private/check_mixed` (412.0); the R6-A
+re-aggregations are `.private/r6_s7` (411.0), `.private/r6_s7all` (415.0), `.private/r6_s7sb`
+(407.5) and `.private/r6_s7ad` (415.0). Mark-by-mark diffs come from
+`.review/r7/A/verify/diff_marks.py`, which reproduces each page's own score line before it diffs.

@@ -49,16 +49,19 @@ Tables 4, 5 Panel A and 8 and Figure 4 were measurements and diagnostics until S
 and serial correlation, Table 5's loss probability and minimum, which re-measure Table 1 Panel B and
 Table 5 Panel A) are left out, so no series is weighted twice.
 
-**Table 4 (systematic risk).** Scored: 60 cells. The Sharpe ratio matches in all four portfolios
-(0.34 / 0.59 / 0.52 / 0.41 against 0.35 / 0.59 / 0.55 / 0.45). The five-factor block uses French's
-factors, committed under `data/raw/french` (Git LFS), and scores 4.0 of 28: the intercepts are higher
-than the paper's in all four portfolios and the "all" market beta is +0.053 where the paper's is
--0.145, because the paper's reversal factor cannot be rebuilt (REVIEW_NOTES 49). The Ibbotson block,
-which has no reversal factor, scores 12.0 of 24; the equity-premium column is the remaining four
-cells. The serial correlation (a repeat of Table 5 Panel A's row) matches only for the top 20 (0.24
-/ 0.24); the 101-120 band is 0.07 against 0.19.
+**Table 4 (systematic risk).** Scored: 104 cells since SCORE_LOG row 25 (60 at row 15, then the 44
+t-statistics), ✓ 28 / ~ 22 / ✗ 54 at row 29. The Sharpe ratio is within 10% in all four portfolios
+(0.358 / 0.605 / 0.525 / 0.407 against 0.35 / 0.59 / 0.55 / 0.45). The five-factor block uses
+French's 2005 factor files (`data/raw/french_vintage_2005/`, SCORE_LOG row 27) with the losers-only
+reversal series and scores 7.5 of its 28 coefficients and 12.0 of 52 with the t-statistics: the
+intercepts are higher than the paper's in all four portfolios, because the paper's reversal factor
+cannot be rebuilt (REVIEW_NOTES 49, 61), although the "all" market beta now matches (-0.133 against
+-0.145). The Ibbotson block, which has no reversal factor, scores 10.5 of its 24 coefficients and
+19.0 of 44 with the t-statistics; the equity-premium column is the remaining four cells, all ✓.
+The serial correlation (a repeat of Table 5 Panel A's row) matches for the top 5 and the top 20
+(0.13 / 0.14, 0.24 / 0.24); the 101-120 band is 0.08 against 0.19 and "all" 0.18 against 0.12.
 
-**Table 5 Panel A (monthly VaR).** Scored: 20 cells, 7 within 10% and 5 within 25%. It re-measures
+**Table 5 Panel A (monthly VaR).** Scored: 20 cells, 7 within 10% and 6 within 25%. It re-measures
 the Table 1 Panel B series, so its rows that repeat Table 1 (the loss probability and the minimum)
 are left out.
 
@@ -79,34 +82,41 @@ daily units, where the other columns imply 4-7), so the column is reported, not 
 **Table 6 (random pairs).** Scored by PR #71 (SCORE_LOG row 23). It is the paper's null: the same
 opening rule applied to random stocks drawn from the same prior-month-return decile, which is what
 makes "the matched pair earns more than a random pair" a statement rather than an assumption. The
-48 cells come from the `vol_common_t6` cache and are measured against our own draws, so it is the
-least comparable table in the paper.
+48 cells come from the `vol_common_t6_book` cache and are measured against our own draws, so it is
+the least comparable table in the paper. Since SCORE_LOG row 28 the committed rows read the
+caption's "value-weighted portfolios of n pairs" (p. 819): 8 / 10 / 30 = 13.0 of 48 (REVIEW_NOTES
+75).
 
-**Table 8 (subperiods).** Scored: 82 cells, ✓ 23 / ~ 15 / ✗ 44: the 72 moment and regression
-cells plus the 10 factor standard deviations of SCORE_LOG row 23 (26 at merge). The 16 moment cells (mean and
-standard deviation in each half) re-measure the Table 1 Panel B series split in two, 6 within 10%
-and 8 within 25%; the 56 regression cells inherit the reversal-factor gap of Table 4; the factor
-SDs are the inputs themselves, and the first four match French's series to three decimals. The paper is
+**Table 8 (subperiods).** Scored: 130 cells, ✓ 27 / ~ 19 / ✗ 84 at SCORE_LOG row 29: the 72
+moment and regression cells, their 48 t-statistics (row 25) and the 10 factor standard deviations
+(row 26). The 16 moment cells (mean and standard deviation in each half) re-measure the Table 1
+Panel B series split in two, 8 within 10% and 4 within 25%; the 56 regression cells inherit the
+reversal-factor gap of Table 4; the factor SDs are the inputs themselves, and the first four,
+computed from French's 2005 files, are within 1% of the printed values in both halves
+(REVIEW_NOTES 72). The paper is
 internally consistent here (its pre and post figures weight back to its own full-sample "all" mean
-and standard deviation, 0.715% and 1.58%). What it shows is that our post-1988 loose portfolios are
-about twice as profitable and as volatile as the paper's, which is Q1 and Q9.
+and standard deviation, 0.715% and 1.58%). What it shows is that after 1988 our 101-120 portfolio
+earns 1.6 times the paper's mean (0.53% against 0.33%) and both loose portfolios are about 1.2
+times as volatile (101-120 1.38% against 1.12%, "all" 1.62% against 1.30%), while our "all" earns
+less (0.14% against 0.21%): Q1 and Q9.
 
 **Table 9 Panel A (top three size deciles).** Scored (SCORE_LOG row 19): 22 / 10 / 12 of 44 as
 printed, +27.0; under the swapped skewness/kurtosis reading 22 / 11 / 11 (27.5), printed as a
 diagnostic below the scored rows (REVIEW_NOTES 60). Means 0.90 / 0.93 / 0.66 / 0.66% against
-0.84 / 0.91 / 0.73 / 0.69%, every t above 7, the maxima 9.2 / 9.8 / 7.3 / 7.2% against
-10.1 / 10.0 / 10.6 / 10.5%. Scored from a second cohort cache built with the driver's
---size-deciles-top 3 (make table9a), so the two rows the paper transposes carry the block's
-nine misses. It stays worth quoting beside Table 1 because it isolates the dot-com loss from
+0.84 / 0.91 / 0.73 / 0.69%, t-statistics 7.0 / 8.4 / 8.8 / 10.9 against 7.5 / 9.5 / 9.7 / 10.8,
+the maxima 9.2 / 9.8 / 7.3 / 7.2% against 10.1 / 10.0 / 10.6 / 10.5%. Scored from a second cohort
+cache built with the driver's --size-deciles-top 3 (make table9a); the two rows the paper
+transposes carry eight of the block's twelve misses. It stays worth quoting beside Table 1 because it isolates the dot-com loss from
 small-cap noise (Q1).
 
-**Table 9 Panel B (short recalls).** Scored (SCORE_LOG row 22): 10 / 16 / 18 of 44 as printed,
-+18.0. It forces the pair closed when the short leg has a high-volume day (volume above its own
-18 month average plus one standard deviation, both split-adjusted) and reads the claim script's
-primary convention - the pair re-enters only on a new divergence, a flag on day t closes at the
-close of t+1 (`claims/TABLE9B.md`, sections 0, 2 and 4; REVIEW_NOTES 58 and 64). At this threshold
-69% of closes are recalls, and the fully-invested row rises because of how our measure values a
-re-based book.
+**Table 9 Panel B (short recalls).** Scored since SCORE_LOG row 22 (10 / 16 / 18, +18.0); since
+row 29 15 / 12 / 17 = 21.0 of 44 as printed. It forces the pair closed when the short leg has a
+high-volume day (volume above its own 18 month average plus one standard deviation, both
+split-adjusted); the pair re-enters only on a new divergence, and since row 29 a recall closes the
+pair at the close of the flagged day itself, also under the one-day wait (`--reading R1`,
+`claims/TABLE9B_READINGS.md`; REVIEW_NOTES 58, 64 and 74). At this threshold 70% of closes are
+recalls, and the fully-invested row rises against Table 1 Panel B where the paper's falls, so
+claim 20 (b) stays unreplicated.
 
 ## The figures
 
@@ -143,9 +153,11 @@ figure. Both paths correlate 0.998 with ours in logs. The S&P 500 curve is not r
 
 **Figure 4's** six correlations are printed in the paper's text rather than on the chart, so no image
 work is needed: the check computes ours from the cached one-day-wait series and prints them beside
-the paper's (0.48 full sample, 0.51 before 1989, 0.18 after) - ours are 0.32 / 0.39 / 0.04, with
-rolling 24-month averages of 0.38 and 0.06. The residual version of the comparison (0.41 / 0.42 /
-0.20 in the paper) needs the Fama-French, momentum and reversal factors and stays in REVIEW_NOTES 32.
+the paper's (0.48 full sample, 0.51 before 1989, 0.18 after) - ours are 0.33 / 0.39 / 0.05
+(rolling 24-month averages of 0.38 and 0.06 when REVIEW_NOTES 32 measured them). The residual
+version (0.41 / 0.42 / 0.20 in the paper) is scored too since SCORE_LOG row 15, on the five-factor
+residuals: ours 0.28 / 0.33 / 0.09, class C of `GAPS.md` section 2 because the residuals carry the
+reversal factor.
 
 ## Where the published version contradicts itself
 
@@ -175,8 +187,8 @@ only as a layout control - `scripts/verify_paper_targets.py` rejects it by name.
 June 1997 (408 cohorts) and is scored separately in `EDITION_1999.md` (136 cells, 72 + 24 + 40). Its
 use is asymmetric: it may veto a change but never justify one. It has settled two conventions where
 the published version is silent - the trigger's sigma as the root mean square of the spread about
-zero (0.0399 / 0.0449 in the draft against our 0.0409 / 0.0467, where the RFS prints 0.0476 / 0.0528
-and matches neither) and the by-sector matching - and it disagrees with the RFS on the top-5 sector
+zero (0.0399 / 0.0449 in the draft against our 0.0399 / 0.0453 over the draft's 408 cohorts; over
+all 474 ours is 0.0409 / 0.0466, where the RFS prints 0.0476 / 0.0528 and matches neither) and the by-sector matching - and it disagrees with the RFS on the top-5 sector
 mix, which is why that row (Q5) is recorded as an edition difference rather than a defect.
 
 ## How the numbers reconcile: the ceiling
