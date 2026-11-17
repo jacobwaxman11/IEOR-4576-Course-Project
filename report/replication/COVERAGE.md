@@ -25,7 +25,7 @@ two are both listed. The totals and the arithmetic are in "How the numbers recon
 | Table 1 (p. 807) | 88 | 88 | - | check, `table1.csv` |
 | Table 2 Panel A (p. 809) | 24 | 24 | - | check, `table2_panelA.csv` |
 | Table 2 Panel B (p. 809) | 40 | 40 | - | check, `table2_panelB.csv` |
-| Table 3 (p. 812) | 135 + 4 header counts | 139 | - | check, `table3.csv` |
+| Table 3 (p. 812) | 135 + 4 caption counts (stocks per sector) | 139 | - | check, `table3.csv` |
 | Table 4 (p. 814) | 116 | 104 (incl. 44 t-statistics, row 25) | 12 duplicate: mean and sd of the four portfolios (= Table 1 B), serial correlation (= Table 5 A) | check, `table4.csv`, `table4_equity_premium.csv` |
 | Table 5 Panel A (p. 815) | 36 | 20 | 16 duplicate: mean, sd, probability of a loss, minimum (= Table 1 B) | check, `table5_var.csv` |
 | Table 5 Panel B (p. 815) | 36 | 36 (row 24; the "all" column reported, not adjusted) | - | check, `table5b_daily.csv`; REVIEW_NOTES 62 |
@@ -181,7 +181,7 @@ mix, which is why that row (Q5) is recorded as an edition difference rather than
 ## How the numbers reconcile
 
 The paper prints 893 result numbers about its tables, figures and text: 881 inside the tables
-(Table 3's 135 plus its 4 header counts), 6 in Figure 4's text and 6 in the text and captions
+(Table 3's 135 plus the 4 stocks-per-sector counts in its caption), 6 in Figure 4's text and 6 in the text and captions
 (pairs per cohort, the hold-out sentence's three, footnote 4's two). Of those,
 
 - **865 are scored** (SCORE_LOG row 26): 853 table cells plus Figure 4's 6 and the text's 6; the
