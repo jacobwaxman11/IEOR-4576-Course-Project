@@ -4330,3 +4330,153 @@ is `claims/REVERSAL_SUBPERIODS.md`'s and is not re-drawn: the same 72 series, bu
    marked ineligible: the metric ranks, the paper's sentence decides. If none passes, the ranked table
    is the result, GAPS.md's lever is closed formally, and no scored cell, paper value or mark rule
    changes here.
+
+**Results, measured 2026-11-17 after the pre-registration above.** One run of
+`python scripts/experiments/table7_rerank.py`, reading the shared `vol_common` cache and
+nothing else; no cohort rebuilt, no engine run, no shared file written. Every construction's
+eight regressions run on the same 474 months (1963-07 to 2002-12), so the sample is not a
+channel through which two candidates can differ.
+
+The eight raw-book means come out at 1.245 / 0.522 / 1.359 / 0.467 / 1.482 / 0.717 / 1.507 /
+0.878 % (top 5, top 20, 101-120, all pairs; long then short), every one within 10% of the printed
+row (ratios 1.000, 1.042, 1.021, 1.074, 1.016, 1.082, 0.928, 0.967), and no candidate can move
+them: the control passes for all 72 by construction, as it must, because the regression is run on
+the same eight book series every time. The shipped series reproduces its own numbers exactly - 6
+wrong signs, R 1.4665, M 1.8629, and the pre-registered distance d 0.7176 with the 2005 factors and
+0.8510 with today's against the 0.718 and 0.851 published in `claims/REVERSAL_SUBPERIODS.md` - so
+the d columns below are section 73's own arithmetic, not a second implementation of it.
+
+**No construction passes the ship test: 0 of 72.** Forty-eight of the 72 are closer to Table 7
+than the shipped series on the pre-registered key P (P < 2); 34 have fewer wrong-sign reversal
+loadings, 48 a smaller reversal-loading gap and 47 a smaller market-beta gap. But only the shipped
+series itself has a Table 8 distance no worse than the shipped series' (d <= 0.7176 in the 2005
+vintage and <= 0.8510 with today's factors): every other construction buys Table 7 with Table 8.
+Gate (e) alone rejects all 71 of them, and gate (a) rejects the ranking leader before that.
+
+| candidate | s | R | M | P | d | d(today) | p.813 support | gate |
+|---|---|---|---|---|---|---|---|---|
+| crsp_nyseamex_ew_d3_winners_only | 3 | 1.0346 | 1.1881 | 1.3433 | 0.9328 | 1.0591 | no (one leg) | fail |
+| crsp_nyseamex_vw_d3_losers_only | 4 | 0.9816 | 1.3305 | 1.3835 | 1.6083 | 1.7453 | no (one leg) | fail |
+| french_vw_d3_losers_minus_winners | 1 | 0.9338 | 1.5146 | 1.4498 | 3.6073 | 3.7583 | yes | fail |
+| crsp_nyseamex_vw_d3_losers_minus_winners | 1 | 0.9475 | 1.5129 | 1.4582 | 3.3512 | 3.5419 | yes | fail |
+| crsp_nyseamex_vw_d1_losers_minus_winners | 1 | 1.0134 | 1.5102 | 1.5017 | 3.6257 | 3.8005 | no (deciles) | fail |
+| french_vw_d2_losers_minus_winners | 2 | 1.0352 | 1.5256 | 1.5248 | 3.5292 | 3.6897 | no (deciles) | fail |
+| crsp_nyseamex_ew_d3_losers_only | 5 | 1.0899 | 1.4567 | 1.5251 | 0.9477 | 1.1821 | no (one leg) | fail |
+| crsp_nyseamex_vw_d2_losers_minus_winners | 3 | 1.0383 | 1.5247 | 1.5265 | 3.2948 | 3.4908 | no (deciles) | fail |
+| crsp_nyseamex_ew_d2_winners_only | 3 | 1.1430 | 1.4446 | 1.5548 | 0.8818 | 1.0408 | no (deciles) | fail |
+| french_vw_d1_losers_minus_winners | 3 | 1.0816 | 1.5281 | 1.5578 | 3.4891 | 3.6522 | no (deciles) | fail |
+| crsp_all_ew_d2_winners_minus_losers | 1 | 1.0583 | 1.5767 | 1.5680 | 7.0793 | 7.2913 | no (deciles) | fail |
+| crsp_all_ew_d3_winners_minus_losers | 1 | 1.0689 | 1.5717 | 1.5726 | 7.0779 | 7.2929 | yes | fail |
+| crsp_all_vw_d1_losers_minus_winners | 5 | 1.1022 | 1.5303 | 1.5730 | 3.9002 | 4.0656 | no (deciles) | fail |
+| crsp_all_ew_d1_winners_minus_losers | 1 | 1.0681 | 1.5763 | 1.5744 | 7.0675 | 7.2751 | no (deciles) | fail |
+| french_ew_d1_winners_minus_losers | 1 | 1.0781 | 1.5720 | 1.5790 | 6.9675 | 7.1761 | no (deciles) | fail |
+| crsp_all_vw_d3_losers_minus_winners | 6 | 1.1173 | 1.5392 | 1.5881 | 3.6562 | 3.8269 | yes | fail |
+| crsp_nyseamex_ew_d1_winners_minus_losers | 1 | 1.0853 | 1.5804 | 1.5884 | 6.7363 | 6.9362 | no (deciles) | fail |
+| crsp_all_vw_d2_losers_minus_winners | 6 | 1.1333 | 1.5414 | 1.6002 | 3.7693 | 3.9373 | no (deciles) | fail |
+| crsp_nyseamex_ew_d2_winners_minus_losers | 2 | 1.1250 | 1.5721 | 1.6110 | 6.7524 | 6.9566 | no (deciles) | fail |
+| french_vw_d3_losers_only | 5 | 1.1558 | 1.5344 | 1.6118 | 1.7382 | 1.6875 | no (one leg) | fail |
+| french_ew_d2_winners_minus_losers | 3 | 1.1413 | 1.5636 | 1.6176 | 6.8753 | 7.0888 | no (deciles) | fail |
+| crsp_all_vw_d2_winners_minus_losers | 2 | 1.2054 | 1.5414 | 1.6494 | 6.7234 | 6.9429 | no (deciles) | fail |
+| crsp_nyseamex_ew_d3_winners_minus_losers | 3 | 1.2018 | 1.5606 | 1.6572 | 6.9310 | 7.1385 | yes | fail |
+| crsp_all_vw_d3_winners_minus_losers | 2 | 1.2215 | 1.5392 | 1.6592 | 6.7522 | 6.9704 | yes | fail |
+| french_ew_d3_winners_minus_losers | 3 | 1.2079 | 1.5574 | 1.6597 | 7.1411 | 7.3553 | yes | fail |
+| crsp_all_vw_d1_winners_minus_losers | 3 | 1.2366 | 1.5303 | 1.6646 | 6.6331 | 6.8524 | no (deciles) | fail |
+| french_ew_d3_losers_minus_winners | 5 | 1.2313 | 1.5574 | 1.6757 | 3.8145 | 3.9921 | yes | fail |
+| french_vw_d1_winners_minus_losers | 5 | 1.2572 | 1.5281 | 1.6776 | 6.6862 | 6.9018 | no (deciles) | fail |
+| crsp_nyseamex_ew_d3_losers_minus_winners | 5 | 1.2393 | 1.5606 | 1.6828 | 3.6368 | 3.8199 | yes | fail |
+| french_ew_d2_losers_minus_winners | 5 | 1.2626 | 1.5636 | 1.7003 | 3.6482 | 3.8263 | no (deciles) | fail |
+| crsp_nyseamex_vw_d2_winners_minus_losers | 5 | 1.3005 | 1.5247 | 1.7053 | 6.4472 | 6.6453 | no (deciles) | fail |
+| french_vw_d2_winners_minus_losers | 6 | 1.3036 | 1.5256 | 1.7079 | 6.5311 | 6.7507 | no (deciles) | fail |
+| crsp_nyseamex_vw_d1_winners_minus_losers | 7 | 1.3254 | 1.5102 | 1.7144 | 6.2967 | 6.5116 | no (deciles) | fail |
+| crsp_all_ew_d1_losers_minus_winners | 7 | 1.2736 | 1.5763 | 1.7146 | 4.1295 | 4.3133 | no (deciles) | fail |
+| crsp_nyseamex_vw_d2_losers_only | 4 | 1.2349 | 1.6290 | 1.7165 | 1.5475 | 1.6834 | no (deciles) | fail |
+| french_ew_d1_losers_minus_winners | 7 | 1.2836 | 1.5720 | 1.7191 | 3.7731 | 3.9568 | no (deciles) | fail |
+| crsp_nyseamex_ew_d2_losers_minus_winners | 6 | 1.2852 | 1.5721 | 1.7202 | 3.4735 | 3.6608 | no (deciles) | fail |
+| crsp_all_ew_d3_losers_minus_winners | 7 | 1.2995 | 1.5717 | 1.7298 | 3.8787 | 4.0545 | yes | fail |
+| crsp_nyseamex_ew_d1_losers_minus_winners | 7 | 1.2982 | 1.5804 | 1.7336 | 3.7014 | 3.8931 | no (deciles) | fail |
+| crsp_all_ew_d2_losers_minus_winners | 7 | 1.3023 | 1.5767 | 1.7344 | 3.9855 | 4.1646 | no (deciles) | fail |
+| crsp_nyseamex_vw_d1_losers_only | 5 | 1.2533 | 1.6563 | 1.7437 | 1.5262 | 1.7024 | no (deciles) | fail |
+| crsp_nyseamex_vw_d3_winners_minus_losers | 7 | 1.3913 | 1.5129 | 1.7609 | 6.5330 | 6.7377 | yes | fail |
+| french_vw_d3_winners_minus_losers | 7 | 1.4050 | 1.5146 | 1.7711 | 6.4250 | 6.6529 | yes | fail |
+| crsp_nyseamex_ew_d2_losers_only | 6 | 1.2864 | 1.6923 | 1.7856 | 1.2110 | 1.4440 | no (deciles) | fail |
+| french_vw_d2_losers_only | 5 | 1.4040 | 1.8267 | 1.9379 | 1.6763 | 1.5928 | no (deciles) | fail |
+| crsp_all_vw_d1_losers_only | 6 | 1.3931 | 1.8406 | 1.9380 | 1.5480 | 1.5091 | no (deciles) | fail |
+| crsp_nyseamex_ew_d1_losers_only | 6 | 1.4176 | 1.8639 | 1.9672 | 1.6680 | 1.9031 | no (deciles) | fail |
+| crsp_nyseamex_ew_d1_winners_only | 5 | 1.4464 | 1.8345 | 1.9711 | 0.8136 | 1.0119 | no (deciles) | fail |
+| french_ew_d3_losers_only | 6 | 1.4665 | 1.8629 | 2.0000 | 0.7176 | 0.8510 | no (one leg) | fail |
+| french_vw_d1_losers_only | 6 | 1.4693 | 1.9228 | 2.0341 | 1.6523 | 1.5068 | no (deciles) | fail |
+| crsp_all_ew_d1_losers_only | 6 | 1.5050 | 1.9432 | 2.0694 | 1.6300 | 1.7428 | no (deciles) | fail |
+| crsp_all_vw_d2_losers_only | 6 | 1.5053 | 1.9634 | 2.0804 | 1.5792 | 1.4671 | no (deciles) | fail |
+| crsp_all_ew_d3_losers_only | 6 | 1.5351 | 1.9479 | 2.0924 | 0.9762 | 1.0854 | no (one leg) | fail |
+| crsp_all_vw_d3_losers_only | 7 | 1.5259 | 1.9744 | 2.1003 | 1.6611 | 1.5293 | no (one leg) | fail |
+| crsp_all_ew_d2_losers_only | 6 | 1.5594 | 1.9900 | 2.1316 | 1.2082 | 1.3177 | no (deciles) | fail |
+| french_ew_d2_losers_only | 6 | 1.5660 | 1.9821 | 2.1318 | 0.8246 | 0.9284 | no (deciles) | fail |
+| french_ew_d1_losers_only | 6 | 1.6246 | 2.0669 | 2.2173 | 1.1856 | 1.2548 | no (deciles) | fail |
+| crsp_all_vw_d1_winners_only | 7 | 1.6662 | 2.0510 | 2.2372 | 2.2325 | 2.1623 | no (deciles) | fail |
+| crsp_nyseamex_vw_d3_winners_only | 5 | 1.6915 | 2.0727 | 2.2660 | 2.2414 | 2.3889 | no (one leg) | fail |
+| french_ew_d3_winners_only | 6 | 1.7802 | 2.0051 | 2.2902 | 1.1379 | 1.0369 | no (one leg) | fail |
+| crsp_all_ew_d3_winners_only | 6 | 1.7515 | 2.0855 | 2.3138 | 1.3327 | 1.2333 | no (one leg) | fail |
+| crsp_nyseamex_vw_d2_winners_only | 7 | 1.7411 | 2.1308 | 2.3310 | 2.0629 | 2.2056 | no (deciles) | fail |
+| crsp_nyseamex_vw_d1_winners_only | 7 | 1.7549 | 2.1442 | 2.3477 | 1.8408 | 1.9566 | no (deciles) | fail |
+| crsp_all_vw_d2_winners_only | 7 | 1.7640 | 2.1423 | 2.3529 | 2.2718 | 2.0959 | no (deciles) | fail |
+| crsp_all_ew_d1_winners_only | 7 | 1.8029 | 2.1318 | 2.3738 | 1.7643 | 1.6027 | no (deciles) | fail |
+| crsp_all_ew_d2_winners_only | 6 | 1.8313 | 2.1630 | 2.4098 | 1.5359 | 1.4022 | no (deciles) | fail |
+| french_ew_d2_winners_only | 6 | 1.8686 | 2.1885 | 2.4489 | 1.2700 | 1.1788 | no (deciles) | fail |
+| french_vw_d1_winners_only | 7 | 1.8556 | 2.2335 | 2.4643 | 2.1829 | 2.0300 | no (deciles) | fail |
+| crsp_all_vw_d3_winners_only | 7 | 1.9448 | 2.3153 | 2.5690 | 2.3214 | 2.1349 | no (one leg) | fail |
+| french_ew_d1_winners_only | 6 | 1.9665 | 2.3005 | 2.5759 | 1.4908 | 1.3575 | no (deciles) | fail |
+| french_vw_d2_winners_only | 7 | 2.0243 | 2.4048 | 2.6713 | 2.2704 | 2.1777 | no (deciles) | fail |
+| french_vw_d3_winners_only | 7 | 2.1705 | 2.5371 | 2.8419 | 2.3088 | 2.2331 | no (one leg) | fail |
+
+`P` normalises each gap by the shipped series' own, so the shipped row is exactly 2.0000 and any
+row below it is closer to Table 7 than the shipped series is. `s` counts wrong-sign reversal
+loadings out of eight (the paper prints +0.024 to +0.392, so the target is 0 and the shipped series
+has 6); `R` and `M` are the summed absolute gaps of the eight reversal and eight market loadings;
+`d` is the Table 8 distance with the 2005 factors and `d(today)` with today's.
+
+**The ranking, read properly.** The leader is `crsp_nyseamex_ew_d3_winners_only` (s 3, P 1.3433):
+the equal-weighted prior-month top three deciles of NYSE/AMEX stocks less the bill. It has one leg,
+so the sentence at p. 813 - a difference between two groups - cannot be read as it, and the
+pre-registered rule makes it ineligible whatever its rank. It fails gate (e) too (d 0.9328).
+
+The best construction that p. 813 *can* describe is `french_vw_d3_losers_minus_winners` (rank 3,
+s 1, P 1.4498): French's value-weighted bottom three deciles less his top three, one construction
+for the whole sample, which is the sentence's two groups and, in the next sentence's direction,
+losers minus winners. It fixes the sign in 7 of the 8 cells and cuts both gaps by a quarter:
+
+| book | printed reversal | shipped (losers-only) | french_vw_d3_losers_minus_winners |
+|---|---|---|---|
+| top 5 long | +0.1585 | -0.094 | +0.025 |
+| top 5 short | +0.0566 | -0.051 | +0.004 |
+| top 20 long | +0.0960 | -0.077 | +0.036 |
+| top 20 short | +0.0237 | -0.106 | +0.014 |
+| 101-120 long | +0.1729 | -0.094 | +0.075 |
+| 101-120 short | +0.0783 | -0.174 | +0.020 |
+| all long | +0.3921 | +0.255 | +0.085 |
+| all short | +0.1913 | +0.045 | -0.023 |
+
+The sizes are still 3 to 6 times too small (only the top 20 short book lands near its printed
+0.0237), and the market betas move the wrong way where it matters: 0.517 / 0.533 / 0.566 / 0.556 /
+0.748 / 0.732 for the three named portfolios against printed 0.374 / 0.441 / 0.476 / 0.508 / 0.485 /
+0.562, but 1.048 and 0.977 in the all-pairs books against printed 0.586 / 0.731, where the shipped
+series is 0.793 / 0.926. And its Table 8 distance is 3.6073, five times the shipped 0.7176: the
+value-weighted spread's pre-1989 standard deviation is 3.10% against the printed 7.23% (0.85 of the
+distance on that one term), its post-1988 one 4.39% against 4.45% is nearly exact, and the remaining
+2.75 is the eight correlation gaps, a spread's correlations with the four factors being nowhere near
+the +0.81 / +0.79 / -0.18 / -0.16 and +0.79 / +0.55 / -0.53 / -0.30 that Table 8's loadings, R2 and
+SDs imply.
+
+**What the trade-off is.** Table 7's sign wants the long-short spread; Table 8's standard deviation
+wants the long-only losers leg; the two halves of the paper's own factor pull toward opposite
+constructions of the same sentence. All twelve constructions p. 813 can support land between
+P 1.4498 and 1.7711 - all of them better than the shipped series on Table 7 - and all twelve have a
+Table 8 distance between 3.35 and 7.14 against the shipped 0.7176. The grid is not being asked a
+question it can answer badly; it is being asked to satisfy two printed signatures that no single
+construction satisfies. That is a sharper statement than section 73's, which tested Table 8 alone.
+
+**What happens to the score.** Nothing. Gate (g) was never reached, so no series was run through the
+standard check and no scored cell, paper value or mark rule changed: 411.0 of 865 before and after.
+The lever is closed in GAPS.md (section 7 and finding 5 of section 11). If a later contract wants to
+test a construction outside this grid, the pre-registered rule here does not bind it; but within the
+72 the answer is no, and it is not close: the nearest Table 8 distance among the 72 is the shipped
+series' own.
