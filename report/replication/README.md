@@ -16,9 +16,9 @@ Price.
 **Our finding.** Built from CRSP with the paper's stated rules, the paper's **conclusions
 replicate but its tables only partly do**:
 
-- **Claims.** Of the paper's 24 testable claims, 19 replicate: 5 with the paper's numbers and
-  14 in substance (sign, significance, order of magnitude). 4 replicate in part (claims 9, 10, 20
-  and 24) and 1 does not hold as stated (claim 16, the top-20 long-book alpha). Claim 4, the
+- **Claims.** Of the paper's 24 testable claims, 20 replicate: 5 with the paper's numbers and
+  15 in substance (sign, significance, order of magnitude). 3 replicate in part (claims 9, 10 and
+  20) and 1 does not hold as stated (claim 16, the top-20 long-book alpha). Claim 4, the
   abstract's "temporary mispricing", is the paper's interpretation and is not counted. The
   ledger, with each verdict citing the check rows it rests on, is [`CLAIMS.md`](CLAIMS.md).
 - **Tables and figures.** The check scores the 865 distinct numbers the paper prints about its
