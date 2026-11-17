@@ -4617,6 +4617,9 @@ the paper's book - while the whole-sample pair count (2009) and the Table 2 B co
 residual is not the RFS window and not a rule we can identify: it is the pre-1989 deep-pair population.
 Claim 9 stays **partly**, now with a named cause rather than an unexplained cell.
 
+*The pair-count sentence above is corrected in section 85: the 2057 is a 474-cohort average, and like
+for like our count is 2-4% short, not 18%.*
+
 ## 84. What a recall forgoes: the positions the R1 rule closes, measured (2026-11-17): 411.0 -> 411.0 (investigation)
 
 Claim 20 (b) says short recalls cost "4-13 bp per month" of profit, and every one of the twelve
@@ -4685,3 +4688,84 @@ invested row does not.
 
 The proposed `CLAIMS.md` wording for claim 20 (b) is section 6 of
 `claims/RECALL_DIAGNOSTIC.md`; the coordinator applies it. No cell moves with this diagnostic.
+
+## 85. The claims ledger brought up to date: claim 9's pair count corrected, claim 24 re-read, and the sensitivity page rebuilt over five claims (2026-11-17): 411.0 -> 411.0 (docs)
+
+Round 7's ledger pass. No cell moves: the work is `CLAIMS.md`, `README.md`'s Claims bullet,
+`claims/CLAIM9_PRE1989.md`, `claims/CLAIM_SENSITIVITY.md`, `claims/claim_sensitivity.csv` and
+`scripts/experiments/claim_sensitivity.py`. Every number this section keeps was re-derived on 49e4529
+from the shipped caches and the 2005 factor vintage: the standard check reproduces at
+411.0 of 865 with its "2005 archives" paragraph, byte for byte against `REPLICATION_CHECK.md` except
+the figure path.
+
+**The claim-9 pair count was compared across unlike windows, and the correction withdraws it.** The
+paper prints one number for the all-pair portfolio's size, "The average number of pairs in the all-pair
+portfolio is 2057", in the notes of Tables 1, 5, 8 and 9 (`paper_rfs.txt`: pp. 807, 815, 822, 825),
+and every one of those notes is for the whole sample - Table 1's "between July 1963 and December 2002
+(474 observations)", and Table 8's the same 2057 over both of its panels. The one other count on that
+window is Table 2 Panel A's "Average number of pairs traded per six-month period" 1944.22 (p. 809).
+No printed count belongs to the pre-1989 or the post-1988 cohorts alone. Section 83's "1680 against
+2057, 18% below" set a 306-cohort average against the 474-cohort one; like for like, from the shipped
+cohort summaries (474 cohorts, `pairs.parquet` cross-checked against `summary.json`):
+
+| window | quantity | cohorts | ours | printed | gap |
+|---|---|---|---|---|---|
+| July 1963 - December 2002 | pairs in the portfolio | 474 | 2008.9 | 2057 | -2.3% |
+| July 1963 - December 2002 | pairs traded per period | 474 | 1884.0 | 1944.22 | -3.1% |
+| July 1963 - June 1997 (the 1999 draft) | pairs in the portfolio | 408 | 1787.7 | 1870 | -4.4% |
+| July 1963 - December 1988 | pairs in the portfolio | 306 | 1680.4 | none printed | - |
+| January 1989 - December 2002 | pairs in the portfolio | 168 | 2607.3 | none printed | - |
+
+Our count rises over the sample (846.0 / 2405.5 / 1793.2 / 2306.2 / 3360.1 pairs per cohort in
+1963-72, 1973-82, 1983-88, 1989-98 and 1999-2002), so a pre-1989 average below the full-sample one is
+what our own era profile produces and says nothing about the paper's. The 1999 draft's Table I note
+reads "There are 408 observations, from 2/1963 until 12/1997"; its own label spans 419 months, so the
+count and not the label fixes the window at the 408 cohorts July 1963 - June 1997 that section 4 of
+`GAPS.md` and `EDITION_1999.md` score it on. What survives from section 83 is the shortfall itself,
+located but not explained: the deep book carries it, 72% of the full-sample mean gap is pre-1989,
+Table 8 Panel A's all-pairs mean is 9.7% low and its standard deviation 13.0% low, and the draft's
+same 408 cohorts show a mean 10-12% low on its own capital bases with a standard deviation that
+matches (0.0309 against 0.0312). `claims/CLAIM9_PRE1989.md` is rewritten to say that and retitled.
+
+**Claim 24's verdict was mis-tallied, and the row was right.** The Summary listed it as "partly
+replicated (all but the top 5)" while its own row said "replicated in substance". The check's Table 8
+post-1988 intercept and t rows: ours 0.271% (t 2.08), 0.367% (4.46), 0.564% (7.51), 0.213% (2.12)
+against the paper's 0.337% (2.12), 0.417% (3.77), 0.363% (3.01), -0.065% (-0.56). Our t is above 1.96
+everywhere the paper's is, and above it in the all-pairs column where the paper's is -0.56, which is
+the ledger's "in substance" standard (direction, sign and significance where the paper's t > 2). The
+top-5 cell is within a standard error of the line (and is the one that falls below it under ST_Rev in
+`claims/CLAIM_SENSITIVITY.md`), not a failed column. The tally becomes 5 replicated with numbers /
+15 in substance / 3 partly / 1 not as stated, and `README.md`'s Claims bullet follows it.
+
+**Claim 9, claim 20 (b) and the stale references.** Claim 9's row now says what the corrected page
+says - the shortfall is located, not explained, the all-pairs net t crossing 1.96 in 2 of the 12
+readings of the rebuilt sensitivity page, both at zero lags on the window to 1998-12; claim 20 (b)
+takes `claims/RECALL_DIAGNOSTIC.md` section 6's proposed wording, checked against its own tables
+(+1.89 bp per day, t 5.9, over 959,560 recalled positions; committed -15.3 / -23.3 / -24.5 / -4.9 bp
+against the paper's -15.9 / -17.3 / -20.7 / -19.4; fully invested +18.6 / +45.6 / +34.9 / +87.7).
+Six stale numbers went with them, each re-read off the check: the scored base is SCORE_LOG row 29
+(411.0 of 865), not row 26 (406.0); Table 6's marks are 8 / 10 / 30, not 8 / 6 / 34; claim 19's means
+are all four within 10% (not three) and its change against Table 1 Panel B runs -10 to +18 bp, not
+single-digit throughout; claim 6's intercepts are 16-47% above the paper's, not 15-46%; claim 16's
+top-20 long t is below 1.96 in 9 of the 24 readings (none of the six full-sample ones), not 10.
+
+**The sensitivity page is rebuilt over all five claims.** The round-5 leftover
+`round5_wip/wCl.diff` applied cleanly (`git apply --3way`), was extended to regeneration on 49e4529
+and now runs against the shipped caches read-only: the control section reproduces 42 of 42 cells the
+check prints for the shipped reading at the check's own precision, so the grid's baseline is the
+published one rather than a re-derivation. Two of its readings differ from the numbers previously
+quoted in `CLAIMS.md` and are the ones kept: the cost the one-day wait measures is 314.4 bp (the
+script's own compounding of Table 1 A minus B, replacing a hardcoded 297), and the all-pairs net t
+runs 0.97-2.52, not 1.0-2.9. The page regenerates byte for byte (page and CSV) with
+
+    GGR_SHARED_REPLICATION=$Q/data/processed/replication $PY scripts/experiments/claim_sensitivity.py
+
+under the 2005 vintage. Its matrix moves one verdict: claim 24's top-5 column sits below 1.96 under
+ST_Rev (t 1.58 with the 2005 files, 1.66 with today's), while the shipped losers-only d1-3 series
+gives 2.08. Claims 9, 10 and 20 (b) rest on rows no factor, lag or vintage reading reaches.
+
+**What is not settled.** Whether the 4.4% of pairs the draft's window holds and ours does not would
+carry the mean gap; what the paper's cross-group pairs earn (our cross-group book is the weak one,
+but the paper prints no such split and its mixed-sector share is 33% against our 29.7%); and the
+reversal reading the paper itself used. None is measurable from what either edition prints, and none
+is claimed here.
