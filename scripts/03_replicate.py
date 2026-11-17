@@ -1989,7 +1989,7 @@ def write_comparison(
                 "'Fully invested' = value-weighted return of the open long positions minus"
                 " that of the open short positions (eq. 2); 'committed capital' scales it by"
                 " the share of selected pairs holding a position."
-                " `mean_employed_literal` (table1.csv only) uses INTERFACES.md's literal"
+                " `mean_employed_literal` (table1.csv only) uses METHOD.md's literal"
                 " denominator for comparison."
             ),
             "",
@@ -2642,10 +2642,10 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         "",
         *reversal,
         "",
-        "The same arithmetic is in PAPER_CONSISTENCY.md and `scripts/paper_consistency.py`.",
+        "The same arithmetic is in GAPS.md and `scripts/paper_consistency.py`.",
         "",
         "The score total, its history and how it is counted live in SCORE_LOG.md. The",
-        "open gaps are in OPEN_QUESTIONS.md; the 1999 NBER draft is scored separately",
+        "open gaps are in GAPS.md; the 1999 NBER draft is scored separately",
         "in EDITION_1999.md.",
         "",
     ]

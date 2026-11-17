@@ -37,7 +37,7 @@ are geometric differences of CRSP/DFA series, so the control rebuilds the small-
 series). No cohort cache is needed.
 
     python scripts/paper_consistency.py
-    python scripts/paper_consistency.py --json report/replication/paper_consistency.json
+    python scripts/paper_consistency.py --json report/replication/analysis/paper_consistency.json
 """
 
 from __future__ import annotations
@@ -567,7 +567,7 @@ def main() -> int:
 
 def _verify(findings: dict, matches: int, worst_mean_bp: float,
             worst_sd_rel: float) -> int:
-    """Fail if any number quoted in PAPER_CONSISTENCY.md stops reproducing."""
+    """Fail if any number quoted in GAPS.md section 11 stops reproducing."""
     panel_a = findings["variance_identity"]["Table 8 Panel A (pre-1989)"]
     panel_b = findings["variance_identity"]["Table 8 Panel B (post-1988)"]
     table2b = findings["table2_panelB"]["avg_decile_diff_mixed_pairs"]
@@ -606,7 +606,7 @@ def _verify(findings: dict, matches: int, worst_mean_bp: float,
     failed = [name for name, ok in checks.items() if ok is False]
     if failed:
         print(f"\nFAILED: {len(failed)} of {len(checks)} checks no longer reproduce "
-              f"({', '.join(failed)}); update PAPER_CONSISTENCY.md before merging",
+              f"({', '.join(failed)}); update GAPS.md before merging",
               file=sys.stderr)
         return 1
     run = sum(1 for ok in checks.values() if ok is not None)

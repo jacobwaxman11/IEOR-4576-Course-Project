@@ -59,10 +59,10 @@ factor lacks its short leg, i.e. an error in the paper, not a settled reading
 (REVIEW_NOTES section 61). French's ST_Rev is printed unscored below;
 --reversal-factor st_rev restores SCORE_LOG.md row 18's block (262.0).
 
-The same arithmetic is in PAPER_CONSISTENCY.md and `scripts/paper_consistency.py`.
+The same arithmetic is in GAPS.md and `scripts/paper_consistency.py`.
 
 The score total, its history and how it is counted live in SCORE_LOG.md. The
-open gaps are in OPEN_QUESTIONS.md; the 1999 NBER draft is scored separately
+open gaps are in GAPS.md; the 1999 NBER draft is scored separately
 in EDITION_1999.md.
 
 ## Summary

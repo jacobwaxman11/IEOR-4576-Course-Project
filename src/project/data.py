@@ -231,7 +231,7 @@ def _clean_year(raw: pd.DataFrame) -> pd.DataFrame:
     Pure function of a raw frame (columns of ``_RAW_COLUMNS``); unit-tested in
     isolation so tests do not need files. The share filters are deferred to
     `universe_flags`/`formation_universe` so the panel can serve all four
-    universe variants (INTERFACES.md stage 2).
+    universe variants (METHOD.md, stage 2).
 
     CIZ dates a stock's delisting row (``dlydelflg == 'Y'``) after its last
     trade and gives it ``primaryexch == 'X'``; it carries the delisting return.
@@ -423,7 +423,7 @@ def formation_universe(
     start, end, universe: str = "vol_common", max_stale_share: float | None = None,
     panel: pd.DataFrame | None = None,
 ) -> pd.Index:
-    """PERMNOs eligible per INTERFACES.md §2.1 over [start, end].
+    """PERMNOs eligible per METHOD.md §2.1 over [start, end].
 
     A stock qualifies when it has a row on every calendar date of the window,
     and that row passes the share filter and the day rule of ``universe``;

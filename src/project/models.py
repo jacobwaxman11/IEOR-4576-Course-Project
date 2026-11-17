@@ -1,6 +1,6 @@
 """Cohort trading simulation for the GGR (2006) replication.
 
-Implements the trading rules of INTERFACES.md / paper §2.2: entry at a 2-sigma
+Implements the trading rules of METHOD.md / paper §2.2: entry at a 2-sigma
 divergence of normalized prices, the wait 0/1 timing, exit at the next
 crossing, end-of-period and delisting/last-row forced closes, re-opening after
 convergence, and buy-and-hold leg accounting with per-pair capital accounts.
@@ -280,7 +280,7 @@ def simulate_cohort(
         ``select_pairs`` output (rank, permno_1, permno_2, distance, sigma).
     trade_returns:
         Wide (trading dates x permno) daily returns. NaN = no row/unknown and is
-        treated as 0.0 (price unchanged) per INTERFACES.md.
+        treated as 0.0 (price unchanged) per METHOD.md.
     terminal:
         Wide (trading dates x permno) bool flags for ``dlydelflg == 'Y'`` rows.
     wait:

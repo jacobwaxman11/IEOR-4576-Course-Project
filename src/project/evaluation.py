@@ -5,7 +5,7 @@ whose legs are bought and held (eqs. 2-3), portfolio returns that divide the
 payoffs by a pair count, the overlapping cohort aggregation, and the summary
 statistics of Table 1 and Table 2 Panel A.
 
-Conventions (see ``report/replication/INTERFACES.md``):
+Conventions (see ``report/replication/METHOD.md``):
 
 * ``simulate_cohort`` reports ``r_p,t = pi_p,t / w_p,t-1`` with
   ``w_p,t-1 = prod_{s<=t-1}(1 + r_p,s)``, so the dollar payoff is recovered
