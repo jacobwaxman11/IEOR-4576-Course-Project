@@ -3955,3 +3955,40 @@ recorded as the next experiment, not adopted.
 `--mode control` must print `max_diff_shipped: 0.0`; the 48-cell tallies are read with the
 check's own `_mark` rule against `scripts/claims/table6_paper.json`.
 
+
+## 70. The denominator is the paper: 865 cells, pinned by a test (2026-11-17): 406.0 -> 406.0
+
+The scored cell set moved with almost every row of SCORE_LOG (291, 323, 481, 525, ... 849), so a
+score was only comparable with the rows that shared its cell set. With rows 25 and 26 the check
+scores every distinct number the paper prints about its results, and this section fixes that
+set. Nothing in the check moves; the score stays 406.0 of 865.
+
+**The count.** `scripts/paper_ceiling.py` re-counts the values of the nine tables from the
+article's text layer (`pdftotext -layout`): 88 / 64 / 139 / 116 / 72 / 48 / 136 / 130 / 88 = 881.
+A value is a token with a decimal point or a trailing percent sign; the stated corrections are
+Table 5's quantile labels (labels, not values) and Table 3's caption, which prints the four
+stocks-per-sector counts (156 / 61 / 371 / 1729, p. 812). The text layer renders the minus sign
+as an en dash or "7" and puts each t-statistic in "(-1.03)" beside its coefficient; both are
+values. With Figure 4's six correlations (pp. 822-823) and the six numbers of the "Numbers printed
+in the text" block (the hold-out, p. 800; footnote 4, p. 804; the captions' 2057 pairs) the paper
+prints 893 result numbers. 28 repeat a scored cell (Table 4's means, standard deviations and
+serial correlation, 12; Table 5 Panel A's mean, standard deviation, loss probability and minimum,
+16), so 865 are distinct, and the check scores exactly those.
+
+**The rest of the text.** A sweep of every result-like number outside the tables (percentages,
+decimals, basis-point and month counts) found 78, recorded in the manifest with page, quotation
+and status: 12 scored, 42 duplicates of table cells, 17 derived from table cells (tested in
+`CLAIMS.md`), 5 rule parameters and 2 other studies' estimates. The first hand inventory had
+listed the derived numbers by section and had missed two of them, the abstract's "11%" (pp.
+797-798) and the 30-55 / 20-35 bp drops (p. 808); neither changes the ceiling, since derived
+numbers are not scored.
+
+**The lock.** `tests/test_ceiling.py` fails when the manifest and the article disagree (the
+re-count, skipped without `pdftotext`), when a block's printed count is not its scored plus its
+duplicate cells, or when the committed check's `Cells: N` for any block, or its score line's
+total, differs from the manifest. A negative control (Table 6 edited to 47 cells) fails with
+"Table 6: the check scores 47 cells, the manifest 48". From here on a PR moves the numerator only.
+
+**A page citation.** Table 5 is printed on p. 815; p. 816 is the page of the text that discusses
+it (the VaR sentences). `COVERAGE.md` and `CEILING.md` give the table's page; the sections and
+rows that quote those sentences keep p. 816, which is right for the quotations.
