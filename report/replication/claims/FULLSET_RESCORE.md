@@ -52,13 +52,16 @@ must be re-read once the branch is rebased on main before any adoption.
 | S5b | fully invested on the gross book, 2 sum(dL-dS)/sum(L+S) | `--capital-base gross` | 299.0 | -112.0 |
 | S5c | fully invested on the long book, sum(dL-dS)/sum L | `--capital-base long` | 405.0 | -6.0 |
 | S6 | Table 2 Panel A over every cohort, censored windows included | `--panel-a-cohorts all` | 410.0 | -1.0 |
-| **S7** | **formation universe without the share-type filter** | `--share-classes wide` | **417.5** | **+6.5** |
-| S7-SB | the same, shares of beneficial interest only | `--share-classes wide --share-classes-file <SB map>` | 408.0 | -3.0 |
-| S7-AD | the same, ADRs only | `--share-classes wide --share-classes-file <AD map>` | 418.0 | +7.0 |
+| S7 | formation universe without the share-type filter, the flag's default map (1,677 permnos) | `--share-classes wide` | 411.0 | 0.0 |
+| S7-SB | the same, shares of beneficial interest only (299) | `--share-classes wide --share-classes-file <SB map>` | 407.5 | -3.5 |
+| S7-AD | the same, ADRs only (1,378) | `--share-classes wide --share-classes-file <AD map>` | 415.0 | +4.0 |
+| S7-all | the complete reading: every share type the raw files carry (2,079), all five caches rebuilt | `--share-classes wide --share-classes-file <complete map>` | 411.0 | 0.0 |
 
-The two that beat 411.0 are in bold. S4a-S4b, S5a-S5c and S7 are one reading each with
-the sub-readings the older notes never separated; S7's splits exist to test whether its
-gain has one cause or four (section 4).
+Only S4b beats 411.0. S4a-S4b, S5a-S5c and S7 are one reading each with the sub-readings the
+older notes never separated; S7's splits exist to test whether its gain has one cause or four
+(section 4). These are the 2005-archive scores: the S7 rows read 417.5 / 408.0 / 418.0 before
+REVIEW_NOTES section 87, which measured them on today's factor files and on a map that stopped
+short of units, and both are now corrected.
 ## 3. The readings that lose, and what each one says
 
 Per-block deltas against the base; a block not listed did not move.
@@ -119,7 +122,7 @@ the end of the sample; the shipped one drops them. The caption says "per six-mon
 period", which the completed-window reading honours; the censored cohorts only add
 noise to the cross-cohort means.
 
-## 4. The two readings that beat 411.0
+## 4. The reading that beats 411.0, and the one that used to
 
 ### S4b, cohort weights by pairs selected (411.5, +0.5)
 
@@ -144,78 +147,105 @@ screened cache but goes through `_strategy_series`, so with `--cohort-weights` i
 the per-cohort weights of the *main* cache's pool sizes. For the fixed-rank portfolios
 that makes no difference; for the "all" row of Table 9 A it does, and that is the -0.5.
 
-### S7, the formation universe without the share-type filter (417.5, +6.5)
+### S7, the formation universe without the share-type filter (re-measured: 411.0, not +6.5)
 
-Table 2 A +0.5, Table 5 A +0.5, Table 7 +4.5, Table 8 +4.0, numbers in the text +1.0,
-Table 2 B -1.0, Table 3 -3.0, Table 4 -3.0.
+Re-measured as one universe applied to all five caches and on the 2005 factor archives the check
+ships with: **411.0 of 865, the shipped score, with 139 of the 865 marks moving and netting zero**
+(REVIEW_NOTES section 87 has the build, the stamps and the mark-by-mark diffs; this subsection
+replaces the 417.5 reading that stood here). Per block: Table 7 +3.5, Table 8 +2.0, the text's
+numbers +2.0, Table 9 A +1.0, Tables 2 A / 5 A / 5 B / 6 / Figure 4 +0.5 each, Table 2 B 0.0,
+Table 1 -1.5, Table 3 -2.5, Table 9 B -2.5, Table 4 -4.5.
 
-**What the paper says.** The formation screen is p. 802, section 2.1: "In each pairs
-formation period, we screen out all stocks from the CRSP daily files that have one or
-more days with no trade. This serves to identify relatively liquid stocks as well as to
-facilitate pairs formation." That is the whole screen. The paper never restricts the
-sample to CRSP's ordinary common shares, and our universe does: METHOD.md's universe row
-is `securitytype='EQTY' AND securitysubtype='COM' AND sharetype='NS'`, and the `NS` is a
-convention we added, not a screen the paper names.
+**What the paper says.** Section 2.1, printed p. 803 (the page number 802 that stood here was the
+preceding page's footer): "In each pairs formation period, we screen out all stocks from the CRSP
+daily files that have one or more days with no trade. This serves to identify relatively liquid
+stocks as well as to facilitate pairs formation." That is the whole screen. The paper never
+restricts the sample to CRSP's ordinary common shares, and our universe does: METHOD.md's universe
+row is `securitytype='EQTY' AND securitysubtype='COM' AND sharetype='NS'`. The `NS` is a convention
+we added, not a screen the paper names - though it is a convention with an independent basis:
+`report/data_review/A_FINDINGS.md` records `EQTY`/`COM`/`NS` as the legacy SHRCD 10/11
+equivalence (the codes the paper's generation called common stock) and `AD` as the SHRCD-30xx
+analogue the filter drops.
 
-**What the reading does.** `--share-classes wide` admits the share types the `NS` filter
-rejects, on the same day rule, the same no-trade screen, the same frozen-quote screen,
-the same exchange list. The map is `data/raw/shareclass_sb_ad.parquet` (1690 permnos:
-1378 ADR, 299 shares of beneficial interest, 13 certificates), built by
-`scripts/experiments/share_class_map.py` from the raw WRDS daily extract. The map itself is not committed (it is derived from
-`data/raw`, which never is); one command regenerates it byte for byte. The cache stamp
-records the map's sha256, so two maps can never share a cache.
+**What the reading does, and which map.** `--share-classes wide` admits the share types the `NS`
+filter rejects, on the same day rule, the same no-trade screen, the same frozen-quote screen, the
+same exchange list. Three different maps have been called "the map" on this page; they are:
 
-**The support, and the reason it is weaker than it looks.** The printed handle is
-p. 812's caption: "The average number of stocks in the industry groups are as follows:
-156 Utilities, 61 Transportation, 371 Financials, and 1729 Industrials." Our means are
-137 / 61.4 / 347 / 1750 with the `NS` filter; the wide reading gives 139 / 62.6 / 380 /
-1800. Utilities moves toward the paper, Financials moves from -6.5% to +2.4% of the
-printed count, Transportation and Industrials move away: two of the four get closer. The
-count marks do not move at all.
+| flag | file | permnos | content |
+|---|---|---|---|
+| `--share-classes wide` (default) | `data/raw/shareclass_sb_ad.parquet` | 1,677 | SB 299 + AD 1,378 |
+| `--share-classes wide --share-classes-file /tmp/allcls.parquet` | scratch | 1,690 | the above + CE 13 |
+| the complete reading (REVIEW_NOTES 87) | `shareclass_all.parquet`, sha256 `5433e8b4be8d...` | 2,079 | every type the raw files carry under `EQTY`/`COM`: SB + AD + UG 394 + CE |
 
-The number that does move hard is Table 2 Panel A's `avg_pairs_traded_per_period`: 1.88e3
-for "all" against the paper's 1.94e3 (3.1% low), and 1.95e3 under the wide reading (0.5%
-high). The paper's pair count per six-month period is a direct measure of how large its
-formation universe was, and it is a printed number whose mark does *not* change, so this
-is not the reading scoring itself. It is the strongest single piece of evidence for S7.
+The sentence that stood here - "the map is `data/raw/shareclass_sb_ad.parquet` (1690 permnos:
+1378 ADR, 299 shares of beneficial interest, 13 certificates)" - added the 13 certificates to a
+1,677-permno file: certificates are a fourth class, in a different file, and units (`UG`, 394
+permnos) were missing from the reading altogether. Both files are derived from `data/raw`, which
+is never committed; the map script regenerates either byte for byte, and the cache stamp records
+the map's sha256, so two maps can never share a cache.
 
-**The reason it is not adopted here.** The reading is not one number, it is a family, and
-the family's spread is larger than its gain:
+**The support, and the reason it is weaker than it looks.** The printed handle is p. 812's
+caption: "The average number of stocks in the industry groups are as follows: 156 Utilities, 61
+Transportation, 371 Financials, and 1729 Industrials." Our means are 137 / 61.4 / 347 / 1.75e3
+with the `NS` filter and 140 / 63.4 / 388 / 1.81e3 under the complete map: Utilities moves toward
+the paper, Financials crosses from -6.5% to +4.6%, Transportation and Industrials move away, and
+the count marks do not move at all.
+
+The number that does move hard is Table 2 Panel A's `avg_pairs_traded_per_period`: 1.88e3 for
+"all" against the paper's 1.94e3 (3.1% low), 1.95e3 on the 1,690 map (+0.5%), 1.97e3 on the
+complete map (+1.5%). The paper's pair count per six-month period is a direct measure of how large
+its formation universe was, and it is a printed number whose mark does *not* change. It is still
+the strongest single piece of evidence for a wider universe - and note that it is closest at the
+1,690 map that drops units, not at the complete one.
+
+**The reason it is not adopted here.** The reading is not one number, it is a family, and on one
+factor vintage (the 2005 archives) the family spans 7.5 points:
 
 | universe | score | delta |
 |---|---|---|
 | `NS` (shipped) | 411.0 | - |
-| + shares of beneficial interest (299 stocks) | 408.0 | -3.0 |
-| + shares of beneficial interest + ADRs (1677) | 414.5 | +3.5 |
-| + all three classes, no share-type filter (1690) | **417.5** | **+6.5** |
-| + ADRs only (1378 stocks) | 418.0 | +7.0 |
+| + shares of beneficial interest (299 stocks) | 407.5 | -3.5 |
+| + shares of beneficial interest + ADRs (1,677, the flag's default) | 411.0 | 0.0 |
+| + ADRs only (1,378 stocks) | 415.0 | +4.0 |
+| + SB, AD and certificates (1,690) | 415.0 | +4.0 |
+| every type the files carry (2,079), shipped side caches | 412.0 | +1.0 |
+| every type the files carry (2,079), side caches rebuilt | **411.0** | **0.0** |
 
-Five defensible definitions of "the paper's universe", ten points apart, and the best of
-them (+7.0, ADRs alone) is the one nothing in the paper supports: the sector counts that
-are the printed handle are about utilities and financials, not about foreign issuers, and
-SB alone *loses*. A reading whose gain swings by ten points across its own definitional
-choices is exactly the kind of fit the campaign's evidence rule exists to refuse.
+Six readings beside the shipped universe, the seven of them 7.5 points apart, and the complete one -
+the only member with no free parameter - scores exactly what ships. A reading whose number swings
+across its own definitional choices and lands on the baseline when the choices are all taken
+cannot be adopted by taking the top of the range; that would be selection by score.
 
-There is a second, mechanical reason: 147 of the check's marks change under the wide
-universe (40 tilde-to-check, 39 cross-to-tilde, 34 check-to-tilde, 26 tilde-to-cross, 4
-each way between the extremes) and the net is +3.5. A definitional change that churns a
-sixth of the marked set and nets half a percent is noise with a sign, not a finding.
+There is a second, mechanical reason: 139 of the check's marks change under the complete wide
+universe (45 tilde-to-check, 35 check-to-tilde, 23 tilde-to-cross, 23 cross-to-tilde, 9
+check-to-cross, 4 cross-to-check) and the net is 0.0. A definitional change that churns a sixth of
+the marked set, nets nothing, and (as REVIEW_NOTES section 87 shows) swings 3 to 4 points on 13
+certificate permnos and 3 points back on 394 unit permnos is noise with two signs, not a finding.
 
-**What would settle it.** If the coordinator wants the wider universe, the defensible
-choice is the one with no free parameter - all the share types the raw files carry, no
-selection among them, 417.5 - and not the 418.0 variant. It needs, at merge, the same
-treatment as a cache-format bump: a 474-cohort rebuild of the shared main cache under
-`--share-classes wide` (about four minutes at eight workers on this machine), the side
-caches rebuilt for Table 9 A and Table 6 if their universes are to stay consistent, a
-re-pin of the manifest to that code, `tests/replication_conformance.json`'s threshold
-moved to 417.5, and one `SCORE_LOG.md` row (30) with REVIEW_NOTES section 81. None of
-that is done here, because whether the paper's "common stocks" includes ADRs is a
-judgment about the paper, not a measurement, and the coordinator owns it.
+**Why the number here was 417.5.** Three separate causes, each measured in REVIEW_NOTES section 87:
+the reading was scored on today's factor files rather than the 2005 archives (the same 1,690 cache
+reads 417.5 there and 415.0 here, and the same 1,677 cache 414.5 there and 411.0 here); the four
+side caches stayed on the shipped `NS` universe, which is worth +1.0 for the complete map (412.0 ->
+411.0 when they are rebuilt); and the map stopped at certificates, so units were in neither the map
+nor the reading (adding them costs 3.0 against the certificates' 4.0). None of the three is a
+property of the paper.
+
+**What would settle it.** Nothing in the score can: the complete definition scores what ships. If
+the user wants the paper's literal screen rather than the score - the paper names no share-type
+filter, and that silence is the whole argument - the reading to adopt is the complete one, 2,079
+permnos, not the 415.0 variant. It needs, at merge, the same treatment as a cache-format bump: a
+474-cohort rebuild of the shared main cache under `--share-classes wide --share-classes-file` (67 s
+at six workers on this machine), the four side caches rebuilt under the same map, a re-pin of the
+manifest to that code, `tests/replication_conformance.json`'s threshold left at 411.0 (the score
+does not move), and one `SCORE_LOG.md` row (30) recording 411.0 of 865 under the wide universe.
+None of that is done here, because whether the paper's "common stocks" includes ADRs, units and
+certificates is a judgment about the paper, not a measurement, and the coordinator owns it.
 
 ## 5. What this closes
 
-Twelve of the thirteen readings lose or tie; the two that gain do so by 0.5 and 6.5
-points, and the second one's own variants straddle the baseline by ten points. The
+Twelve of the thirteen readings lose or tie; the one that gains does so by 0.5 points, and S7's
+apparent 6.5 was a wrong factor vintage, a map that stopped short of units, and four side caches
+left on the old universe - made consistent it scores 411.0 (section 4, REVIEW_NOTES section 87). The
 campaign's remaining levers are therefore not in this list: the readings that need code
 are exhausted, the 411.0 the check ships is not beaten by any of them in a way the
 evidence rule would let us adopt, and the gap that is left is the reversal factor
@@ -242,4 +272,11 @@ touches.
 The first build of a reading is the expensive one (474 cohorts, about three minutes at
 eight workers here, five at four); an `--aggregate-only` re-score of an existing cache is
 about four minutes at one worker. S's original six readings (S1-S6) were measured under
-the same harness; their checks are the `s1`-`s6` run directories.
+the same harness; their checks are the `s1`-`s6` run directories, and like the S7 lines above
+they were made on today's factor files, which is why the S7 rows here are restated from the
+2005-archive re-scores.
+
+The consistent S7 reading - the pinned complete map, the five wide caches and both scores -
+reproduces from `.review/wt/r7-A` with the commands in REVIEW_NOTES section 87; its checks are
+`.private/check_wide` (411.0) and `.private/check_mixed` (412.0), and the map's sha256 is
+`5433e8b4be8dbe30bd5d2253953aafeed24fcec4402914101959613defb0b0a7`.
