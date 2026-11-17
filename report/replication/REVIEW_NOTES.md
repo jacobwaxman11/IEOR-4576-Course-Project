@@ -3575,3 +3575,65 @@ threshold does not move. `REPLICATION_MAP.md` carries the 48 cells as class I.
 **What the score does not say.** Scoring Table 6 does not change CLAIMS claim 3's verdict: the
 random pairs still lose money in 12 of 16 series, sit below the true pairs in all 16 and their
 difference still has t > 2 in all 16, which is what "replicated in substance" rests on.
+
+## 69. Table 6's four open readings, measured (2026-11-16): 337.0 -> 337.0 (investigation)
+
+Table 6's 48 cells are the widest miss in the check (8 / 6 / 34 against the paper, PR #71), and
+they miss in two patterns: our fully-invested random losses are 2-3 times the paper's although
+the standard deviations match, and the paper's committed means are 0.6-0.85 of its
+fully-invested means in every column while ours are near zero. `claims/TABLE6_READINGS.md`
+measures the four conventions the paper does not pin down, one switch each on
+`scripts/claims/table6_random_pairs.py`, with the shipped behaviour as every default so
+`--mode control` still reproduces the cache exactly (`max_diff_shipped` 0.0, 948 cohort-waits,
+5,688 cells, re-run after the change). Nothing ships: the scored check and SCORE_LOG are
+unchanged, which is why this section moves the total 337.0 -> 337.0.
+
+**The control's vector-layer line.** The regenerated `claims/TABLE6_control.log` prints
+`max_diff_vector_layer` 0.173, where the log committed on 2026-11-02 printed 1.3e-15. The log
+predates SCORE_LOG row 18, which made the shipped committed series the literal payoffs, while
+`t6_engine.book_months` (the vectorised cross-check) still builds committed as the book scaled by
+`n_open / N`, which is reading 1's book-share: the gap is committed-only (employed agrees to 4e-16
+on 1999-09), and no scored number uses the vector layer. The same comparison confirms reading 1
+independently: book-share computed through `monthly_series` with an empty trade log and through
+the vector layer agree to 2-4e-16 on four cohort-waits (1999-09 both waits, 1975-01 and 1963-07;
+coordinator check).
+
+| reading | option | 48-cell score | the paper's words | verdict |
+|---|---|---|---|---|
+| shipped control | defaults | 11.0 (8 / 6 / 34) at 200 reps, `vol_common_t6` | - | baseline |
+| committed capital = value-weighted book x share open | `--committed-capital book-share` | 13.0 (8 / 10 / 30) at 200, `<scratch>/book200` | "value-weighted portfolios of n pairs" (caption, p. 819) | supported: restores 0.69-0.76 at every column where the shipped literal series gives -0.01 to 0.16; +2.0 |
+| random stocks from the whole panel | `--pool panel` | 15.5 (12 / 7 / 29) at 200, `<scratch>/panel200` | "two random securities" (text, p. 818) | mixed: committed means then match the paper, fully-invested means move further away; +4.5 |
+| last month = 21 trading days before the open | `--prior-month trading` | 11.0 (7 / 8 / 33) at 50, `<scratch>/prior50` | "previous month's performance" (text) against "on the day the position is opened" (caption) | contradicted: no gain, and columns 2-4 drift further |
+| statistics pooled over replications | `--stats pooled` | unchanged in every configuration | "computed over 200 replications" (caption) | neutral: means identical, sd within 2.2%, medians within 0.07 bp |
+
+**The committed reading is the one the text supports.** The caption calls the portfolios
+"value-weighted ... of n pairs", and the paper's committed/fully-invested ratio (0.606 / 0.694 /
+0.848 / 0.805 for the fully-invested denominator, and the same 0.6-0.85 in its Table 1) is what
+a value-weighted book scaled by the share of pairs open produces: 0.759 / 0.687 / 0.752 / 0.705
+on our draws at 200 replications. The shipped literal series (`sum_p pi_p,t / N selected`,
+SCORE_LOG row 18) collapses in Table 6 alone because a replication that draws a security with no
+data after the open dilutes the mean by the withdrawn pairs and can flip its sign; the same
+definition is right for Tables 1, 3 and 9 A, which is why our Table 1 ratio (0.60-0.66) matches
+the paper's there. A committed-cell-only change would add 2.0 points.
+
+**The pool reading scores higher but is not supported.** Drawing from every common CRSP stock in
+the trading window fixes the committed level (-0.00084 against -0.00083 in the top five) but
+doubles the fully-invested losses (-0.0041 against the paper's -0.0014, sd 0.047 against 0.055),
+so it gains 4.5 points while moving the central column the wrong way. The text names no pool, so
+this should not ship on the score alone.
+
+**What is left.** Fact (a) survives all four readings: our random pairs lose steadily while the
+paper's lose about half as much per month, with the same dispersion. What could explain it is not
+a reading of a sentence but a detail of the draw (uniform over the decile, as shipped, against a
+distance- or size-weighted draw) or of the accounting (what happens when a drawn leg stops
+trading, which the current run treats as a forced exit at the last available row). Those are
+recorded as the next experiment, not adopted.
+
+**Reproduce.** Each switch is one flag on the claim script; the doc names every run directory:
+
+    python scripts/claims/table6_random_pairs.py --mode run --reps 200 --workers 8 \
+      --cache-root <R>/vol_common --out-root <scratch>/book200 --committed-capital book-share
+    python scripts/claims/table6_random_pairs.py --mode control --cache-root <R>/vol_common
+
+`--mode control` must print `max_diff_shipped: 0.0`; the 48-cell tallies are read with the
+check's own `_mark` rule against `scripts/claims/table6_paper.json`.
