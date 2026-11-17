@@ -1,6 +1,6 @@
 # The paper as a dependency graph: what each cell depends on, and why the misses cluster
 
-Compiled 2026-11-16 against SCORE_LOG row 24 (367.0 of 709 cells), the base after PR #64,
+Compiled 2026-11-16 against SCORE_LOG row 25 (393.0 of 849 cells), the base after PR #64,
 after Tables 9 Panel A, 9 Panel B, 6 and 5 Panel B joined the scored set, after the five-factor
 block moved to the losers-only reversal series and after the daily panel joined the cache
 (format 7). The other documents answer
@@ -15,12 +15,12 @@ Three things come out of it:
    (universe, formation, trading rule) are pinned by numbers that depend on nothing downstream,
    and they pass: the published pair and stock counts, the 1999 draft's trigger and composition
    rows, the trading statistics and Figure 1. The sector map in particular is not the bottleneck.
-2. Of the 709 scored cells, 299 depend only on the location, dispersion and composition of the
-   series, and they score 239.5 (80%). The other 410 cells fall into eight named causes, seven
-   of which no convention choice can move: the paper's own arithmetic (39 cells), the published
+2. Of the 849 scored cells, 299 depend only on the location, dispersion and composition of the
+   series, and they score 239.5 (80%). The other 550 cells fall into eight named causes, seven
+   of which no convention choice can move: the paper's own arithmetic (69 cells), the published
    edition disagreeing with its own earlier edition (12), the paper's unrebuildable reversal
-   factor (108), the third and fourth moments of a handful of months (160), the late period (11),
-   the Ibbotson block (24), persistence (8), and the random-pair bootstrap, whose cells measure
+   factor (198), the third and fourth moments of a handful of months (160), the late period (11),
+   the Ibbotson block (44), persistence (8), and the random-pair bootstrap, whose cells measure
    our own draws rather than the paper's (48, class I).
 3. The last untried universe reading, that the published edition's 1997-2002 extension used a
    different stock population, is measured here (section 4) and closed: a Nasdaq-only late
@@ -56,30 +56,35 @@ the ones below. A miss at a pin locates the cause at or above that stage.
 | S4 accounting | monthly and daily series of each portfolio | Table 1 Panel B = Table 7 long minus short to 1 bp (identity, row 17); fully invested / committed ratios 1.64-1.90 / 1.58-1.81; Table 5 Panel B daily sd 0.496 / 0.492, 0.302 / 0.296, 0.288 / 0.277 | location and dispersion match (section 2, class F) and are scored since row 24; shape does not (class D) |
 | S5 regressions | loadings on factors | French Mkt, SMB, HML, UMD reproduce the paper's printed factor sd to 0.5%; Ibbotson intercepts 3 of 4 within 10% | the reversal factor is unidentified (`REVERSAL_FACTOR_AUDIT.md`), Table 8 Panel A violates the R^2 identity (`PAPER_CONSISTENCY.md`) |
 
-## 2. Census: the 709 cells by cause
+## 2. Census: the 849 cells by cause
 
-Every scored cell of `REPLICATION_CHECK.md` at row 24, assigned to one cause. The assignment is
-mechanical (statistic family, table, column) and the tally reproduces the shipped 367.0.
+Every scored cell of `REPLICATION_CHECK.md` at row 25, assigned to one cause. The assignment is
+mechanical (statistic family, table, column) and the tally reproduces the shipped 393.0.
 
 | class | cells | ✓ | ~ | ✗ | points | rate | what would move it |
 |---|---|---|---|---|---|---|---|
 | **F** location, dispersion, composition, trading statistics, books, Sharpe, equity premium, Figure 1, Tables 9 A's and 9 B's moments, Table 5 B's mean, sd and loss probability | 299 | 204 | 71 | 24 | 239.5 | 0.80 | the remaining 24 ✗ are the 12 of row 21 (Transportation's mean, t and median (4, Q6), the median of Financials and the t and median of Industrials (5), the "all" column's share of negative months (1) and the two books' monthly serial correlation (2)) plus Table 9 B's 12: its fully-invested mean and median columns and the share-negative row (REVIEW_NOTES 64) |
 | **D** shape: skewness, kurtosis, minimum, maximum of Tables 1, 3, 9 A and 9 B; Table 5A percentiles; Table 5 B's four quantiles and minimum | 160 | 43 | 42 | 75 | 64.0 | 0.40 | which pairs hold the top ranks in a few months (section 5); not a parameter |
-| **C** reversal factor: Table 4 five-factor block, Table 8 post-1988 regressions (3 portfolios), Figure 4 residuals, Table 7's 56 regression cells | 108 | 14 | 19 | 75 | 23.5 | 0.22 | the scored series is the losers-only one the paper's own Table 8 arithmetic implies (REVIEW_NOTES 61, 63); ST_Rev is printed unscored and scores 7.0 on the Table 4/8 rows and 14.5 on Table 7's |
-| **A** paper-side: Table 8 pre-1989 regressions, Table 8 post-1988 101-120 regression, Table 2B decile-difference row | 39 | 4 | 5 | 30 | 6.5 | 0.17 | nothing: the printed numbers violate an OLS identity or are portfolio-invariant (`PAPER_CONSISTENCY.md`) |
-| **G** Ibbotson block of Table 4 | 24 | 7 | 7 | 10 | 10.5 | 0.44 | the bond premia are Goyal-Welch's copy of Ibbotson's series and the small-stock premium a rebuild; loadings are small numbers scored as ratios |
+| **C** reversal factor: Table 4 five-factor block, Table 8 post-1988 regressions (3 portfolios), Figure 4 residuals, Table 7's 56 regression cells, and their 90 t-statistics | 198 | 21 | 34 | 143 | 38.0 | 0.19 | the scored series is the losers-only one the paper's own Table 8 arithmetic implies (REVIEW_NOTES 61, 63); ST_Rev is printed unscored and scores 7.0 on the Table 4/8 rows and 14.5 on Table 7's |
+| **A** paper-side: Table 8 pre-1989 regressions, Table 8 post-1988 101-120 regression, Table 2B decile-difference row, and their 30 t-statistics | 69 | 5 | 9 | 55 | 9.5 | 0.14 | nothing: the printed numbers violate an OLS identity or are portfolio-invariant (`PAPER_CONSISTENCY.md`) |
+| **G** Ibbotson block of Table 4, coefficients and t-statistics | 44 | 14 | 10 | 20 | 19.0 | 0.43 | the bond premia are Goyal-Welch's copy of Ibbotson's series and the small-stock premium a rebuild; loadings are small numbers scored as ratios |
 | **B** edition: Table 2A trigger (top 5, top 20), Table 2B top-5/20 sector mix | 12 | 3 | 2 | 7 | 4.0 | 0.33 | nothing on this data: ours matches the 1999 draft's values, the published edition's differ from both (section 4) |
 | **E** late period: Table 8 post-1988 mean and sd, Figure 4 raw correlations | 11 | 2 | 3 | 6 | 3.5 | 0.32 | the 1999-2002 loose-pair population (Q1, Q9) |
 | **H** persistence: Table 5A and Table 5B serial correlation | 8 | 4 | 1 | 3 | 4.5 | 0.56 | same as E (the 101-120 band after 1988); Panel B's 101-120 cell is a printed zero and its lag-1 is 0.04 |
 | **I** random-pair bootstrap, measured against our own draws (Table 6) | 48 | 8 | 6 | 34 | 11.0 | 0.23 | nothing on this data: the paper's own draws are not published, so the cells compare our resampling with our own true-pair series (REVIEW_NOTES 65) |
-| total | 709 | 289 | 156 | 264 | 367.0 | 0.52 | |
+| total | 849 | 304 | 178 | 367 | 393.0 | 0.46 | |
 
 Every row sums to its cell count and each mark column to the total: check
-204+43+14+4+7+3+2+4+8 = 289, tilde 71+42+19+5+7+2+3+1+6 = 156, cross 24+75+75+30+10+7+6+3+34
-= 264, and 289 + half of 156 is the 367.0 the check prints. Table 9 Panel A splits 28 cells into
+204+43+21+5+14+3+2+4+8 = 304, tilde 71+42+34+9+10+2+3+1+6 = 178, cross 24+75+143+55+20+7+6+3+34
+= 367, and 304 + half of 178 is the 393.0 the check prints. Table 9 Panel A splits 28 cells into
 F (20 / 8 / 0) and 16 into D (2 / 2 / 12); Table 9 Panel B splits 28 into F (6 / 10 / 12) and 16
 into D (4 / 6 / 6); Table 6 is class I in full (8 / 6 / 34 = 11.0); Table 5 Panel B splits its 36
 into F (11 / 1 / 0), D (13 / 6 / 1) and H (2 / 1 / 1).
+
+**Base note for row 25.** The 140 printed regression t-statistics join their coefficients' classes: C +90
+(Tables 4 and 7, Table 8 after 1988 except 101-120: 7 / 15 / 68 = 14.5), A +30 (Table 8 before 1989 and
+its 101-120 column after 1988: 1 / 4 / 25 = 3.0) and G +20 (Ibbotson: 7 / 3 / 10 = 8.5), so the check
+grows from 709 to 849 cells and from 367.0 to 393.0, and no other row moves.
 
 **Base note for row 24.** Table 5 Panel B adds 36 cells: 12 class F (11 / 1 / 0 = 11.5), 20 class
 D (13 / 6 / 1 = 16.0) and 4 class H (2 / 1 / 1 = 2.5), so the check grows from 673 to 709 cells
@@ -228,11 +233,11 @@ The two-track reading the census supports:
    sector series (class F, 80%), monthly and daily; the long and short books; the Sharpe ratios
    and the equity premium; Table 8's pre-1989 moments; the Ibbotson intercepts. The paper's 24 testable claims
    hold in 19 cases (`CLAIMS.md`).
-2. **Divergent, with the cause named.** A: the paper's own arithmetic (39 cells). B: the published
-   edition against its earlier one (12). C: an unrebuildable factor (108). D: the third and fourth
+2. **Divergent, with the cause named.** A: the paper's own arithmetic (69 cells). B: the published
+   edition against its earlier one (12). C: an unrebuildable factor (198). D: the third and fourth
    moments of two windows (160). E and H: the late-period loose pairs (19).
 
-Quoting one number hides this. The check's 367.0 of 709 (52%) and the class-F 239.5 of 299 (80%)
+Quoting one number hides this. The check's 393.0 of 849 (46%) and the class-F 239.5 of 299 (80%)
 should be quoted together, with the census table, so that a reader sees which kind of cell is
 missing. The same table says what further work can and cannot buy: classes A and B cannot move on
 any data; C was moved by adopting a hypothesis about an error in the paper (the losers-only

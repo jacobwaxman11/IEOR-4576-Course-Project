@@ -3709,6 +3709,109 @@ direction are the 54 already marked check, which the audit treats as fragile, no
 parses to 326.0 of 625 with 255 / 142 / 228, the test suite and `make verify-targets` are unaffected,
 and the manifest needs no re-pin because no pinned file moved.
 
+## 67. The printed regression t-statistics of Tables 4, 7 and 8 join the scored set (2026-11-16): 326.0 -> 352.0; 367.0 -> 393.0 of 849 on main
+
+The paper prints Newey-West t-statistics for every regression coefficient: Table 4 in parentheses
+beside each coefficient (p. 814, five-factor block and Ibbotson block), Table 7 on a t-Statistic row
+under each of six coefficients for each book (p. 821), and Table 8 on a t-Statistic row under each
+coefficient per panel (p. 822). Its notes fix the estimator: six Newey-West lags. The driver already
+computed all of them (`factor_tstats`, no small-sample correction, the paper's statement); they were
+printed beside the paper's values and not counted. Contract H scores all 140: Table 4 24 + 20,
+Table 7 48, Table 8 48. The typed values are PAPER_TABLE4_T, PAPER_TABLE8_T and the existing
+PAPER_TABLE7_T, and `verify_paper_targets.py` re-reads every one from the PDF text layer (Table 4 t
+24 + Ibbotson t 20, Table 7 t 48, Table 8 t 48), so a typo cannot survive `make verify-targets`.
+The unscored 'alpha t-statistic' rows and the Table 7 '(unscored)' t rows are gone; the ST_Rev
+alternative sections print their t rows unscored beside their coefficients.
+
+**What moved.** On main (after #71 and #72) the total rises 367.0 -> 393.0 of 849 cells (check 304 /
+tilde 178 / cross 367); on the branch's first base it was 326.0 -> 352.0 of 765. The 709 existing marks
+are unchanged. The 140 new cells score 15 / 22 / 103 = 26.0: Table 4
+27 / 23 / 54 of 104 (the 44 t cells 8 / 9 / 27), Table 7 36 / 18 / 82 of 136
+(t cells 5 / 6 / 37), Table 8 16 / 22 / 82 of 120 (t cells 2 / 7 / 39). The intercept t rows
+move most: our alphas are larger and more significant than the paper's (top 5 6.66 against 3.81),
+so the t block inherits the coefficient misses rather than adding a new defect. The Ibbotson t
+rows are the exception: 7 check / 3 tilde / 10 cross of 20.
+
+Cell-by-cell marks of the 140 new cells (✓ within 10%, ~ within 25%, ✗ beyond):
+
+**Table 4, five-factor t (class C)**
+
+| row | top 5 | top 20 | 20 after top 100 | all |
+|---|---|---|---|---|
+| intercept | ✗ | ~ | ✗ | ✗ |
+| market | ✗ | ~ | ~ | ✗ |
+| smb | ✗ | ✗ | ✗ | ✗ |
+| hml | ✗ | ✗ | ✗ | ✗ |
+| momentum | ✗ | ~ | ✓ | ~ |
+| reversal | ✗ | ✗ | ~ | ✗ |
+
+**Table 4, Ibbotson t (class G)**
+
+| row | top 5 | top 20 | 20 after top 100 | all |
+|---|---|---|---|---|
+| ibbotson_intercept | ✓ | ✓ | ✓ | ✓ |
+| ibbotson_market | ✗ | ✗ | ~ | ✗ |
+| ibbotson_small_premium | ✗ | ✗ | ✗ | ~ |
+| ibbotson_default_premium | ✗ | ✓ | ~ | ✓ |
+| ibbotson_horizon_premium | ✓ | ✗ | ✗ | ✗ |
+
+**Table 7, book t-statistics (class C)**
+
+| row | top 5 | top 20 | 20 after top 100 | all |
+|---|---|---|---|---|
+| long: intercept | ✗ | ✗ | ✗ | ✗ |
+| long: market | ✗ | ✗ | ✗ | ~ |
+| long: smb | ✗ | ✗ | ✗ | ✗ |
+| long: hml | ✗ | ~ | ✓ | ✗ |
+| long: momentum | ✓ | ✗ | ✗ | ✗ |
+| long: reversal | ✗ | ✗ | ✗ | ✗ |
+| short: intercept | ✓ | ~ | ✗ | ✓ |
+| short: market | ~ | ✓ | ✗ | ✗ |
+| short: smb | ✗ | ✗ | ✗ | ✗ |
+| short: hml | ✗ | ~ | ~ | ✗ |
+| short: momentum | ✗ | ✗ | ✗ | ✗ |
+| short: reversal | ✗ | ✗ | ✗ | ✗ |
+
+**Table 8, subperiod t-statistics (class A pre, C post except 101-120)**
+
+| row | top 5 | top 20 | 20 after top 100 | all |
+|---|---|---|---|---|
+| pre_intercept | ✗ | ✗ | ✗ | ✗ |
+| pre_market | ✗ | ✗ | ✗ | ~ |
+| pre_smb | ✗ | ~ | ✗ | ✗ |
+| pre_hml | ✗ | ✗ | ~ | ✓ |
+| pre_momentum | ✗ | ✗ | ✗ | ✗ |
+| pre_reversal | ✗ | ✗ | ✗ | ~ |
+| post_intercept | ✓ | ~ | ✗ | ✗ |
+| post_market | ✗ | ✗ | ✗ | ~ |
+| post_smb | ✗ | ✗ | ✗ | ✗ |
+| post_hml | ✗ | ✗ | ✗ | ✗ |
+| post_momentum | ✗ | ✗ | ✗ | ~ |
+| post_reversal | ✗ | ✗ | ✗ | ✗ |
+
+The sample smoke scores the same tables without factor data and does not include the t rows,
+so its threshold stays 110.0. `paper_cells.json` carries the 140 values, the conformance threshold
+is 393.0 and `test_score_wrapper.py` expects 849 cells; the manifest is re-pinned to the code that
+produced this check.
+
+**Census.** The t-statistics join their coefficients' classes in `REPLICATION_MAP.md`: C +90 (Tables 4
+and 7, and Table 8 after 1988 except the 101-120 column; 7 / 15 / 68 = 14.5), A +30 (Table 8 before
+1989 and its 101-120 column after 1988; 1 / 4 / 25 = 3.0), G +20 (Ibbotson; 7 / 3 / 10 = 8.5). The
+first version of this census gave class C 37.0 points for 21 / 34; 21 + 34/2 is 38.0, which is the
+value used now.
+
+**The row-14 subset line.** Since #68 the summary line "Tables 1-3 and 7 alone" counted all of
+Table 7, the regression block included (222.5 of 379), although SCORE_LOG row 14 defines that set
+as Tables 1-3 and Table 7's 32 performance cells. It now counts exactly that set: 212.0 of 323. No
+scored cell changes; the line is a subset tally only.
+
+**Rebased onto main after #72 (2026-11-17, coordinator).** The code commits rebased cleanly (the
+driver keeps Table 6, Table 5 Panel B and the keyword `fmt_spec=`; `paper_cells.json` keeps main's 20
+sections and adds the t values to Tables 4, 7 and 8). The check was regenerated from the format-7
+shared cache with the 9 A, 9 B and Table 6 side caches, not hand-merged: against main's committed
+check the only lines that differ are the summary block, the t rows (unscored before, scored now) with
+their section notes, and the derived ST_Rev totals.
+
 ## 69. Table 6's four open readings, measured (2026-11-16): 337.0 -> 337.0 (investigation)
 
 Table 6's 48 cells are the widest miss in the check (8 / 6 / 34 against the paper, PR #71), and
