@@ -4046,6 +4046,226 @@ RULE_PROVENANCE -> METHOD, REPLICATION_MAP/OPEN_QUESTIONS/PAPER_CONSISTENCY/REVE
 -> GAPS (sections) and analysis/reversal_factor_audit.md, CEILING -> COVERAGE's ceiling section.
 Old names in REVIEW_NOTES sections 1-70 are historical and left as written.
 
+## 72. The factors are French's 2005 files, the vintage the paper had (2026-11-17): 406.0 -> 406.0
+
+Every regression in Tables 4, 7 and 8 runs on French's factors as downloaded today, and French
+has revised them since the paper was written (HML in 2015, market and momentum in the annual
+CRSP refreshes). The paper's own text fixes which vintage it used: the four series are "the
+three factors of Fama and French (1996), augmented by two additional factors" taken from
+Kenneth French's data library (section 2.5, p. 814), and Table 8 prints each factor's standard
+deviation per panel (p. 822) - a measurement of the factors alone, not of the pairs. Only the
+pre-publication files reproduce that column. The check now reads those files
+(`data/raw/french_vintage_2005`), and `--factor-vintage current` restores today's.
+
+**The evidence.** The Internet Archive's captures, before the RFS Advance Access of February
+2006:
+
+| file | Wayback timestamp | member date | first line |
+|---|---|---|---|
+| `F-F_Research_Data_Factors.zip` | 20050930202651 | 2005-09-22 | "created by CMPT_ME_BEME_RETS using the 200508 CRSP database" |
+| `F-F_Momentum_Factor.zip` | 20051029233931 | 2005-10-21 | "created by CMPT_ME_PRIOR_RETS using the 200509 CRSP database" |
+
+URL form `https://web.archive.org/web/<timestamp>id_/http://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/<file>`;
+both are committed whole, not as Git LFS, with url, timestamp, member date, first line and
+sha256 in `data/raw/french_vintage_2005/PROVENANCE.md`
+(`1b6d305a…` and `d9688cd1…`). The 2005 archives are in French's pre-2006 plain-text layout:
+whitespace columns, momentum named `UMD`, a monthly block ended by an annual one;
+`project.factors._txt_monthly_block` reads it.
+
+**Table 8's "Factor sd" column (p. 822), the paper against both vintages.** The windows are the
+two panels' own months (1963-07..1988-12 and 1989-01..2002-12), the check's rule:
+
+| factor | paper pre | today pre | 2005 pre | paper post | today post | 2005 post |
+|---|---|---|---|---|---|---|
+| market | 0.04580 | 0.04595 (+0.3%) | 0.04580 (-0.0%) | 0.04390 | 0.04449 (+1.3%) | 0.04407 (+0.4%) |
+| SMB | 0.02923 | 0.02919 (-0.1%) | 0.02920 (-0.1%) | 0.03856 | 0.03885 (+0.7%) | 0.03887 (+0.8%) |
+| HML | 0.02597 | 0.02601 (+0.1%) | 0.02610 (+0.5%) | 0.03641 | 0.03359 (**-7.7%**) | 0.03644 (**+0.1%**) |
+| momentum | 0.03506 | 0.03497 (-0.3%) | 0.03500 (-0.2%) | 0.04926 | 0.04941 (+0.3%) | 0.04937 (+0.2%) |
+
+HML after 1988 is the one cell that separates the vintages: today's revised HML has a standard
+deviation 7.7% below the printed one, the 2005 file 0.1% above. `tests/test_factors.py::test_2005_loader_reproduces_the_paper_factor_sd`
+holds the eight values to 1%. This is independent, non-fitted evidence: the column measures the
+factors, not our pairs, and it was printed in 2006.
+
+**What the vintage does to the marks.** Nine of the 865 cells move, and the total does not:
+Table 7 -1.0, Table 4 +0.5, Table 8 +0.5. Runs: `<scratch>/.private/out` (2005, the shipped one)
+and `<scratch>/.private/out_current` (today's, `--factor-vintage current`).
+
+| table | cell | today | 2005 |
+|---|---|---|---|
+| Table 7 | `long: r2`, top 5 | 0.341 / 0.39 ~ | 0.351 / 0.39 ✓ |
+| Table 7 | `t: short: intercept`, top 5 | -2.49 / -2.74 ✓ | -2.44 / -2.74 ~ |
+| Table 7 | `t: short: intercept`, all | -4.75 / -5.22 ✓ | -4.45 / -5.22 ~ |
+| Table 7 | `t: short: market`, top 20 | 9.25 / 8.44 ✓ | 10.1 / 8.44 ~ |
+| Table 4 | `t: market`, top 20 | -0.543 / -0.64 ~ | -0.427 / -0.64 ✗ |
+| Table 4 | `t: smb`, 101-120 | -0.734 / -0.5 ✗ | -0.516 / -0.5 ✓ |
+| Table 8 | `post_market`, top 20 | 0.0419 / 0.048 ~ | 0.0447 / 0.048 ✓ |
+| Table 8 | `t: post_market`, all | -2.78 / -2.43 ~ | -2.59 / -2.43 ✓ |
+| Table 8 | `post_reversal`, top 5 | -0.0767 / -0.0626 ~ | -0.0789 / -0.0626 ✗ |
+
+By mark the check goes from ✓ 316 / ~ 180 / ✗ 369 to ✓ 317 / ~ 178 / ✗ 370, score 406.0 both
+ways. Table 8's ten Factor-sd cells keep their marks (all ✓ but the reversal's after-1988 ✗),
+their values as in the table above. The vintage is shipped because the evidence says it is the
+paper's data, not because it scores: it is score-neutral, five of the nine cells improve and
+four worsen, and the trade is not a marker of quality but of how noisy six-lag Newey-West
+t-statistics are at these sample sizes.
+
+**The reversal identification re-run (sections 51 and 61).** With the 2005 factors the four
+known factors' covariance is the paper's, so `implied_covariances` and `paper_system`
+(`scripts/audit_reversal_factor.py --factor-vintage 2005`, output in `<scratch>/audit_2005.md`)
+give: before 1989, at the printed 0.0723, implied correlations **+0.81 market / +0.79 SMB /
+-0.18 HML / -0.15 momentum**, a valid covariance matrix, the valid SD range 0.0608-0.0815;
+after 1988, at the printed 0.0445, **+0.74 / +0.52 / -0.41 / -0.30**, also valid, the range
+0.0396-0.0570. Today's factors give +0.81 / +0.79 / -0.18 / -0.16 (range 0.0609-0.0815) and
++0.79 / +0.55 / -0.53 / -0.30 (range 0.0424-0.0583). Section 51's reading survives the vintage
+unchanged: the printed standard deviation is not a misprint, and the implied factor is a
+long-only-like series; the after-1988 panel moves toward the losers-only series the scored block
+uses (its correlation with the market is +0.72 there, against an implied +0.74, where today's
+factors imply +0.79). The numbers are in `<scratch>/targets.json` for contract Pb.
+
+**What it does not touch.** The prior-month deciles the losers-only reversal series is built
+from are today's: the earliest archived `10_Portfolios_Prior_1_0` file is from 2007 and equals
+today's (monthly returns correlate 0.9995, losers-only SD 0.0687 against 0.0685), so only the
+`RF` the deciles are reduced by follows the vintage. French's `ST_Rev` - added to the library in
+2006, after the paper - is today's file too, and stays the unscored alternative. Tables 1-3, 5,
+6, 9 and Figure 1 do not read factors and are byte-identical; Figure 4's residual correlations
+and the equity-premium column move in value, not in marks.
+
+**Where it lives.** `project.factors.set_vintage` / `vintage_dir` / `--factor-vintage`
+(`scripts/03_replicate.py`, default `2005`, named in the check's conventions paragraph);
+`scripts/claims/table7.py` reads the vintage's directory; `scripts/audit_reversal_factor.py`
+takes the same flag. Both manifest copies (`scripts/rebuild_manifest.json` and
+`score_wrapper.PINNED_MANIFEST`) are re-pinned to the driver that produced the committed check
+over the unchanged cohort cache.
+
+## 73. No reversal construction matches the paper's factor in both subperiods (2026-11-17): 406.0 -> 406.0 (investigation)
+
+The regression cells of Tables 4, 7 and 8 (318 cells) lose more than half the points still open, and
+they hinge on the reversal factor the paper built and never published. Table 8's arithmetic
+identifies its moments (sections 51 and 61): SD 0.0723 before 1989 and 0.0445 after, with market /
+SMB / HML / momentum correlations +0.81 / +0.79 / -0.18 / -0.16 and +0.79 / +0.55 / -0.53 / -0.30
+(today's factors; +0.74 / +0.52 / -0.41 / -0.30 after 1988 with the 2005 ones, section 72). The
+scored losers-only series fits the first window and misses the second (SD 0.069). Contract Pb
+pre-registered a 72-construction grid read from p. 813 and footnote 7 (leg x deciles x weighting x
+sort universe), and a distance (log SD ratio plus the four correlation gaps, summed over the two
+windows), and selected by that distance only.
+
+**Result.** The shipped `french_ew_d3_losers_only` is the nearest construction in both vintages
+(total distance 0.851 today, 0.718 with the 2005 factors); none is closer in both windows, so the
+ship rule admits nothing. Every construction misses the post-1988 SD; the winners-only NYSE/AMEX builds
+that come near it after 1988 (0.044-0.053) move away before 1989. Scored through the standard check
+with the new opt-in `--reversal-factor csv --reversal-csv PATH`, the losers-only series reproduces
+406.0 and `french_ew_d3_winners_only` gives 399.0. The post-1988 regression cells are therefore out
+of reach of any reading of the paper's sentence. Details, both vintages' tables and the
+pre-registration: `claims/REVERSAL_SUBPERIODS.md`; code: `scripts/experiments/reversal_subperiods.py`.
+
+## 74. Table 9 Panel B: six recall readings, and the same-day close ships (2026-11-17): 408.0 -> 411.0
+
+Table 9 Panel B (44 cells) scored 10 / 16 / 18 = 18.0 with the next-day close of section 58. The text
+(p. 824): "we simulate recalls on the short positions, and subsequent closing of the pairs position,
+on days with high volume. High-volume days are defined as days on which daily volume exceeds average
+daily volume over the 18 months (both split-adjusted) by more than one standard deviation." Its
+motivation: "short recalls are more common as the price declines". Contract L measured six readings,
+each a finished 474-cohort run of `scripts/claims/table9b_recalls.py run --reading <id>`
+(`claims/TABLE9B_READINGS.md`, regenerated from the run directories by the script's `readings`
+command):
+
+| id | reading | ✓ / ~ / ✗ | of 44 | change vs our Table 1 B, fully invested (bp) | recall share |
+|---|---|---|---|---|---|
+| R0 | next-day close (section 58, the previous scored reading) | 10 / 16 / 18 | 18.0 | +10.1 / +21.2 / +17.9 / +51.6 | 68.6% |
+| **R1** | **the pair closes at the close of the flagged day, also under the one-day wait** | **15 / 12 / 17** | **21.0** | +5.5 / +20.6 / +20.2 / +62.0 | 70.3% |
+| R2 | threshold over the 18 months ending the day before (rolling) | 11 / 15 / 18 | 18.5 | +7.7 / +20.0 / +25.6 / +63.2 | 68.9% |
+| R3 | R1 and R2 together | 15 / 13 / 16 | 21.5 | +1.6 / +17.4 / +27.2 / +75.4 | 70.6% |
+| R4 | flags only on days the short leg falls (sensitivity) | 12 / 10 / 22 | 17.0 | +14.1 / +20.9 / +15.7 / +34.0 | 55.3% |
+| R5 | a flag on either leg (sensitivity) | 12 / 10 / 22 | 17.0 | +9.0 / +21.4 / +12.8 / +64.2 | 82.8% |
+
+The paper's change is -12.6 / -4.1 / -13.0 / -13.0 bp (its Table 9 B minus its Table 1 B).
+
+**What ships: R1.** The text puts the closing "on days with high volume", and a recall is forced on
+the trader rather than a trading decision the caption's one-day wait applies to; R1 adds +3.0
+(10 / 16 / 18 -> 15 / 12 / 17) through the driver (`--table9b-cache
+data/processed/replication/vol_common_recalls_r1`, `make table9b` builds it with `--reading R1`).
+R2's "most recent 18 months" is weaker than the cohort's 18-month window ("the 18 months"), so R3 does
+not ship; R4 and R5 have no basis in the rule. **What does not change:** every reading *raises* the
+mean against Table 1 Panel B where the paper's falls, so claim 20 (b) stays unreplicated.
+
+**A correction to the contract's first report.** L's first table had the R1 and R5 rows swapped
+(R1 13.0, R5 21.0); the runs were re-made and the table above is regenerated from the final run
+directories, and the coordinator confirmed R1's 21.0 through the driver's own Table 9 B loader
+(409.0 of 865 with R1 alone).
+
+**The engine.** `simulate_cohort` gains `recall_immediate` and `recall_either` (default off: the
+next-day path and every other output are byte-identical, and a staging rebuild of the shared cache
+from this code matched the live cache file for file across 475 cohorts before the manifest was
+re-pinned); `project.recalls` gains `rolling_volume_thresholds`.
+
+## 75. Table 6 takes the caption's committed capital, and four draw readings (2026-11-17): 406.0 -> 408.0
+
+Table 6's committed rows were the last block still built on the literal committed series
+(`sum_p pi_p,t / N selected`, SCORE_LOG row 18). Its own caption says otherwise: "The random
+pairs form value-weighted portfolios of n pairs" (p. 819), and section 69 measured that the
+"book-share" reading (the value-weighted book scaled by the share of pairs holding a position)
+restores the paper's committed / fully-invested ratio (0.69-0.76 against the printed 0.6-0.85,
+where the literal series gives -0.01 to 0.16) and scores 13.0 rather than 11.0. Contract J
+measured it; this section ships it, and then measures four readings of the *draw* that section
+69 left open.
+
+**What ships.** `--table6-cache` now defaults to `data/processed/replication/vol_common_t6_book`
+(474 cohorts, seed 20060101, 200 replications, `--committed-capital book-share`), `make table6`
+builds that cache, and the check's Table 6 section quotes the caption and says which series the
+committed rows use. Tables 1, 3, 7 and 9 keep the literal series: their captions do not say
+"value-weighted portfolios". The block moves 8 / 6 / 34 = 11.0 -> 8 / 10 / 30 = 13.0 and every
+other cell of the check is byte-identical, so the total rises 406.0 -> 408.0 of 865
+(`<scratch>/check.log`, Table 6 tally line).
+
+**The control still holds.** With the four draw switches added, `--mode control` prints
+`max_diff_shipped` 0.0 over 948 cohort-waits and 5,688 cells: the shipped draw is unchanged.
+
+**The four draw readings** (50 replications, all 474 cohorts, on the book-share committed series;
+`scripts/claims/table6_draws.py <run>` re-marks each with the driver's `_mark`):
+
+| id | reading | of 48 |
+|---|---|---|
+| D1 | the random pair closes at its own next crossing, both prices re-based to 1 at the open | 0.5 |
+| D2 | the random stock is one of the 10 nearest prior-month ranks in its decile | 12.0 |
+| D3 | draws only stocks with a return on every day of the true trade's holding window | 13.0 |
+| D4 | decile breakpoints from every CRSP common stock with a prior-month return | 13.0 |
+
+None beats the shipped 13.0 (8 / 10 / 30): our random pairs still lose 2-3x the paper's per month at
+matching standard deviations (D4: -0.23 / -0.31 / -0.30 / -0.34% fully invested, no waiting). The
+draw switches stay as opt-in options; `--mode control` still prints `max_diff_shipped` 0.0.
+
+## 76. The rejected flag readings, re-scored on all 865 cells (2026-11-17): 411.0 -> 411.0 (investigation)
+
+Most readings earlier rounds rejected were judged on Tables 1-3 (291 cells) or on 323 / 481 cells;
+the scored set is now the whole paper, and a reading that lost on Tables 1-3 could win on the rest.
+The coordinator rebuilt a full cohort cache for each reading that exists as a driver flag and scored
+the whole check against the 406.0 base (side caches at their defaults):
+
+| flag | judged before on | all 865 cells |
+|---|---|---|
+| `--normalization rebased` | 291 (143.5 vs 187.0) | 342.5 |
+| `--same-issuer allow` | 291 (182.5 vs 187.0) | 404.5 |
+| `--max-stale-share 0.90` / `0.99` | 323 | 396.0 / 389.0 |
+| `--telephone-sic 481x` | 291 | 401.5 |
+| `--waste-sic utilities` | 291 | 404.0 |
+| `--trigger-sigma std` | 291 | 405.5 |
+| `--short-weights value` | 323 (183.5) | 389.5 |
+| `--universe volpos_common` / `vol_ns` / `price_common` | 291 | 359.0 / 349.5 / 357.0 |
+
+All eleven still lose on the whole paper, so the earlier rejections stand. The readings that need code
+(the 2.33-sigma trigger, fresh divergence, frozen-quote demotion, cohort weights, payoff-count returns,
+Panel A over completed windows, wider share classes) are contract S of round 5.
+
+**This integration (rows 27-29).** Round 4's three shipped changes land together: French's 2005
+factors (section 72, score-neutral), Table 6's caption reading (section 75, +2.0) and Table 9 B's
+same-day close (section 74, +3.0): 406.0 -> 411.0 of 865 (✓ 322, ~ 178, ✗ 365). The check was
+regenerated from the shared caches with the new defaults; the round-4 code (`models.py`'s recall
+options, the vintage loader, the Table 6 draw switches, the opt-in `--reversal-factor csv`) leaves every
+default output byte-identical, which a staging rebuild of `vol_common` confirmed file for file before
+both manifest copies were re-pinned.
+
+
 ## 77. The code-only readings, measured on all 865 cells (2026-11-17): 411.0 -> 411.0 (investigation)
 
 Contracts S and R6-A. Thirteen readings that earlier rounds had rejected on Tables 1-3 (291
@@ -4137,3 +4357,331 @@ To adopt it, in this order: rebuild the shared main cache (474 cohorts) and the 
 `scripts/rebuild_manifest.json` and `PINNED_MANIFEST` together after the rebuild; regenerate the
 check and `REPLICATION_CHECK.md`. The row is not prepared here because a row that says 417.5 over a
 check that says 411.0 fails `tests/test_score_log.py`, and 411.0 is what this branch ships.
+
+## 82. Re-ranking the 72 reversal constructions against Table 7 (2026-11-17): 411.0 -> 411.0 (investigation)
+
+Table 7's books reproduce the paper's printed performance rows and its R2 (8 of 8 raw means, 8 of 8
+R2 within 10%), but the loadings do not. On the shipped losers-only reversal series the reversal
+loading is negative in 6 of the 8 book columns where the paper prints +0.024 to +0.392, and the market
+betas run 27% to 77% above the printed ones (0.619 against 0.374 in the top 5 long book, 0.926 against
+0.731 in the all-pairs short book); 43 of the block's 48 coefficient cells (eight books x intercept
+plus five loadings) are outside 25%. Contract Pb ranked the 72 constructions of
+`claims/REVERSAL_SUBPERIODS.md` on Table 8's printed factor SD and correlations only, and no
+construction matched Table 8 in both subperiods (section 73). This contract re-ranks the same 72 on
+what Table 7 prints, without re-running the engine: the books' own monthly return series are already
+in the shipped cache, so a candidate only changes the reversal column of the regression.
+
+**Pre-registration, written 2026-11-17 before any candidate's Table 7 regression was run.** The grid
+is `claims/REVERSAL_SUBPERIODS.md`'s and is not re-drawn: the same 72 series, built by the same code
+(`scripts/experiments/reversal_subperiods.py`), named `<sort>_<weighting>_<deciles>_<leg>`.
+
+1. *Books.* The long and the short book of the top 5, the top 20, 101-120 and all pairs, the one-day
+   wait, overlap-averaged across cohorts exactly as the check's Table 7 block builds them
+   (`project.table7.book_series`, or the driver's `monthly_returns.parquet`), each less French's
+   30-day bill (Table 7's note, p. 821: "The returns in the bottom half of the table are in excess of
+   the 30-day Treasury bill returns").
+2. *Regressions.* OLS with an intercept of each book's monthly excess return on market, SMB, HML,
+   momentum and the candidate (`project.factors.factor_regression`; months missing on either side
+   dropped), full sample 1963-07 to 2002-12, n reported per candidate. The four known factors are
+   French's 2005 archives, the frame the scored block regresses on (`--factor-vintage 2005`, section
+   72); today's files are reported beside them.
+3. *Targets.* Table 7's printed reversal loadings (p. 821), all positive: long 0.15854 / 0.09601 /
+   0.17288 / 0.39208 and short 0.05662 / 0.02365 / 0.07830 / 0.19131 for the top 5, the top 20,
+   101-120 and all pairs; market loadings 0.37415 / 0.47617 / 0.48520 / 0.58571 long and 0.44075 /
+   0.50772 / 0.56217 / 0.73091 short (`PAPER_TABLE7`).
+4. *Three gaps per candidate*, over the eight book cells b:
+   - `s(c)` = number of cells with reversal loading <= 0 (the paper's eight are strictly positive,
+     so the target is 0; the shipped series has 6);
+   - `R(c)` = sum of |reversal loading - printed| over the eight cells;
+   - `M(c)` = sum of |market loading - printed| over the eight cells.
+5. *Table 8 guard and raw means.* `d(c)` is the distance pre-registered in
+   `claims/REVERSAL_SUBPERIODS.md` (absolute log SD ratio plus the four absolute correlation gaps,
+   summed over the pre-1989 and post-1988 windows), recomputed by that file's own code, in both
+   vintages; the 2005 vintage is primary because it is the frame the scored block uses. Its published
+   values for the shipped series are 0.851 (today) and 0.718 (2005) and are not re-derived here. The
+   eight raw-book means are functions of the book series alone; every run recomputes them and is void
+   unless the eight equal the check's to the last printed digit.
+6. *Ranking key*, and nothing else: `P(c) = R(c)/R(LO) + M(c)/M(LO)`, where LO is the shipped series
+   `french_ew_d3_losers_only`, so `P(LO) = 2` by construction; ascending, ties at 1e-6 broken by
+   `s(c)` and then by name. The table reports all 72 with `s`, `R`, `M`, `P`, both `d`, and whether
+   the construction passes the ship test below.
+7. *Ship test.* A construction ships only if all seven hold: (a) textual support at p. 813 and
+   footnote 7. The sentence names two three-decile groups of prior-month return and their difference
+   ("constructing a short-term reversal factor measured as the excess return of stocks in the top
+   three deciles of prior-month return minus the return on stocks in the bottom three deciles"), and
+   its next sentence fixes the sign ("If pairs strategies sell short-term winners and buy short-term
+   losers, we expect the exposures of pairs portfolios to be positive to the reversal factor"), so
+   the eligible legs are `losers_minus_winners` and `winners_minus_losers` with the three-decile set
+   `d3`. A one-leg series (the shipped losers-only one, the winners-only builds) is not what the
+   sentence describes and `d1`/`d2` are not three deciles, so neither can ship however well it scores;
+   (b) `s(c) < 6`, strictly fewer wrong-sign cells than the shipped series; (c) `R(c) < R(LO)`;
+   (d) `M(c) < M(LO)`; (e) `d(c) <= d(LO)` in both vintages, so Table 8 is not bought with Table 7;
+   (f) the eight raw means unchanged; and, if (a)-(f) all hold, (g) the standard check re-run with
+   `--reversal-factor csv` on that series scores at least the shipped 411.0 of 865, so Table 4 and
+   Table 8 are not bought with Table 7 either.
+8. *Reporting rule.* A candidate that ranks first but fails the text gate is printed at its rank and
+   marked ineligible: the metric ranks, the paper's sentence decides. If none passes, the ranked table
+   is the result, GAPS.md's lever is closed formally, and no scored cell, paper value or mark rule
+   changes here.
+
+**Results, measured 2026-11-17 after the pre-registration above.** One run of
+`python scripts/experiments/table7_rerank.py`, reading the shared `vol_common` cache and
+nothing else; no cohort rebuilt, no engine run, no shared file written. Every construction's
+eight regressions run on the same 474 months (1963-07 to 2002-12), so the sample is not a
+channel through which two candidates can differ.
+
+The eight raw-book means come out at 1.245 / 0.522 / 1.359 / 0.467 / 1.482 / 0.717 / 1.507 /
+0.878 % (top 5, top 20, 101-120, all pairs; long then short), every one within 10% of the printed
+row (ratios 1.000, 1.042, 1.021, 1.074, 1.016, 1.082, 0.928, 0.967), and no candidate can move
+them: the control passes for all 72 by construction, as it must, because the regression is run on
+the same eight book series every time. The shipped series reproduces its own numbers exactly - 6
+wrong signs, R 1.4665, M 1.8629, and the pre-registered distance d 0.7176 with the 2005 factors and
+0.8510 with today's against the 0.718 and 0.851 published in `claims/REVERSAL_SUBPERIODS.md` - so
+the d columns below are section 73's own arithmetic, not a second implementation of it.
+
+**No construction passes the ship test: 0 of 72.** Forty-eight of the 72 are closer to Table 7
+than the shipped series on the pre-registered key P (P < 2), in both factor frames. In the 2005
+frame - the primary one, the frame the scored block regresses on - 34 have fewer wrong-sign reversal
+loadings, 48 a smaller reversal-loading gap and 47 a smaller market-beta gap; with today's factors
+the same three counts are 32, 48 and 46. The script prints one labelled summary per frame, so the
+two sets are not interchangeable, and every count in this paragraph names its frame. But only the
+shipped series itself has a Table 8 distance no worse than the shipped series' in the same frame
+(d <= 0.7176 with the 2005 factors; the today-frame threshold is that frame's own 0.8510, the
+shipped series' distance there): every other construction buys Table 7 with Table 8. Gate (e) alone
+rejects all 71 of them, and gate (a) rejects the ranking leader before that.
+
+| candidate | s | R | M | P | d | d(today) | p.813 support | gate |
+|---|---|---|---|---|---|---|---|---|
+| crsp_nyseamex_ew_d3_winners_only | 3 | 1.0346 | 1.1881 | 1.3433 | 0.9328 | 1.0591 | no (one leg) | fail |
+| crsp_nyseamex_vw_d3_losers_only | 4 | 0.9816 | 1.3305 | 1.3835 | 1.6083 | 1.7453 | no (one leg) | fail |
+| french_vw_d3_losers_minus_winners | 1 | 0.9338 | 1.5146 | 1.4498 | 3.6073 | 3.7583 | yes | fail |
+| crsp_nyseamex_vw_d3_losers_minus_winners | 1 | 0.9475 | 1.5129 | 1.4582 | 3.3512 | 3.5419 | yes | fail |
+| crsp_nyseamex_vw_d1_losers_minus_winners | 1 | 1.0134 | 1.5102 | 1.5017 | 3.6257 | 3.8005 | no (deciles) | fail |
+| french_vw_d2_losers_minus_winners | 2 | 1.0352 | 1.5256 | 1.5248 | 3.5292 | 3.6897 | no (deciles) | fail |
+| crsp_nyseamex_ew_d3_losers_only | 5 | 1.0899 | 1.4567 | 1.5251 | 0.9477 | 1.1821 | no (one leg) | fail |
+| crsp_nyseamex_vw_d2_losers_minus_winners | 3 | 1.0383 | 1.5247 | 1.5265 | 3.2948 | 3.4908 | no (deciles) | fail |
+| crsp_nyseamex_ew_d2_winners_only | 3 | 1.1430 | 1.4446 | 1.5548 | 0.8818 | 1.0408 | no (deciles) | fail |
+| french_vw_d1_losers_minus_winners | 3 | 1.0816 | 1.5281 | 1.5578 | 3.4891 | 3.6522 | no (deciles) | fail |
+| crsp_all_ew_d2_winners_minus_losers | 1 | 1.0583 | 1.5767 | 1.5680 | 7.0793 | 7.2913 | no (deciles) | fail |
+| crsp_all_ew_d3_winners_minus_losers | 1 | 1.0689 | 1.5717 | 1.5726 | 7.0779 | 7.2929 | yes | fail |
+| crsp_all_vw_d1_losers_minus_winners | 5 | 1.1022 | 1.5303 | 1.5730 | 3.9002 | 4.0656 | no (deciles) | fail |
+| crsp_all_ew_d1_winners_minus_losers | 1 | 1.0681 | 1.5763 | 1.5744 | 7.0675 | 7.2751 | no (deciles) | fail |
+| french_ew_d1_winners_minus_losers | 1 | 1.0781 | 1.5720 | 1.5790 | 6.9675 | 7.1761 | no (deciles) | fail |
+| crsp_all_vw_d3_losers_minus_winners | 6 | 1.1173 | 1.5392 | 1.5881 | 3.6562 | 3.8269 | yes | fail |
+| crsp_nyseamex_ew_d1_winners_minus_losers | 1 | 1.0853 | 1.5804 | 1.5884 | 6.7363 | 6.9362 | no (deciles) | fail |
+| crsp_all_vw_d2_losers_minus_winners | 6 | 1.1333 | 1.5414 | 1.6002 | 3.7693 | 3.9373 | no (deciles) | fail |
+| crsp_nyseamex_ew_d2_winners_minus_losers | 2 | 1.1250 | 1.5721 | 1.6110 | 6.7524 | 6.9566 | no (deciles) | fail |
+| french_vw_d3_losers_only | 5 | 1.1558 | 1.5344 | 1.6118 | 1.7382 | 1.6875 | no (one leg) | fail |
+| french_ew_d2_winners_minus_losers | 3 | 1.1413 | 1.5636 | 1.6176 | 6.8753 | 7.0888 | no (deciles) | fail |
+| crsp_all_vw_d2_winners_minus_losers | 2 | 1.2054 | 1.5414 | 1.6494 | 6.7234 | 6.9429 | no (deciles) | fail |
+| crsp_nyseamex_ew_d3_winners_minus_losers | 3 | 1.2018 | 1.5606 | 1.6572 | 6.9310 | 7.1385 | yes | fail |
+| crsp_all_vw_d3_winners_minus_losers | 2 | 1.2215 | 1.5392 | 1.6592 | 6.7522 | 6.9704 | yes | fail |
+| french_ew_d3_winners_minus_losers | 3 | 1.2079 | 1.5574 | 1.6597 | 7.1411 | 7.3553 | yes | fail |
+| crsp_all_vw_d1_winners_minus_losers | 3 | 1.2366 | 1.5303 | 1.6646 | 6.6331 | 6.8524 | no (deciles) | fail |
+| french_ew_d3_losers_minus_winners | 5 | 1.2313 | 1.5574 | 1.6757 | 3.8145 | 3.9921 | yes | fail |
+| french_vw_d1_winners_minus_losers | 5 | 1.2572 | 1.5281 | 1.6776 | 6.6862 | 6.9018 | no (deciles) | fail |
+| crsp_nyseamex_ew_d3_losers_minus_winners | 5 | 1.2393 | 1.5606 | 1.6828 | 3.6368 | 3.8199 | yes | fail |
+| french_ew_d2_losers_minus_winners | 5 | 1.2626 | 1.5636 | 1.7003 | 3.6482 | 3.8263 | no (deciles) | fail |
+| crsp_nyseamex_vw_d2_winners_minus_losers | 5 | 1.3005 | 1.5247 | 1.7053 | 6.4472 | 6.6453 | no (deciles) | fail |
+| french_vw_d2_winners_minus_losers | 6 | 1.3036 | 1.5256 | 1.7079 | 6.5311 | 6.7507 | no (deciles) | fail |
+| crsp_nyseamex_vw_d1_winners_minus_losers | 7 | 1.3254 | 1.5102 | 1.7144 | 6.2967 | 6.5116 | no (deciles) | fail |
+| crsp_all_ew_d1_losers_minus_winners | 7 | 1.2736 | 1.5763 | 1.7146 | 4.1295 | 4.3133 | no (deciles) | fail |
+| crsp_nyseamex_vw_d2_losers_only | 4 | 1.2349 | 1.6290 | 1.7165 | 1.5475 | 1.6834 | no (deciles) | fail |
+| french_ew_d1_losers_minus_winners | 7 | 1.2836 | 1.5720 | 1.7191 | 3.7731 | 3.9568 | no (deciles) | fail |
+| crsp_nyseamex_ew_d2_losers_minus_winners | 6 | 1.2852 | 1.5721 | 1.7202 | 3.4735 | 3.6608 | no (deciles) | fail |
+| crsp_all_ew_d3_losers_minus_winners | 7 | 1.2995 | 1.5717 | 1.7298 | 3.8787 | 4.0545 | yes | fail |
+| crsp_nyseamex_ew_d1_losers_minus_winners | 7 | 1.2982 | 1.5804 | 1.7336 | 3.7014 | 3.8931 | no (deciles) | fail |
+| crsp_all_ew_d2_losers_minus_winners | 7 | 1.3023 | 1.5767 | 1.7344 | 3.9855 | 4.1646 | no (deciles) | fail |
+| crsp_nyseamex_vw_d1_losers_only | 5 | 1.2533 | 1.6563 | 1.7437 | 1.5262 | 1.7024 | no (deciles) | fail |
+| crsp_nyseamex_vw_d3_winners_minus_losers | 7 | 1.3913 | 1.5129 | 1.7609 | 6.5330 | 6.7377 | yes | fail |
+| french_vw_d3_winners_minus_losers | 7 | 1.4050 | 1.5146 | 1.7711 | 6.4250 | 6.6529 | yes | fail |
+| crsp_nyseamex_ew_d2_losers_only | 6 | 1.2864 | 1.6923 | 1.7856 | 1.2110 | 1.4440 | no (deciles) | fail |
+| french_vw_d2_losers_only | 5 | 1.4040 | 1.8267 | 1.9379 | 1.6763 | 1.5928 | no (deciles) | fail |
+| crsp_all_vw_d1_losers_only | 6 | 1.3931 | 1.8406 | 1.9380 | 1.5480 | 1.5091 | no (deciles) | fail |
+| crsp_nyseamex_ew_d1_losers_only | 6 | 1.4176 | 1.8639 | 1.9672 | 1.6680 | 1.9031 | no (deciles) | fail |
+| crsp_nyseamex_ew_d1_winners_only | 5 | 1.4464 | 1.8345 | 1.9711 | 0.8136 | 1.0119 | no (deciles) | fail |
+| french_ew_d3_losers_only | 6 | 1.4665 | 1.8629 | 2.0000 | 0.7176 | 0.8510 | no (one leg) | fail |
+| french_vw_d1_losers_only | 6 | 1.4693 | 1.9228 | 2.0341 | 1.6523 | 1.5068 | no (deciles) | fail |
+| crsp_all_ew_d1_losers_only | 6 | 1.5050 | 1.9432 | 2.0694 | 1.6300 | 1.7428 | no (deciles) | fail |
+| crsp_all_vw_d2_losers_only | 6 | 1.5053 | 1.9634 | 2.0804 | 1.5792 | 1.4671 | no (deciles) | fail |
+| crsp_all_ew_d3_losers_only | 6 | 1.5351 | 1.9479 | 2.0924 | 0.9762 | 1.0854 | no (one leg) | fail |
+| crsp_all_vw_d3_losers_only | 7 | 1.5259 | 1.9744 | 2.1003 | 1.6611 | 1.5293 | no (one leg) | fail |
+| crsp_all_ew_d2_losers_only | 6 | 1.5594 | 1.9900 | 2.1316 | 1.2082 | 1.3177 | no (deciles) | fail |
+| french_ew_d2_losers_only | 6 | 1.5660 | 1.9821 | 2.1318 | 0.8246 | 0.9284 | no (deciles) | fail |
+| french_ew_d1_losers_only | 6 | 1.6246 | 2.0669 | 2.2173 | 1.1856 | 1.2548 | no (deciles) | fail |
+| crsp_all_vw_d1_winners_only | 7 | 1.6662 | 2.0510 | 2.2372 | 2.2325 | 2.1623 | no (deciles) | fail |
+| crsp_nyseamex_vw_d3_winners_only | 5 | 1.6915 | 2.0727 | 2.2660 | 2.2414 | 2.3889 | no (one leg) | fail |
+| french_ew_d3_winners_only | 6 | 1.7802 | 2.0051 | 2.2902 | 1.1379 | 1.0369 | no (one leg) | fail |
+| crsp_all_ew_d3_winners_only | 6 | 1.7515 | 2.0855 | 2.3138 | 1.3327 | 1.2333 | no (one leg) | fail |
+| crsp_nyseamex_vw_d2_winners_only | 7 | 1.7411 | 2.1308 | 2.3310 | 2.0629 | 2.2056 | no (deciles) | fail |
+| crsp_nyseamex_vw_d1_winners_only | 7 | 1.7549 | 2.1442 | 2.3477 | 1.8408 | 1.9566 | no (deciles) | fail |
+| crsp_all_vw_d2_winners_only | 7 | 1.7640 | 2.1423 | 2.3529 | 2.2718 | 2.0959 | no (deciles) | fail |
+| crsp_all_ew_d1_winners_only | 7 | 1.8029 | 2.1318 | 2.3738 | 1.7643 | 1.6027 | no (deciles) | fail |
+| crsp_all_ew_d2_winners_only | 6 | 1.8313 | 2.1630 | 2.4098 | 1.5359 | 1.4022 | no (deciles) | fail |
+| french_ew_d2_winners_only | 6 | 1.8686 | 2.1885 | 2.4489 | 1.2700 | 1.1788 | no (deciles) | fail |
+| french_vw_d1_winners_only | 7 | 1.8556 | 2.2335 | 2.4643 | 2.1829 | 2.0300 | no (deciles) | fail |
+| crsp_all_vw_d3_winners_only | 7 | 1.9448 | 2.3153 | 2.5690 | 2.3214 | 2.1349 | no (one leg) | fail |
+| french_ew_d1_winners_only | 6 | 1.9665 | 2.3005 | 2.5759 | 1.4908 | 1.3575 | no (deciles) | fail |
+| french_vw_d2_winners_only | 7 | 2.0243 | 2.4048 | 2.6713 | 2.2704 | 2.1777 | no (deciles) | fail |
+| french_vw_d3_winners_only | 7 | 2.1705 | 2.5371 | 2.8419 | 2.3088 | 2.2331 | no (one leg) | fail |
+
+`P` normalises each gap by the shipped series' own, so the shipped row is exactly 2.0000 and any
+row below it is closer to Table 7 than the shipped series is. `s` counts wrong-sign reversal
+loadings out of eight (the paper prints +0.024 to +0.392, so the target is 0 and the shipped series
+has 6); `R` and `M` are the summed absolute gaps of the eight reversal and eight market loadings;
+`d` is the Table 8 distance with the 2005 factors and `d(today)` with today's.
+
+**The ranking, read properly.** The leader is `crsp_nyseamex_ew_d3_winners_only` (s 3, P 1.3433):
+the equal-weighted prior-month top three deciles of NYSE/AMEX stocks less the bill. It has one leg,
+so the sentence at p. 813 - a difference between two groups - cannot be read as it, and the
+pre-registered rule makes it ineligible whatever its rank. It fails gate (e) too (d 0.9328).
+
+The best construction that p. 813 *can* describe is `french_vw_d3_losers_minus_winners` (rank 3,
+s 1, P 1.4498): French's value-weighted bottom three deciles less his top three, one construction
+for the whole sample, which is the sentence's two groups and, in the next sentence's direction,
+losers minus winners. It fixes the sign in 7 of the 8 cells and cuts both gaps by a quarter:
+
+| book | printed reversal | shipped (losers-only) | french_vw_d3_losers_minus_winners |
+|---|---|---|---|
+| top 5 long | +0.1585 | -0.094 | +0.025 |
+| top 5 short | +0.0566 | -0.051 | +0.004 |
+| top 20 long | +0.0960 | -0.077 | +0.036 |
+| top 20 short | +0.0237 | -0.106 | +0.014 |
+| 101-120 long | +0.1729 | -0.094 | +0.075 |
+| 101-120 short | +0.0783 | -0.174 | +0.020 |
+| all long | +0.3921 | +0.255 | +0.085 |
+| all short | +0.1913 | +0.045 | -0.023 |
+
+The sizes are still 3 to 6 times too small (only the top 20 short book lands near its printed
+0.0237), and the market betas move the wrong way where it matters: 0.517 / 0.533 / 0.566 / 0.556 /
+0.748 / 0.732 for the three named portfolios against printed 0.374 / 0.441 / 0.476 / 0.508 / 0.485 /
+0.562, but 1.048 and 0.977 in the all-pairs books against printed 0.586 / 0.731, where the shipped
+series is 0.793 / 0.926. And its Table 8 distance is 3.6073, five times the shipped 0.7176: the
+value-weighted spread's pre-1989 standard deviation is 3.10% against the printed 7.23% (0.85 of the
+distance on that one term), its post-1988 one 4.39% against 4.45% is nearly exact, and the remaining
+2.75 is the eight correlation gaps, a spread's correlations with the four factors being nowhere near
+the +0.81 / +0.79 / -0.18 / -0.16 and +0.79 / +0.55 / -0.53 / -0.30 that Table 8's loadings, R2 and
+SDs imply.
+
+**What the trade-off is.** Table 7's sign wants the long-short spread; Table 8's standard deviation
+wants the long-only losers leg; the two halves of the paper's own factor pull toward opposite
+constructions of the same sentence. All twelve constructions p. 813 can support land between
+P 1.4498 and 1.7711 - all of them better than the shipped series on Table 7 - and all twelve have a
+Table 8 distance between 3.35 and 7.14 against the shipped 0.7176. The grid is not being asked a
+question it can answer badly; it is being asked to satisfy two printed signatures that no single
+construction satisfies. That is a sharper statement than section 73's, which tested Table 8 alone.
+
+**What happens to the score.** Nothing. Gate (g) was never reached, so no series was run through the
+standard check and no scored cell, paper value or mark rule changed: 411.0 of 865 before and after.
+The lever is closed in GAPS.md (section 7 and finding 5 of section 11). If a later contract wants to
+test a construction outside this grid, the pre-registered rule here does not bind it; but within the
+72 the answer is no, and it is not close: the nearest Table 8 distance among the 72 is the shipped
+series' own.
+
+
+## 83. Table 3 under seven label readings, and claim 9 settled as a pre-1989 population difference (2026-11-17): 411.0 -> 411.0 (investigation)
+
+Contract R6-C finished T's Table 3 attribution and settled claim 9. No cell moves: the one reading that
+gains anything (`formstart`, 411.5) moves a single cell and has no textual support, so nothing ships.
+`scripts/experiments/table3_sectors.py` gains a label-reading build, a counts pass, an unrestricted-book
+pass and the claim-9 conventions; none of them is on the manifest, which is therefore not re-pinned.
+
+**Table 3's seven readings** (`claims/TABLE3_SECTORS.md`): the group label read from the dated SIC on the
+last formation day (shipped), the header SIC, the dated SIC on the first formation day, the dated SIC on
+the first trading day, the modal 18-month SIC, dropping the unknown-SIC stocks, and 481x telephone. On
+the whole 865-cell check they score 411.0 / 404.5 / 411.5 / 375.0 / 405.5 / 399.5 / 401.5. The
+interesting negatives: `tradestart` collapses Industrials' all column to 0.00200 and costs 35.5 points;
+`nosic_drop` overshoots Industrials' all to 0.00833 and leaves Financials' all 29% high; `481x` matches
+the caption's Utilities count (154.7 against 156) but not its means. No reading fixes the three cells
+that decide the block, because the label cannot reach them: the "all" column is 73-94% ranks 121+ in
+every era, Industrials' all-portfolio shortfall sits in 1989-98 and 1999-2002 (0.00037 and 0.00008)
+while its pre-1989 mean 0.00891 is *above* the paper's full-sample 0.00715, and the top pairs' excess is
+carried by high-cap, low-frozen, cross-2-digit names. That is GAPS.md Q1/Q6/Q9 territory, not a label.
+
+**Claim 9** (`claims/CLAIM9_PRE1989.md`). The arithmetic: all-pairs mean 0.629% against the paper's
+0.715%, Newey-West se 0.090% both sides, so the net six-month figure is 59 bp against 113 bp and
+t_net 1.10 against 2.09; crossing 1.96 needs a mean of 0.703% (+11.8%), 72% of it before 1989. Three
+readings were built over all 474 cohorts and scored: `last_px` (a delisted leg closes at its last
+available price, no delisting return: footnote 4's second clause, p. 804) takes t_net to 1.22 and the
+whole check to 412.5 (+1.5, one and a half cells, no support: the sentence names the delisting return
+first, which is what ships); `minpx5` (a $5 floor on the cheaper leg) takes it to 0.66 and scores 398.0; `samesector` (both legs in one group) raises the all-pairs mean to 0.69% and scores 394.5. None is
+defensible as the paper's Table 1 rule (`samesector`
+contradicts "in addition to 'unrestricted' pairs", p. 803; `last_px` is the robustness variant, not the
+stated rule; `minpx5` has no sentence behind it) and none closes the gap.
+
+What the attribution leaves: the pre-1989 unrestricted book holds 1680 pairs per cohort against the
+paper's 2057 (Table 8's caption, p. 822) and its standard deviation is 13% low - a scaled-down version of
+the paper's book - while the whole-sample pair count (2009) and the Table 2 B composition match. The
+1999 draft, measured on its own 1963-1997 sample and its own capital basis, shows the same shortfall
+(0.0266 against 0.0297 on employed, 0.0254 against 0.0288 on committed, with the top 20 matching), so the
+residual is not the RFS window and not a rule we can identify: it is the pre-1989 deep-pair population.
+Claim 9 stays **partly**, now with a named cause rather than an unexplained cell.
+
+## 84. What a recall forgoes: the positions the R1 rule closes, measured (2026-11-17): 411.0 -> 411.0 (investigation)
+
+Claim 20 (b) says short recalls cost "4-13 bp per month" of profit, and every one of the twelve
+readings in sections 58 and 74 *raises* our fully invested row instead. What no note had measured
+is the quantity that decides the sign: what the position the rule closes would have earned had it
+been left open. Contract R6-D measured it on the no-recall path over the full sample
+(`scripts/claims/recall_diagnostic.py`, `claims/RECALL_DIAGNOSTIC.md`,
+`claims/recall_diagnostic.csv`).
+
+**What was measured.** Every position of the no-recall run (the shipped wait-one-day rule) is
+asked whether the R1 flag fires on its short leg after it opens; if it does, the position's own
+return is compounded from the recall day's close to its natural close. The return is the paper's
+per-trade return -- $1 long and $1 short, bought and held, so `r_long - r_short` per day and
+`prod(1 + r_long) - prod(1 + r_short)` over the window -- not the account-based `pi / w` quotient,
+which divides by a value that can cross zero. Positions are attributed to the era of the cohort
+that formed them.
+
+**The controls, all exact.** 474 of 474 cohorts reproduce the shipped cache's trade log; the base
+series of the closing counterfactual reproduce the shipped monthly rows for both the fully invested
+and the committed rows (max gap 0.0); the flag counts are the shipped R1 cache's own, 10,510,416
+flag-days; and the engine's own recall run closes 969,993 of the 978,132 predicted positions on
+the predicted day (0 on another day; 8,139 are absent because an earlier recall of the same pair
+disarmed it before the episode could open).
+
+**What the recalled positions earn afterwards.**
+
+| portfolio | 1963-72 | 1973-82 | 1983-88 | 1989-98 | 1999-2002 | all | t (NW 6) |
+|---|---|---|---|---|---|---|---|
+| top5 | +2.72 | +3.38 | +2.56 | +0.53 | +0.11 | +1.91 | 6.02 |
+| top20 | +3.13 | +4.83 | +3.31 | +1.31 | +1.56 | +2.79 | 8.34 |
+| 101-120 | +1.36 | +4.51 | +4.62 | +1.58 | +5.12 | +2.86 | 7.38 |
+| all | +0.52 | +4.14 | +3.21 | +1.50 | +0.05 | +1.89 | 5.90 |
+
+Mean post-recall-day return, bp per day, over 959,560 recalled positions (1,477,939 no-recall
+positions, 66.2% of them closed by the rule, 61.7% of open position-days). It is positive in 4 of 4
+portfolios and 20 of 20 portfolio-era cells: **+39.8 bp per month of position life** for the
+all-pairs portfolio, and +38.7 bp per position over the 48.3 days that remain on average (median
++357.7; 59.6% of positions finish the window in the black). Read as the trade's dollar payoff the
+same positions are -1.41 bp per day for the all-pairs portfolio, because eq. (3) weights each leg
+by its accumulated value and the all-pairs tail is where the legs have drifted furthest apart; the
+three smaller portfolios stay positive on that reading too (+2.29 / +3.12 / +2.23 bp per day).
+
+**What closing them does to our rows.** The same enumeration was pushed through both of our rows: the book is rebuilt with every recalled position taken out from the day after its recall day, and
+the two overlap-averaged series are differenced. Change in bp per month, all eras:
+
+| row | top5 | top20 | 101-120 | all |
+|---|---|---|---|
+| pinned fully invested | +18.6 | +45.6 | +34.9 | +87.7 |
+| committed (`sum pi / N`) | -15.3 | -23.3 | -24.5 | -4.9 |
+| shipped R1 run, fully invested | +5.5 | +20.6 | +20.2 | +62.0 |
+| shipped R1 run, committed | -11.0 | -17.2 | -19.5 | +1.2 |
+| paper (Table 9 B minus Table 1 B), fully invested | -12.6 | -4.1 | -13.0 | -13.0 |
+| paper (Table 9 B minus Table 1 B), committed | -15.9 | -17.3 | -20.7 | -19.4 |
+
+**The verdict: claim 20 (b) is partly replicated, with the sign explained -- and the explanation is
+the row, not the positions.** The positions the rule closes are not losers thrown out at their
+worst: they keep earning a positive spread return afterwards (+1.89 bp per day, t = 5.9), so the
+recall really does cost the strategy the profit the paper's "opportunity cost" sentence describes.
+On the paper's committed row that cost is there, with the paper's sign in 4 of 4 portfolios and at
+1.0-1.4 times its size in three of them; on our pinned fully invested row the same close *raises*
+the mean, because a closed position takes its accumulated long and short values out of both
+denominators of that value-weighted book (sections 33 and 54). No closing rule can therefore
+produce the paper's decline on the fully invested row under our definition, but the decline is not
+evidence against the paper's mechanism -- it is what the committed row measures and our fully
+invested row does not.
+
+The proposed `CLAIMS.md` wording for claim 20 (b) is section 6 of
+`claims/RECALL_DIAGNOSTIC.md`; the coordinator applies it. No cell moves with this diagnostic.

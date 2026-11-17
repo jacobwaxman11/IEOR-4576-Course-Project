@@ -86,12 +86,16 @@ def _empty_result(dates: pd.Index) -> CohortResult:
 @numba.njit(cache=True, error_model="numpy")
 def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait, RC, use_recall, recall_lock,
                       recall_rearm, long_delisting_loss=0, trigger_mult=2.0,
-                      fresh_divergence=0):
+                      fresh_divergence=0, recall_immediate=0, recall_either=0):
     """Day loop of the trading rule; see ``simulate_cohort`` for the conventions.
 
     ``RC`` (days x stock columns, bool) marks the high-volume days of a short
     recall and is read only when ``use_recall`` is 1, for the day's *short*
     column; ``converged``, ``end`` and ``delisted`` closes are unaffected.
+    ``recall_immediate`` (default 0) closes the pair at the close of the flagged
+    day itself instead of the next day, and ``recall_either`` (default 0) also
+    tests the long column for a flag; both are recall readings measured in
+    REVIEW_NOTES section 74 and change nothing at their defaults.
     With ``long_delisting_loss`` 1, an open pair's long leg returns -1.0 on a
     ``term`` row of its stock instead of that row's return; the short leg and
     the prices that drive the rule are unaffected.
@@ -181,12 +185,14 @@ def _simulate_kernel(P, R, term, last_valid, col1, col2, sigma, wait, RC, use_re
             if is_open[k]:
                 crossing = sign != s0[k]
                 recalled = use_recall == 1 and RC[t, short_col[k]]
+                if recall_either == 1 and use_recall == 1 and not recalled:
+                    recalled = RC[t, long_col[k]]
                 if wait == 0:
                     converge = crossing or recalled
                     forced = recalled
                 else:
-                    converge = exit_pending[k] or recall_pending[k]
-                    forced = recall_pending[k]
+                    forced = recall_pending[k] or (recall_immediate == 1 and recalled)
+                    converge = exit_pending[k] or forced
                 if converge or term_t or lastrow_t or last_day:
                     if term_t:
                         reason = _DELISTED
@@ -280,6 +286,8 @@ def simulate_cohort(
     recall: pd.DataFrame | None = None,
     recall_lock: bool = False,
     recall_rearm: bool = False,
+    recall_immediate: bool = False,
+    recall_either: bool = False,
     long_delisting_loss: bool = False,
     trigger_mult: float = 2.0,
     fresh_divergence: bool = False,
@@ -342,6 +350,13 @@ def simulate_cohort(
         new divergence episode fires. A recall leaves the spread divergent, so
         without this the pair re-opens the next day on the signal that was
         already open, which a recall does not permit. Default False.
+    recall_immediate:
+        Only meaningful with ``recall``: close the pair at the close of the
+        flagged day even under ``wait=1``, since a recall is forced out rather
+        than a trading decision the one-day wait applies to. Default False.
+    recall_either:
+        Only meaningful with ``recall``: a high-volume day on either leg closes
+        the pair, not only on the short leg. Default False, the paper's rule.
     long_delisting_loss:
         The robustness check of the paper's footnote 4 (RFS p. 804): every
         delisted long position is assumed to lose 100%. When True, an open
@@ -417,6 +432,8 @@ def simulate_cohort(
         int(long_delisting_loss),
         float(trigger_mult),
         int(fresh_divergence),
+        int(recall_immediate),
+        int(recall_either),
     )
 
     rank_index = pd.Index(ranks, name="rank")

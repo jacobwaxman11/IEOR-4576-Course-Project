@@ -28,6 +28,7 @@ the T-bill the CRSP 30-day bill.
 from __future__ import annotations
 
 import io
+import re
 import zipfile
 from pathlib import Path
 
@@ -44,6 +45,18 @@ FACTOR_FILES = {
     "F-F_ST_Reversal_Factor_CSV.zip": {"ST_Rev": "reversal"},
 }
 FACTORS = ["market", "smb", "hml", "momentum", "reversal"]
+#: French's 2005 archives, the vintage GGR used (``data/raw/french_vintage_2005``): the same
+#: five series in his pre-2006 plain-text layout, whose momentum column is ``UMD``.
+VINTAGE_2005_DIR = ROOT / "data" / "raw" / "french_vintage_2005"
+FACTOR_FILES_2005 = {
+    "F-F_Research_Data_Factors.zip": {"Mkt-RF": "market", "SMB": "smb", "HML": "hml",
+                                      "RF": "rf"},
+    "F-F_Momentum_Factor.zip": {"UMD": "momentum"},
+}
+VINTAGES = ("2005", "current")
+#: The library default. The scored check asks for ``2005``; ``current`` keeps today's files.
+DEFAULT_VINTAGE = "current"
+_VINTAGE = DEFAULT_VINTAGE
 #: French's ten prior-month-return deciles; their equal-weighted block gives ``load_losers_only``.
 LOSERS_FILE = "10_Portfolios_Prior_1_0_CSV.zip"
 GOYAL_WELCH = ROOT / "data" / "raw" / "goyal_welch" / "PredictorData_original_2005.xls"
@@ -97,30 +110,113 @@ def _french_text(path: Path) -> str:
         return z.read(_csv_member(z)).decode("latin1")
 
 
-def load_factors(french_dir: Path = FRENCH_DIR) -> pd.DataFrame:
+def _txt_monthly_block(text: str) -> pd.DataFrame:
+    """The monthly block of a French plain-text file (whitespace columns), in decimals.
+
+    The pre-2006 layout: a header line naming the columns (``Mkt-RF  SMB  HML  RF``, or
+    ``UMD``), then ``YYYYMM`` rows, then a blank line and an annual block whose first column is
+    a four-digit year. The block starts at the first all-letter header line whose next
+    non-blank line begins with a six-digit month, which skips the prose heading these files
+    carry (it says "created by CMPT_ME_BEME_RETS using the 200508 CRSP database").
+    """
+    lines = [line.rstrip() for line in text.splitlines()]
+    start = None
+    for i, line in enumerate(lines):
+        parts = line.split()
+        word = re.compile(r"[A-Za-z][\w\-]*")
+        if not parts or not all(word.fullmatch(p) for p in parts):
+            continue
+        following = next((x for x in lines[i + 1:] if x.split()), None)
+        if following is not None and re.fullmatch(r"\d{6}", following.split()[0]):
+            start = i
+            break
+    if start is None:
+        raise ValueError("no monthly block found")
+    cols = lines[start].split()
+    rows = []
+    for line in lines[start + 1:]:
+        parts = line.split()
+        if not parts:
+            continue
+        if not re.fullmatch(r"\d{6}", parts[0]):
+            break
+        rows.append([parts[0], *[float(x) for x in parts[1:]]])
+    if not rows:
+        raise ValueError("no monthly rows found")
+    frame = pd.DataFrame(rows, columns=["ym", *cols])
+    frame.index = pd.to_datetime(frame.pop("ym"), format="%Y%m") + pd.offsets.MonthEnd(0)
+    return frame / 100.0
+
+
+def vintage() -> str:
+    """The vintage of French's factors the loaders read unless told otherwise."""
+    return _VINTAGE
+
+
+def set_vintage(name: str) -> None:
+    """Choose the vintage of French's factors: ``"2005"`` (the paper's) or ``"current"``."""
+    global _VINTAGE
+    if name not in VINTAGES:
+        raise ValueError(f"unknown factor vintage {name!r}; choose from {VINTAGES}")
+    _VINTAGE = name
+
+
+def vintage_dir(name: str | None = None) -> Path:
+    """The directory holding one vintage's archives: French's 2005 files, or today's."""
+    name = _VINTAGE if name is None else name
+    if name not in VINTAGES:
+        raise ValueError(f"unknown factor vintage {name!r}; choose from {VINTAGES}")
+    return VINTAGE_2005_DIR if name == "2005" else FRENCH_DIR
+
+
+def load_factors(french_dir: Path | None = None,
+                 vintage: str | None = None) -> pd.DataFrame:
     """Monthly market, SMB, HML, momentum, reversal and the T-bill rate, indexed by month end.
+
+    ``vintage="2005"`` reads French's 2005 archives in their plain-text layout (the files the
+    paper had; see ``VINTAGE_2005_DIR``), ``vintage="current"`` today's CSV files, and the
+    default is the module's ``set_vintage`` choice. ``french_dir`` names the directory to read
+    instead of the vintage's own.
 
     Raises ``FileNotFoundError`` when a file is missing or is still a Git LFS pointer.
     """
+    name = _VINTAGE if vintage is None else vintage
+    directory = Path(french_dir) if french_dir is not None else vintage_dir(name)
+    if name == "2005":
+        frames = []
+        for filename, rename in FACTOR_FILES_2005.items():
+            block = _txt_monthly_block(_french_text(directory / filename))
+            frames.append(block[list(rename)].rename(columns=rename))
+        # the reversal column is today's ST_Rev either way: French added it to the library
+        # in 2006, after the paper, and its block is a decile spread, not a revision
+        block = _monthly_block(_french_text(FRENCH_DIR / "F-F_ST_Reversal_Factor_CSV.zip"))
+        block.columns = [c.strip() for c in block.columns]
+        frames.append(block[["ST_Rev"]].rename(columns={"ST_Rev": "reversal"}))
+        return pd.concat(frames, axis=1, join="inner")
     frames = []
-    for name, rename in FACTOR_FILES.items():
-        block = _monthly_block(_french_text(Path(french_dir) / name))
+    for filename, rename in FACTOR_FILES.items():
+        block = _monthly_block(_french_text(directory / filename))
         block.columns = [c.strip() for c in block.columns]
         frames.append(block[list(rename)].rename(columns=rename))
     return pd.concat(frames, axis=1, join="inner")
 
 
-def load_losers_only(french_dir: Path = FRENCH_DIR) -> pd.Series:
+def load_losers_only(french_dir: Path | None = None,
+                     vintage: str | None = None) -> pd.Series:
     """Equal-weighted prior-month losers (French's deciles 1-3) in excess of the T-bill.
 
     A long-only series with no short leg: the reversal factor the paper's Table 8 regressions
     imply (standard deviation 0.0685 before 1989 against the printed 0.0723, correlations with
     market, SMB, HML and momentum +0.84 / +0.77 / -0.20 / -0.12 against an implied +0.81 / +0.79 /
     -0.18 / -0.16). An unscored alternative, not the factor the paper describes.
+
+    The deciles are today's: the earliest archived prior-return file is from 2007 and matches
+    them, so only the excess return changes with the vintage (``vintage``'s ``RF``).
     """
-    deciles = _monthly_block(_french_text(Path(french_dir) / LOSERS_FILE),
+    decile_dir = Path(french_dir) if french_dir is not None else FRENCH_DIR
+    deciles = _monthly_block(_french_text(decile_dir / LOSERS_FILE),
                              "Equal Weighted Returns -- Monthly")
-    rf = load_factors(french_dir)["rf"]
+    rf = load_factors(french_dir, vintage)["rf"]
     losers = deciles.iloc[:, :3].mean(axis=1)
     return (losers - rf).dropna().rename("reversal")
 

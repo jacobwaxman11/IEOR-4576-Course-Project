@@ -13,7 +13,8 @@
 #   make table9b    - build the recall cohort cache Table 9 Panel B is scored
 #                     from (scripts/claims/table9b_recalls.py, about 2 minutes)
 #   make table6     - run the random-pair bootstrap (200 replications, eight
-#                     subprocess workers) Table 6 is scored from
+#                     subprocess workers) Table 6 is scored from; the committed
+#                     rows use the caption's value-weighted book (book-share)
 #   make delist100  - build the delisting-loss cohort cache footnote 4's two
 #                     cells are scored from (--long-delisting-loss, about 25 minutes)
 #   make benchmark  - fast: regenerate Tables 1-3 from the full cohort cache
@@ -61,13 +62,14 @@ table9a:
 		--out-root data/processed/replication/vol_common_top3_out
 
 table9b:
-	python scripts/claims/table9b_recalls.py run --workers 8 \
+	python scripts/claims/table9b_recalls.py run --workers 8 --reading R1 \
 		--cache-root data/processed/replication/vol_common \
-		--out-root data/processed/replication/vol_common_recalls
+		--out-root data/processed/replication/vol_common_recalls_r1
 
 table6:
 	python scripts/claims/table6_random_pairs.py --mode run --reps 200 \
-		--workers 8 --out-root data/processed/replication/vol_common_t6
+		--committed-capital book-share --workers 8 \
+		--out-root data/processed/replication/vol_common_t6_book
 
 delist100:
 	python scripts/03_replicate.py --steps tables --long-delisting-loss --workers 1 \

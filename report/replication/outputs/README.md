@@ -3,7 +3,7 @@
 Generated files, committed so they can be read without the licensed CRSP data. `results/` is
 git-ignored, so these are copies of one run over the full cohort cache.
 
-One run over the full 474-cohort cache (score 406.0 of 865); `make outputs` regenerates this folder.
+One run over the full 474-cohort cache (score 411.0 of 865); `make outputs` regenerates this folder.
 
 | file | what it is | written by |
 |---|---|---|
