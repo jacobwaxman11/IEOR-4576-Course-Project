@@ -276,6 +276,7 @@ Ranked by the cells at stake against what the experiment would need.
 | late-sample universe as one exchange's file | B 12, E 11 | nothing | measured here, closed (section 4) |
 | the losers-only reversal series as the reported five-factor block | C 108 | a decision to call the paper's factor an error | scored since rows 20-21 (`REVIEW_NOTES` 61, 63); ST_Rev printed unscored; 23.5 against 30.0 on the 108 cells |
 | Table 7's regression block in the scored set | C 56 | nothing: aggregation only | done, SCORE_LOG row 21; 10.5 of 56 (14.5 under ST_Rev) |
+| a p. 813 construction that also fits Table 7's loadings | C about 43 | nothing: aggregation only | measured here, closed (section 11, finding 5): none of the 72 constructions comes closer to Table 8 than the shipped series does, and the best one the sentence supports is five times further (`REVIEW_NOTES` 82) |
 | Table 6 random-pair bootstrap | I 48 | the paper's own draws, which it does not publish | scored from our own 200-replication bootstrap (`make table6`, `--table6-cache`); 8 / 6 / 34 = 11.0, SCORE_LOG row 23, REVIEW_NOTES 65 |
 | Table 5 Panel B's "all" column | D 8, F 4 | the paper's daily "all" panel to be consistent with its monthly "all" | reported, not chased: the two disagree inside the paper (`COVERAGE.md` item 4; `REVIEW_NOTES` 62) |
 | 1974-75 quote-only Nasdaq names behaving as in the paper's edition | D about 50 | the 2002 CRSP file, or an archival quote source for 1973-82 Nasdaq | not available through WRDS (`REVIEW_NOTES` 41) |
@@ -977,11 +978,43 @@ caption describes.
 
 As with finding 3, this excludes no cell from the check.
 
+### 9. Finding 5 - one construction cannot satisfy both printed signatures of the reversal factor (2026-11-17)
+
+Finding 2 pins the factor's printed standard deviations (0.0723 pre-1989, 0.0445 after
+1988) and section 12 shows the long-only losers series is the only construction of the
+paper's sentence that comes near them. Table 7 prints the other half of the same factor:
+the reversal loading of the long and the short book of the four portfolios, all eight
+positive, from +0.0237 (top 20 short) to +0.3921 (all-pairs long, p. 821). The shipped
+losers-only series is negative in six of those eight cells, which is what the check's 43
+cross coefficient cells mostly are.
+
+`scripts/experiments/table7_rerank.py` re-ranks the 72 constructions of
+`claims/REVERSAL_SUBPERIODS.md` on that half without rebuilding anything: the books are
+already in the shipped cache, so a candidate only changes the reversal column of the
+regression. The result (`REVIEW_NOTES` 82) is a clean negative. 48 of the 72 come closer
+to Table 7 than the shipped series does (under the 2005 factors 34 have fewer wrong signs
+and 47 a smaller market-beta gap; with today's, 32 and 46), but **only the shipped series
+itself has a Table 8 distance no worse
+than its own**: every construction that fixes Table 7's sign - the value-weighted legs
+and the long-short spreads - has a pre-1989 standard deviation of a few percent, so
+Table 8's printed 0.0723 moves from 0.72 to 3.4-9.0 on the pre-registered distance. The
+best construction p. 813 can plausibly describe, the value-weighted bottom three deciles
+less the top three, gets 7 of the 8 signs right and still lands at 3.61; it also
+overshoots the all-pairs market betas (1.048 / 0.977 against printed 0.586 / 0.731).
+
+So the two printed signatures pull toward opposite constructions of the same sentence:
+the loading signs want the spread, the standard deviations want the long-only leg. That
+closes the lever of section 7's table - no reading of the paper's sentence, and no
+construction in the pre-registered grid, matches Table 7's loadings without losing Table
+8 - and it sharpens finding 2 from "we have not identified the factor" to "the two halves
+of the paper's own description of it are not consistent with one series".
+
 ### What this means for the score
 
 Nothing in this section excludes a cell of the check: Panel A passes the per-column
 test and the joint test, and findings 3 and 4 are ambiguities of description rather
-than constraints. What the section records is that the five-factor block - the largest
+than constraints; finding 5 is a measured negative about every construction the paper's
+sentence allows. What the section records is that the five-factor block - the largest
 single gap in the check - is built on a reversal factor the paper describes but does
 not name, and that the factor it describes is one whose variance the other four
 factors already almost entirely explain. That is a statement about how far this
@@ -994,6 +1027,7 @@ census of section 2 carries the consequence (class C, 200 cells at 0.20).
 |---|---|---|
 | all findings | `python scripts/paper_consistency.py` | 15 `OK` lines, exit 0 (14 + 1 `SKIP` without the WRDS parquets) |
 | pins | `pytest tests/test_paper_consistency.py -q` | passed |
+| finding 5's re-ranking | `python scripts/experiments/table7_rerank.py` | the 72-row table of `REVIEW_NOTES` 82, 0 passing the ship test |
 | score | `make -s benchmark` | the SCORE_LOG's current line |
 
 ## 12. The reversal-factor audit
