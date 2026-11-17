@@ -1741,6 +1741,170 @@
    }
   }
  },
+ "Table 5 Panel B (daily value at risk)": {
+  "mean": {
+   "1": {
+    "paper": 0.033,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.04,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.035,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.027,
+    "pct": true
+   }
+  },
+  "min": {
+   "1": {
+    "paper": -10.079,
+    "pct": true
+   },
+   "2": {
+    "paper": -6.723,
+    "pct": true
+   },
+   "3": {
+    "paper": -1.987,
+    "pct": true
+   },
+   "4": {
+    "paper": -1.069,
+    "pct": true
+   }
+  },
+  "serial_correlation": {
+   "1": {
+    "paper": -0.12,
+    "pct": false
+   },
+   "2": {
+    "paper": -0.06,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.0,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.35,
+    "pct": false
+   }
+  },
+  "share_negative": {
+   "1": {
+    "paper": 0.47,
+    "pct": false
+   },
+   "2": {
+    "paper": 0.44,
+    "pct": false
+   },
+   "3": {
+    "paper": 0.45,
+    "pct": false
+   },
+   "4": {
+    "paper": 0.46,
+    "pct": false
+   }
+  },
+  "std": {
+   "1": {
+    "paper": 0.492,
+    "pct": true
+   },
+   "2": {
+    "paper": 0.296,
+    "pct": true
+   },
+   "3": {
+    "paper": 0.277,
+    "pct": true
+   },
+   "4": {
+    "paper": 0.169,
+    "pct": true
+   }
+  },
+  "var_1": {
+   "1": {
+    "paper": -1.236,
+    "pct": true
+   },
+   "2": {
+    "paper": -0.647,
+    "pct": true
+   },
+   "3": {
+    "paper": -0.653,
+    "pct": true
+   },
+   "4": {
+    "paper": -0.327,
+    "pct": true
+   }
+  },
+  "var_10": {
+   "1": {
+    "paper": -0.504,
+    "pct": true
+   },
+   "2": {
+    "paper": -0.293,
+    "pct": true
+   },
+   "3": {
+    "paper": -0.288,
+    "pct": true
+   },
+   "4": {
+    "paper": -0.149,
+    "pct": true
+   }
+  },
+  "var_25": {
+   "1": {
+    "paper": -0.239,
+    "pct": true
+   },
+   "2": {
+    "paper": -0.133,
+    "pct": true
+   },
+   "3": {
+    "paper": -0.13,
+    "pct": true
+   },
+   "4": {
+    "paper": -0.071,
+    "pct": true
+   }
+  },
+  "var_5": {
+   "1": {
+    "paper": -0.71,
+    "pct": true
+   },
+   "2": {
+    "paper": -0.398,
+    "pct": true
+   },
+   "3": {
+    "paper": -0.4,
+    "pct": true
+   },
+   "4": {
+    "paper": -0.202,
+    "pct": true
+   }
+  }
+ },
  "Table 6 (random pairs sorted on prior one-month return)": {
   "A. No waiting, fully invested: Mean excess return": {
    "1": {

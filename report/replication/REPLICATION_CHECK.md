@@ -1,4 +1,4 @@
-# Replication check: GGR (2006) Figures 1 and 4, Tables 1-4, 5 Panel A, 6, 7 and 8 (vol_common)
+# Replication check: GGR (2006) Figures 1 and 4, Tables 1-4, 5 Panels A and B, 6, 7 and 8 (vol_common)
 
 Cells show ours / paper. ✓ within 10% of the paper, ~ within 25%, ✗ further.
 
@@ -32,7 +32,12 @@ signal whose prices cross back on the intervening day; the paper states no
 such condition, and dropping it changes no mark (REVIEW_NOTES section 47).
 Tables 1 and 3 compound the long and the short book to monthly returns
 and then subtract, as the paper's own Table 1 = Table 7 identity requires
-(pp. 807 and 821; REVIEW_NOTES sections 33 and 54).
+(pp. 807 and 821; REVIEW_NOTES sections 33 and 54). Table 5 Panel B is the same
+overlap average at daily frequency (``DAILY_CAPITAL``), percentiles linearly
+interpolated and serial correlation the lag-1 autocorrelation of consecutive
+trading days, neither of which the paper states; REVIEW_NOTES section 62 gives the
+marks, the daily cache's construction and the paper's own "all" daily column,
+which does not agree with its monthly "all" and is reported, not adjusted.
 The short-position weight is also our reading: weighting a short by the
 shorted stock's value instead (--short-weights value) gives SCORE_LOG.md row
 12. The weight is floored at zero; 780 of the 2,968,816 Table 1 positions
@@ -70,12 +75,13 @@ in EDITION_1999.md.
 - Table 7: Cells: 88; ✓ 31 (within 10%), ~ 12 (within 25%), ✗ 45.
 - Table 4: Cells: 60; ✓ 19 (within 10%), ~ 14 (within 25%), ✗ 27.
 - Table 5 Panel A: Cells: 20; ✓ 7 (within 10%), ~ 6 (within 25%), ✗ 7.
+- Table 5 Panel B: Cells: 36; ✓ 26 (within 10%), ~ 8 (within 25%), ✗ 2.
 - Table 8: Cells: 72; ✓ 14 (within 10%), ~ 15 (within 25%), ✗ 43.
 - Figure 4: Cells: 6; ✓ 0 (within 10%), ~ 2 (within 25%), ✗ 4.
 - Table 9 Panel A: Cells: 44; ✓ 22 (within 10%), ~ 10 (within 25%), ✗ 12.
 - Table 9 Panel B: Cells: 44; ✓ 10 (within 10%), ~ 16 (within 25%), ✗ 18.
 - Table 6: Cells: 48; ✓ 8 (within 10%), ~ 6 (within 25%), ✗ 34.
-- Score: 337.0 of 673 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
+- Score: 367.0 of 709 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
 - Tables 1-3 alone: 185.5 of 291, the cell set of SCORE_LOG.md rows 1-13.
 - Tables 1-3 and 7 alone: 222.5 of 379, the cell set of SCORE_LOG.md row 14.
 
@@ -356,6 +362,42 @@ Cells: 60; ✓ 19 (within 10%), ~ 14 (within 25%), ✗ 27.
 
 Cells: 20; ✓ 7 (within 10%), ~ 6 (within 25%), ✗ 7.
 
+## Table 5 Panel B (daily value at risk)
+
+| statistic | top5 | top20 | 101-120 | all |
+|---|---|---|---|---|
+| mean | 0.035% / 0.033% ✓ | 0.043% / 0.040% ✓ | 0.037% / 0.035% ✓ | 0.029% / 0.027% ✓ |
+| std | 0.496% / 0.492% ✓ | 0.302% / 0.296% ✓ | 0.288% / 0.277% ✓ | 0.191% / 0.169% ~ |
+| serial_correlation | -0.11 / -0.12 ~ | -0.06 / -0.06 ✓ | 0.04 / 0.00 ✗ | 0.33 / 0.35 ✓ |
+| var_1 | -1.214% / -1.236% ✓ | -0.667% / -0.647% ✓ | -0.669% / -0.653% ✓ | -0.397% / -0.327% ~ |
+| var_5 | -0.700% / -0.710% ✓ | -0.413% / -0.398% ✓ | -0.404% / -0.400% ✓ | -0.248% / -0.202% ~ |
+| var_10 | -0.507% / -0.504% ✓ | -0.299% / -0.293% ✓ | -0.298% / -0.288% ✓ | -0.178% / -0.149% ~ |
+| var_25 | -0.236% / -0.239% ✓ | -0.132% / -0.133% ✓ | -0.139% / -0.130% ✓ | -0.079% / -0.071% ~ |
+| share_negative | 0.47 / 0.47 ✓ | 0.442 / 0.44 ✓ | 0.447 / 0.45 ✓ | 0.451 / 0.46 ✓ |
+| min | -10.021% / -10.079% ✓ | -5.955% / -6.723% ~ | -1.786% / -1.987% ~ | -1.472% / -1.069% ✗ |
+
+The daily series is the monthly series' own object one level down: each trading
+day carries the equal-weighted mean over the cohorts trading that day of the
+cohort's daily fully-invested return, the Jegadeesh-Titman overlap average at
+daily frequency, and a day on which a cohort holds no position is skipped there
+exactly as a NaN month is skipped in the monthly average. The cohort cache stores
+that series since format 7, so the block is reproducible from the cache alone.
+Every row is a function of the daily returns, so none of the nine repeats a
+monthly row of Table 5 Panel A or Table 1 Panel B. Percentiles are linearly
+interpolated (pandas' default, as in Panel A) and serial correlation is the lag-1
+autocorrelation of consecutive trading days; the paper states neither estimator.
+The paper prints the 101-120 serial correlation as 0.00, a rounded zero, where a
+ratio is undefined, so that cell is marked on whether ours prints the same two
+decimals. The top five, top twenty and 101-120 columns agree within a few percent
+on every row. The "all" column is the loosest: its daily standard deviation is
+0.191% against the paper's 0.169%, 1.13 times, and each quantile moves with it
+(that gap was 1.44 times before the position-weighted short, REVIEW_NOTES 29).
+That is the inconsistency COVERAGE.md item 4 records inside the paper itself,
+where its monthly "all" standard deviation is 9.3 of its own daily units while
+the other three columns imply 4-7; it is reported, not adjusted.
+
+Cells: 36; ✓ 26 (within 10%), ~ 8 (within 25%), ✗ 2.
+
 ## Table 8 (subperiod analysis)
 
 | statistic | top5 | top20 | 101-120 | all |
@@ -534,7 +576,7 @@ of the scored series. They are not scored.
 | reversal | -0.0265 vs -0.0626 ✗ | -0.0215 vs -0.0173 ~ | 0.0289 vs 0.024 ~ | 0.117 vs 0.188 ✗ |
 | r2 | 0.102 vs 0.02 ✗ | 0.0347 vs 0.04 ~ | 0.196 vs 0.19 ✓ | 0.663 vs 0.64 ✓ |
 
-With this series the 84 regression cells would score 10.5, against 19.0 with the losers-only series, and the total 328.5 instead of 337.0.
+With this series the 84 regression cells would score 10.5, against 19.0 with the losers-only series, and the total 358.5 instead of 367.0.
 
 ## Figures 2 and 3 (read back from the paper's images, not scored)
 

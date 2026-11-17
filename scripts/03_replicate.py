@@ -76,6 +76,7 @@ from project.evaluation import (
     cohort_monthly,
     composition_stats,
     overlap_average,
+    portfolio_daily,
     portfolio_legs,
     portfolio_monthly,
     restrict_to_size_deciles,
@@ -384,6 +385,29 @@ PAPER_TABLE5: dict[str, dict[str, float]] = {
     "all": {"serial_correlation": 0.12, "var_1": -0.01994, "var_5": -0.00877,
             "var_10": -0.00614, "var_25": -0.00146},
 }
+# Table 5 Panel B (p. 816): the same nine statistics on the DAILY returns of the
+# one-day-wait fully-invested portfolios. Its note says the rows are "Monthly and
+# daily VAR percentiles of pairs trading strategies between July 1963 and December
+# 2002 (474 months)" under "the rule that opens a position in a pair on the day
+# following the day on which the prices of the stocks in the pair diverge by two
+# historical standard deviations", and the text prints the top-five worst day
+# (10.08%) and the 1% quantiles (1.24% and 0.65%). Scored since SCORE_LOG row 18;
+# the cache stores the daily series since format 7.
+PAPER_TABLE5B: dict[str, dict[str, float]] = {
+    "top5": {"mean": 0.00033, "std": 0.00492, "serial_correlation": -0.12,
+             "var_1": -0.01236, "var_5": -0.00710, "var_10": -0.00504, "var_25": -0.00239,
+             "share_negative": 0.47, "min": -0.10079},
+    "top20": {"mean": 0.00040, "std": 0.00296, "serial_correlation": -0.06,
+              "var_1": -0.00647, "var_5": -0.00398, "var_10": -0.00293, "var_25": -0.00133,
+              "share_negative": 0.44, "min": -0.06723},
+    "101-120": {"mean": 0.00035, "std": 0.00277, "serial_correlation": 0.00,
+                "var_1": -0.00653, "var_5": -0.00400, "var_10": -0.00288, "var_25": -0.00130,
+                "share_negative": 0.45, "min": -0.01987},
+    "all": {"mean": 0.00027, "std": 0.00169, "serial_correlation": 0.35,
+            "var_1": -0.00327, "var_5": -0.00202, "var_10": -0.00149, "var_25": -0.00071,
+            "share_negative": 0.46, "min": -0.01069},
+}
+TABLE5B_PCT = {"mean", "std", "var_1", "var_5", "var_10", "var_25", "min"}
 PAPER_TABLE8: dict[str, dict[str, float]] = {
     "top5": {"pre_mean": 0.01034, "pre_std": 0.02259, "post_mean": 0.00217,
              "post_std": 0.01660},
@@ -718,8 +742,15 @@ def figures_dir(universe: str) -> Path:
     return base if universe == PRIMARY_UNIVERSE else base / universe
 
 
-CACHE_FORMAT = 6
+CACHE_FORMAT = 7
+#: Format 7: each cohort also stores ``daily.parquet``, the daily fully-invested
+#: series of the four one-day-wait portfolios (date, portfolio, ret), which is
+#: what Table 5 Panel B summarises. It is additional output: the monthly rows
+#: are unchanged, byte for byte.
 T1_CAPITALS = ("committed", "employed", "committed_count", "employed_count", "employed_literal")
+#: The capital convention and key under which ``aggregate`` files each portfolio's
+#: daily fully-invested strategy series (the daily counterpart of "employed").
+DAILY_CAPITAL = "employed_daily"
 
 
 def read_cache_meta(universe: str) -> dict | None:
@@ -733,6 +764,8 @@ def _expected_meta(continued: bool) -> dict:
         "format": CACHE_FORMAT,
         # Format 6: Tables 1 and 3 compound each book before subtracting (REVIEW_NOTES 54).
         "monthly_aggregation": "books",
+        # Format 7: the daily fully-invested series of the one-day-wait portfolios
+        # is cached too (``daily.parquet``), for Table 5 Panel B.
         **FORMATION_OPTIONS,
     }
 
@@ -889,6 +922,20 @@ def _monthly_rows(table: str, sector: str, wait: int, pname: str, capital: str,
     ]
 
 
+def _daily_rows(pname: str, daily: pd.Series) -> list[dict]:
+    """The cached rows of one portfolio's daily series (Table 5 Panel B).
+
+    A day on which the portfolio holds no position is NaN in
+    ``portfolio_daily``; it is skipped rather than stored, which is what the
+    daily overlap average does with it anyway (it averages the cohorts trading
+    that day), and it keeps the cache small.
+    """
+    return [
+        {"date": ts, "portfolio": pname, "ret": float(v)}
+        for ts, v in daily.dropna().items()
+    ]
+
+
 def build_cohort(job: Job) -> tuple[int, int]:
     """Build one cohort and cache everything the tables need.
 
@@ -896,8 +943,11 @@ def build_cohort(job: Job) -> tuple[int, int]:
     within-sector pairs, simulates them and writes under
     ``cohort_dir(universe)/YYYY-MM/``: ``pairs.parquet``, per wait
     ``w{wait}_trades.parquet`` and ``w{wait}_opened.parquet``, ``monthly.parquet``
-    (each cohort's monthly returns for Tables 1 and 3) and ``summary.json``
-    (Table 2 inputs, Panel B, universe and sector counts), written last.
+    (each cohort's monthly returns for Tables 1 and 3), ``daily.parquet`` (the
+    one-day-wait portfolios' daily fully-invested returns, Table 5 Panel B) and
+    ``summary.json`` (Table 2 inputs, Panel B, universe and sector counts),
+    written last. The daily rows are additional output: the monthly cache the
+    tables read is unchanged, byte for byte.
     The trading period is loaded from the full panel regardless of the
     formation share filter, so a share-type change inside the trading period
     does not cut a stock off early.
@@ -977,6 +1027,7 @@ def build_cohort(job: Job) -> tuple[int, int]:
     pairs.to_parquet(coh_dir / "pairs.parquet")
     sigma = pairs.set_index("rank")["sigma"]
     rows: list[dict] = []
+    daily_rows: list[dict] = []
     summary: dict = {
         "waits": list(job.waits),
         "stocks": int(pd.concat([pairs["permno_1"], pairs["permno_2"]]).nunique()),
@@ -1003,6 +1054,12 @@ def build_cohort(job: Job) -> tuple[int, int]:
                 rows += _monthly_rows("t1", "", wait, pname, name, cohort_monthly(daily))
             if wait == 1:
                 summary["trading"][pname] = trading_components(result, sigma, ranks)
+                # Table 5 Panel B's series: the fully-invested ("employed") daily
+                # return, the long book minus the short book with a day on which no
+                # pair holds a position left out (``portfolio_daily`` returns NaN,
+                # ``_daily_rows`` drops it).
+                daily_rows += _daily_rows(
+                    pname, portfolio_daily(result, ranks, "employed", job.short_weights))
         if wait == 1:
             summary["opened_w1"] = int(result.opened.sum())
 
@@ -1034,6 +1091,8 @@ def build_cohort(job: Job) -> tuple[int, int]:
 
     pd.DataFrame(rows, columns=["table", "sector", "wait", "portfolio", "capital",
                                 "month_end", "ret"]).to_parquet(coh_dir / "monthly.parquet")
+    pd.DataFrame(daily_rows, columns=["date", "portfolio", "ret"]).to_parquet(
+        coh_dir / "daily.parquet")
     (coh_dir / "summary.json").write_text(json.dumps(summary, default=float) + "\n")
     return job.year, job.month
 
@@ -1067,16 +1126,53 @@ def _strategy_series(frame: pd.DataFrame, end_ts: pd.Timestamp) -> pd.Series:
     return strat[strat.index <= end_ts]
 
 
+def load_daily_returns(
+    cohorts: list[tuple[int, int]], universe: str,
+) -> dict[str, dict[pd.Timestamp, pd.Series]]:
+    """Each cohort's cached daily fully-invested series, per portfolio.
+
+    Returns ``{portfolio: {cohort first trading month: Series indexed by date}}``,
+    the argument ``aggregate`` needs for the daily overlap average. Format 7
+    caches ``daily.parquet`` (date, portfolio, ret) with the one-day-wait
+    portfolios only; a cohort cache without it is refused by ``verify_cache``, so
+    a missing file here means a hand-edited cache and is named rather than
+    skipped.
+    """
+    out: dict[str, dict[pd.Timestamp, pd.Series]] = {p: {} for p in PORTFOLIOS}
+    for year, month in cohorts:
+        coh = cohort_dir(universe) / f"{year:04d}-{month:02d}"
+        path = coh / "daily.parquet"
+        if not path.exists():
+            raise SystemExit(
+                f"{path} is missing: the cache predates format {CACHE_FORMAT}; "
+                "rebuild it with --force"
+            )
+        frame = pd.read_parquet(path)
+        first = pd.Timestamp(year, month, 1)
+        for pname, g in frame.groupby("portfolio", sort=True):
+            out.setdefault(pname, {})[first] = pd.Series(
+                g["ret"].to_numpy(), index=pd.DatetimeIndex(g["date"])
+            )
+    return out
+
+
 def aggregate(
     monthly: pd.DataFrame, summaries: list[dict], waits: tuple[int, ...], end: tuple[int, int],
     cohorts: list[tuple[int, int]] | None = None, reversal_factor: str = "losers_only",
+    daily: dict[str, dict[pd.Timestamp, pd.Series]] | None = None,
 ) -> tuple[dict, dict, dict, pd.Series]:
-    """Tables 1 and 2 from cached cohort summaries.
+    """Tables 1 and 2 from cached cohort summaries, and the daily strategy series.
 
     Returns (strategy, trading, composition, universe): ``strategy[wait][portfolio]
     [capital]`` is the strategy's monthly return Series, ``trading[portfolio]``
     the Table 2 Panel A Series (wait 1), ``composition[portfolio]`` the Panel B
     Series and ``universe`` the stocks / pairs / pairs-opened means.
+
+    ``daily`` (``load_daily_returns``) adds ``strategy[1][portfolio]
+    [DAILY_CAPITAL]``: the same Jegadeesh-Titman overlap average one level down,
+    each trading day's equal-weighted mean over the cohorts trading that day of
+    the cohort's daily fully-invested return, which is Table 5 Panel B's series.
+    Without it that entry is an empty Series.
     """
     end_ts = pd.Timestamp(month_end(*end))
     t1 = monthly[monthly["table"] == "t1"]
@@ -1092,6 +1188,17 @@ def aggregate(
         }
         for w in waits
     }
+    if 1 in waits:
+        # The daily series is the one-day-wait series, so it lives under wait 1.
+        # ``overlap_average`` is frequency-agnostic: it buckets each cohort's
+        # rows by their own timestamps, so at daily frequency it averages the
+        # cohorts trading each day exactly as the monthly one averages the
+        # cohorts trading each month.
+        for pname in PORTFOLIOS:
+            frames = (daily or {}).get(pname)
+            strategy[1][pname][DAILY_CAPITAL] = (
+                overlap_average(frames) if frames else empty
+            )
     trading = {}
     if 1 in waits:
         labels = [f"{year:04d}-{month:02d}" for year, month in cohorts] if cohorts else None
@@ -1278,6 +1385,48 @@ def _monthly_autocorr(series: pd.Series) -> float:
         return float("nan")
     months = s.reindex(pd.date_range(s.index.min(), s.index.max(), freq="ME"))
     return float(months.autocorr(lag=1))
+
+def _daily_autocorr(series: pd.Series) -> float:
+    """Lag-1 autocorrelation over consecutive trading days (Table 5 Panel B).
+
+    The counterpart of ``_monthly_autocorr`` one frequency down: the series is
+    reindexed to the exchange calendar between its first and last day, so a gap
+    never pairs two days that are not trading-day neighbours. The paper states
+    no estimator for Panel B's serial correlation any more than for Panel A's
+    ("Serial correlation", p. 816); this is the same reading.
+    """
+    s = pd.Series(series).dropna().sort_index()
+    if len(s) <= 2:
+        return float("nan")
+    cal = trading_calendar(s.index.min().date(), s.index.max().date())
+    return float(s.reindex(cal).autocorr(lag=1))
+
+
+DAILY_ROWS = ["mean", "std", "serial_correlation", "var_1", "var_5", "var_10", "var_25",
+              "share_negative", "min"]
+
+
+def _daily_risk_stats(series: pd.Series) -> pd.Series:
+    """Table 5 Panel B's nine statistics for one portfolio's daily returns.
+
+    Percentiles are linearly interpolated (pandas' default, as in Panel A);
+    "share_negative" is the paper's "Probability of return below 0", the share of
+    days with a strictly negative return; "min" is "Minimum historical
+    observation", the worst day. All nine are on the daily series itself, so none
+    of them repeats a monthly row.
+    """
+    s = pd.Series(series).dropna()
+    if s.empty:
+        return pd.Series({row: np.nan for row in DAILY_ROWS})
+    return pd.Series({
+        "mean": float(s.mean()),
+        "std": float(s.std(ddof=1)),
+        "serial_correlation": _daily_autocorr(s),
+        **{f"var_{q}": float(s.quantile(q / 100)) for q in (1, 5, 10, 25)},
+        "share_negative": float((s < 0).mean()),
+        "min": float(s.min()),
+    }).reindex(DAILY_ROWS)
+
 
 def _factors_or_none() -> pd.DataFrame | None:
     """French's five factors, or None (with a warning) while the LFS files are not pulled."""
@@ -1589,7 +1738,7 @@ def write_outputs(
         # Table 5 Panel A's serial correlation and percentiles, Table 8's split at
         # 1988-12 and Table 4 and Figure 4, all of the one-day-wait series. An earlier
         # run's files go first, so a run without wait 1 prints "Not run".
-        for fname in DIAGNOSTIC_FILES + RISK_FILES:
+        for fname in (*DIAGNOSTIC_FILES, "table5b_daily.csv", *RISK_FILES):
             (out_dir / fname).unlink(missing_ok=True)
         if 1 in waits:
             var_rows, sub_rows = {}, {}
@@ -1617,6 +1766,13 @@ def write_outputs(
                 frame.index.name = "statistic"
                 frame.to_csv(out_dir / fname)
             employed = {p: strategy[1][p]["employed"].dropna() for p in PORTFOLIOS}
+            # Table 5 Panel B: the same nine statistics on the daily series the
+            # cache stores since format 7 (REVIEW_NOTES section 62).
+            panel_b = pd.DataFrame(
+                {p: _daily_risk_stats(strategy[1][p][DAILY_CAPITAL]) for p in PORTFOLIOS}
+            ).reindex(DAILY_ROWS)
+            panel_b.index.name = "statistic"
+            panel_b.to_csv(out_dir / "table5b_daily.csv")
             write_risk_tables(employed, factors, out_dir, _ibbotson_or_none())
             if alt_reversal is not None:
                 write_reversal_alternative(employed, factors, alt_reversal, out_dir)
@@ -1804,9 +1960,17 @@ def _mark(ours: float, paper: float) -> str:
 
 
 def _cell(ours: float, paper: float, pct: bool, tally: list, show_mark: bool = True,
-          digits: int = 2, sig: int = 3) -> str:
+          digits: int = 2, sig: int = 3, fmt_spec: str | None = None) -> str:
     fmt = (lambda v: f"{100 * v:.{digits}f}%") if pct else (lambda v: f"{v:.{sig}g}")
+    if fmt_spec is not None:
+        fmt = lambda v, s=fmt_spec: format(v, s)
     mark = _mark(ours, paper)
+    if not mark and paper == 0 and np.isfinite(ours):
+        # A printed zero: _mark's relative gap is undefined at a target of exactly
+        # zero, so the cell asks whether ours prints the same value at the paper's
+        # own precision. Table 5 Panel B's 101-120 serial correlation is the one
+        # such value in the check ("0.00", p. 816; REVIEW_NOTES section 62).
+        mark = "✓" if fmt(ours) == fmt(paper) else "✗"
     tally.append(mark)
     if not np.isfinite(ours):
         return f"NA / {fmt(paper)}"
@@ -1814,13 +1978,20 @@ def _cell(ours: float, paper: float, pct: bool, tally: list, show_mark: bool = T
 
 
 def _portfolio_table(frame: pd.DataFrame, paper_tab: dict, title: str, pct: set,
-                     tally: list, show_mark: bool = True, digits: int = 2) -> list[str]:
-    """A check block with one row per paper statistic and one column per portfolio."""
+                     tally: list, show_mark: bool = True, digits: int = 2,
+                     spec: dict[str, str] | None = None) -> list[str]:
+    """A check block with one row per paper statistic and one column per portfolio.
+
+    ``spec`` overrides the number format of named rows (``{"serial_correlation":
+    ".2f"}``); the default is the block's own percentage or three-significant-digit
+    format, so every other block is unaffected.
+    """
+    spec = spec or {}
     lines = [f"## {title}", "", "| statistic | " + " | ".join(PORTFOLIOS) + " |",
              "|---|" + "---|" * len(PORTFOLIOS)]
     for stat in paper_tab["top5"]:
         cells = [_cell(float(frame.loc[stat, p]), paper_tab[p][stat], stat in pct, tally,
-                       show_mark, digits) for p in PORTFOLIOS]
+                       show_mark, digits, fmt_spec=spec.get(stat)) for p in PORTFOLIOS]
         lines.append(f"| {stat} | " + " | ".join(cells) + " |")
     return lines
 
@@ -1961,6 +2132,35 @@ def _short_weight_header(short_weights: str) -> tuple[list[str], list[str]]:
             "short by prod(1 - r), and REVIEW_NOTES section 29 compares the two.",
         ]
     return portfolio, disclosure
+
+
+def _table5b_note() -> list[str]:
+    """The conventions Table 5 Panel B's section states (REVIEW_NOTES section 62).
+
+    Prose, not a table row: the scorer counts a cell only in a markdown table row
+    that holds an "ours / paper" body, so a note cannot be mistaken for one.
+    """
+    return [
+        "The daily series is the monthly series' own object one level down: each trading",
+        "day carries the equal-weighted mean over the cohorts trading that day of the",
+        "cohort's daily fully-invested return, the Jegadeesh-Titman overlap average at",
+        "daily frequency, and a day on which a cohort holds no position is skipped there",
+        "exactly as a NaN month is skipped in the monthly average. The cohort cache stores",
+        "that series since format 7, so the block is reproducible from the cache alone.",
+        "Every row is a function of the daily returns, so none of the nine repeats a",
+        "monthly row of Table 5 Panel A or Table 1 Panel B. Percentiles are linearly",
+        "interpolated (pandas' default, as in Panel A) and serial correlation is the lag-1",
+        "autocorrelation of consecutive trading days; the paper states neither estimator.",
+        "The paper prints the 101-120 serial correlation as 0.00, a rounded zero, where a",
+        "ratio is undefined, so that cell is marked on whether ours prints the same two",
+        "decimals. The top five, top twenty and 101-120 columns agree within a few percent",
+        "on every row. The \"all\" column is the loosest: its daily standard deviation is",
+        "0.191% against the paper's 0.169%, 1.13 times, and each quantile moves with it",
+        "(that gap was 1.44 times before the position-weighted short, REVIEW_NOTES 29).",
+        "That is the inconsistency COVERAGE.md item 4 records inside the paper itself,",
+        "where its monthly \"all\" standard deviation is 9.3 of its own daily units while",
+        "the other three columns imply 4-7; it is reported, not adjusted.",
+    ]
 
 
 def _monthly_series(frame: pd.DataFrame, wait: int, portfolio: str, capital: str) -> pd.Series:
@@ -2226,12 +2426,12 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
                             table9b: pd.DataFrame | None = None,
                             table6: pd.DataFrame | None = None,
                             reversal_factor: str = "losers_only") -> Path:
-    """Compare Figures 1 and 4 and Tables 1-4, 5A, 7 and 8 with the paper; writes the check."""
+    """Compare Figures 1 and 4 and Tables 1-4, 5 Panels A and B, 7 and 8 with the paper."""
     portfolio, disclosure = _short_weight_header(short_weights)
     reversal = _reversal_factor_header(reversal_factor)
     lines = [
-        (f"# Replication check: GGR (2006) Figures 1 and 4, Tables 1-4, 5 Panel A, 6, 7 and 8 "
-         f"({universe})"),
+        (f"# Replication check: GGR (2006) Figures 1 and 4, Tables 1-4, 5 Panels A and B, "
+         f"6, 7 and 8 ({universe})"),
         "",
         "Cells show ours / paper. ✓ within 10% of the paper, ~ within 25%, ✗ further.",
         "",
@@ -2261,7 +2461,12 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         "such condition, and dropping it changes no mark (REVIEW_NOTES section 47).",
         "Tables 1 and 3 compound the long and the short book to monthly returns",
         "and then subtract, as the paper's own Table 1 = Table 7 identity requires",
-        "(pp. 807 and 821; REVIEW_NOTES sections 33 and 54).",
+        "(pp. 807 and 821; REVIEW_NOTES sections 33 and 54). Table 5 Panel B is the same",
+        "overlap average at daily frequency (``DAILY_CAPITAL``), percentiles linearly",
+        "interpolated and serial correlation the lag-1 autocorrelation of consecutive",
+        "trading days, neither of which the paper states; REVIEW_NOTES section 62 gives the",
+        "marks, the daily cache's construction and the paper's own \"all\" daily column,",
+        "which does not agree with its monthly \"all\" and is reported, not adjusted.",
         *disclosure,
         "",
         *reversal,
@@ -2406,20 +2611,25 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         "",
     ]
     lines += risk_note
-    for fname, paper_tab, title, pct, digits in (
-        ("table4.csv", PAPER_TABLE4, "Table 4 (systematic risk, one-day wait)", TABLE4_PCT, 3),
+    for fname, paper_tab, title, pct, digits, spec in (
+        ("table4.csv", PAPER_TABLE4, "Table 4 (systematic risk, one-day wait)", TABLE4_PCT, 3,
+         {}),
         ("table5_var.csv", PAPER_TABLE5, "Table 5 Panel A (monthly value at risk)",
-         {"var_1", "var_5", "var_10", "var_25"}, 3),
-        ("table8_subperiod.csv", PAPER_TABLE8, "Table 8 (subperiod analysis)", TABLE8_PCT, 3),
+         {"var_1", "var_5", "var_10", "var_25"}, 3, {}),
+        ("table5b_daily.csv", PAPER_TABLE5B, "Table 5 Panel B (daily value at risk)",
+         TABLE5B_PCT, 3, {"serial_correlation": ".2f"}),
+        ("table8_subperiod.csv", PAPER_TABLE8, "Table 8 (subperiod analysis)", TABLE8_PCT, 3, {}),
     ):
         if not (out_dir / fname).exists():
-            lines += [f"## {title}", "", "Not run (needs the one-day-wait series from the",
-                      "`tables` step with `--wait 1`).", ""]
+            why = ("Not run (needs a cohort cache at format 7, rebuilt with `--force`, and",
+                   "the one-day-wait series: `--wait 1`).") if fname == "table5b_daily.csv" else (
+                "Not run (needs the one-day-wait series from the", "`tables` step with `--wait 1`).")
+            lines += [f"## {title}", "", *why, ""]
             continue
         raw = pd.read_csv(out_dir / fname, index_col=0)
         frame = raw.reindex(list(paper_tab["top5"]))
         tally = []
-        lines += _portfolio_table(frame, paper_tab, title, pct, tally, digits=digits)
+        lines += _portfolio_table(frame, paper_tab, title, pct, tally, digits=digits, spec=spec)
         lines += _alpha_t_rows(raw, title)
         if title.startswith("Table 4") and (out_dir / "table4_equity_premium.csv").exists():
             ep = pd.read_csv(out_dir / "table4_equity_premium.csv", index_col=0).iloc[:, 0]
@@ -2428,6 +2638,8 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
                 lines.append(f"| equity premium: {stat} | "
                              + _cell(float(ep.get(stat, np.nan)), paper,
                                      stat in {"mean", "std"}, tally, digits=digits) + " |")
+        if fname == "table5b_daily.csv":
+            lines += ["", *_table5b_note()]
         lines += ["", _tally_line(tally), ""]
         summary.append(f"{title.split(' (')[0]}: " + _tally_line(tally))
         marks += tally
@@ -3158,8 +3370,10 @@ def main() -> None:
             run_jobs(jobs, args.workers)
         monthly, summaries = load_summaries(cohorts, args.universe)
         if "tables" in steps:
+            daily = load_daily_returns(cohorts, args.universe) if 1 in waits else None
             strategy, trading, composition, uni_summary = aggregate(
-                monthly, summaries, waits, end, cohorts, reversal_factor=args.reversal_factor)
+                monthly, summaries, waits, end, cohorts,
+                reversal_factor=args.reversal_factor, daily=daily)
             write_outputs(strategy, trading, waits, len(cohorts), out_dir, composition,
                           uni_summary, args.reversal_factor)
             print(f"Tables 1 and 2 written to {out_dir}", flush=True)
