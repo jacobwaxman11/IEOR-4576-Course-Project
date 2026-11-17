@@ -93,6 +93,8 @@ from project.factors import (
     load_factors,
     load_ibbotson_factors,
     load_losers_only,
+    set_vintage,
+    vintage,
 )
 from project.features import normalized_prices, select_pairs, select_pairs_within_groups
 from project.models import simulate_cohort
@@ -1398,6 +1400,7 @@ def table6_from_cache(cache_root: Path) -> pd.DataFrame:
             f"Table 6 needs the random-pair bootstrap's per-cohort outputs, and {root} has "
             "no cohorts/ directory with run_params.json. Build it with:\n"
             "  python scripts/claims/table6_random_pairs.py --mode run --reps 200 "
+            "--committed-capital book-share "
             f"--workers 8 --out-root {root}\n"
             "or pass --table6-cache <dir> (--table6-cache none leaves the section out)."
         )
@@ -1550,12 +1553,46 @@ def _losers_only_or_none() -> pd.Series | None:
         return None
 
 
-def scored_factors_or_none(reversal_factor: str) -> tuple[pd.DataFrame | None, pd.Series | None]:
+def load_reversal_csv(path: str | Path) -> pd.Series:
+    """A reversal series from a CSV with a ``month`` and a ``reversal`` column (contract Pb).
+
+    ``month`` is a month end (``YYYY-MM-DD`` or ``YYYYMM``); ``reversal`` is a monthly return in
+    decimals. Months the file does not cover are dropped from the scored regressions by the
+    frame's ``dropna``, so a candidate needs no filler rows.
+    """
+    frame = pd.read_csv(Path(path))
+    missing = {"month", "reversal"} - set(frame.columns)
+    if missing:
+        raise ValueError(f"{path}: missing column(s) {sorted(missing)}")
+    months = pd.to_datetime(frame["month"].astype(str).str.replace(r"(\d{6})$", r"\1", regex=True))
+    return pd.Series(frame["reversal"].to_numpy(dtype=float),
+                     index=months + pd.offsets.MonthEnd(0),
+                     name="reversal").sort_index().dropna()
+
+
+#: The series ``--reversal-factor csv`` scores, set from ``--reversal-csv`` in ``main``.
+REVERSAL_CSV: str | None = None
+
+
+def _reversal_names(reversal_factor: str) -> tuple[str, str]:
+    """(name of the unscored series, name of the scored series) for the ablation blocks."""
+    if reversal_factor == "losers_only":
+        return "French's ST_Rev", "the losers-only series"
+    if reversal_factor == "csv":
+        return "the losers-only series", "the candidate series"
+    return "the losers-only series", "ST_Rev"
+
+
+def scored_factors_or_none(reversal_factor: str,
+                           reversal_csv: str | None = None
+                           ) -> tuple[pd.DataFrame | None, pd.Series | None]:
     """The scored five-factor frame and the other reversal series (the unscored block).
 
     ``losers_only`` (the default) scores the series the paper's own Table 8 regressions imply
     (``load_losers_only``, REVIEW_NOTES section 61) and leaves French's ST_Rev to the unscored
-    alternative; ``st_rev`` is the row-18 convention, with the roles swapped.
+    alternative; ``st_rev`` is the row-18 convention, with the roles swapped; ``csv`` scores the
+    series in ``reversal_csv`` (contract Pb's candidates, REVIEW_NOTES section 73) and prints the
+    losers-only series unscored beside it.
     """
     factors = _factors_or_none()
     if factors is None:
@@ -1563,6 +1600,13 @@ def scored_factors_or_none(reversal_factor: str) -> tuple[pd.DataFrame | None, p
     other = _losers_only_or_none()
     if other is None:
         return factors, None
+    if reversal_factor == "csv":
+        path = reversal_csv or REVERSAL_CSV
+        if not path:
+            raise ValueError("--reversal-factor csv needs --reversal-csv PATH")
+        series = load_reversal_csv(path)
+        scored = factors.assign(reversal=series.reindex(factors.index)).dropna()
+        return scored, other
     if reversal_factor == "losers_only":
         scored = factors.assign(reversal=other.reindex(factors.index)).dropna()
         return scored, factors["reversal"]
@@ -1618,6 +1662,13 @@ def _reversal_alternative_section(out_dir: Path, total: list,
                  "sections 51 and 61). The rows below repeat the regressions with ST_Rev in place",
                  "of the scored series. They are not scored.", ""]
         scored_name = "the losers-only series"
+    elif reversal_factor == "csv":
+        lines = ["## Reversal factor: the losers-only series (unscored)", "",
+                 "The scored regressions above use the candidate series named in the header",
+                 "(`--reversal-csv`, contract Pb, REVIEW_NOTES section 73). The rows below repeat",
+                 "the regressions with the losers-only series, the equal-weighted bottom three",
+                 "prior-month deciles less the T-bill, in its place. They are not scored.", ""]
+        scored_name = "the candidate series"
     else:
         lines = ["## Reversal factor: the paper's own, as Table 8 implies it (unscored)", "",
                  "The scored regressions above use French's ST_Rev, the long-short factor the paper",
@@ -2211,10 +2262,7 @@ def _table7_reversal_block(out_dir: Path, frame: pd.DataFrame,
     if not path.exists() or TABLE7_REGRESSION_ROWS[0] not in frame.index:
         return []
     alt = pd.read_csv(path, index_col=0)
-    if reversal_factor == "losers_only":
-        label, scored_name = "French's ST_Rev", "the losers-only series"
-    else:
-        label, scored_name = "the losers-only series", "ST_Rev"
+    label, scored_name = _reversal_names(reversal_factor)
     lines = ["", f"### The same block with {label} in the reversal column (unscored)", "",
              f"The scored rows above use {scored_name}. These are the same 56 cells with the",
              "other series; marked only for comparison, they do not count.", "",
@@ -2582,11 +2630,44 @@ def _reversal_factor_header(reversal_factor: str) -> list[str]:
             "(REVIEW_NOTES section 61). French's ST_Rev is printed unscored below;",
             "--reversal-factor st_rev restores SCORE_LOG.md row 18's block (262.0).",
         ]
+    if reversal_factor == "csv":
+        name = Path(REVERSAL_CSV).name if REVERSAL_CSV else "the named CSV"
+        return [
+            "The scored five-factor block's reversal factor is the candidate series in",
+            f"`{name}` (`--reversal-factor csv --reversal-csv`), one construction of the",
+            "p. 813 sentence and footnote 7 chosen by its distance to the standard deviation",
+            "and four correlations Table 8's own arithmetic implies in both subperiods",
+            "(contract Pb; REVIEW_NOTES section 73, claims/REVERSAL_SUBPERIODS.md). It is a",
+            "candidate reading measured here, not a change of default: the losers-only",
+            "series is printed unscored below, and the default remains it",
+            "(--reversal-factor losers_only: SCORE_LOG.md row 20).",
+        ]
     return [
         "The scored five-factor block uses French's ST_Rev, the long-short reversal factor the",
         "text describes (SCORE_LOG.md row 18); the losers-only series the paper's Table 8",
         "arithmetic implies is printed unscored below (--reversal-factor losers_only, the",
         "default since row 20, scores it instead: REVIEW_NOTES section 61).",
+    ]
+
+
+def _factor_vintage_header(factor_vintage: str) -> list[str]:
+    """The check header's description of the vintage of French's factors the regressions use."""
+    if factor_vintage == "2005":
+        return [
+            "The five factors are French's 2005 archives, the vintage the paper had: the",
+            "Internet Archive's captures of 30 September and 29 October 2005",
+            "(`F-F_Research_Data_Factors.zip`, `F-F_Momentum_Factor.zip`), committed whole",
+            "under `data/raw/french_vintage_2005` with their provenance. They reproduce",
+            "Table 8's printed factor standard deviations; the files downloaded today do not,",
+            "HML's after-1988 standard deviation being 7.8% short (REVIEW_NOTES section 72).",
+            "The prior-month deciles the reversal series is built from are today's: the",
+            "earliest archived prior-1-0 file is from 2007 and matches them.",
+        ]
+    return [
+        "The five factors are French's files as downloaded today (`data/raw/french`), not the",
+        "2005 vintage the paper used; `--factor-vintage 2005` restores it, and REVIEW_NOTES",
+        "section 72 shows that vintage reproducing Table 8's printed factor standard",
+        "deviations. The prior-month deciles the reversal series is built from are today's.",
     ]
 
 
@@ -2600,6 +2681,7 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
     """Compare Figures 1 and 4 and Tables 1-4, 5 Panels A and B, 7 and 8 with the paper."""
     portfolio, disclosure = _short_weight_header(short_weights)
     reversal = _reversal_factor_header(reversal_factor)
+    vintage_note = _factor_vintage_header(vintage())
     lines = [
         (f"# Replication check: GGR (2006) Figures 1 and 4, Tables 1-4, 5 Panels A and B, "
          f"6, 7 and 8 ({universe})"),
@@ -2641,6 +2723,8 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
         *disclosure,
         "",
         *reversal,
+        "",
+        *vintage_note,
         "",
         "The same arithmetic is in GAPS.md and `scripts/paper_consistency.py`.",
         "",
@@ -2828,8 +2912,10 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
             fsd = pd.read_csv(out_dir / "table8_factor_sd.csv", index_col=0)
             lines += ["", "Table 8's published \"Factor sd\" column: these cells measure the factor",
                       "inputs the regressions above are built from, over the same months.",
-                      "The first four match French's series to three decimals (REVIEW_NOTES",
-                      "section 49); the reversal cell is the hypothesis of section 61 (the",
+                      "The first four are French's series at the vintage the run names: at the",
+                      "paper's 2005 files they reproduce the printed values (REVIEW_NOTES",
+                      "sections 49 and 71), today's HML being 7.8% short after 1988; the reversal",
+                      "cell is the hypothesis of section 61 (the",
                       "losers-only series), which is why its after-1988 value is the one",
                       "that misses.", "",
                       "| statistic | before 1989 | after 1988 |", "|---|---|---|"]
@@ -2980,16 +3066,19 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
             "rule that waits one day before opening and closing the position\", 474",
             "monthly observations, Newey-West six lags, absolute kurtosis.",
             "",
-            "The reading is the claim script's primary one (TABLE9B.md section 2,",
-            "REVIEW_NOTES section 58): a recalled short ends the pair, a flag on day t",
-            "closes it at the close of t+1, and the pair is re-entered only after the",
-            "spread has come back inside two sigma and a *new* divergence fires",
-            "(re-entry only on a new episode). At this threshold 69% of closes are",
-            "recalls (TABLE9B.md section 0), and the fully-invested row's sign is a",
-            "property of our measure under that re-entry, not evidence about the",
-            "paper's code. The rows are Table 1 Panel B's statistics over the",
+            "The reading is the same-day recall close (REVIEW_NOTES section 74,",
+            "claims/TABLE9B_READINGS.md): a recalled short ends the pair at the close of",
+            "the flagged day itself, also under the one-day wait, because the text has",
+            "the closing happen \"on days with high volume\" and a recall is forced",
+            "rather than a trading decision the wait applies to. The pair is re-entered",
+            "only after the spread has come back inside two sigma and a *new* divergence",
+            "fires. This reading scores 21.0 of 44 against 18.0 for the next-day close",
+            "(section 58's reading, --table9b-cache data/processed/replication/",
+            "vol_common_recalls), and like every reading measured it raises the mean",
+            "against Table 1 Panel B where the paper's falls by 4-13 bp, so claim 20 (b)",
+            "stays unreplicated. The rows are Table 1 Panel B's statistics over the",
             "per-cohort monthly series in the cache --table9b-cache names (make table9b",
-            "builds it), with the committed series supplying the last row.",
+            "builds it with --reading R1), with the committed series supplying the last row.",
             "",
             "| statistic | " + " | ".join(PORTFOLIOS) + " |",
             "|---|" + "---|" * len(PORTFOLIOS),
@@ -3019,6 +3108,13 @@ def write_replication_check(out_dir: Path, fig_dir: Path, universe: str,
             "paper's measurement, so this is the least comparable block in the check",
             "(REVIEW_NOTES section 65). The values come from the per-cohort outputs",
             "that --table6-cache names (make table6 runs the bootstrap).",
+            "",
+            "The caption (p. 819) says 'value-weighted portfolios of n pairs', so the",
+            "committed rows are the value-weighted book scaled by the share of pairs",
+            "open (the book-share reading, REVIEW_NOTES section 75): that literal-to-",
+            "book-share choice is Table 6's own, and the literal series stays the",
+            "definition for Tables 1, 3, 7 and 9, whose captions do not say",
+            "'value-weighted portfolios'.",
             "",
             TABLE6_HEADER,
         ]
@@ -3511,10 +3607,22 @@ def main() -> None:
              "stock's value since the trade opened",
     )
     parser.add_argument(
-        "--reversal-factor", choices=("st_rev", "losers_only"), default="losers_only",
+        "--reversal-factor", choices=("st_rev", "losers_only", "csv"), default="losers_only",
         help="the scored reversal factor of the five-factor block: the losers-only series the "
-             "paper's Table 8 arithmetic implies (default), or French's ST_Rev, the long-short "
-             "factor the text describes. The other series is printed unscored",
+             "paper's Table 8 arithmetic implies (default), French's ST_Rev, the long-short "
+             "factor the text describes, or a series read from --reversal-csv (contract Pb; "
+             "REVIEW_NOTES section 73). The losers-only series is printed unscored",
+    )
+    parser.add_argument(
+        "--reversal-csv", default=None,
+        help="CSV with month and reversal columns giving the scored series when "
+             "--reversal-factor csv (REVIEW_NOTES section 73)",
+    )
+    parser.add_argument(
+        "--factor-vintage", choices=("2005", "current"), default="2005",
+        help="vintage of French's factors that Tables 4, 7 and 8 and Figure 4 regress on: the "
+             "2005 archives the paper used, data/raw/french_vintage_2005 (default; "
+             "REVIEW_NOTES section 72), or the files downloaded today",
     )
     parser.add_argument(
         "--size-deciles-top", type=_decile_count, default=None,
@@ -3549,15 +3657,16 @@ def main() -> None:
         "--table9b-cache", default=None, metavar="DIR",
         help="recall cohort cache (scripts/claims/table9b_recalls.py run --out-root "
              "DIR) the check reads Table 9 Panel B from; default "
-             "data/processed/replication/vol_common_recalls, the value none leaves "
+             "data/processed/replication/vol_common_recalls_r1, the value none leaves "
              "the section out",
     )
     parser.add_argument(
         "--table6-cache", default=None, metavar="DIR",
         help="per-cohort outputs of scripts/claims/table6_random_pairs.py --mode run "
-             "that the check reads Table 6 from; default "
-             "data/processed/replication/vol_common_t6, the value none leaves the "
-             "section out",
+             "--committed-capital book-share (the caption's value-weighted "
+             "portfolios) that the check reads Table 6 from; default "
+             "data/processed/replication/vol_common_t6_book, the value none leaves "
+             "the section out",
     )
     parser.add_argument(
         "--delist-cache", default=None, metavar="DIR",
@@ -3579,6 +3688,11 @@ def main() -> None:
         help="internal: build the cohorts of one shard file and exit (see run_jobs)",
     )
     args = parser.parse_args()
+    set_vintage(args.factor_vintage)
+    global REVERSAL_CSV
+    REVERSAL_CSV = args.reversal_csv
+    if args.reversal_factor == "csv" and not args.reversal_csv:
+        raise SystemExit("--reversal-factor csv needs --reversal-csv PATH")
     if args.build_shard is not None:
         raise SystemExit(main_shard(args))
     if args.workers is None:
@@ -3673,13 +3787,13 @@ def main() -> None:
         table9b = None
         root = args.table9b_cache
         if root is None:
-            root = str(ROOT / "data" / "processed" / "replication" / "vol_common_recalls")
+            root = str(ROOT / "data" / "processed" / "replication" / "vol_common_recalls_r1")
         if str(root).lower() != "none":
             table9b = table9b_from_cache(Path(root), cohorts, end)
         table6 = None
         t6_root = args.table6_cache
         if t6_root is None:
-            t6_root = str(ROOT / "data" / "processed" / "replication" / "vol_common_t6")
+            t6_root = str(ROOT / "data" / "processed" / "replication" / "vol_common_t6_book")
         if str(t6_root).lower() != "none":
             table6 = table6_from_cache(Path(t6_root))
         delist100 = None

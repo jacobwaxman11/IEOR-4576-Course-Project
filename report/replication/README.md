@@ -31,7 +31,7 @@ replicate but its tables only partly do**:
   and loosely matched pairs in 1999-2002. [`GAPS.md`](GAPS.md) names the cause of every block.
 
 <!-- stamp: generated from REPLICATION_CHECK.md by scripts/docs_sync.py; do not edit by hand -->
-Score: 406.0 of 865 cells (✓ 316, ~ 180, ✗ 369); how it is counted and its history are in
+Score: 411.0 of 865 cells (✓ 322, ~ 178, ✗ 365); how it is counted and its history are in
 [`SCORE_LOG.md`](SCORE_LOG.md), and every block's marks are in the exhibit table below.
 
 ## Results, exhibit by exhibit
@@ -51,15 +51,15 @@ Figures 2 and 3 print no numbers and are read from their images ([`COVERAGE.md`]
 | Table 3 | sector portfolios | 58 / 44 / 37 of 139 (80.0) | replicated in substance |
 | Figure 2 | monthly top-20 returns (digitised bars) | unscored | similar path; annual sums correlate 0.76 |
 | Figure 3 | cumulative top-20 return (digitised levels) | unscored | committed: replicated; fully invested: the paper's own figure and table disagree |
-| Table 4 | systematic risk | 27 / 23 / 54 of 104 (38.5) | conclusion replicated; loadings missed |
+| Table 4 | systematic risk | 28 / 22 / 54 of 104 (39.0) | conclusion replicated; loadings missed |
 | Table 5 A | monthly value at risk | 7 / 6 / 7 of 20 (10.0) | partly |
 | Table 5 B | daily value at risk | 26 / 8 / 2 of 36 (30.0) | three columns replicated; the "all" column is loosest |
-| Table 6 | true pairs against random pairs | 8 / 6 / 34 of 48 (11.0) | replicated in substance (against our own draws) |
-| Table 7 | long and short books and their five-factor regressions | 36 / 18 / 82 of 136 (45.0) | not replicated as stated (claim 16) |
-| Table 8 | subperiods split at 1988 | 25 / 22 / 83 of 130 (36.0) | means replicated; loadings missed |
+| Table 6 | true pairs against random pairs | 8 / 10 / 30 of 48 (13.0) | replicated in substance (against our own draws) |
+| Table 7 | long and short books and their five-factor regressions | 34 / 20 / 82 of 136 (44.0) | not replicated as stated (claim 16) |
+| Table 8 | subperiods split at 1988 | 27 / 19 / 84 of 130 (36.5) | means replicated; loadings missed |
 | Figure 4 | common factor: top 20 against the 20 after the top 100 | 0 / 2 / 4 of 6 (1.0) | replicated in substance |
 | Table 9 A | top three size deciles only | 22 / 10 / 12 of 44 (27.0) | replicated with numbers |
-| Table 9 B | short recalls on high-volume days | 10 / 16 / 18 of 44 (18.0) | profits survive; the 4-13 bp cost does not replicate |
+| Table 9 B | short recalls on high-volume days | 15 / 12 / 17 of 44 (21.0) | profits survive; the 4-13 bp cost does not replicate |
 | text and captions | the six result numbers printed outside the tables | 3 / 2 / 1 of 6 (4.0) | hold-out sentence the loosest |
 
 The cell-by-cell comparison of every scored exhibit is [`REPLICATION_CHECK.md`](REPLICATION_CHECK.md)

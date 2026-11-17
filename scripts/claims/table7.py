@@ -48,7 +48,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 import project.table7 as table7_core
-from project.factors import FACTORS, FRENCH_DIR, load_factors, load_losers_only
+from project.factors import (
+    FACTORS,
+    load_factors,
+    load_losers_only,
+    vintage,
+    vintage_dir,
+)
 
 _spec = importlib.util.spec_from_file_location("replicate", ROOT / "scripts" / "03_replicate.py")
 rep = importlib.util.module_from_spec(_spec)
@@ -152,8 +158,10 @@ def _is_lfs_pointer(path: Path) -> bool:
 
 
 def french_dir_or_none(explicit: str | None = None) -> Path:
-    """The directory holding French's archives, preferring one that is actually pulled.
+    """The directory holding the vintage's French archives, preferring one actually pulled.
 
+    The directory is ``project.factors.vintage_dir()``: ``data/raw/french_vintage_2005`` for the
+    paper's 2005 files (committed whole, never LFS), ``data/raw/french`` for today's.
     ``data/raw/french`` is Git LFS: in a fresh checkout every archive is a 130-byte
     pointer. The shared tree keeps the pulled copies under the gitignored
     ``data/raw/public/french`` (the same local download cache that feeds the panel), so a
@@ -162,12 +170,15 @@ def french_dir_or_none(explicit: str | None = None) -> Path:
     """
     if explicit:
         return Path(explicit)
-    if not _is_lfs_pointer(FRENCH_DIR / "F-F_Research_Data_Factors_CSV.zip"):
-        return FRENCH_DIR
+    directory = vintage_dir()
+    probe = ("F-F_Research_Data_Factors.zip" if vintage() == "2005"
+             else "F-F_Research_Data_Factors_CSV.zip")
+    if not _is_lfs_pointer(directory / probe):
+        return directory
     shared = _SHARED_DATA_ROOT / "raw" / "public" / "french"
-    if not _is_lfs_pointer(shared / "F-F_Research_Data_Factors_CSV.zip"):
+    if not _is_lfs_pointer(shared / probe):
         return shared
-    return FRENCH_DIR
+    return directory
 
 
 def book_rows(series: pd.Series, factors: pd.DataFrame) -> pd.Series:
