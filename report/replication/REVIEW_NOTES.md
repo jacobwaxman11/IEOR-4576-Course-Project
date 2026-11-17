@@ -4685,3 +4685,85 @@ invested row does not.
 
 The proposed `CLAIMS.md` wording for claim 20 (b) is section 6 of
 `claims/RECALL_DIAGNOSTIC.md`; the coordinator applies it. No cell moves with this diagnostic.
+
+## 86. Does anything outside the score support S7? Referee tests (2026-11-17): 411.0 -> 411.0 (support test; S7all reads 415.0)
+
+Contract R7-D. Section 81 proposes S7 (drop `sharetype='NS'` from the formation universe) at 417.5
+against 411.0, and section 81's five-variant table already shows the family straddling the baseline.
+This section asks the question section 81 could not: does anything the score does not reward -- the
+paper's printed counts, and the 1999 NBER draft -- point the same way? Full tables, sources and the
+reproduce commands are in `claims/S7_SUPPORT.md`; the tests are `scripts/experiments/s7_support.py`
+(`check` records the driver's own `_mark` arguments at full precision, `report` builds the tables).
+
+**Conventions.** A "wide" reading means `--share-classes wide` over the non-`NS` share types inside
+CRSP's EQTY/COM: SB (shares of beneficial interest), AD (ADRs), CE, and for the complete map UG
+(units). `s7all` = SB+AD+CE (1,690 permnos), `s7ad` = 1,378, `s7` = SB+AD (1,677), `s7sb` = 299, and
+`s7full` = all four (2,079), the reading the paper's own sentence implies, read from contract R7-A's
+`wide_main`. Every check holds the four side caches (`vol_common_top3`, `_recalls_r1`, `_t6_book`,
+`_delist100`) at their shipped NS versions, so only the formation universe moves; the factor vintage
+is the shipped 2005 one (`grep -c "2005 archives"` = 1 on all six). The draft comparison maps the
+published edition's first 408 cohorts to the draft's 408 (1963-07..1997-06); the draft caption's own
+dates (2/1963-12/1997) are 419 months, and the mapping is corroborated by the draft's trigger row,
+which our first 408 cohorts reproduce to four digits (0.0399 against 0.0399).
+
+**The score is +4.0, not +6.5, and the family is 407.5 to 415.0.** On the shipped vintage: `ns` 411.0,
+`s7sb` 407.5, `s7` 411.0, `s7full` 412.0, `s7all` 415.0, `s7ad` 415.0. R6-A's 417.5/414.5/418.0 came
+from checks aggregated with today's factor files (their `base.md` has no "2005 archives" paragraph and
+differs from the shipped check in Tables 4, 7 and 8); the base reads 411.0 on both vintages by
+coincidence. The reading that gains most is the one the paper's words do **not** single out (ADRs
+alone, +4.0 = the same as all three classes), and the literal no-filter map is worth +1.0.
+
+**Printed counts (p. 807's 2,057 pairs; p. 812's 156/61/371/1,729 stocks; the draft's 1,870).**
+
+| handle (window) | printed | `ns` | `s7all` | `s7full` |
+|---|---|---|---|---|
+| pairs per cohort, 474 (1963-07..2002-12) | 2,057 | 2,008.9 (-2.3%) | 2,086.7 (+1.4%) | 2,103.0 (+2.2%) |
+| pairs per cohort, first 408 (draft) | 1,870 | 1,787.7 (-4.4%) | 1,844.6 (-1.4%) | 1,858.4 (-0.6%) |
+| pairs per cohort, last 66 (implied 3,213, hypothesis) | 3,213 | 3,376.8 (+5.1%) | 3,583.4 (+11.5%) | 3,614.9 (+12.5%) |
+| stocks per cohort, 474 (sum of p. 812's four groups) | 2,317 | 2,293.1 (-1.0%) | 2,381.6 (+2.8%) | 2,400.1 (+3.6%) |
+| Table 2 A pairs traded, all (wait 1, 469 cohorts, p. 809) | 1,944.22 | 1,881.02 (-3.3%) | 1,953.24 (+0.5%) | 1,968.95 (+1.3%) |
+
+The pair counts move toward the paper in three windows and away in the implied late one; the stock
+count moves away in every variant, and `ns` is already within 1.0% of it. The four sector levels are
+a wash (Financials -6.6% -> +2.7% and Industrials +1.1% -> +4.0%; mean |gap| 3.97% against 4.03%),
+and Utilities is 10-12% short in every reading, so it cannot discriminate. By sector **mix** (derived
+from the printed counts, not printed) the wide readings do land closer: Financials 16.00 against
+16.01 per cent, Industrials 75.5 against 74.6, `ns` 15.12 and 76.23. Both pair-count cells already
+score ✓ under `ns` (the band is 10%), so these handles are evidence about direction and cannot carry
+the +4.0.
+
+**The 1999 draft falls 5.5.** Its 136 cells on the same 408 cohorts: `ns` 83.0, `s7all` 77.5
+(Table I -4.5, Table II B -1.0, II A unchanged at 23.5), `s7full` 78.5, `s7` 78.0, `s7sb` 79.5,
+`s7ad` 82.0. Every wide reading lowers it. The registered draft level is 77.0 (SCORE_LOG row 13), but
+the shipped scorer returns 83.0 on the current shared cache with no argument changed (Table I 39.0
+against 32.0 registered), so the cache refresh moved the level; all six rows above are one cache, and
+only the differences are used. Per the user's rule this is counter-evidence to record, not a block.
+
+**The +4.0 is edge churn.** 107 marks change under `s7all` (59 up, 48 down). The 26 cells within one
+percentage point of the band edge they cross carry +4.0; the other 81 changes net exactly 0.0, and
+the 28 that are more than 5pp from every edge net +0.5. For `s7full` the edge cells carry +5.5 and
+everything else nets -4.5 (-7.5 beyond 2.5pp). The values move hard as well: 697 of 865 cells change value
+and 696 of them by more than 0.01% relative, the median changed cell moves its gap by 9.9 percentage points, 53 by more
+than 10pp and 17 by more than 25pp -- e.g. Industrials top-5 kurtosis 4.75 -> 14.23 (✓ -> ✗) and
+`t: smb` at 101-120 -0.52 -> -1.17 (✓ -> ✗), against one ✗ -> ✓ flip between two near-zero reversal
+loadings. By block the gain is Table 7 +3.0 (2.5 of it in the 101-120 column), Table 8 +2.5, the text
+cells +1.0, offset by Table 4 -2.5 and Table 3 -0.5.
+
+**What the added stocks are, and the controls.** 715 of the 1,690 mapped permnos ever become a leg
+(489 ADR, 217 SB, 9 CE; 69% not US-incorporated; 350 NYSE, 301 Nasdaq, 64 AMEX; 177 REIT issuers),
+88.5 a cohort. They hold 0.39 of the 5 top-5 slots, 1.41 of the 20 top-20 slots and 7.3 of the 20
+101-120 slots (1.72 with an added leg, 5.60 NS pairs moved in by rank shifts), the last being where a
+third of the window's membership changes. Across 2,370 cohort-variant comparisons there are **0** new
+pairs with two NS legs and **0** NS legs lost, so every changed pair traces to an added security; the
+`s7sb` cache leaves 65 cohorts untouched and all 65 reproduce the shipped `monthly.parquet` exactly,
+so the wide caches are the same engine on a wider panel.
+
+**The verdict: neither.** S7 is a reading the paper's words allow (p. 803's screens name a no-trade
+screen and no share type -- the same sentence section 81 quotes at the working paper's p. 802) and its
+numbers do not corroborate: the counts are mixed, the stock count and the second edition both move the
+wrong way, and the score gain sits on the bands. Nothing here prevents the coordinator adopting S7 for
+faithfulness; it cannot be adopted as supported.
+
+Everything above: `claims/S7_SUPPORT.md`; run artefacts in `.review/r7/D/report`
+(`counts_windows.csv`, `table2a.csv`, `edition1999.json`, `added.csv`, `slots.csv`, `checks.csv`,
+`margins.md`, `changes_*.csv`) and the six checks in `.review/wt/r7-D/.private/s7d2/<variant>/`.
