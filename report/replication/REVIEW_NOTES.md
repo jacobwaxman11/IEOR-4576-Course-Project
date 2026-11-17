@@ -4264,3 +4264,69 @@ regenerated from the shared caches with the new defaults; the round-4 code (`mod
 options, the vintage loader, the Table 6 draw switches, the opt-in `--reversal-factor csv`) leaves every
 default output byte-identical, which a staging rebuild of `vol_common` confirmed file for file before
 both manifest copies were re-pinned.
+
+## 82. Re-ranking the 72 reversal constructions against Table 7 (2026-11-17): 411.0 -> 411.0 (investigation)
+
+Table 7's books reproduce the paper's printed performance rows and its R2 (8 of 8 raw means, 8 of 8
+R2 within 10%), but the loadings do not. On the shipped losers-only reversal series the reversal
+loading is negative in 6 of the 8 book columns where the paper prints +0.024 to +0.392, and the market
+betas run 27% to 77% above the printed ones (0.619 against 0.374 in the top 5 long book, 0.926 against
+0.731 in the all-pairs short book); 43 of the block's 48 coefficient cells (eight books x intercept
+plus five loadings) are outside 25%. Contract Pb ranked the 72 constructions of
+`claims/REVERSAL_SUBPERIODS.md` on Table 8's printed factor SD and correlations only, and no
+construction matched Table 8 in both subperiods (section 73). This contract re-ranks the same 72 on
+what Table 7 prints, without re-running the engine: the books' own monthly return series are already
+in the shipped cache, so a candidate only changes the reversal column of the regression.
+
+**Pre-registration, written 2026-11-17 before any candidate's Table 7 regression was run.** The grid
+is `claims/REVERSAL_SUBPERIODS.md`'s and is not re-drawn: the same 72 series, built by the same code
+(`scripts/experiments/reversal_subperiods.py`), named `<sort>_<weighting>_<deciles>_<leg>`.
+
+1. *Books.* The long and the short book of the top 5, the top 20, 101-120 and all pairs, the one-day
+   wait, overlap-averaged across cohorts exactly as the check's Table 7 block builds them
+   (`project.table7.book_series`, or the driver's `monthly_returns.parquet`), each less French's
+   30-day bill (Table 7's note, p. 821: "The returns in the bottom half of the table are in excess of
+   the 30-day Treasury bill returns").
+2. *Regressions.* OLS with an intercept of each book's monthly excess return on market, SMB, HML,
+   momentum and the candidate (`project.factors.factor_regression`; months missing on either side
+   dropped), full sample 1963-07 to 2002-12, n reported per candidate. The four known factors are
+   French's 2005 archives, the frame the scored block regresses on (`--factor-vintage 2005`, section
+   72); today's files are reported beside them.
+3. *Targets.* Table 7's printed reversal loadings (p. 821), all positive: long 0.15854 / 0.09601 /
+   0.17288 / 0.39208 and short 0.05662 / 0.02365 / 0.07830 / 0.19131 for the top 5, the top 20,
+   101-120 and all pairs; market loadings 0.37415 / 0.47617 / 0.48520 / 0.58571 long and 0.44075 /
+   0.50772 / 0.56217 / 0.73091 short (`PAPER_TABLE7`).
+4. *Three gaps per candidate*, over the eight book cells b:
+   - `s(c)` = number of cells with reversal loading <= 0 (the paper's eight are strictly positive,
+     so the target is 0; the shipped series has 6);
+   - `R(c)` = sum of |reversal loading - printed| over the eight cells;
+   - `M(c)` = sum of |market loading - printed| over the eight cells.
+5. *Table 8 guard and raw means.* `d(c)` is the distance pre-registered in
+   `claims/REVERSAL_SUBPERIODS.md` (absolute log SD ratio plus the four absolute correlation gaps,
+   summed over the pre-1989 and post-1988 windows), recomputed by that file's own code, in both
+   vintages; the 2005 vintage is primary because it is the frame the scored block uses. Its published
+   values for the shipped series are 0.851 (today) and 0.718 (2005) and are not re-derived here. The
+   eight raw-book means are functions of the book series alone; every run recomputes them and is void
+   unless the eight equal the check's to the last printed digit.
+6. *Ranking key*, and nothing else: `P(c) = R(c)/R(LO) + M(c)/M(LO)`, where LO is the shipped series
+   `french_ew_d3_losers_only`, so `P(LO) = 2` by construction; ascending, ties at 1e-6 broken by
+   `s(c)` and then by name. The table reports all 72 with `s`, `R`, `M`, `P`, both `d`, and whether
+   the construction passes the ship test below.
+7. *Ship test.* A construction ships only if all seven hold: (a) textual support at p. 813 and
+   footnote 7. The sentence names two three-decile groups of prior-month return and their difference
+   ("constructing a short-term reversal factor measured as the excess return of stocks in the top
+   three deciles of prior-month return minus the return on stocks in the bottom three deciles"), and
+   its next sentence fixes the sign ("If pairs strategies sell short-term winners and buy short-term
+   losers, we expect the exposures of pairs portfolios to be positive to the reversal factor"), so
+   the eligible legs are `losers_minus_winners` and `winners_minus_losers` with the three-decile set
+   `d3`. A one-leg series (the shipped losers-only one, the winners-only builds) is not what the
+   sentence describes and `d1`/`d2` are not three deciles, so neither can ship however well it scores;
+   (b) `s(c) < 6`, strictly fewer wrong-sign cells than the shipped series; (c) `R(c) < R(LO)`;
+   (d) `M(c) < M(LO)`; (e) `d(c) <= d(LO)` in both vintages, so Table 8 is not bought with Table 7;
+   (f) the eight raw means unchanged; and, if (a)-(f) all hold, (g) the standard check re-run with
+   `--reversal-factor csv` on that series scores at least the shipped 411.0 of 865, so Table 4 and
+   Table 8 are not bought with Table 7 either.
+8. *Reporting rule.* A candidate that ranks first but fails the text gate is printed at its rank and
+   marked ineligible: the metric ranks, the paper's sentence decides. If none passes, the ranked table
+   is the result, GAPS.md's lever is closed formally, and no scored cell, paper value or mark rule
+   changes here.
