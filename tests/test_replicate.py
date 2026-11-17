@@ -229,7 +229,8 @@ def test_cohort_job_caches_everything_the_tables_need(tmp_path, monkeypatch):
                                                                    & (dates <= pd.Timestamp(e))])
     monkeypatch.setattr(
         rep, "formation_universe",
-        lambda s, e, universe, max_stale_share=None, panel=None: [1, 2, 3, 4, 5, 6],
+        lambda s, e, universe, max_stale_share=None, panel=None, extra_permnos=None:
+        [1, 2, 3, 4, 5, 6],
     )
     rep.init_worker((pd.Series(dtype="int64"), pd.Series(dtype="int64")))
 
@@ -285,7 +286,8 @@ def _build_synthetic_cohort(base: Path, monkeypatch, month: int = 7) -> Path:
                                                                    & (dates <= pd.Timestamp(e))])
     monkeypatch.setattr(
         rep, "formation_universe",
-        lambda s, e, universe, max_stale_share=None, panel=None: [1, 2, 3, 4, 5, 6],
+        lambda s, e, universe, max_stale_share=None, panel=None, extra_permnos=None:
+        [1, 2, 3, 4, 5, 6],
     )
     rep.init_worker((pd.Series(dtype="int64"), pd.Series(dtype="int64")))
     assert rep.build_cohort(rep.Job(2020, month, (2020, 12), (0, 1), "vol_common", True)) \

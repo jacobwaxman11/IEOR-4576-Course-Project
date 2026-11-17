@@ -158,8 +158,15 @@ CAPITAL_CHOICES = (
     "employed_literal",
     "committed_account",
     "employed_account",
+    "gross_base",
+    "long_base",
 )
 VW_CAPITALS = frozenset({"employed", "committed"})
+#: The two book-scaling bases of REVIEW_NOTES sections 29 and 76, as capital
+#: names: "gross_base" = 2 (sum dL - sum dS) / (sum L + sum S), the payoff per
+#: dollar of both books held; "long_base" = (sum dL - sum dS) / sum L, the
+#: payoff per dollar of the long book alone.
+BOOK_BASES = frozenset({"gross_base", "long_base"})
 SHORT_WEIGHTS = ("value", "position")
 MASK_CAPITALS = frozenset({"employed_count", "employed_nbar", "employed_account"})
 
@@ -362,6 +369,8 @@ def portfolio_daily(result, ranks, capital: str, short_weights: str = "value") -
         if capital == "committed":
             excess = np.nan_to_num(excess) * n_open / len(sel) if sel else excess
         return pd.Series(excess, index=index)
+    if capital in BOOK_BASES:
+        return _book_base_series(result, sel, index, capital, short_weights)
     payoff, w_prev = _payoffs_and_accounts(result, sel, len(index))
     num = np.nansum(payoff, axis=1)
     mask = _open_mask(result, index, sel) if capital in MASK_CAPITALS else None
@@ -383,6 +392,50 @@ def portfolio_daily(result, ranks, capital: str, short_weights: str = "value") -
     den = np.nansum(w_prev * mask, axis=1)
     den[den == 0] = np.nan
     return pd.Series(num / den, index=index)
+
+
+def _book_base_series(
+    result, sel: list, index: pd.Index, capital: str, short_weights: str,
+) -> pd.Series:
+    """The gross-book and long-book capital bases (REVIEW_NOTES sections 29, 76).
+
+    Both scale the same daily long-minus-short payoff sum the value-weighted
+    reading produces, by another denominator: ``gross_base`` divides it by half
+    the value of the two books, ``2 (sum dL - sum dS) / (sum L + sum S)``, the
+    return on a dollar held long and a dollar held short; ``long_base`` divides
+    it by the long book alone, ``(sum dL - sum dS) / sum L``. NaN on a day on
+    which no position is open, so ``cohort_monthly`` skips it.
+    """
+    if not sel:
+        return pd.Series(np.nan, index=index)
+    if getattr(result, "long_values", None) is None:
+        raise ValueError("book capital bases need the engine's per-leg values")
+    lp = result.long_payoffs[sel].to_numpy(dtype=float).sum(axis=1)
+    sp_raw = result.short_payoffs[sel].to_numpy(dtype=float)
+    lv = result.long_values[sel].to_numpy(dtype=float)
+    sv_raw = result.short_values[sel].to_numpy(dtype=float)
+    if short_weights == "position":
+        spv = getattr(result, "short_position_values", None)
+        if spv is None or not set(sel) <= set(spv.columns):
+            raise ValueError("short_weights='position' needs the engine's short_position_values")
+        spos = spv[sel].to_numpy(dtype=float)
+        stock_ret = sp_raw / np.where(sv_raw > 0, sv_raw, 1.0)
+        sp = (spos * stock_ret).sum(axis=1)
+        sv = spos
+    else:
+        sp = sp_raw.sum(axis=1)
+        sv = sv_raw
+    live = (lv > 0).any(axis=1) | (sv_raw > 0).any(axis=1)
+    long_sum = lv.sum(axis=1)
+    short_sum = sv.sum(axis=1)
+    excess = lp - sp
+    if capital == "gross_base":
+        den = long_sum + short_sum
+    else:
+        den = long_sum
+    with np.errstate(invalid="ignore", divide="ignore"):
+        out = np.where(live & (den > 0), excess / np.where(den > 0, den, 1.0), np.nan)
+    return pd.Series(out, index=index)
 
 
 def cohort_monthly(daily: pd.Series) -> pd.Series:
@@ -419,6 +472,8 @@ def portfolio_monthly(result, ranks, capital: str, short_weights: str = "value")
     daily return by ``n_t / N`` before compounding. The count-based capitals
     keep the compounded daily series of ``portfolio_daily``.
     """
+    if capital in BOOK_BASES:
+        return cohort_monthly(portfolio_daily(result, ranks, capital, short_weights))
     if capital not in VW_CAPITALS or (
         capital == "committed" and _has_trade_log(result)
     ):
@@ -465,6 +520,45 @@ def overlap_average(cohort_months: dict[pd.Timestamp, pd.Series]) -> pd.Series:
         index=pd.DatetimeIndex(idx),
         dtype=float,
     )
+
+
+def weighted_overlap_average(
+    cohort_months: dict[pd.Timestamp, pd.Series],
+    weights: dict[pd.Timestamp, pd.Series | float] | None = None,
+) -> pd.Series:
+    """Overlap average with a weight per cohort, and per cohort month when given.
+
+    The alternative to ``overlap_average`` for the reading in which the six
+    overlapping portfolios are not equal-weighted (REVIEW_NOTES sections 27 and
+    76): ``weights`` maps each cohort to a float (one weight for its whole
+    window, e.g. the number of pairs it selected) or to a Series indexed by its
+    own months (e.g. the number of pairs still holding a position that month).
+    A cohort missing from ``weights``, or a month with no positive weight, is
+    skipped; a month with no weighted cohort is absent from the result, exactly
+    as ``overlap_average`` drops a month with no cohort.
+    """
+    num: dict[pd.Timestamp, float] = defaultdict(float)
+    den: dict[pd.Timestamp, float] = defaultdict(float)
+    for cohort, monthly in cohort_months.items():
+        w = (weights or {}).get(cohort)
+        for ts, val in monthly.items():
+            ts = pd.Timestamp(ts)
+            if pd.isna(val):
+                continue
+            if w is None:
+                ww = 1.0
+            elif isinstance(w, pd.Series):
+                ww = float(w.get(ts, np.nan))
+            else:
+                ww = float(w)
+            if not np.isfinite(ww) or ww <= 0:
+                continue
+            num[ts] += ww * float(val)
+            den[ts] += ww
+    idx = sorted(den)
+    if not idx:
+        return pd.Series(dtype=float)
+    return pd.Series([num[ts] / den[ts] for ts in idx], index=pd.DatetimeIndex(idx), dtype=float)
 
 
 def size_deciles(caps: pd.Series, breakpoint_caps: pd.Series) -> pd.Series:
@@ -841,12 +935,17 @@ def _completed_components(components: list[dict], cohorts: list[str] | None = No
     return keep or components
 
 
-def trading_components(result, sigma, ranks) -> dict[str, float | bool]:
+def trading_components(result, sigma, ranks, trigger_mult: float = 2.0) -> dict[str, float | bool]:
     """One cohort's inputs to ``trading_stats``: mean trigger, pairs opened,
     mean round trips per opened pair, mean total days open / 21, and whether
-    the cohort's trading window was cut short by the sample end."""
+    the cohort's trading window was cut short by the sample end.
+
+    ``trigger_mult`` is the entry band in formation sigmas (default 2.0, the
+    paper's 2-sigma rule): the printed average trigger row is the band times the
+    pairs' sigma, so a run that moves the band moves that row with it.
+    """
     sel = _resolve_ranks(result.pair_returns, ranks)
-    trigger = float((2.0 * pd.Series(sigma, dtype=float).reindex(sel)).mean())
+    trigger = float((float(trigger_mult) * pd.Series(sigma, dtype=float).reindex(sel)).mean())
     opened = [c for c in sel if bool(result.opened.get(c, False))]
     out = {"trigger": trigger, "n_opened": float(len(opened)), "round_trips": 0.0,
            "time_open": 0.0, "censored": _window_censored(result.pair_returns.index)}
@@ -865,7 +964,7 @@ def trading_components(result, sigma, ranks) -> dict[str, float | bool]:
 
 
 def trading_stats_from_components(
-    components: list[dict], cohorts: list[str] | None = None,
+    components: list[dict], cohorts: list[str] | None = None, completed: bool = True,
 ) -> pd.Series:
     """Table 2 Panel A rows from per-cohort ``trading_components``.
 
@@ -873,11 +972,15 @@ def trading_stats_from_components(
     the cross-cohort moments (``_completed_components``); components without
     completion information keep the unfiltered aggregation.  ``cohorts``, the
     ``YYYY-MM`` labels in summary order, enables the cache-derived flags for
-    components that predate the stored ``censored`` flag.
+    components that predate the stored ``censored`` flag.  ``completed=False``
+    is the other reading of Panel A's rows ("per six-month period"): every
+    cohort counts, censored windows included (REVIEW_NOTES sections 17 and 23).
     """
     if not components:
         return pd.Series(np.nan, index=TRADING_ROWS, dtype=float)
-    frame = pd.DataFrame(_completed_components(list(components), cohorts))
+    frame = pd.DataFrame(
+        _completed_components(list(components), cohorts) if completed else list(components)
+    )
 
     def _xs_std(values: pd.Series) -> float:
         return float(values.std(ddof=1)) if len(values) > 1 else np.nan
