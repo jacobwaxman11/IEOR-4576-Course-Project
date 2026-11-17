@@ -3576,6 +3576,139 @@ threshold does not move. `REPLICATION_MAP.md` carries the 48 cells as class I.
 random pairs still lose money in 12 of 16 series, sit below the true pairs in all 16 and their
 difference still has t > 2 in all 16, which is what "replicated in substance" rests on.
 
+## 66. Contract G score hunt (2026-11-16): SBBI unavailable, 73 borderline cells, no mark moves (326.0 of 625)
+
+Contract G asked for mark gains that a skeptical reader cannot call reading-shopping. It found none,
+and the clean negative is the deliverable: the score stays 326.0 of 625 (check 255 / tilde 142 /
+cross 228) and no paper value, mark threshold or scored cell is touched.
+
+**Lead 1, Ibbotson SBBI availability.** WRDS does not expose the Ibbotson SBBI monthly series to this
+account: the authenticated entitlement probe (`report/data_review/B_results/B5d_entitlements.csv`,
+2026-10) returned `SchemaNotFoundError` for both the `sbbi` and `ibbotson` libraries while all 13
+other candidate libraries (`crsp`, `crsp_q_stock`, `crsp_q_mutualfunds`, `crsp_q_indexes`, `ff`,
+`taqmsec`, `taqm_2020`-`taqm_2026`) were accessible, consistent with the earlier acquisition note
+that SBBI is not on WRDS. Correction after review (the coordinator caught an imprecision here):
+the bond legs need no re-sourcing at all - Goyal-Welch's `corpr` and `ltr` ARE Ibbotson's SBBI
+bond series with documented provenance. That investigation and the download are the public
+repository's work, inherited here (JaredCohen, 2026-10-10, origin/main commits 8b96686 and
+61ce646: `IBBOTSON_DATA_SOURCES.md` records Goyal and Welch attributing both series to the SBBI
+Yearbook, 475 clean months 1963-2002, vintages identical). What is
+actually unavailable is only SBBI's own **small-company monthly series** and EnCorr's exact
+extraction vintage: the documented route is Morningstar Direct's `IA SBBI US ...` series, which
+needs a Uris or Manhattanville workstation or remote session that was not available, and the
+public 1989 SBBI book prints its monthly exhibit as a bar chart, not a usable monthly table. The
+block therefore keeps Ibbotson's true bond premia via Goyal-Welch plus the CRSP DFSCX
+small-company rebuild (0.999 correlation with SBBI's published annuals), unchanged; the
+re-sourcable upside is confined to the small-stock-premium loading cells.
+
+**Lead 2, borderline audit.** Every scored cell of the committed `REPLICATION_CHECK.md` whose
+displayed ours/paper ratio sits inside a 3-point window at a band edge (0.90-0.93 and 1.07-1.10 for
+the 10% line, 0.75-0.78 and 1.22-1.25 for the 25% line) is listed below: 73 cells. For each, the
+input that could move it is a shipped convention or an unavailable dataset, never a reading the
+paper's text or printed numbers would prefer; switching any of them to move the mark would be
+reading-shopping, which the contract forbids. None is defensible, so no mark moves.
+
+| cell | ours / paper | ratio | gap | mark | input that could move it | defensible? |
+|---|---|---|---|---|---|---|
+| Figure 4 (top 20 against 101-120, correlations printed in the text) correlation, before 1989 [1] | 0.392 / 0.51 | 0.7686 | 23.14% | ~ | the five-factor residual frame and the 1988 split | no |
+| Table 1 Panel A (no wait) mean (committed) [3] | 0.62 / 0.68 | 0.9118 | 8.82% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 1 Panel A (no wait) min [1] | -13.11 / -10.57 | 1.2403 | 24.03% | ~ | the portfolio series and the shipped conventions | no |
+| Table 1 Panel A (no wait) min [2] | -7.25 / -6.63 | 1.0935 | 9.35% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 1 Panel B (one-day wait) mean (committed) [2] | 0.56 / 0.52 | 1.0769 | 7.69% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 1 Panel B (one-day wait) median [4] | 0.38 / 0.41 | 0.9268 | 7.32% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 1 Panel B (one-day wait) min [1] | -13.56 / -12.63 | 1.0736 | 7.36% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 1 Panel B (one-day wait) nw_se [1] | 0.11 / 0.12 | 0.9167 | 8.33% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 2 Panel A (one-day wait) avg_round_trips_per_pair [2] | 2.11 / 1.96 | 1.0765 | 7.65% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 2 Panel B (composition) avg_size_decile [3] | 3.15 / 3.41 | 0.9238 | 7.62% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 2 Panel B (composition) share_mixed_sector_pairs [3] | 0.403 / 0.44 | 0.9159 | 8.41% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 2 Panel B (composition) weight_transportation [3] | 0.0185 / 0.02 | 0.9250 | 7.50% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 2 Panel B (composition) weight_utilities [1] | 0.774 / 0.72 | 1.0750 | 7.50% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 2 Panel B (composition) weight_utilities [2] | 0.769 / 0.71 | 1.0831 | 8.31% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 3 Financials kurtosis [1] | 7.79 / 6.37 | 1.2229 | 22.29% | ~ | the sector series and the Table 1 conventions | no |
+| Table 3 Financials std [1] | 2.79 / 2.6 | 1.0731 | 7.31% | ✓ | the sector series and the Table 1 conventions | no |
+| Table 3 Financials std [3] | 2.15 / 2.36 | 0.9110 | 8.90% | ✓ | the sector series and the Table 1 conventions | no |
+| Table 3 Financials t_stat [2] | 8.28 / 7.6 | 1.0895 | 8.95% | ✓ | the sector series and the Table 1 conventions | no |
+| Table 3 Financials t_stat [3] | 7.78 / 7.12 | 1.0927 | 9.27% | ✓ | the sector series and the Table 1 conventions | no |
+| Table 3 Financials t_stat [4] | 6.96 / 7.62 | 0.9134 | 8.66% | ✓ | the sector series and the Table 1 conventions | no |
+| Table 3 Industrials max [3] | 10.66 / 11.62 | 0.9174 | 8.26% | ✓ | the sector series and the Table 1 conventions | no |
+| Table 3 Industrials mean [1] | 0.6 / 0.49 | 1.2245 | 22.45% | ~ | the sector series and the Table 1 conventions | no |
+| Table 3 Industrials share_negative [2] | 0.333 / 0.36 | 0.9250 | 7.50% | ✓ | the sector series and the Table 1 conventions | no |
+| Table 3 Industrials t_stat [1] | 5.09 / 4.11 | 1.2384 | 23.84% | ~ | the sector series and the Table 1 conventions | no |
+| Table 3 Industrials t_stat [4] | 5.86 / 7.52 | 0.7793 | 22.07% | ~ | the sector series and the Table 1 conventions | no |
+| Table 3 Transportation kurtosis [2] | 3.87 / 5 | 0.7740 | 22.60% | ~ | the sector series and the Table 1 conventions | no |
+| Table 3 Transportation median [2] | 0.42 / 0.55 | 0.7636 | 23.64% | ~ | the sector series and the Table 1 conventions | no |
+| Table 3 Transportation share_negative [1] | 0.397 / 0.44 | 0.9023 | 9.77% | ✓ | the sector series and the Table 1 conventions | no |
+| Table 3 Utilities max [3] | 13.34 / 12.13 | 1.0998 | 9.98% | ✓ | the sector series and the Table 1 conventions | no |
+| Table 3 Utilities mean [1] | 0.98 / 0.91 | 1.0769 | 7.69% | ✓ | the sector series and the Table 1 conventions | no |
+| Table 3 Utilities mean [2] | 1.16 / 1.08 | 1.0741 | 7.41% | ✓ | the sector series and the Table 1 conventions | no |
+| Table 3 Utilities median [1] | 0.91 / 0.83 | 1.0964 | 9.64% | ✓ | the sector series and the Table 1 conventions | no |
+| Table 3 Utilities median [2] | 1.03 / 0.94 | 1.0957 | 9.57% | ~ | the sector series and the Table 1 conventions | no |
+| Table 3 Utilities min [1] | -13.56 / -12.35 | 1.0980 | 9.80% | ✓ | the sector series and the Table 1 conventions | no |
+| Table 3 Utilities share_negative [1] | 0.308 / 0.28 | 1.1000 | 10.00% | ~ | the sector series and the Table 1 conventions | no |
+| Table 3 Utilities t_stat [1] | 8.02 / 7.37 | 1.0882 | 8.82% | ✓ | the sector series and the Table 1 conventions | no |
+| Table 4 (systematic risk, one-day wait) equity premium: serial_correlation [1] | 0.0465 / 0.05 | 0.9300 | 7.00% | ✓ | the pair series and the losers-only five-factor frame | no |
+| Table 4 (systematic risk, one-day wait) ibbotson_default_premium [2] | 0.121 / 0.16 | 0.7562 | 24.38% | ~ | the Ibbotson SBBI inputs (unavailable; lead 1) | no |
+| Table 4 (systematic risk, one-day wait) ibbotson_default_premium [3] | 0.156 / 0.168 | 0.9286 | 7.14% | ✓ | the Ibbotson SBBI inputs (unavailable; lead 1) | no |
+| Table 4 (systematic risk, one-day wait) intercept [4] | 0.634 / 0.512 | 1.2383 | 23.83% | ~ | the pair series and the losers-only five-factor frame | no |
+| Table 4 (systematic risk, one-day wait) momentum [2] | -0.0437 / -0.0482 | 0.9066 | 9.34% | ✓ | the pair series and the losers-only five-factor frame | no |
+| Table 4 (systematic risk, one-day wait) sharpe [4] | 0.407 / 0.45 | 0.9044 | 9.56% | ✓ | the pair series and the losers-only five-factor frame | no |
+| Table 5 Panel A (monthly value at risk) serial_correlation [1] | 0.128 / 0.14 | 0.9143 | 8.57% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 5 Panel A (monthly value at risk) var_1 [3] | -2.749 / -2.236 | 1.2294 | 22.94% | ~ | the portfolio series and the shipped conventions | no |
+| Table 5 Panel A (monthly value at risk) var_1 [4] | -2.17 / -1.994 | 1.0883 | 8.83% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 5 Panel A (monthly value at risk) var_5 [2] | -1.098 / -1.002 | 1.0958 | 9.58% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 7 (long and short books, one-day wait) long: r2 [2] | 0.439 / 0.48 | 0.9146 | 8.54% | ✓ | the book series and the reversal frame | no |
+| Table 7 (long and short books, one-day wait) long: standard deviation [4] | 5.66 / 5.16 | 1.0969 | 9.69% | ✓ | the book series and the reversal frame | no |
+| Table 7 (long and short books, one-day wait) long: standard error (Newey-West) [4] | 0.27 / 0.25 | 1.0800 | 8.00% | ✓ | the book series and the reversal frame | no |
+| Table 7 (long and short books, one-day wait) short: mean monthly return [2] | 0.47 / 0.43 | 1.0930 | 9.30% | ✓ | the book series and the reversal frame | no |
+| Table 7 (long and short books, one-day wait) short: mean monthly return [3] | 0.72 / 0.66 | 1.0909 | 9.09% | ✓ | the book series and the reversal frame | no |
+| Table 7 (long and short books, one-day wait) short: standard deviation [1] | 3.55 / 3.26 | 1.0890 | 8.90% | ✓ | the book series and the reversal frame | no |
+| Table 7 (long and short books, one-day wait) short: standard deviation [2] | 3.4 / 3.16 | 1.0759 | 7.59% | ✓ | the book series and the reversal frame | no |
+| Table 7 (long and short books, one-day wait) short: standard deviation [4] | 4.98 / 4.6 | 1.0826 | 8.26% | ✓ | the book series and the reversal frame | no |
+| Table 8 (subperiod analysis) post_market [4] | -0.0752 / -0.0696 | 1.0805 | 8.05% | ✓ | the reversal frame and the 1988-12 split | no |
+| Table 8 (subperiod analysis) post_momentum [3] | -0.0797 / -0.0884 | 0.9016 | 9.84% | ✓ | the reversal frame and the 1988-12 split | no |
+| Table 8 (subperiod analysis) post_r2 [4] | 0.692 / 0.64 | 1.0812 | 8.12% | ✓ | the reversal frame and the 1988-12 split | no |
+| Table 8 (subperiod analysis) post_reversal [1] | -0.0767 / -0.0626 | 1.2252 | 22.52% | ~ | the reversal frame and the 1988-12 split | no |
+| Table 8 (subperiod analysis) post_std [3] | 1.375 / 1.121 | 1.2266 | 22.66% | ~ | the reversal frame and the 1988-12 split | no |
+| Table 8 (subperiod analysis) pre_mean [4] | 0.896 / 0.992 | 0.9032 | 9.68% | ✓ | the reversal frame and the 1988-12 split | no |
+| Table 9 Panel A (top three size deciles, one-day wait) max [1] | 9.24 / 10.14 | 0.9112 | 8.88% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 9 Panel A (top three size deciles, one-day wait) mean [1] | 0.9 / 0.83 | 1.0843 | 8.43% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 9 Panel A (top three size deciles, one-day wait) mean [3] | 0.66 / 0.73 | 0.9041 | 9.59% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 9 Panel A (top three size deciles, one-day wait) median [3] | 0.56 / 0.61 | 0.9180 | 8.20% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 9 Panel A (top three size deciles, one-day wait) median [4] | 0.55 / 0.51 | 1.0784 | 7.84% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 9 Panel A (top three size deciles, one-day wait) min [3] | -4.65 / -3.8 | 1.2237 | 22.37% | ~ | the portfolio series and the shipped conventions | no |
+| Table 9 Panel A (top three size deciles, one-day wait) nw_se [2] | 0.11 / 0.1 | 1.1000 | 10.00% | ~ | the portfolio series and the shipped conventions | no |
+| Table 9 Panel A (top three size deciles, one-day wait) t_stat [3] | 8.78 / 9.66 | 0.9089 | 9.11% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 9 Panel B (short recalls on high volume, one-day wait) kurtosis [2] | 5.57 / 6 | 0.9283 | 7.17% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 9 Panel B (short recalls on high volume, one-day wait) min [2] | -7.17 / -6.59 | 1.0880 | 8.80% | ✓ | the portfolio series and the shipped conventions | no |
+| Table 9 Panel B (short recalls on high volume, one-day wait) nw_se [3] | 0.1 / 0.08 | 1.2500 | 25.00% | ~ | the portfolio series and the shipped conventions | no |
+| Table 9 Panel B (short recalls on high volume, one-day wait) std [3] | 1.84 / 1.5 | 1.2267 | 22.67% | ~ | the portfolio series and the shipped conventions | no |
+| Table 9 Panel B (short recalls on high volume, one-day wait) std [4] | 1.67 / 1.55 | 1.0774 | 7.74% | ✓ | the portfolio series and the shipped conventions | no |
+
+**Lead 3, `OPEN_QUESTIONS.md` "Not shipped" revisited.** The highest old-base gains were re-read
+against their rejection reasons:
+- the fitted trigger constant `c = 1e-4` (176.5 on the round-six base) rests on a free parameter
+  fitted to Table 2's trigger, which no paper text or printed number anchors: rejected as a fit, not
+  on data availability, so it stays rejected;
+- dropping Nasdaq after 1985 (174.0 on the row-7 base) has no support in either edition and worsens
+  the sector counts and Table 2 marks: stays rejected;
+- payoff counts (184.5 on row 12's 183.5) contradict the paper's "daily returns compounded" and the
+  Table 1 = Table 7 identity: stays rejected;
+- the closed PR #36 count/book hybrid (185.0) mixes two return definitions with no text anchor: stays;
+- the gross-book base (184.5) has no anchor either: stays.
+Every rejection was about defensibility, not data availability, so none may be retried under contract
+G. The one data-availability lever, the true pre-1982 SBBI series, is lead 1, and the data is still
+unavailable. `OPEN_QUESTIONS.md` records the borderline cells and this re-evaluation under "Not
+shipped".
+
+**What a mark gain would have needed.** The 73 cells sit within 2.2-3 points of an edge in ratio
+terms, but every edge that pays the second half-point is on the far side of a 10-16 point move (1.10 to 1.00, or
+1.25 to 1.10), not a rounding or convention difference. The only cells close to an edge in the paying
+direction are the 54 already marked check, which the audit treats as fragile, not improvable.
+
+**Verification.** No code, paper value, mark rule or check section changed: the committed check still
+parses to 326.0 of 625 with 255 / 142 / 228, the test suite and `make verify-targets` are unaffected,
+and the manifest needs no re-pin because no pinned file moved.
+
 ## 69. Table 6's four open readings, measured (2026-11-16): 337.0 -> 337.0 (investigation)
 
 Table 6's 48 cells are the widest miss in the check (8 / 6 / 34 against the paper, PR #71), and
@@ -3637,3 +3770,4 @@ recorded as the next experiment, not adopted.
 
 `--mode control` must print `max_diff_shipped: 0.0`; the 48-cell tallies are read with the
 check's own `_mark` rule against `scripts/claims/table6_paper.json`.
+
