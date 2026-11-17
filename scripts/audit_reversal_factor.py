@@ -32,7 +32,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from project.factors import load_factors, load_losers_only
+from project.factors import load_factors, load_losers_only, set_vintage
 from project.paths import WRDS_API_DIR
 
 _spec = importlib.util.spec_from_file_location("replicate", ROOT / "scripts" / "03_replicate.py")
@@ -136,7 +136,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", type=Path,
                         default=ROOT / "report" / "replication" / "analysis" / "reversal_factor_audit.md")
+    parser.add_argument("--factor-vintage", choices=("2005", "current"), default="2005",
+                        help="vintage of the four known factors the implied covariances are "
+                             "solved from: the paper's 2005 archives (default; REVIEW_NOTES "
+                             "section 72) or today's revised files")
     args = parser.parse_args()
+    set_vintage(args.factor_vintage)
     factors = load_factors()
     losers = load_losers_only()
     lines = ["# Reversal factor audit", "",

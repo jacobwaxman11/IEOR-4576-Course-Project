@@ -4045,3 +4045,222 @@ these notes and the archived rounds: REPLICATION_SUMMARY -> README, INTERFACES/P
 RULE_PROVENANCE -> METHOD, REPLICATION_MAP/OPEN_QUESTIONS/PAPER_CONSISTENCY/REVERSAL_FACTOR_AUDIT
 -> GAPS (sections) and analysis/reversal_factor_audit.md, CEILING -> COVERAGE's ceiling section.
 Old names in REVIEW_NOTES sections 1-70 are historical and left as written.
+
+## 72. The factors are French's 2005 files, the vintage the paper had (2026-11-17): 406.0 -> 406.0
+
+Every regression in Tables 4, 7 and 8 runs on French's factors as downloaded today, and French
+has revised them since the paper was written (HML in 2015, market and momentum in the annual
+CRSP refreshes). The paper's own text fixes which vintage it used: the four series are "the
+three factors of Fama and French (1996), augmented by two additional factors" taken from
+Kenneth French's data library (section 2.5, p. 814), and Table 8 prints each factor's standard
+deviation per panel (p. 822) - a measurement of the factors alone, not of the pairs. Only the
+pre-publication files reproduce that column. The check now reads those files
+(`data/raw/french_vintage_2005`), and `--factor-vintage current` restores today's.
+
+**The evidence.** The Internet Archive's captures, before the RFS Advance Access of February
+2006:
+
+| file | Wayback timestamp | member date | first line |
+|---|---|---|---|
+| `F-F_Research_Data_Factors.zip` | 20050930202651 | 2005-09-22 | "created by CMPT_ME_BEME_RETS using the 200508 CRSP database" |
+| `F-F_Momentum_Factor.zip` | 20051029233931 | 2005-10-21 | "created by CMPT_ME_PRIOR_RETS using the 200509 CRSP database" |
+
+URL form `https://web.archive.org/web/<timestamp>id_/http://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/<file>`;
+both are committed whole, not as Git LFS, with url, timestamp, member date, first line and
+sha256 in `data/raw/french_vintage_2005/PROVENANCE.md`
+(`1b6d305a…` and `d9688cd1…`). The 2005 archives are in French's pre-2006 plain-text layout:
+whitespace columns, momentum named `UMD`, a monthly block ended by an annual one;
+`project.factors._txt_monthly_block` reads it.
+
+**Table 8's "Factor sd" column (p. 822), the paper against both vintages.** The windows are the
+two panels' own months (1963-07..1988-12 and 1989-01..2002-12), the check's rule:
+
+| factor | paper pre | today pre | 2005 pre | paper post | today post | 2005 post |
+|---|---|---|---|---|---|---|
+| market | 0.04580 | 0.04595 (+0.3%) | 0.04580 (-0.0%) | 0.04390 | 0.04449 (+1.3%) | 0.04407 (+0.4%) |
+| SMB | 0.02923 | 0.02919 (-0.1%) | 0.02920 (-0.1%) | 0.03856 | 0.03885 (+0.7%) | 0.03887 (+0.8%) |
+| HML | 0.02597 | 0.02601 (+0.1%) | 0.02610 (+0.5%) | 0.03641 | 0.03359 (**-7.7%**) | 0.03644 (**+0.1%**) |
+| momentum | 0.03506 | 0.03497 (-0.3%) | 0.03500 (-0.2%) | 0.04926 | 0.04941 (+0.3%) | 0.04937 (+0.2%) |
+
+HML after 1988 is the one cell that separates the vintages: today's revised HML has a standard
+deviation 7.7% below the printed one, the 2005 file 0.1% above. `tests/test_factors.py::test_2005_loader_reproduces_the_paper_factor_sd`
+holds the eight values to 1%. This is independent, non-fitted evidence: the column measures the
+factors, not our pairs, and it was printed in 2006.
+
+**What the vintage does to the marks.** Nine of the 865 cells move, and the total does not:
+Table 7 -1.0, Table 4 +0.5, Table 8 +0.5. Runs: `<scratch>/.private/out` (2005, the shipped one)
+and `<scratch>/.private/out_current` (today's, `--factor-vintage current`).
+
+| table | cell | today | 2005 |
+|---|---|---|---|
+| Table 7 | `long: r2`, top 5 | 0.341 / 0.39 ~ | 0.351 / 0.39 ✓ |
+| Table 7 | `t: short: intercept`, top 5 | -2.49 / -2.74 ✓ | -2.44 / -2.74 ~ |
+| Table 7 | `t: short: intercept`, all | -4.75 / -5.22 ✓ | -4.45 / -5.22 ~ |
+| Table 7 | `t: short: market`, top 20 | 9.25 / 8.44 ✓ | 10.1 / 8.44 ~ |
+| Table 4 | `t: market`, top 20 | -0.543 / -0.64 ~ | -0.427 / -0.64 ✗ |
+| Table 4 | `t: smb`, 101-120 | -0.734 / -0.5 ✗ | -0.516 / -0.5 ✓ |
+| Table 8 | `post_market`, top 20 | 0.0419 / 0.048 ~ | 0.0447 / 0.048 ✓ |
+| Table 8 | `t: post_market`, all | -2.78 / -2.43 ~ | -2.59 / -2.43 ✓ |
+| Table 8 | `post_reversal`, top 5 | -0.0767 / -0.0626 ~ | -0.0789 / -0.0626 ✗ |
+
+By mark the check goes from ✓ 316 / ~ 180 / ✗ 369 to ✓ 317 / ~ 178 / ✗ 370, score 406.0 both
+ways. Table 8's ten Factor-sd cells keep their marks (all ✓ but the reversal's after-1988 ✗),
+their values as in the table above. The vintage is shipped because the evidence says it is the
+paper's data, not because it scores: it is score-neutral, five of the nine cells improve and
+four worsen, and the trade is not a marker of quality but of how noisy six-lag Newey-West
+t-statistics are at these sample sizes.
+
+**The reversal identification re-run (sections 51 and 61).** With the 2005 factors the four
+known factors' covariance is the paper's, so `implied_covariances` and `paper_system`
+(`scripts/audit_reversal_factor.py --factor-vintage 2005`, output in `<scratch>/audit_2005.md`)
+give: before 1989, at the printed 0.0723, implied correlations **+0.81 market / +0.79 SMB /
+-0.18 HML / -0.15 momentum**, a valid covariance matrix, the valid SD range 0.0608-0.0815;
+after 1988, at the printed 0.0445, **+0.74 / +0.52 / -0.41 / -0.30**, also valid, the range
+0.0396-0.0570. Today's factors give +0.81 / +0.79 / -0.18 / -0.16 (range 0.0609-0.0815) and
++0.79 / +0.55 / -0.53 / -0.30 (range 0.0424-0.0583). Section 51's reading survives the vintage
+unchanged: the printed standard deviation is not a misprint, and the implied factor is a
+long-only-like series; the after-1988 panel moves toward the losers-only series the scored block
+uses (its correlation with the market is +0.72 there, against an implied +0.74, where today's
+factors imply +0.79). The numbers are in `<scratch>/targets.json` for contract Pb.
+
+**What it does not touch.** The prior-month deciles the losers-only reversal series is built
+from are today's: the earliest archived `10_Portfolios_Prior_1_0` file is from 2007 and equals
+today's (monthly returns correlate 0.9995, losers-only SD 0.0687 against 0.0685), so only the
+`RF` the deciles are reduced by follows the vintage. French's `ST_Rev` - added to the library in
+2006, after the paper - is today's file too, and stays the unscored alternative. Tables 1-3, 5,
+6, 9 and Figure 1 do not read factors and are byte-identical; Figure 4's residual correlations
+and the equity-premium column move in value, not in marks.
+
+**Where it lives.** `project.factors.set_vintage` / `vintage_dir` / `--factor-vintage`
+(`scripts/03_replicate.py`, default `2005`, named in the check's conventions paragraph);
+`scripts/claims/table7.py` reads the vintage's directory; `scripts/audit_reversal_factor.py`
+takes the same flag. Both manifest copies (`scripts/rebuild_manifest.json` and
+`score_wrapper.PINNED_MANIFEST`) are re-pinned to the driver that produced the committed check
+over the unchanged cohort cache.
+
+## 73. No reversal construction matches the paper's factor in both subperiods (2026-11-17): 406.0 -> 406.0 (investigation)
+
+The regression cells of Tables 4, 7 and 8 (318 cells) lose more than half the points still open, and
+they hinge on the reversal factor the paper built and never published. Table 8's arithmetic
+identifies its moments (sections 51 and 61): SD 0.0723 before 1989 and 0.0445 after, with market /
+SMB / HML / momentum correlations +0.81 / +0.79 / -0.18 / -0.16 and +0.79 / +0.55 / -0.53 / -0.30
+(today's factors; +0.74 / +0.52 / -0.41 / -0.30 after 1988 with the 2005 ones, section 72). The
+scored losers-only series fits the first window and misses the second (SD 0.069). Contract Pb
+pre-registered a 72-construction grid read from p. 813 and footnote 7 (leg x deciles x weighting x
+sort universe), and a distance (log SD ratio plus the four correlation gaps, summed over the two
+windows), and selected by that distance only.
+
+**Result.** The shipped `french_ew_d3_losers_only` is the nearest construction in both vintages
+(total distance 0.851 today, 0.718 with the 2005 factors); none is closer in both windows, so the
+ship rule admits nothing. Every construction misses the post-1988 SD; the winners-only NYSE/AMEX builds
+that come near it after 1988 (0.044-0.053) move away before 1989. Scored through the standard check
+with the new opt-in `--reversal-factor csv --reversal-csv PATH`, the losers-only series reproduces
+406.0 and `french_ew_d3_winners_only` gives 399.0. The post-1988 regression cells are therefore out
+of reach of any reading of the paper's sentence. Details, both vintages' tables and the
+pre-registration: `claims/REVERSAL_SUBPERIODS.md`; code: `scripts/experiments/reversal_subperiods.py`.
+
+## 74. Table 9 Panel B: six recall readings, and the same-day close ships (2026-11-17): 408.0 -> 411.0
+
+Table 9 Panel B (44 cells) scored 10 / 16 / 18 = 18.0 with the next-day close of section 58. The text
+(p. 824): "we simulate recalls on the short positions, and subsequent closing of the pairs position,
+on days with high volume. High-volume days are defined as days on which daily volume exceeds average
+daily volume over the 18 months (both split-adjusted) by more than one standard deviation." Its
+motivation: "short recalls are more common as the price declines". Contract L measured six readings,
+each a finished 474-cohort run of `scripts/claims/table9b_recalls.py run --reading <id>`
+(`claims/TABLE9B_READINGS.md`, regenerated from the run directories by the script's `readings`
+command):
+
+| id | reading | ✓ / ~ / ✗ | of 44 | change vs our Table 1 B, fully invested (bp) | recall share |
+|---|---|---|---|---|---|
+| R0 | next-day close (section 58, the previous scored reading) | 10 / 16 / 18 | 18.0 | +10.1 / +21.2 / +17.9 / +51.6 | 68.6% |
+| **R1** | **the pair closes at the close of the flagged day, also under the one-day wait** | **15 / 12 / 17** | **21.0** | +5.5 / +20.6 / +20.2 / +62.0 | 70.3% |
+| R2 | threshold over the 18 months ending the day before (rolling) | 11 / 15 / 18 | 18.5 | +7.7 / +20.0 / +25.6 / +63.2 | 68.9% |
+| R3 | R1 and R2 together | 15 / 13 / 16 | 21.5 | +1.6 / +17.4 / +27.2 / +75.4 | 70.6% |
+| R4 | flags only on days the short leg falls (sensitivity) | 12 / 10 / 22 | 17.0 | +14.1 / +20.9 / +15.7 / +34.0 | 55.3% |
+| R5 | a flag on either leg (sensitivity) | 12 / 10 / 22 | 17.0 | +9.0 / +21.4 / +12.8 / +64.2 | 82.8% |
+
+The paper's change is -12.6 / -4.1 / -13.0 / -13.0 bp (its Table 9 B minus its Table 1 B).
+
+**What ships: R1.** The text puts the closing "on days with high volume", and a recall is forced on
+the trader rather than a trading decision the caption's one-day wait applies to; R1 adds +3.0
+(10 / 16 / 18 -> 15 / 12 / 17) through the driver (`--table9b-cache
+data/processed/replication/vol_common_recalls_r1`, `make table9b` builds it with `--reading R1`).
+R2's "most recent 18 months" is weaker than the cohort's 18-month window ("the 18 months"), so R3 does
+not ship; R4 and R5 have no basis in the rule. **What does not change:** every reading *raises* the
+mean against Table 1 Panel B where the paper's falls, so claim 20 (b) stays unreplicated.
+
+**A correction to the contract's first report.** L's first table had the R1 and R5 rows swapped
+(R1 13.0, R5 21.0); the runs were re-made and the table above is regenerated from the final run
+directories, and the coordinator confirmed R1's 21.0 through the driver's own Table 9 B loader
+(409.0 of 865 with R1 alone).
+
+**The engine.** `simulate_cohort` gains `recall_immediate` and `recall_either` (default off: the
+next-day path and every other output are byte-identical, and a staging rebuild of the shared cache
+from this code matched the live cache file for file across 475 cohorts before the manifest was
+re-pinned); `project.recalls` gains `rolling_volume_thresholds`.
+
+## 75. Table 6 takes the caption's committed capital, and four draw readings (2026-11-17): 406.0 -> 408.0
+
+Table 6's committed rows were the last block still built on the literal committed series
+(`sum_p pi_p,t / N selected`, SCORE_LOG row 18). Its own caption says otherwise: "The random
+pairs form value-weighted portfolios of n pairs" (p. 819), and section 69 measured that the
+"book-share" reading (the value-weighted book scaled by the share of pairs holding a position)
+restores the paper's committed / fully-invested ratio (0.69-0.76 against the printed 0.6-0.85,
+where the literal series gives -0.01 to 0.16) and scores 13.0 rather than 11.0. Contract J
+measured it; this section ships it, and then measures four readings of the *draw* that section
+69 left open.
+
+**What ships.** `--table6-cache` now defaults to `data/processed/replication/vol_common_t6_book`
+(474 cohorts, seed 20060101, 200 replications, `--committed-capital book-share`), `make table6`
+builds that cache, and the check's Table 6 section quotes the caption and says which series the
+committed rows use. Tables 1, 3, 7 and 9 keep the literal series: their captions do not say
+"value-weighted portfolios". The block moves 8 / 6 / 34 = 11.0 -> 8 / 10 / 30 = 13.0 and every
+other cell of the check is byte-identical, so the total rises 406.0 -> 408.0 of 865
+(`<scratch>/check.log`, Table 6 tally line).
+
+**The control still holds.** With the four draw switches added, `--mode control` prints
+`max_diff_shipped` 0.0 over 948 cohort-waits and 5,688 cells: the shipped draw is unchanged.
+
+**The four draw readings** (50 replications, all 474 cohorts, on the book-share committed series;
+`scripts/claims/table6_draws.py <run>` re-marks each with the driver's `_mark`):
+
+| id | reading | of 48 |
+|---|---|---|
+| D1 | the random pair closes at its own next crossing, both prices re-based to 1 at the open | 0.5 |
+| D2 | the random stock is one of the 10 nearest prior-month ranks in its decile | 12.0 |
+| D3 | draws only stocks with a return on every day of the true trade's holding window | 13.0 |
+| D4 | decile breakpoints from every CRSP common stock with a prior-month return | 13.0 |
+
+None beats the shipped 13.0 (8 / 10 / 30): our random pairs still lose 2-3x the paper's per month at
+matching standard deviations (D4: -0.23 / -0.31 / -0.30 / -0.34% fully invested, no waiting). The
+draw switches stay as opt-in options; `--mode control` still prints `max_diff_shipped` 0.0.
+
+## 76. The rejected flag readings, re-scored on all 865 cells (2026-11-17): 411.0 -> 411.0 (investigation)
+
+Most readings earlier rounds rejected were judged on Tables 1-3 (291 cells) or on 323 / 481 cells;
+the scored set is now the whole paper, and a reading that lost on Tables 1-3 could win on the rest.
+The coordinator rebuilt a full cohort cache for each reading that exists as a driver flag and scored
+the whole check against the 406.0 base (side caches at their defaults):
+
+| flag | judged before on | all 865 cells |
+|---|---|---|
+| `--normalization rebased` | 291 (143.5 vs 187.0) | 342.5 |
+| `--same-issuer allow` | 291 (182.5 vs 187.0) | 404.5 |
+| `--max-stale-share 0.90` / `0.99` | 323 | 396.0 / 389.0 |
+| `--telephone-sic 481x` | 291 | 401.5 |
+| `--waste-sic utilities` | 291 | 404.0 |
+| `--trigger-sigma std` | 291 | 405.5 |
+| `--short-weights value` | 323 (183.5) | 389.5 |
+| `--universe volpos_common` / `vol_ns` / `price_common` | 291 | 359.0 / 349.5 / 357.0 |
+
+All eleven still lose on the whole paper, so the earlier rejections stand. The readings that need code
+(the 2.33-sigma trigger, fresh divergence, frozen-quote demotion, cohort weights, payoff-count returns,
+Panel A over completed windows, wider share classes) are contract S of round 5.
+
+**This integration (rows 27-29).** Round 4's three shipped changes land together: French's 2005
+factors (section 72, score-neutral), Table 6's caption reading (section 75, +2.0) and Table 9 B's
+same-day close (section 74, +3.0): 406.0 -> 411.0 of 865 (✓ 322, ~ 178, ✗ 365). The check was
+regenerated from the shared caches with the new defaults; the round-4 code (`models.py`'s recall
+options, the vintage loader, the Table 6 draw switches, the opt-in `--reversal-factor csv`) leaves every
+default output byte-identical, which a staging rebuild of `vol_common` confirmed file for file before
+both manifest copies were re-pinned.

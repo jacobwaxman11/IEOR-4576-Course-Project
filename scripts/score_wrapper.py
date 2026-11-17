@@ -106,12 +106,12 @@ def formation_changed() -> bool:
 #: (``paper_cells.json``), reject later checks as ``structure_changed`` and must be
 #: refreshed with the release they grade.
 PINNED_MANIFEST = {
-    'scripts/03_replicate.py': '80d02e13e50dd0c077b623086862f13f88867a23f3ec24516c62354cbeb4a3d8',
+    'scripts/03_replicate.py': '1aaae46e67df0314df1cecef4c4fbd69d190bd90de4250accaaaf72c3daed768',
     'src/project/__init__.py': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
     'src/project/data.py': 'c2655607910becd95bba558d2c37845d57e471d23dc32cc1c051e0aea3d4f775',
     'src/project/evaluation.py': 'a391034a4bcea4c254cf4c692695343304a0eb50fb17e6057d09d70d1cd26310',
     'src/project/features.py': 'ffc404f748e093820f841d1c38d666992559bcff0f33134e34b23914d438223a',
-    'src/project/models.py': '1e37b7930bf5057b2cd15e241370c9ccde87241baf0302aee5aa3c9fe4565a30',
+    'src/project/models.py': '463a15fd819ef62e3350e04fbfd3d761525aece28f1cf9a2f1b6144587a6b25c',
     'src/project/paths.py': '4461b6b6de941cf47189f5804b8617de49107c1ce28677a2eb3bacf992fa920a',
     'src/project/plotting.py': 'd994d58e2b7a83b6ae230c1c8bcffd0d9cb7853fb80ae16fbd698a571ed869c3',
     'src/project/sectors.py': 'cb8b978d79cba815fae1e21df9cee520a97ace5dd36aebdc873a9b3e83527e86',
