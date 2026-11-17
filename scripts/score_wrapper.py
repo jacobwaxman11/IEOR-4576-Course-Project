@@ -106,7 +106,7 @@ def formation_changed() -> bool:
 #: (``paper_cells.json``), reject later checks as ``structure_changed`` and must be
 #: refreshed with the release they grade.
 PINNED_MANIFEST = {
-    'scripts/03_replicate.py': '4e4213aa81a5ba676b31ce284d1ad0554fd10b7b9f8342c9a2dc27881300c68e',
+    'scripts/03_replicate.py': '47018f4cc7ed334f5a76e4555bf261056425617a043f5ef19cb90d5aff3ca6c2',
     'src/project/__init__.py': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
     'src/project/data.py': 'f5d93728d5cf5e1da69689077d4ce5d0978c191df9085e5aa40e27e6c9a2b6b7',
     'src/project/evaluation.py': '66530f87b8b4bb697e482eef12bafca1124e8876ae3e2ba567889f44745a72c4',

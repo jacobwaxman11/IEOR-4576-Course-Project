@@ -3812,6 +3812,87 @@ shared cache with the 9 A, 9 B and Table 6 side caches, not hand-merged: against
 check the only lines that differ are the summary block, the t rows (unscored before, scored now) with
 their section notes, and the derived ST_Rev totals.
 
+## 68. The last printed numbers join the scored set, and the coverage inventory is full (2026-11-16): 326.0 -> 339.0; 393.0 -> 406.0 of 865 on #74
+
+Contract I. The paper's remaining result numbers are scored now: Table 8's published "Factor sd"
+column (10 cells), the captions' pairs per cohort (1), section 1.2's hold-out sentence (3) and
+footnote 4's delisting result (2), 16 cells in all, 13.0 points, and the total moves 326.0 ->
+339.0 of 641 (SCORE_LOG row 23 (26 at merge) on this branch; 625 -> 641 cells). The 16 marks: the 10 factor SDs 9 / 0 / 1
+(the reversal's after-1988 cell is the miss), the pairs count check, the hold-out 0 / 2 / 1, and
+footnote 4 both check.
+
+**Plumbing.** `write_risk_tables` writes `table8_factor_sd.csv` (the sample standard deviation,
+ddof 1, of each column of the driver's scored factor frame over the two Table 8 panels' own
+months, so the reversal column follows `--reversal-factor`); `write_outputs` writes
+`holdout_1999.csv` (both waits); the check step reads footnote 4 from a second cache through the
+new `--delist-cache <dir>` (default `data/processed/replication/vol_common_delist100`, `none`
+leaves the two cells out, an absent or unstamped cache stops with the build command) and
+`make delist100` builds it with `--long-delisting-loss`. The two prose numbers are typed as
+`PAPER_HOLDOUT` and `PAPER_FOOTNOTE4`, and `verify_paper_targets.py` re-reads all four sentences
+from the PDF text layer (`text_numbers`: pairs, the hold-out's three, footnote 4's two; 44 Table 9
+Panel B values still compare too).
+
+**The readings.** The hold-out is scored on the no-wait rule: "Using the original model" (p. 800)
+is the base rule, and REVIEW_NOTES 58 had recorded that reading before these cells existed; the
+one-day-wait reading prints on the line below, unscored. Annual figures are 12 times the monthly
+mean and sqrt(12) times the monthly standard deviation, and the t-statistic is the six-lag
+Newey-West t of the monthly mean -- the paper prints no annualisation formula, and this is the
+one its own Table 1 uses monthly. The factor SDs measure the factor inputs, not the replication:
+the first four match French's series to three decimals (REVIEW_NOTES 49) and the reversal cell is
+the hypothesis of section 61 (the losers-only series), which is why its after-1988 value is the
+one that misses (0.06857 against 0.04448; before 1989 it is 0.06852 against 0.07228, within 10%).
+
+**The 641.** 629 of the cells are table cells, 6 Figure 4 and 6 these printed-text numbers; the
+check prints 267 check / 144 tilde / 230 cross for 339.0. The previously scored cells are
+byte-identical: the regenerated check differs from the committed one only in the summary lines,
+the new rows, the new section and the unscored sentence that quotes the alternative reversal
+reading's what-if total.
+
+**The inventory.** `COVERAGE.md`'s index now states printed / scored / excluded counts for every
+table, figure and printed text number, with the exclusion reason (duplicate, derived, image), and
+a "How the numbers reconcile" section: 893 printed result numbers = 641 scored here + 224 pending
+(Table 6's 48, PR #71; Table 5 B's 36, C2; contract H's 140 t-statistics) + 28 duplicates;
+881 = 853 + 28 inside the tables, and 865 is the inventory's full-coverage total once those
+contracts land. The four stale detail paragraphs (Tables 5 B, 6, 8 and 9 B) were brought to their
+current state.
+
+**CLAIMS.md deduplicated.** The two copies were identical through all 25 rows except row 19:
+copy A read 19 / 16 / 9 for Table 9 A, copy B 22 / 10 / 12. Copy B matches SCORE_LOG row 19, so
+every row (1-3 and 5-25, no claim 4 exists) is taken from copy B; the six "How to read the
+verdicts" paragraphs are taken from copy A, because the merge cut copy B's tail off at that
+heading. The jammed title line was split into its heading and its lead paragraph. One ledger now.
+
+**Conformance and census.** `full_sample.threshold` is 339.0 and its note gains row 23 (26 at merge). The
+sample note's triplicated sentence ("Table 7's 56 regression cells ... excluded from the sample")
+is kept once, with a sentence saying contract I's 16 cells sit outside the stride-24 sample too
+(the factor files and the delist100 cache are not part of the sample run), so the sample
+threshold stays 110.0. `REPLICATION_MAP.md`'s census is regenerated to the row-26 base: F grows
+259 -> 300 cells (240.5 points, 80%), D 124 -> 140, E 11 -> 14, and the totals 267 / 144 / 230 =
+339.0; section 6's two numbers and section 7's rows follow.
+
+**Manifest.** `scripts/03_replicate.py` changed, so both copies of the pin
+(`scripts/rebuild_manifest.json` and `score_wrapper.PINNED_MANIFEST`) are re-pinned to its final
+sha256 after the last verification run, as ADDENDUM_R2 section 3 requires.
+
+Reproduce (the shared caches are read-only):
+
+```
+python scripts/03_replicate.py --universe vol_common --aggregate-only --workers 1   --cache-root data/processed/replication/vol_common   --table9a-cache data/processed/replication/vol_common_top3   --table9b-cache data/processed/replication/vol_common_recalls   --delist-cache data/processed/replication/vol_common_delist100   --steps tables,table3,figure1,check
+```
+
+**Rebased onto contract H (PR #74), 2026-11-17, coordinator.** The branch was written on the
+pre-#71 base (326.0 of 625) and is rebased onto H's 080c9e4 (393.0 of 849). The code merged with
+both sides kept: `write_replication_check` takes `table6` and `delist100` (passed by keyword), the
+Makefile keeps `table6` and `delist100`, `verify_paper_targets.py` runs both the Table 6 and the
+text parsers, and `paper_cells.json` keeps H's 20 sections and adds the five Table 8 factor-SD rows
+and the "Numbers printed in the text" section. The check was regenerated from the format-7 shared
+cache with the 9 A, 9 B, Table 6 and delist100 side caches: 406.0 of 865 (✓ 316, ~ 180, ✗ 369),
+and all 849 earlier marks are unchanged. The ledgers were re-applied on H's: SCORE_LOG row 26, the
+census, COVERAGE, CLAIMS (one copy, with main's later claim-15 and Table 5 B edits), the
+conformance note (one copy of the triplicated sentence) and the totals. One census change from the
+first version: the two reversal-factor standard deviations sit in class C, the reversal-factor
+class, not class F, so F gains 11 cells (11 / 0 / 0), C 2 (1 / 0 / 1) and E 3 (0 / 2 / 1).
+
 ## 69. Table 6's four open readings, measured (2026-11-16): 337.0 -> 337.0 (investigation)
 
 Table 6's 48 cells are the widest miss in the check (8 / 6 / 34 against the paper, PR #71), and

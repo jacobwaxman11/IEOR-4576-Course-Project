@@ -12,28 +12,34 @@ the cause of each miss.
 Status words used below:
 
 - **scored** - printed in `REPLICATION_CHECK.md` with a mark per cell, counted in the score;
-- **diagnostic** - printed in the check without marks, because it re-measures the same series;
-- **measured** - replicated and recorded in `REVIEW_NOTES.md` or `OPEN_QUESTIONS.md`, not printed
-  by the check;
-- **not replicated** - nothing yet.
+- **excluded** - printed by the paper but not scored, for one of three stated reasons: a
+  **duplicate** of a scored number (scored once, where it first appears), a number **derived**
+  from other printed numbers (tested in `CLAIMS.md`, not scored twice), or an **image** reading
+  (Figures 2 and 3 print no numbers; their readings are shown unscored).
 
-| item | what it is | status | cells | where |
+"Printed" counts the numbers the paper prints; where a table prints a caption count as well the
+two are both listed. The totals and the arithmetic are in "How the numbers reconcile" below.
+
+| item | printed | scored | excluded, with reason | where |
 |---|---|---|---|---|
-| Table 1 | excess-return distribution of the four portfolios, no wait (A) and one-day wait (B) | scored | 88 | check, `table1.csv` |
-| Table 2 Panel A | trading statistics: trigger, pairs traded, round trips, months open | scored | 24 | check, `table2_panelA.csv` |
-| Table 2 Panel B | composition: size deciles, sector weights, mixed pairs | scored | 40 | check, `table2_panelB.csv` |
-| Table 3 | the same distribution inside each of the four sectors, plus stocks per cohort | scored | 139 | check, `table3.csv` |
-| Table 4 | systematic risk: Sharpe and persistence, then Fama-French + momentum + reversal, then Ibbotson factors | scored (Sharpe, five-factor block, Ibbotson block, equity-premium column as French's Mkt-RF); the Newey-West t-statistics scored since SCORE_LOG row 25; the five-factor block repeated with the reversal factor Table 8 implies, unscored | 104 | check, `table4.csv`, `table4_equity_premium.csv`, `reversal_alternative.csv`, `REVERSAL_FACTOR_AUDIT.md`; REVIEW_NOTES 32, 49, 50, 51 |
-| Table 5 Panel A | monthly value at risk: 1/5/10/25 percentiles, serial correlation | scored | 20 | check, `table5_var.csv` |
-| Table 5 Panel B | the same on daily returns: mean, standard deviation, serial correlation, four quantiles, loss probability and worst day of the daily fully-invested series | scored (the "all" column reported, not adjusted) | 36 (26 / 8 / 2) | check, `table5b_daily.csv`; REVIEW_NOTES 62 |
-| Table 6 | the same rule on *random* pairs, a null distribution | scored (against our own draws, so the least comparable block) | 48 | check, `--table6-cache` (`make table6`); `TABLE6.md`/`TABLE6.csv`; REVIEW_NOTES 65 |
-| Table 7 | the long and the short book of each portfolio, and their factor loadings | scored (books and the five-factor regression block, t-statistics scored since row 25; the block repeated with French's ST_Rev, unscored) | 136 | check, `table7.csv`, `table7_reversal_alternative.csv`; REVIEW_NOTES 32, 63 |
-| Table 8 | mean and standard deviation before 1989 and after 1988, and a five-factor regression in each half | scored (factor standard deviations not, contract I; t-statistics scored since row 25; regressions repeated with the implied reversal factor, unscored) | 120 | check, `table8_subperiod.csv`, `reversal_alternative.csv`; REVIEW_NOTES 50, 51 |
-| Table 9 | robustness: top-three-decile universe (A), short recalls on high volume (B) | scored (A) 22/10/12 as printed, scored (B) 10/16/18 as printed | 44 + 44 | SCORE_LOG rows 19 and 21, REVIEW_NOTES 60 and 64 |
-| Figure 1 | Kennecott and Uniroyal, trading August 1963 to January 1964 | scored pass/fail | 3 | check, `figure1.json` |
-| Figure 2 | monthly excess returns of the top 20, drawn as bars | printed (read back from the image), unscored | 8 rows | check, `figure2_bars.csv` |
-| Figure 3 | cumulative excess return of the top 20 (one-day wait) against the S&P 500 | printed (both pairs curves as levels), unscored | 5 rows | check, `figure3_curves.csv`; REVIEW_NOTES 42 |
-| Figure 4 | rolling 24-month correlation of the top 20 and 101-120 risk-adjusted returns | scored: the six correlations its text prints, raw and on five-factor residuals | 6 | check, `figure4.csv` |
+| Table 1 (p. 807) | 88 | 88 | - | check, `table1.csv` |
+| Table 2 Panel A (p. 809) | 24 | 24 | - | check, `table2_panelA.csv` |
+| Table 2 Panel B (p. 809) | 40 | 40 | - | check, `table2_panelB.csv` |
+| Table 3 (p. 812) | 135 + 4 header counts | 139 | - | check, `table3.csv` |
+| Table 4 (p. 814) | 116 | 104 (incl. 44 t-statistics, row 25) | 12 duplicate: mean and sd of the four portfolios (= Table 1 B), serial correlation (= Table 5 A) | check, `table4.csv`, `table4_equity_premium.csv` |
+| Table 5 Panel A (p. 815) | 36 | 20 | 16 duplicate: mean, sd, probability of a loss, minimum (= Table 1 B) | check, `table5_var.csv` |
+| Table 5 Panel B (p. 815) | 36 | 36 (row 24; the "all" column reported, not adjusted) | - | check, `table5b_daily.csv`; REVIEW_NOTES 62 |
+| Table 6 (p. 819) | 48 | 48 (row 23, against our own draws) | - | check, `--table6-cache` (`make table6`); `TABLE6.md`, `TABLE6_READINGS.md`; REVIEW_NOTES 65, 69 |
+| Table 7 (p. 821) | 136 | 136 (incl. 48 t-statistics, row 25) | - | check, `table7.csv`, `table7_reversal_alternative.csv`; REVIEW_NOTES 63, 67 |
+| Table 8 (p. 822) | 130 | 130 (incl. 48 t-statistics, row 25, and 10 factor SDs, row 26) | - | check, `table8_subperiod.csv`, `table8_factor_sd.csv` |
+| Table 9 (p. 825) | 88 | 88 | - | check, both panels; REVIEW_NOTES 60, 64 |
+| Figure 1 (p. 804) | rank, five trades, day-0 levels | 3 pass/fail checks | not counted in the score | check, `figure1.json` |
+| Figure 2 (p. 817) | bars only | - | image: the digitised bars are shown unscored | check, `figure2_bars.csv` |
+| Figure 3 (p. 817) | curves only | - | image: the digitised levels are shown unscored | check, `figure3_curves.csv` |
+| Figure 4 (p. 823; correlations in the text, pp. 822-823) | 6 correlations | 6 | - | check, `figure4.csv` |
+| text and captions | 6 result numbers | 6 (row 26) | - | check, "Numbers printed in the text" |
+| **total** | **881 table values + 12** | **865** | **28 duplicates**, plus the derived text numbers, parameters, outside estimates and the image readings (`CEILING.md`) | SCORE_LOG rows 1-26 |
+
 
 ## Tables beyond 1-3 and 7, one by one
 
@@ -69,15 +75,17 @@ reconcile with each other (item 4 below: its monthly "all" standard deviation is
 daily units, where the other columns imply 4-7), so the column is reported, not adjusted
 (REVIEW_NOTES 62).
 
-**Table 6 (random pairs).** Not replicated. It is the paper's null: the same opening rule applied to
-random stocks drawn from the same prior-month-return decile, which is what makes "the matched pair
-earns more than a random pair" a statement rather than an assumption. It needs a resampling step in
-the driver and adds 48 cells whose expected score is unknown; ours would be measured against our own
-draws, so it is the least comparable table in the paper.
+**Table 6 (random pairs).** Scored by PR #71 (SCORE_LOG row 23). It is the paper's null: the same
+opening rule applied to random stocks drawn from the same prior-month-return decile, which is what
+makes "the matched pair earns more than a random pair" a statement rather than an assumption. The
+48 cells come from the `vol_common_t6` cache and are measured against our own draws, so it is the
+least comparable table in the paper.
 
-**Table 8 (subperiods).** Scored: 72 cells, ✓ 12 / ~ 15 / ✗ 45. The 16 moment cells (mean and
+**Table 8 (subperiods).** Scored: 82 cells, ✓ 23 / ~ 15 / ✗ 44: the 72 moment and regression
+cells plus the 10 factor standard deviations of SCORE_LOG row 23 (26 at merge). The 16 moment cells (mean and
 standard deviation in each half) re-measure the Table 1 Panel B series split in two, 6 within 10%
-and 8 within 25%; the 56 regression cells inherit the reversal-factor gap of Table 4. The paper is
+and 8 within 25%; the 56 regression cells inherit the reversal-factor gap of Table 4; the factor
+SDs are the inputs themselves, and the first four match French's series to three decimals. The paper is
 internally consistent here (its pre and post figures weight back to its own full-sample "all" mean
 and standard deviation, 0.715% and 1.58%). What it shows is that our post-1988 loose portfolios are
 about twice as profitable and as volatile as the paper's, which is Q1 and Q9.
@@ -91,10 +99,13 @@ diagnostic below the scored rows (REVIEW_NOTES 60). Means 0.90 / 0.93 / 0.66 / 0
 nine misses. It stays worth quoting beside Table 1 because it isolates the dot-com loss from
 small-cap noise (Q1).
 
-**Table 9 Panel B (short recalls).** Not replicated. It forces the pair closed when the short leg has
-a high-volume day (volume above its own 18-month average plus one standard deviation), which the
-engine has no rule for; the paper reports the cost as 4-13 bp a month. Adding it is an engine change
-plus a volume-extended cache.
+**Table 9 Panel B (short recalls).** Scored (SCORE_LOG row 22): 10 / 16 / 18 of 44 as printed,
++18.0. It forces the pair closed when the short leg has a high-volume day (volume above its own
+18 month average plus one standard deviation, both split-adjusted) and reads the claim script's
+primary convention - the pair re-enters only on a new divergence, a flag on day t closes at the
+close of t+1 (`claims/TABLE9B.md`, sections 0, 2 and 4; REVIEW_NOTES 58 and 64). At this threshold
+69% of closes are recalls, and the fully-invested row rises because of how our measure values a
+re-based book.
 
 ## The figures
 
@@ -167,21 +178,34 @@ zero (0.0399 / 0.0449 in the draft against our 0.0409 / 0.0467, where the RFS pr
 and matches neither) and the by-sector matching - and it disagrees with the RFS on the top-5 sector
 mix, which is why that row (Q5) is recorded as an edition difference rather than a defect.
 
+## How the numbers reconcile
+
+The paper prints 893 result numbers about its tables, figures and text: 881 inside the tables
+(Table 3's 135 plus its 4 header counts), 6 in Figure 4's text and 6 in the text and captions
+(pairs per cohort, the hold-out sentence's three, footnote 4's two). Of those,
+
+- **865 are scored** (SCORE_LOG row 26): 853 table cells plus Figure 4's 6 and the text's 6; the
+  check's summary counts them as check 316 / tilde 180 / cross 369 for 406.0.
+- **28 are duplicates**, scored once where they first appear: Table 4's 12 (mean and sd of the
+  four portfolios, serial correlation) and Table 5 Panel A's 16 (mean, sd, loss probability,
+  minimum). 881 = 853 + 28.
+- Every other number the text prints is classified in `CEILING.md` (`scripts/paper_ceiling.json`):
+  a **duplicate** of a table cell (the section 3.2 figures, the sector means, the VaR sentences,
+  118 -> 38 and 67 -> 42 bp), **derived** arithmetic on table cells (the abstract's 11%, the 71 and
+  124 negative months, the 30-55 and 20-35 bp drops, the section 3.3 profit decomposition, the
+  10-20, 2 and 4-13 bp differences), a rule **parameter** (12 and 6 months, 474 months, 200
+  replications) or an **external** estimate the paper quotes (37 bp, the 4-15 bp rebate). The
+  derived numbers are tested in `CLAIMS.md`, not scored a second time; the image readings of
+  Figures 2 and 3 are shown unscored; Figure 1's three checks are pass/fail.
+
+So 865 = 893 printed result numbers less the 28 duplicates, and the scored set equals it: the
+denominator is the paper, and from row 26 on only the numerator can move. The 1999 NBER draft's 136
+cells stay a separate target and are never added.
+
 ## If the goal is a higher score
 
-Since SCORE_LOG row 15 the scored set is every table and figure the paper prints a number for
-that the cached series can reproduce: Tables 1, 2 and 3 (291 cells), Table 7 (88), Table 4
-(60), Table 5 Panel A (20), Table 8 (72) and Figure 4 (6) = 537; Table 7's regression block (56 cells) joined in row 21 (297.5 -> 308.0 of 581). Adding the last four raised the
-total from 213.5 to 266.5 and lowered the rate from 66.1% to 55.4%, because the five-factor
-regression rows inherit the paper's reversal factor, which cannot be rebuilt (REVIEW_NOTES 49).
-What remains:
-
-| candidate | cells | expected share matching | needs |
-|---|---|---|---|
-| Table 5 Panel B (daily VaR) | 36 | about two thirds | a daily panel in the cache |
-| Table 9 Panel A (top three deciles) | 44 | about two in five | pairing restricted to the top three deciles |
-| Table 6 (random pairs) | 48 | unknown, weakest comparison | a resampling step |
-| Table 9 Panel B (short recalls) | 44 | unknown | a recall rule in the engine and volume in the cache |
-
-Figures 2 and 3 stay unscored: their numbers are read off images, and Figure 3's fully invested
-curve contradicts the paper's own Table 1.
+Nothing the paper prints about its results is left out of the scored set: each number is scored
+or excluded above, and `CEILING.md` lists the exclusions.
+What no further work can buy is the paper's universe and its CRSP edition: those are the causes
+the census in `REPLICATION_MAP.md` names, not missing cells. What is left to try in that sense is
+that map's section 7.
