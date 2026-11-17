@@ -4685,3 +4685,196 @@ invested row does not.
 
 The proposed `CLAIMS.md` wording for claim 20 (b) is section 6 of
 `claims/RECALL_DIAGNOSTIC.md`; the coordinator applies it. No cell moves with this diagnostic.
+
+## 87. S7 as one consistent universe, re-measured: 411.0 -> 411.0 (investigation)
+
+Section 81 proposed S7 (the formation universe with no share-type filter) at 417.5 of 865, +6.5 on
+the shipped score. The proposal does not survive being made consistent. Its map was never pinned
+(section 81 says 1690 permnos, but the flag it says produced that number resolves to a 1677-permno
+file), its four side caches were the shipped `NS` ones, and R6-A's scores were made on today's
+factor files, not the 2005 archives the check ships with. Rebuilt as one universe applied to all
+five caches, S7 scores **411.0 of 865, exactly the shipped score**, with **139 of the 865 marks
+moving for a net of zero**. Nothing is adopted; the shipped score stays 411.0.
+
+**What the paper says.** Section 2.1, printed p. 803 of the RFS text layer
+(`.review/paper_rfs.txt`): "In each pairs formation period, we screen out all stocks from the CRSP
+daily files that have one or more days with no trade. This serves to identify relatively liquid
+stocks as well as to facilitate pairs formation." That is the whole screen; no share-type
+restriction appears anywhere in the article. Our `sharetype='NS'` is our convention (METHOD.md's
+universe row), with an independent, non-fitted basis: `report/data_review/A_FINDINGS.md` records
+that `EQTY`/`COM`/`NS` is the legacy SHRCD 10/11 equivalence the paper's "common stocks" reads as,
+and that `AD` is the SHRCD-30xx analogue the shipped filter drops. Section 81 and
+`FULLSET_RESCORE.md` section 4 cited p. 802 for this sentence; in the RFS text layer it is p. 803
+(the p. 802 footer closes the page before it). Sections 77 and 81 are left as written; this
+section supersedes their map description and their score.
+
+**What the raw files carry.** Every `securitytype`/`securitysubtype`/`sharetype` triple in the raw
+WRDS daily extract on the exchanges the panel keeps (N, A, Q), permnos and daily rows:
+
+| type triple | all years (1961-2026) | 1962-2002 |
+|---|---|---|
+| EQTY / COM / NS | 30,036 permnos, 80,834,069 rows | 22,449 permnos, 52,098,131 rows |
+| EQTY / COM / AD | 1,378, 3,668,195 | 775, 1,471,213 |
+| EQTY / COM / UG | 394, 1,015,774 | 202, 403,429 |
+| EQTY / COM / SB | 299, 865,930 | 268, 629,151 |
+| EQTY / COM / CE | 13, 38,176 | 13, 29,947 |
+
+Six other triples lie outside the `EQTY`/`COM` pair (FUND/CEF with `NS`, `SB`, `UG` or `CE`;
+FUND/ETF `NS`; DERV/ATR `NS`) and stay out, as they do under the shipped filter. Inside `EQTY`/`COM` there are therefore **five**
+share types, not the three R6-A's `--classes SB,AD,CE` took: `UG` (units) was missed.
+"No share-type filter" is defined here as every type the files carry under the existing
+`securitytype`/`securitysubtype`/exchange filters with no selection among them, which is
+`SB` + `AD` + `UG` + `CE` = **2,079 permnos** (1,256 of them have 1962-2002 rows; 1,254 of
+the 1,256 carry a non-`NS` type inside the sample, the other two being mapped by a post-2002
+type).
+
+**The map, pinned.** `share_class_map.py --classes all` writes the union, and one command
+regenerates it byte for byte. The map this section scores:
+
+| item | value |
+|---|---|
+| file | `.review/r7/A/maps/shareclass_all.parquet` (scratch; not committed) |
+| sha256 | `5433e8b4be8dbe30bd5d2253953aafeed24fcec4402914101959613defb0b0a7` (stamp `5433e8b4be8d`) |
+| permnos | 2,079 = AD 1,378 + SB 299 + UG 394 + CE 13 less the overlaps (SB&UG 4, CE&UG 1) |
+| equals the union of the raw files' non-`NS` `EQTY`/`COM` permnos | yes, 0 permnos either way (an independent scan, `verify_enum.py`) |
+| in-sample coverage | 1,256 permnos with 1962-2002 rows; those rows add 2,535,904 daily rows beyond the `NS` filter |
+
+**What the permno map adds beyond the row-level definition, measured.** The map is per permno, so
+a mapped permno is admitted on every day the day rule passes, whatever its type that day. Of the
+2,535,904 in-sample rows the map adds, **2,164 rows (1 permno) are outside the row-level definition**
+- `EQTY`/`COM` with `NS`, `SB`, `AD`, `UG` or `CE`. The permno is 56979, and its history is a
+reclassification rather than a stray fund: `EQTY`/`COM`/`NS` 1973 to mid-1986, `EQTY`/`COM`/`SB`
+mid-1986 to mid-1994, `FUND`/`CEF`/`SB` mid-1994 to 2006. The leak rows are its 1994-2002
+certificate-fund days, and the permno is a leg in the selected pairs of 150 of the 474 cohorts.
+The per-permno map keeps it on its fund-typed days; a row-level rule would not. That convention
+is not a rounding detail: a 474-cohort rebuild under the same map with that one permno removed
+(stamp `865f64a48233`) scores **406.0** against 412.0 for the same set with it, 18 marks
+flipping (8 check-to-tilde, 7 tilde-to-cross, 2 cross-to-tilde, 1 tilde-to-check). One security
+out of 2,079 is worth 6.0 points - more than every share class in the debate is worth combined.
+
+**Why R6-A's two S7 directories disagree (414.5 vs 417.5).** `--share-classes wide` without
+`--share-classes-file` resolves to `<repo>/data/raw/shareclass_sb_ad.parquet`: that file holds
+**1,677** permnos (SB 299 + AD 1,378, no `CE`, no `UG`), sha256 `178de40c806b`. R6-A's `s7` (414.5)
+is that default; `s7all` (417.5) passed `--share-classes-file /tmp/allcls.parquet`, which holds
+1,690 (SB + AD + CE) and is stamped `share_classes_map: 2749b4168e8a`. The 3.0-point gap is
+therefore the **13 `CE` permnos**, not a map that changed between runs - and it is 4.0 points, not
+3.0, when both caches are re-aggregated on the 2005 archives (411.0 -> 415.0), which is the third
+reason the pair cannot be compared with 411.0. That two runs of the same flag differ by 3-4 points
+across 13 of 2,079 permnos is the fragility signal itself: on the 2005 vintage those 13 permnos
+move 16 marks (8 tilde-to-check, 4 cross-to-tilde, 2 check-to-tilde, 2 tilde-to-cross), taking
+Table 3 Financials +1.5, Transportation +1.0, Table 4 +1.0, Table 2 B +0.5, against Table 8 0.0,
+Table 5 A 0.0 and Table 3 Industrials 0.0. The `s7` and `s7sb` stamps name the flag but not the map
+because they were written at 13:31 and 13:43, before the driver in R6-A's worktree wrote
+`share_classes_map`; the 13:50 and 13:57 stamps carry it. `s7ad` is `/tmp/ad_only.parquet`
+(1,378, `9275cc56eb96`) and `s7sb` is `/tmp/sb_only.parquet` (299, `8dd63b32da98`).
+
+**The consistent build.** Five caches, all stamped `share_classes_map: 5433e8b4be8d`, all in
+`.review/r7/A/`: `wide_main` (474 cohorts, `--force`, 67 s at 6 workers), `wide_top3` (Table 9 A
+recipe, `--size-deciles-top 3`, 41 s), `wide_recalls_r1` (Table 9 B, `--reading R1`, 6 shards),
+`wide_t6_book` (Table 6, 200 reps, 623 s), `wide_delist100` (footnote 4 recipe,
+`--long-delisting-loss`, 59 s). Which scripts had to be told about the universe:
+
+- `scripts/03_replicate.py` already carries `--share-classes wide --share-classes-file`, and the
+  map enters the *formation* only (`Job.share_classes_file`), so an aggregate-only re-score reads
+  each cache's own pairs and the flag affects nothing but the stamp.
+- `table9b_recalls.py` needs no pass-through: it takes its permnos from the cohort cache's
+  `pairs.parquet` (line 405), so a wide cache gives a wide recall run. Its 132-row results differ
+  from the shipped cache in 121 rows, so the rebuild is real.
+- `table6_random_pairs.py` had no share-class option: the bootstrap drew its random legs from the
+  shipped `common` pool even over a wide cohort cache, so a true leg of an added class was missing
+  from the draw pool. The pass-through added here is **default off** (`--share-classes-file`,
+  `share_class_permnos`, `formation_universe(..., extra_permnos=...)`); a run without it stamps and
+  draws exactly as before (its `run_params.json` gains `share_classes_map` only when a map is
+  passed), and `tests/test_table6.py` pins both behaviours.
+
+**The scores, all on the 2005 archives.** Aggregate-only over each cache set:
+
+| main cache | side caches | score | marks moved vs shipped |
+|---|---|---|---|
+| `NS` (shipped) | `NS` | 411.0 | - |
+| SB+AD, 1,677 (`/tmp/S/s7`) | `NS` | 411.0 | 103 |
+| + CE, 1,690 (`/tmp/S/s7all`) | `NS` | 415.0 | 107 |
+| + UG + CE, 2,079 (this contract) | `NS` | 412.0 | 116 |
+| + UG + CE, 2,079 | **wide** | **411.0** | **139** |
+
+The fully consistent check, against the shipped score, per block (✓/~/✗):
+
+| block | shipped | consistent wide | delta |
+|---|---|---|---|
+| Table 1 | 49/15/24 | 47/16/25 | -1.5 |
+| Table 2 A | 17/7/0 | 18/6/0 | +0.5 |
+| Table 2 B | 28/1/11 | 28/1/11 | 0.0 |
+| Table 3 | 58/44/37 | 59/37/43 | -2.5 |
+| Table 4 | 28/22/54 | 23/23/58 | -4.5 |
+| Table 5 A | 7/6/7 | 9/3/8 | +0.5 |
+| Table 5 B | 26/8/2 | 27/7/2 | +0.5 |
+| Table 6 | 8/10/30 | 9/9/30 | +0.5 |
+| Table 7 | 34/20/82 | 42/11/83 | +3.5 |
+| Table 8 | 27/19/84 | 25/27/78 | +2.0 |
+| Table 9 A | 22/10/12 | 22/12/10 | +1.0 |
+| Table 9 B | 15/12/17 | 12/13/19 | -2.5 |
+| Figure 4 | 0/2/4 | 0/3/3 | +0.5 |
+| Numbers in the text | 3/2/1 | 6/0/0 | +2.0 |
+| **total** | **411.0** | **411.0** | **0.0** |
+
+**The churn.** 139 of 865 marks (16.1%) move: 45 tilde-to-check, 35 check-to-tilde, 23
+tilde-to-cross, 23 cross-to-tilde, 9 check-to-cross, 4 cross-to-check; net 0.0. Read as a chain,
+each step isolates one change (2005 archives throughout):
+
+- the map's SB+AD permnos: 411.0 -> 411.0, 103 marks move (32 tilde-to-check, 27 check-to-tilde,
+  19 cross-to-tilde, 18 tilde-to-cross, 5 check-to-cross, 2 cross-to-check), net 0.0. `SB`+`AD`
+  alone are already a wash, not a no-op: an eighth of the marked set churns.
+- the 13 `CE` permnos: 411.0 -> 415.0, 16 marks, net +4.0, cells listed above.
+- `UG` plus the leak row: 415.0 -> 412.0, 60 marks, net -3.0. Table 3 Utilities -2.0, Table 4 -2.0,
+  Table 1 B -1.5, Table 3 Transportation -1.0, Financials -1.0, Table 8 -0.5, against Industrials
+  +2.0 and the text's numbers +1.0.
+- the four side caches: 412.0 -> 411.0, 23 marks, net -1.0 - Table 9 B -2.5 (the recall run now
+  covers the added permnos), Table 9 A +1.0, Table 6 +0.5. Only those three blocks move, which is
+  what a side-cache-only change should do.
+
+**Where section 81's +6.5 went.** Three places, none of them a property of the paper: 3-4 points
+from scoring on today's factor files rather than the 2005 archives (the same caches read 411.0 and
+415.0 here, 414.5 and 417.5 there); about 2 points that a partially wide universe earned and the
+complete one does not (`UG` and its leak row cost 3.0 against the `CE` gain); and 1.0 point that
+came from side caches built on the `NS` universe, which the consistent rebuild removes. The
+complete definition - the one with no free parameter, which section 81 called "the defensible
+choice" - is worth 0.0.
+
+**Verdict: S7 is not a gain, and the family is the reason to leave the universe alone.** On one
+vintage the defensible variants span 7.5 points: `SB` alone 407.5, `SB`+`AD` 411.0, `AD` alone
+415.0, `SB`+`AD`+`CE` 415.0, all four types 411.0-412.0. A definitional choice that swings the
+score by 7.5 points across its own options and lands on the baseline when all the options are
+taken cannot be adopted by taking the top of the range; that would be selection by score. The
+printed support also splits: the p. 812 industry counts move toward the paper for Utilities and
+Financials and away for Transportation and Industrials, and the count marks do not move at all;
+the one printed number that moves hard is Table 2 A's pairs per period (1.88e3 on `NS`, 1.95e3
+wide, against the paper's 1.94e3). The honest summary is that a wider universe is *plausible*
+from the paper's silence about share types, and *unmeasurable* as a score gain: the check's 865
+marks cannot tell the two universes apart.
+
+**To adopt it anyway**, if the user wants the paper's literal screen rather than the score: rebuild
+the shared main cache and the four side caches under the pinned map, set
+`tests/replication_conformance.json` to 411.0 (unchanged - the row would be a rebuild with no score
+move), add a `SCORE_LOG.md` row recording 411.0 of 865 under the wide universe, re-pin
+`scripts/rebuild_manifest.json` and `PINNED_MANIFEST` after the rebuild, and regenerate the check
+and `REPLICATION_CHECK.md`. The commands are in section 6 of `claims/FULLSET_RESCORE.md`. None of
+that is done here.
+
+**To reproduce** (from `.review/wt/r7-A`, about four minutes at six workers plus two aggregate-only
+passes):
+
+    Q=/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish
+    A=$Q/.review/r7/A
+    $Q/.venv/bin/python scripts/experiments/share_class_map.py --classes all --out $A/maps/shareclass_all.parquet
+    sh $A/scripts/stage.sh main; sh $A/scripts/stage.sh t9a; sh $A/scripts/stage.sh delist
+    $Q/.venv/bin/python scripts/claims/table9b_recalls.py run --workers 6 --reading R1 \
+      --cache-root $A/wide_main --out-root $A/wide_recalls_r1
+    $Q/.venv/bin/python scripts/claims/table6_random_pairs.py --mode run --reps 200 \
+      --committed-capital book-share --workers 6 --cache-root $A/wide_main \
+      --out-root $A/wide_t6_book --share-classes-file $A/maps/shareclass_all.parquet
+    sh $A/scripts/stage.sh check-wide; sh $A/scripts/stage.sh check-mixed
+
+The checks are `.private/check_wide` (411.0) and `.private/check_mixed` (412.0); the R6-A
+re-aggregations are `.private/r6_s7` (411.0), `.private/r6_s7all` (415.0), `.private/r6_s7sb`
+(407.5) and `.private/r6_s7ad` (415.0). Mark-by-mark diffs come from
+`.review/r7/A/verify/diff_marks.py`, which reproduces each page's own score line before it diffs.

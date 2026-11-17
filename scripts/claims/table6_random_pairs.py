@@ -54,6 +54,7 @@ from __future__ import annotations
 
 import argparse
 import calendar
+import hashlib
 import json
 import os
 import subprocess
@@ -138,6 +139,31 @@ DECILES = 10
 REPORT_CSV = _ROOT / "report" / "replication" / "claims" / "TABLE6.csv"
 
 _MONTHLY: pd.DataFrame | None = None
+_SHARE_CLASSES: dict[str, pd.Index] = {}
+
+
+def share_class_permnos(path: str | None) -> pd.Index | None:
+    """The permnos a wide share-class run adds to the formation universe (None: nobody).
+
+    The same map ``scripts/03_replicate.py --share-classes wide --share-classes-file``
+    reads (REVIEW_NOTES sections 77 and 87), so a bootstrap over a wide cohort cache
+    draws its random legs from the universe the true pairs were formed in. Without it
+    a true leg of an added share class is missing from the draw pool.
+    """
+    if path is None or str(path).strip().lower() in ("", "none"):
+        return None
+    key = str(Path(path).resolve())
+    if key not in _SHARE_CLASSES:
+        frame = pd.read_parquet(key, columns=["permno"])
+        _SHARE_CLASSES[key] = pd.Index(frame["permno"].to_numpy(dtype=np.int64))
+    return _SHARE_CLASSES[key]
+
+
+def share_class_stamp(path: str | None) -> str | None:
+    """The map's identity in the run stamp (12 hex digits, as the driver stamps it)."""
+    if path is None or str(path).strip().lower() in ("", "none"):
+        return None
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12]
 
 
 # ---------------------------------------------------------------------------
@@ -394,7 +420,8 @@ class CohortPanel:
 
 
 def cohort_panel(cache_root: Path, year: int, month: int, pool: str = "formation",
-                 prior: str = "calendar", decile_breaks: str = "universe") -> CohortPanel:
+                 prior: str = "calendar", decile_breaks: str = "universe",
+                 share_classes_file: str | None = None) -> CohortPanel:
     """Formation universe, formation levels and trading-window data for a cohort.
 
     The universe is the cohort's own formation universe (the pipeline's
@@ -404,7 +431,12 @@ def cohort_panel(cache_root: Path, year: int, month: int, pool: str = "formation
     every universe member, so any drawn security can be priced.  ``deciles`` maps
     a month code to that month's universe members sorted by ``mthret`` and the
     ten decile edges.
+
+    ``share_classes_file`` (default None: the shipped share filter) names the
+    permno map of a ``--share-classes wide`` cache; its permnos join the formation
+    universe on the same day rule, and the ``panel`` pool's common stocks.
     """
+    extra = share_class_permnos(share_classes_file)
     if pool not in POOL_MODES:
         raise ValueError(f"pool must be one of {POOL_MODES}, got {pool!r}")
     if prior not in PRIOR_MODES:
@@ -420,7 +452,10 @@ def cohort_panel(cache_root: Path, year: int, month: int, pool: str = "formation
         # (close with the true trade) never reads them.
         trd = load_daily(dates[0], dates[-1],
                          ["permno", "date", "ret", "terminal", "common"])
-        trd = trd[trd["common"].eq(True)]
+        keep = trd["common"].eq(True)
+        if extra is not None:
+            keep |= trd["permno"].isin(set(extra.tolist()))
+        trd = trd[keep]
         permnos = np.sort(trd["permno"].unique().astype(np.int64))
         levels = np.ones(permnos.size)
     else:
@@ -429,7 +464,8 @@ def cohort_panel(cache_root: Path, year: int, month: int, pool: str = "formation
         panel = load_daily(form_start, form_end,
                            [*formation_columns(UNIVERSE, MAX_STALE_SHARE), "date"])
         universe = formation_universe(form_start, form_end, universe=UNIVERSE,
-                                      max_stale_share=MAX_STALE_SHARE, panel=panel)
+                                      max_stale_share=MAX_STALE_SHARE, panel=panel,
+                                      extra_permnos=extra)
         form = panel.loc[panel["permno"].isin(set(universe)), ["permno", "date", "ret"]]
         levels = normalized_prices(
             form.pivot(index="date", columns="permno", values="ret").sort_index()
@@ -661,7 +697,8 @@ def true_pair_series(cache_root: Path, panel: CohortPanel, wait: int,
 def run_cohort(cache_root: Path, year: int, month: int, reps: int, seed: int,
                chunk: int = 25, close_rule: str = "true", pool: str = "formation",
                prior: str = "calendar", committed: str = "literal", near: int = 0,
-               complete: bool = False, decile_breaks: str = "universe") -> dict:
+               complete: bool = False, decile_breaks: str = "universe",
+               share_classes_file: str | None = None) -> dict:
     """Bootstrap and true-pair series of one cohort, both panels.
 
     ``close_rule`` "true" closes each random position with the true trade it
@@ -676,7 +713,7 @@ def run_cohort(cache_root: Path, year: int, month: int, reps: int, seed: int,
         if value not in allowed:
             raise ValueError(f"{name} must be one of {allowed}, got {value!r}")
     panel = cohort_panel(cache_root, year, month, pool=pool, prior=prior,
-                         decile_breaks=decile_breaks)
+                         decile_breaks=decile_breaks, share_classes_file=share_classes_file)
     months = np.unique(panel.month_of_day)
     month_index = pd.DatetimeIndex([month_timestamp(int(k)) for k in months])
     random = np.full((reps, months.size, len(SERIES)), np.nan)
@@ -782,7 +819,8 @@ def cohort_output_path(out_root: Path, year: int, month: int) -> Path:
 RUN_STAMP = "run_params.json"
 
 
-STAMP_DEFAULTS = {"near": 0, "complete_legs": False, "decile_breaks": "universe"}
+STAMP_DEFAULTS = {"near": 0, "complete_legs": False, "decile_breaks": "universe",
+                  "share_classes_map": None}
 
 
 def stamp_key(params: dict) -> dict:
@@ -791,11 +829,16 @@ def stamp_key(params: dict) -> dict:
 
 
 def run_params(args) -> dict:
-    return {"close_rule": args.close, "seed": int(args.seed), "reps": int(args.reps),
-            "pool": args.pool, "prior": args.prior_month,
-            "committed": args.committed_capital, "near": int(args.draw_near),
-            "complete_legs": bool(args.complete_legs),
-            "decile_breaks": args.decile_breaks}
+    params = {"close_rule": args.close, "seed": int(args.seed), "reps": int(args.reps),
+              "pool": args.pool, "prior": args.prior_month,
+              "committed": args.committed_capital, "near": int(args.draw_near),
+              "complete_legs": bool(args.complete_legs),
+              "decile_breaks": args.decile_breaks}
+    # Stamped only when set, so a shipped run's stamp is unchanged.
+    digest = share_class_stamp(getattr(args, "share_classes_file", None))
+    if digest:
+        params["share_classes_map"] = digest
+    return params
 
 
 def check_run_stamp(out_root: Path, params: dict) -> None:
@@ -834,7 +877,8 @@ def run_shard(args, cohorts: list[tuple[int, int]], shard: int, shards: int) -> 
                              close_rule=args.close, pool=args.pool, prior=args.prior_month,
                              committed=args.committed_capital,
                              near=args.draw_near, complete=args.complete_legs,
-                             decile_breaks=args.decile_breaks)
+                             decile_breaks=args.decile_breaks,
+                             share_classes_file=args.share_classes_file)
         tmp = path.with_suffix(".npz.tmp")
         with open(tmp, "wb") as handle:
             np.savez_compressed(handle, **payload)
@@ -866,6 +910,8 @@ def run_all(args, cohorts: list[tuple[int, int]]) -> int:
             cmd.append("--force")
         if args.complete_legs:
             cmd.append("--complete-legs")
+        if args.share_classes_file:
+            cmd += ["--share-classes-file", str(Path(args.share_classes_file).resolve())]
         if args.limit_cohorts is not None:
             cmd += ["--limit-cohorts", str(args.limit_cohorts)]
         procs.append(subprocess.Popen(cmd))
@@ -1015,6 +1061,10 @@ def main() -> int:
     parser.add_argument("--decile-breaks", choices=DECILE_MODES, default="universe",
                         help="take the decile breakpoints from the formation universe (default) "
                              "or from every common CRSP stock with a prior-month return (D4)")
+    parser.add_argument("--share-classes-file", default=None, metavar="PARQUET",
+                        help="permno map of a --share-classes wide cohort cache "
+                             "(scripts/experiments/share_class_map.py): its permnos join the "
+                             "draw pool on the same day rule; default none, the shipped filter")
     args = parser.parse_args()
 
     cache_root = Path(args.cache_root).resolve()
