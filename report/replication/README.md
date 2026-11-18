@@ -108,6 +108,7 @@ the census):
 | [`COVERAGE.md`](COVERAGE.md) | all thirteen exhibits: what is printed, scored, excluded; the ceiling |
 | [`METHOD.md`](METHOD.md) | the rule as implemented, with the paper's words quoted per row |
 | [`GAPS.md`](GAPS.md) | the census by cause, the open questions Q1-Q12, the paper's own arithmetic |
+| [`TBD.md`](TBD.md) | every undecided and unreproducible condition, with its audit trail and index |
 | [`REVIEW_NOTES.md`](REVIEW_NOTES.md) | the live end of the running log: the last notes, the index to the archive, never quoted |
 | [`REVIEW_NOTES_ARCHIVE.md`](REVIEW_NOTES_ARCHIVE.md) | notes 1-77 of the same log, verbatim and in order (the index in `REVIEW_NOTES.md` maps every number) |
 | [`EDITION_1999.md`](EDITION_1999.md) | the 1999 NBER draft as a separate, veto-only target |

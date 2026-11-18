@@ -6,8 +6,8 @@ meant when it was written:
 
 - **notes 1-77** are in [`REVIEW_NOTES_ARCHIVE.md`](REVIEW_NOTES_ARCHIVE.md), verbatim and
   in their original order;
-- **notes 78-88, 90 and 91** follow below (no note 89 was written), then note 92 (the
-  round-9 consolidation), then the index to the
+- **notes 78-88, 90 and 91** follow below (no note 89 was written), then notes 92 (the
+  round-9 consolidation) and 93 (the TBD ledger), then the index to the
   archived notes at the foot of this file. New notes take the next free number and are appended;
   numbers are never reused.
 
@@ -1020,6 +1020,20 @@ what makes the numbers stable identifiers. `REVIEW_NOTES` citations in code comm
 a pointer is what they hold. The `claims/` pages were read for freshness and edited only where a
 status was stale (the S7 rows above); no page was deleted. `TBD.md` is contract R9-D's, in this same
 round, and nothing here anticipates it: the root README's forward reference to it was dropped on review, so that page states only what is on `main`.
+
+## 93. The TBD ledger: every undecided and unreproducible condition in one place (2026-11-17): 411.0 -> 411.0 (docs)
+
+Contract R9-D. No cell moves: the work is `report/replication/TBD.md` (new), its links from
+`README.md` and `CLAIMS.md`, and this section.
+**What the page is.** One section per condition, in the five fields the contract fixes: the paper
+locus and the current mark, what can still be tried, what has been tried with its dated receipts,
+why it is unsure, and why it cannot be reproduced.
+
+IDs: T01-T05 the claims, T06-T15 the questions, T16-T23 the levers, T24-T28 the data conditions, T29-T32 the paper-side impossibilities.
+
+**Every pointer is a document or an artifact:** the audit trail cites REVIEW_NOTES sections, SCORE_LOG rows and the claims pages, and the base is this worktree run into .private/r9_base (411.0 of 865, the 2005-archives paragraph present).
+
+**The draft it replaces.** The worktree carried an uncommitted four-line draft ending in a garbled token; its four verifiable facts (the paper citation, the 411.0 of 865 score, the SCORE_LOG row 29 reference, and the .private/r9_base run with its score line and 2005-archives paragraph) were audited and correct, the page around them was incomplete, and it was rewritten. 32 conditions.
 
 ## Index of archived notes (1-77)
 
