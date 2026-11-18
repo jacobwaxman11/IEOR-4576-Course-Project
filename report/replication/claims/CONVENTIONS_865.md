@@ -230,3 +230,11 @@ Reproduce with `scripts/experiments/conventions_865.py` (one command per row, se
 `--workers 6`, a `--stride 24` smoke first); the driver writes `summary.tsv` beside the
 caches. Every check was written with `--steps tables,table3,figure1,check` and prints
 exactly one "2005 archives" paragraph.
+
+Each run's cohort cache is `.review/r11/C/caches/` plus the run dir's own name, so row 2's
+is `.review/r11/C/caches/stale_none/` and its check `.private/stale_none/tables/
+replication_check.md`. `free -g` was read before the sequence (18 GB available, against the
+contract's 8 GB floor) and sampled while it ran: 17, 16, 14 and 15 GB available at four
+points, never near the floor. The driver does not gate on memory and no build failed. The
+nine builds took about 134 s each of wall time, the nine checks about as long again, run
+strictly one at a time.
