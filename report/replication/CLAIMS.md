@@ -19,6 +19,11 @@ the rest resting on rows no factor reading reaches. The scored base of every cit
 row 29 (411.0 of 865); row 17's accounting (each book compounded before subtracting, REVIEW_NOTES
 section 54) governs all of them.
 
+Every condition these verdicts leave undecided or unreproducible - the five claims above and
+everything the questions, the measured-but-rejected levers and the paper's own arithmetic leave
+open - is catalogued in [`TBD.md`](TBD.md), one section per condition with its audit trail, the
+best remaining action and an index (`REVIEW_NOTES` 93).
+
 Verdict standard:
 
 - **replicated with numbers**: the claim's key cells are within 10% of the paper and at

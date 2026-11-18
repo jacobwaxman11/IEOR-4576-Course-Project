@@ -5125,3 +5125,18 @@ Table 7's regression block gone. It is not an error exit, and a script that only
 will believe it. Every number in this section was taken after copying the real factor files into the
 worktree (`data/raw`, never staged); a run is only valid if its page prints 865 cells and the
 "2005 archives" paragraph.
+
+## 93. The TBD ledger: every undecided and unreproducible condition in one place (2026-11-17): 411.0 -> 411.0 (docs)
+
+Contract R9-D. No cell moves: the work is `report/replication/TBD.md` (new), its links from
+`README.md` and `CLAIMS.md`, and this section.
+**What the page is.** One section per condition, in the five fields the contract fixes: the paper
+locus and the current mark, what can still be tried, what has been tried with its dated receipts,
+why it is unsure, and why it cannot be reproduced.
+
+IDs: T01-T05 the claims, T06-T15 the questions, T16-T23 the levers, T24-T28 the data conditions, T29-T32 the paper-side impossibilities.
+
+**Every pointer is a document or an artifact:** the audit trail cites REVIEW_NOTES sections, SCORE_LOG rows and the claims pages, and the base is this worktree run into .private/r9_base (411.0 of 865, the 2005-archives paragraph present).
+
+**The draft it replaces.** The worktree carried an uncommitted four-line draft ending in a garbled token; its four verifiable facts (the paper citation, the 411.0 of 865 score, the SCORE_LOG row 29 reference, and the .private/r9_base run with its score line and 2005-archives paragraph) were audited and correct, the page around them was incomplete, and it was rewritten. 32 conditions.
+
