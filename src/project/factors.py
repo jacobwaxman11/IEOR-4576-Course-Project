@@ -61,6 +61,9 @@ _VINTAGE = DEFAULT_VINTAGE
 LOSERS_FILE = "10_Portfolios_Prior_1_0_CSV.zip"
 GOYAL_WELCH = ROOT / "data" / "raw" / "goyal_welch" / "PredictorData_original_2005.xls"
 IBBOTSON_FACTORS = ["market", "small_premium", "default_premium", "horizon_premium"]
+#: What Git writes in place of a file it keeps in its large-file store. Reading such a file as
+#: data does not fail loudly: the loaders' callers warn and carry on with fewer rows.
+LFS_POINTER_PREFIX = b"version https://git-lfs"
 #: The small-company series switches from the CRSP rebuild to the DFA fund in January 1982.
 DFA_START = pd.Timestamp("1982-01-31")
 #: Table 4's Ibbotson market leg: the caption's "calculated in excess of Treasury bill
@@ -109,7 +112,7 @@ def _french_text(path: Path) -> str:
     if not path.exists():
         raise FileNotFoundError(f"{path} not found")
     data = path.read_bytes()
-    if data.startswith(b"version https://git-lfs"):
+    if data.startswith(LFS_POINTER_PREFIX):
         raise FileNotFoundError(f"{path} is a Git LFS pointer; run `git lfs pull`")
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         return z.read(_csv_member(z)).decode("latin1")
@@ -188,6 +191,57 @@ def vintage_dir(name: str | None = None) -> Path:
     if name not in VINTAGES:
         raise ValueError(f"unknown factor vintage {name!r}; choose from {VINTAGES}")
     return VINTAGE_2005_DIR if name == "2005" else FRENCH_DIR
+
+
+def factor_inputs(vintage: str | None = None) -> list[Path]:
+    """The raw factor files a scored run reads, in read order, existing or not.
+
+    ``load_factors``, ``load_losers_only`` and ``load_ibbotson_factors`` read nothing else, so
+    a guard over this list reaches every input the tables depend on. The reversal archive and
+    the decile archive are today's files whatever the vintage (see the module notes), and
+    Goyal and Welch's predictor workbook only feeds Table 4's Ibbotson model.
+    """
+    name = _VINTAGE if vintage is None else vintage
+    directory = vintage_dir(name)
+    archive = FACTOR_FILES_2005 if name == "2005" else FACTOR_FILES
+    paths = [directory / filename for filename in archive]
+    paths.append(FRENCH_DIR / "F-F_ST_Reversal_Factor_CSV.zip")
+    paths.append(FRENCH_DIR / LOSERS_FILE)
+    paths.append(GOYAL_WELCH)
+    seen: set[Path] = set()
+    out = []
+    for path in paths:
+        if path not in seen:
+            seen.add(path)
+            out.append(path)
+    return out
+
+
+def factor_problem_files(paths: list[Path] | None = None) -> list[tuple[Path, str]]:
+    """(path, why) for the factor files that cannot be read as data.
+
+    ``why`` is one of ``"missing"`` (no such file) and ``"git-lfs pointer"`` (the file exists
+    but holds Git's pointer line, because ``git lfs pull`` has not run in this checkout). A
+    real archive answers an empty list. ``paths`` defaults to ``factor_inputs()``.
+    """
+    problems = []
+    for path in factor_inputs() if paths is None else paths:
+        path = Path(path)
+        if not path.exists():
+            problems.append((path, "missing"))
+            continue
+        if is_lfs_pointer(path):
+            problems.append((path, "git-lfs pointer"))
+    return problems
+
+
+def is_lfs_pointer(path: str | Path) -> bool:
+    """Whether one file is Git's pointer stub rather than the data it names."""
+    path = Path(path)
+    if not path.exists():
+        return False
+    with path.open("rb") as handle:
+        return handle.read(len(LFS_POINTER_PREFIX)) == LFS_POINTER_PREFIX
 
 
 def load_factors(french_dir: Path | None = None,
@@ -350,7 +404,7 @@ def load_ibbotson_factors(goyal_path: Path = GOYAL_WELCH,
     goyal_path = Path(goyal_path)
     if not goyal_path.exists():
         raise FileNotFoundError(f"{goyal_path} not found")
-    if goyal_path.read_bytes()[:24].startswith(b"version https://git-lfs"):
+    if is_lfs_pointer(goyal_path):
         raise FileNotFoundError(f"{goyal_path} is a Git LFS pointer; run `git lfs pull`")
     gw = pd.read_excel(goyal_path, sheet_name="Monthly")
     gw.index = _month_end(gw["yyyymm"].astype(int).astype(str).str.cat(["01"] * len(gw)))

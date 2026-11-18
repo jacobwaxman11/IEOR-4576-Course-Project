@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from project.data import wrds_connection, query_to_parquet
+from project.data import query_to_parquet, wrds_connection
 from project.paths import ROOT
 
 HERE = Path(__file__).resolve().parent
@@ -291,10 +291,9 @@ def run(gaps_only: bool = False) -> None:
       AND date BETWEEN '1963-01-31'::date AND '2002-12-31'::date
     GROUP BY permno, EXTRACT(YEAR FROM date)::int
     ORDER BY permno, yr"""
-    b3b1 = b3b2 = None
     try:
-        b3b1 = query_to_parquet(db, b3b1_sql, "B_b3b1_ciz_yearly")
-        b3b2 = query_to_parquet(db, b3b2_sql, "B_b3b2_siz_yearly")
+        query_to_parquet(db, b3b1_sql, "B_b3b1_ciz_yearly")
+        query_to_parquet(db, b3b2_sql, "B_b3b2_siz_yearly")
     except Exception as err:  # noqa: BLE001
         print(f"B3b FAILED: {type(err).__name__}: {err}")
 
@@ -354,8 +353,8 @@ def run(gaps_only: bool = False) -> None:
                     df = db.describe_table(library=lib, table=tab)
                 exists = True
                 ncols = len(df)
-            except Exception as err:  # noqa: BLE001
-                ncols, errmsg = 0, f"{type(err).__name__}: {str(err)[:200]}"
+            except Exception:  # noqa: BLE001
+                ncols = 0
             if exists:
                 try:
                     db.raw_sql(f"SELECT 1 AS ok FROM {lib}.{tab} LIMIT 1")
@@ -387,7 +386,8 @@ def reconcile() -> None:
     """Offline: compare B_results CSVs against data/metadata manifests."""
     import json
 
-    manifest = {m["file"]: m for m in json.load(open(ROOT / "data/metadata/crsp_manifest.json"))}
+    with open(ROOT / "data/metadata/crsp_manifest.json") as fh:
+        manifest = {m["file"]: m for m in json.load(fh)}
 
     def get(qid):
         p = RESULTS / f"{qid}.csv"
@@ -473,8 +473,6 @@ if __name__ == "__main__":
         discover()
     elif phase == "run":
         run()
-    elif phase == "rerun":
-        rerun()
     elif phase == "rerun":
         rerun()
     elif phase == "reconcile":

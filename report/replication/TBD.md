@@ -163,6 +163,10 @@ t-statistic rows of the four columns; claim row 16 of `CLAIMS.md`. Mark: cross -
 - Round 4, `claims/TABLE7_REGRESSIONS.md` section 6: the short-side asymmetry replicates (short
   alpha -40 bp, t -2.44 for the top 5, against the paper's -44 bp, -2.74); the short book's share of
   the pair alpha is 52% / 49% against the paper's 81% / 68%.
+- 2026-11-18, `REVIEW_NOTES` 98 and `claims/LARGE_BOOK_BETA.md`: the top-20 long book measured as its
+  own rank band is 0.404 of market beta against the paper's implied 0.494, and the tail that carries
+  Table 7's residual sits in ranks 501+ (1.276 on 73.3% of the all-pairs book), so claim 16's book is
+  untouched by the residual in either direction and this row's readings stand as written.
 
 **Why it is unsure.** The pairs effect is real and the short/long asymmetry has the paper's sign;
 what fails is the size of the long alpha, and it is level-driven rather than estimator-driven. The
@@ -839,6 +843,11 @@ check / 32 tilde / 145 cross = 39.0, rate 0.20).
 - `GAPS.md` section 11 finding 5: the value-weighted bottom three deciles less the top three gets 7 of
   the 8 loading signs right and still lands at a Table 8 distance of 3.61, and overshoots the all-pairs
   market betas (1.048 / 0.977 against the printed 0.586 / 0.731).
+- 2026-11-18, `REVIEW_NOTES` 98 and `claims/LARGE_BOOK_BETA.md`: the +0.10 to +0.29 the reversal
+  column cannot carry is located by measurement - the rank-501+ book is 0.857 of the all-pairs long
+  book's 1.123 beta on 73.3% of its value while ranks 1-120 sit at 0.534 - and no universe reading the
+  paper's words support removes it (share classes 0.01-0.03, the literal no-trade screen worse on all
+  four books at -46.0 points), so a stronger `theta` construction is the only lever this row still has.
 - 2026-11-18, `REVIEW_NOTES` 96 and `claims/TABLE7_BETAS.md`: the decomposition of Table 7's market
   loading that does not assume the gap is the factor - five nested frames off the shipped cache, the
   required `theta` per column from the full omitted-variable identity (SMB +0.210, HML -0.282,
@@ -1034,12 +1043,25 @@ Panel B's decile row, with their 30 t-statistics; class A, 69 cells, 5 check / 9
   and about 2,057 pairs.
 - `scripts/paper_consistency.py` and `tests/test_paper_consistency.py`: 15 OK lines on the committed
   inputs (`GAPS.md` section 11, "Reproducing").
+- Round 11, `scripts/experiments/class_a_audit.py` and `claims/CLASS_A_AUDIT.md` (REVIEW_NOTES 99):
+  the premise above was re-derived independently and **does not hold** -- Panel A's columns are each
+  feasible (`|rho|` 0.912-0.952), jointly feasible for a band of reversal variances
+  `s_r` 0.0608-0.0815 around the printed 0.07228 (implied `R2` on the four factors 0.943), and the
+  scored losers-only series itself sits on that factor (cosine 0.999, span 0.949 against the required
+  0.943); Panel B's 101-120 column fails no identity check, and the decile row is a population fact
+  (REVIEW_NOTES 34) rather than arithmetic. What is left is a construction target: a losers-only
+  series about 3.5 % more co-moving with the four factors, worth 0.13-0.50 of `R2` against the
+  printed 0.19-0.70. No class-A group is closed as paper-side arithmetic: the two coefficient groups
+  are that construction target, and the 30 t-statistics follow their coefficients (three of the 24
+  Panel A cells out-mark theirs; none of the six Panel B cells is within 25 % today).
 
 **Why it is unsure.** The cells are printed, so they are part of the denominator; but they are
 inconsistent with the paper's own other printed statistics.
 
 **Why it cannot be reproduced.** Impossible as printed: an OLS identity and a portfolio-invariant row
-cannot both hold.
+cannot both hold. The identity half is withdrawn by round 11 (`REVIEW_NOTES` 99): the printed
+columns are feasible, and the reason these cells miss is a reversal construction and a pair pool,
+not the paper's arithmetic. The mark stays cross; the reason does not.
 
 ### T30 - Table 9 Panel A's transposed skewness and kurtosis rows
 

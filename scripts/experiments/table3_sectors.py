@@ -40,6 +40,8 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from project.paths import WRDS_API_DIR  # after the sys.path line above
+
 UNIVERSE = "vol_common"
 FIRST, LAST = (1963, 7), (2002, 12)
 TABLE3_PORTFOLIOS = {"top5": range(1, 6), "top20": range(1, 21),
@@ -431,7 +433,9 @@ def build_one(year, month, out_dir: Path, header, earliest) -> dict:
 
 # ---------------------------------------------------------------- the unrestricted book
 
-RAW_PRICE_DIR = (ROOT / "data" / "raw" / "wrds_api" / "daily_stocks")
+# ``project.paths`` resolves a checkout without its own data tree to the pinned shared
+# one; spelling the path from ``ROOT`` here would miss that fallback.
+RAW_PRICE_DIR = WRDS_API_DIR / "daily_stocks"
 _PRICE_CACHE: dict[int, pd.DataFrame] = {}
 
 
@@ -472,7 +476,7 @@ def build_one_all(year, month, out_dir: Path, header, earliest) -> dict:
     """
     base = cohort_frame(year, month)
     rep, row, universe = base["rep"], base["row"], base["universe"]
-    form_start, prices, frozen = base["form_start"], base["prices"], base["frozen"]
+    prices, frozen = base["prices"], base["frozen"]
     cal = base["cal"]
     issuers = rep._issuer_series()
     levels = prices.iloc[-1]
@@ -716,7 +720,7 @@ def build_one_c9(year, month, out_dir: Path, header, earliest, conv: str) -> dic
     """
     base = cohort_frame(year, month)
     rep, row, universe = base["rep"], base["row"], base["universe"]
-    form_cal, prices, frozen = base["form_cal"], base["prices"], base["frozen"]
+    form_cal, prices = base["form_cal"], base["prices"]
     cal = base["cal"]
     issuers = rep._issuer_series()
     levels = prices.iloc[-1]
@@ -772,7 +776,6 @@ def sectors_for(rep, universe, row, header, earliest):
 
 def assemble_c9(cache: Path, root: Path, conv: str, dest: Path) -> None:
     """A complete cohort cache with Table 1's and Table 3's employed rows replaced."""
-    import json
     import shutil
 
     frames = []
@@ -808,6 +811,7 @@ def assemble_c9(cache: Path, root: Path, conv: str, dest: Path) -> None:
 
 
 def report(root: Path, cache: Path, out_dir: Path) -> None:
+    t3, attr, book = load_fragments(root)
     out_dir.mkdir(parents=True, exist_ok=True)
     means = reading_means(t3, cache)
     means.to_csv(out_dir / "table3_readings.csv", index=False)

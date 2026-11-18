@@ -96,6 +96,7 @@ from project.evaluation import (
 from project.factors import (
     FACTORS,
     IBBOTSON_FACTORS,
+    factor_problem_files,
     factor_regression,
     factor_residuals,
     factor_tstats,
@@ -777,6 +778,10 @@ FIGURE1 = {
 
 PRIMARY_UNIVERSE = "vol_common"
 STEPS = ("tables", "table3", "figure1", "check")
+#: The steps whose output reads the French and Goyal-Welch factor files: ``tables`` writes the
+#: regression rows (Tables 4, 7 and 8, Figure 4) and ``check`` scores them. Neither ``table3``
+#: nor ``figure1`` opens a factor file.
+FACTOR_STEPS = ("tables", "check")
 _SIC_FALLBACKS: tuple[pd.Series, ...] | None = None
 
 #: ``--cohort-weights``: how the overlapping cohorts are weighted into one
@@ -1723,6 +1728,34 @@ def _daily_risk_stats(series: pd.Series) -> pd.Series:
         "share_negative": share_negative(s),
         "min": float(s.min()),
     }).reindex(DAILY_ROWS)
+
+
+def guard_factor_inputs(steps: list[str] | tuple[str, ...], allow_missing: bool) -> None:
+    """Stop before a run that would silently score a smaller cell set than 865.
+
+    A fresh checkout carries the French and Goyal-Welch archives as Git LFS pointers, and
+    every loader below treats an unreadable factor file the same way: it prints a warning and
+    returns None. The tables then lose their regression rows and the check still prints a
+    score -- 544 cells rather than 865 -- which reads like a result (REVIEW_NOTES section 88).
+    When a step that reads the factor files is asked for, name the files and the fix and
+    exit non-zero; ``--allow-missing-factors`` is the explicit way back to the old fallback.
+    """
+    if not set(steps) & set(FACTOR_STEPS):
+        return
+    problems = factor_problem_files()
+    if not problems:
+        return
+    listing = "\n".join(f"  {path} ({why})" for path, why in problems)
+    if allow_missing:
+        print(f"warning: --allow-missing-factors: these files are not readable, so the rows "
+              f"that need them are left out:\n{listing}", file=sys.stderr)
+        return
+    print("factor files are not readable, so the check would print a score over fewer than "
+          f"865 cells:\n{listing}\n"
+          "Fix: `git lfs pull` in this checkout, or copy the real archives over "
+          "data/raw/french, data/raw/french_vintage_2005 and data/raw/goyal_welch. To run "
+          "without the factor rows anyway, pass --allow-missing-factors.", file=sys.stderr)
+    raise SystemExit(1)
 
 
 def _factors_or_none() -> pd.DataFrame | None:
@@ -3953,6 +3986,13 @@ def main() -> None:
              "month / by the pairs it selected (REVIEW_NOTES sections 27 and 76)",
     )
     parser.add_argument(
+        "--allow-missing-factors", action="store_true",
+        help="run the factor steps even when the French or Goyal-Welch files are Git LFS "
+             "pointers or missing, leaving their rows out (the old silent fallback: the "
+             "check then prints a score over 544 cells, not 865). Default: exit non-zero "
+             "and name the files.",
+    )
+    parser.add_argument(
         "--panel-a-cohorts", choices=("complete", "all"), default="complete",
         help="Table 2 Panel A's cross-cohort moments over the cohorts whose six-month "
              "window completes inside the sample (default, as the row's 'per six-month "
@@ -4073,6 +4113,7 @@ def main() -> None:
     unknown = sorted(set(steps) - set(STEPS))
     if unknown:
         raise SystemExit(f"unknown steps: {unknown}; choose from {STEPS}")
+    guard_factor_inputs(steps, args.allow_missing_factors)
     start = parse_month(args.start)
     end = parse_month(args.end)
     waits = tuple(int(w) for w in args.wait.split(","))
