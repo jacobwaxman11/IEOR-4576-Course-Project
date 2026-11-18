@@ -101,14 +101,14 @@ Exchange is read for each leg on the cohort's label day (the last formation day)
 delisting-day row, never a position's primary exchange, so it falls in "other" (0.4% of the
 book).
 
-| book | slice | beta (full) | before 1989 | after 1988 | contribution | position-months | value share (all / pre / post) |
+| book | slice | beta (full) | before 1989 | after 1988 | contribution | position-months (pre / post) | value share (all / pre / post) |
 |---|---|---|---|---|---|---|---|
-| long | NYSE | 1.049 | 1.150 | 0.854 | 0.597 | 1,937,876 | 54.7% / 53.1% / 56.7% |
-| long | AMEX | 1.350 | 1.542 | 0.978 | 0.099 | 203,173 | 5.5% / 6.7% / 4.1% |
-| long | Nasdaq | 1.199 | 1.056 | 1.401 | 0.427 | 1,430,785 | 39.8% / 40.2% / 39.2% |
-| short | NYSE | 0.958 | 1.072 | 0.734 | 0.562 | 1,961,723 | 55.5% / 53.9% / 57.5% |
-| short | AMEX | 1.218 | 1.346 | 0.967 | 0.084 | 188,165 | 5.2% / 6.3% / 3.9% |
-| short | Nasdaq | 1.080 | 0.974 | 1.226 | 0.378 | 1,421,048 | 39.3% / 39.8% / 38.6% |
+| long | NYSE | 1.049 | 1.150 | 0.854 | 0.597 | 1,033,293 / 904,583 | 54.7% / 53.1% / 56.7% |
+| long | AMEX | 1.350 | 1.542 | 0.978 | 0.099 | 135,173 / 68,000 | 5.5% / 6.7% / 4.1% |
+| long | Nasdaq | 1.199 | 1.056 | 1.401 | 0.427 | 781,293 / 649,492 | 39.8% / 40.2% / 39.2% |
+| short | NYSE | 0.958 | 1.072 | 0.734 | 0.562 | 1,043,556 / 918,167 | 55.5% / 53.9% / 57.5% |
+| short | AMEX | 1.218 | 1.346 | 0.967 | 0.084 | 124,462 / 63,703 | 5.2% / 6.3% / 3.9% |
+| short | Nasdaq | 1.080 | 0.974 | 1.226 | 0.378 | 781,580 / 639,468 | 39.3% / 39.8% / 38.6% |
 
 Nasdaq legs have 348 months, not 474: the CRSP daily file carries no Nasdaq names in the first
 cohorts. Contributions sum to the book's 1.123 / 1.024 arithmetic beta.
@@ -128,18 +128,18 @@ all-pairs loading of 0.586 and the paper's implied book beta of 0.875.
 CRSP size deciles at formation, 1 = largest, NYSE/AMEX breakpoints, the same kernel
 `composition_stats` uses for Table 2 Panel B.
 
-| decile | long beta | before 1989 | after 1988 | long contribution | position-months | value share |
+| decile | long beta | before 1989 | after 1988 | long contribution | position-months (pre / post) | value share |
 |---|---|---|---|---|---|---|
-| 1 (largest) | 0.989 | 0.992 | 0.983 | 0.144 | 484,275 | 13.8% |
-| 2 | 1.067 | 1.099 | 1.005 | 0.137 | 432,881 | 12.3% |
-| 3 | 1.115 | 1.181 | 0.987 | 0.128 | 404,716 | 11.4% |
-| 4 | 1.138 | 1.196 | 1.027 | 0.130 | 397,778 | 11.2% |
-| 5 | 1.204 | 1.283 | 1.051 | 0.128 | 388,331 | 10.9% |
-| 6 | 1.232 | 1.317 | 1.068 | 0.121 | 373,161 | 10.4% |
-| 7 | 1.265 | 1.318 | 1.167 | 0.112 | 345,353 | 9.5% |
-| 8 | 1.279 | 1.291 | 1.261 | 0.094 | 298,961 | 8.2% |
-| 9 | 1.308 | 1.315 | 1.301 | 0.074 | 239,476 | 6.6% |
-| 10 (smallest) | 1.261 | 1.218 | 1.357 | 0.056 | 206,902 | 5.8% |
+| 1 (largest) | 0.989 | 0.992 | 0.983 | 0.144 | 293,452 / 190,823 | 13.8% |
+| 2 | 1.067 | 1.099 | 1.005 | 0.137 | 237,899 / 194,982 | 12.3% |
+| 3 | 1.115 | 1.181 | 0.987 | 0.128 | 207,858 / 196,858 | 11.4% |
+| 4 | 1.138 | 1.196 | 1.027 | 0.130 | 202,585 / 195,193 | 11.2% |
+| 5 | 1.204 | 1.283 | 1.051 | 0.128 | 193,440 / 194,891 | 10.9% |
+| 6 | 1.232 | 1.317 | 1.068 | 0.121 | 181,976 / 191,185 | 10.4% |
+| 7 | 1.265 | 1.318 | 1.167 | 0.112 | 163,873 / 181,480 | 9.5% |
+| 8 | 1.279 | 1.291 | 1.261 | 0.094 | 153,280 / 145,681 | 8.2% |
+| 9 | 1.308 | 1.315 | 1.301 | 0.074 | 141,590 / 97,886 | 6.6% |
+| 10 (smallest) | 1.261 | 1.218 | 1.357 | 0.056 | 173,805 / 33,097 | 5.8% |
 
 Short book, for completeness: decile 1 is 0.945 / 0.930 / 0.952 (contribution 0.143), decile 10
 1.001 / 0.925 / 1.130 (0.043), and the middle deciles run 0.99 to 1.14.
@@ -154,16 +154,16 @@ weight in the top three, so a composition mismatch in size is not available as a
 
 ## 5. By the pair's rank inside "all"
 
-| band | long beta | before 1989 | after 1988 | long contribution | position-months | value share |
+| band | long beta | before 1989 | after 1988 | long contribution | position-months (pre / post) | value share |
 |---|---|---|---|---|---|---|
-| 1-5 | 0.355 | 0.408 | 0.250 | 0.001 | 9,075 | 0.3% |
-| 1-20 | 0.404 | 0.486 | 0.243 | 0.005 | 36,039 | 1.0% |
-| 1-120 | 0.534 | 0.623 | 0.358 | 0.044 | 220,329 | 6.3% |
-| 21-120 | 0.558 | 0.648 | 0.382 | 0.038 | 184,291 | 5.3% |
-| 101-120 | 0.656 | 0.738 | 0.494 | 0.009 | 37,700 | 1.1% |
-| 121-500 | 0.863 | 0.973 | 0.648 | 0.223 | 717,314 | 20.3% |
-| 501+ | 1.276 | 1.308 | 1.218 | 0.857 | 2,634,191 | 73.3% |
-| all | 1.137 | 1.164 | 1.089 | 1.123 | 3,571,834 | 100% |
+| 1-5 | 0.355 | 0.408 | 0.250 | 0.001 | 5,781 / 3,294 | 0.3% |
+| 1-20 | 0.404 | 0.486 | 0.243 | 0.005 | 22,833 / 13,206 | 1.0% |
+| 1-120 | 0.534 | 0.623 | 0.358 | 0.044 | 139,892 / 80,437 | 6.3% |
+| 21-120 | 0.558 | 0.648 | 0.382 | 0.038 | 117,060 / 67,231 | 5.3% |
+| 101-120 | 0.656 | 0.738 | 0.494 | 0.009 | 24,055 / 13,645 | 1.1% |
+| 121-500 | 0.863 | 0.973 | 0.648 | 0.223 | 458,694 / 258,620 | 20.3% |
+| 501+ | 1.276 | 1.308 | 1.218 | 0.857 | 1,351,173 / 1,283,018 | 73.3% |
+| all | 1.137 | 1.164 | 1.089 | 1.123 | 1,949,760 / 1,622,075 | 100% |
 
 Short book: 1-20 0.390, 21-120 0.527, 101-120 0.614, 121-500 0.782, 501+ 1.145, all 1.025,
 with contributions 0.005 / 0.036 / 0.009 / 0.204 / 0.779 / 1.024.
@@ -197,7 +197,8 @@ The excess is a **common, long-and-short exposure of the loose-pair tail**, not 
 effect inside the book:
 
 * it is in both books (long 1.137, short 1.025, contributions 0.857 and 0.779 from 501+), so it
-  cancels in the spread - which is why Tables 1, 4 and 8 reproduce;
+  cancels in the spread - which is why the spread regressions (Tables 1, 4 and 8) are not
+  where this defect shows up;
 * it is in every exchange and every size decile, so it is not a composition effect;
 * it is strongest where the pairs are loosest, and the loose pairs are 73% of the book.
 
@@ -291,7 +292,8 @@ with it, which is why the residual grows rather than shrinks.
 501+ are 73.3% of the all-pairs book's value and 76% of its market beta; the top 120 pairs carry
 4% of the beta and sit at or below the paper's own level; every exchange and every size decile
 is above 1.0 on its own; the excess is in both books and cancels in the spread, which is why
-Tables 1, 4 and 8 reproduce while Table 7's books do not.
+the spread blocks (Tables 1, 4 and 8) are not where this defect shows, Table 8's All column
+landing within 0.034 / 0.007, while Table 7's book rows miss by 0.10 to 0.29.
 
 **No reading the paper's text supports removes it.** The share-class universe - the only
 population change the paper's silence invites - moves the four residuals by 0.01-0.03 and loses

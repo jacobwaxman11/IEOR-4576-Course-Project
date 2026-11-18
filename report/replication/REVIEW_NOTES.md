@@ -1215,7 +1215,8 @@ columns, with the panel's printed factor SDs and the identity, `theta` is +1.227
 the **All spread's** residual is **+0.034 / +0.007** (with the measured SDs, +0.082 / +0.047; at
 section 96's full-sample covariance, +1.268 / +0.723). **The spread matches the print; the books
 do not.** The excess is a common long-and-short exposure that cancels in the long-minus-short
-series, which is why Tables 1, 4 and 8 reproduce and Table 7's books do not. Table 8 Panel A's
+series: it is why Table 8's All column lands within 0.034 / 0.007 of the print while Table 7's
+book rows miss by 0.10 to 0.29, and the spread blocks are not where this defect shows. Table 8 Panel A's
 regressions are class A (`GAPS.md` section 11), so the pre-1989 comparison is weak evidence
 whatever it returns; Panel B is not class A and its All-column residual is +0.007.
 

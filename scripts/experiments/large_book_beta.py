@@ -207,6 +207,24 @@ def control_series(cdir: Path) -> dict:
     return out
 
 
+def _position_months(value: np.ndarray, calendar: pd.DatetimeIndex) -> dict:
+    """Position-months held by a slice: mean daily open positions summed over its months.
+
+    Split by Table 8's halves as well, so every beta cell in the claim page's tables has
+    the number of position-months behind it.
+    """
+    held = (value > 0).sum(axis=1).astype(float)
+    series = pd.Series(held, index=calendar)
+    months = series.groupby(calendar.to_period("M")).mean()
+    pre = np.asarray(calendar <= ERA_EDGE)
+    pre_months = pd.Series(held[pre], index=calendar[pre]).groupby(
+        calendar[pre].to_period("M")).mean()
+    post_months = pd.Series(held[~pre], index=calendar[~pre]).groupby(
+        calendar[~pre].to_period("M")).mean()
+    return {"all": float(months.sum()), "pre": float(pre_months.sum()),
+            "post": float(post_months.sum())}
+
+
 def _value_days(value: np.ndarray, calendar: pd.DatetimeIndex) -> dict:
     """Value-days held by a slice, split by Table 8's halves."""
     total = value.sum(axis=1)
@@ -263,10 +281,7 @@ def build_cohort(job: dict) -> dict:
                 contrib = np.where(total > 0, pay[:, mask].sum(axis=1)
                                    / np.where(total > 0, total, 1.0), np.nan)
             series[("contrib", label, side)] = _sum_monthly(contrib, calendar)
-            held = (value[:, mask] > 0).sum(axis=1).astype(float)
-            counts[key] = float(
-                pd.Series(held, index=calendar)
-                .groupby(calendar.to_period("M")).mean().sum())
+            counts[key] = _position_months(value[:, mask], calendar)
             values[key] = _value_days(value[:, mask], calendar)
         values[("total", "all", side)] = _value_days(value, calendar)
     return {"cohort": cohort, "series": series, "counts": counts, "values": values,
@@ -288,8 +303,10 @@ def aggregate(results: list) -> tuple[dict, dict, dict, dict, dict]:
         ts = pd.Timestamp(res["cohort"])
         for key, monthly in res["series"].items():
             buckets.setdefault(key, {})[ts] = monthly
-        for key, n in res["counts"].items():
-            counts[key] = counts.get(key, 0.0) + n
+        for key, parts in res["counts"].items():
+            bucket = counts.setdefault(key, {"all": 0.0, "pre": 0.0, "post": 0.0})
+            for era, n in parts.items():
+                bucket[era] = bucket.get(era, 0.0) + n
         for key, parts in res["values"].items():
             bucket = values.setdefault(key, {"all": 0.0, "pre": 0.0, "post": 0.0})
             for era, v in parts.items():
@@ -357,9 +374,11 @@ def _slice_row(book: str, dimension: str, label: str, era: str, n_months: int,
     key = "pre" if era == "pre" else ("post" if era == "post" else "all")
     den = total_value.get(key, 0.0) if total_value else 0.0
     share = (slice_value.get(key, 0.0) / den) if den else np.nan
+    months = position_months.get(key, np.nan) if isinstance(position_months, dict) else (
+        position_months)
     row = {"book": book, "dimension": dimension, "slice": label, "era": era,
            "n_months": n_months, "beta": beta, "t": tstat, "contrib_beta": contrib,
-           "position_months": position_months, "value_share": share}
+           "position_months": months, "value_share": share}
     row.update(extra or {})
     return row
 
