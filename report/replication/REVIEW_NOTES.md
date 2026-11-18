@@ -1035,6 +1035,108 @@ IDs: T01-T05 the claims, T06-T15 the questions, T16-T23 the levers, T24-T28 the 
 
 **The draft it replaces.** The worktree carried an uncommitted four-line draft ending in a garbled token; its four verifiable facts (the paper citation, the 411.0 of 865 score, the SCORE_LOG row 29 reference, and the .private/r9_base run with its score line and 2005-archives paragraph) were audited and correct, the page around them was incomplete, and it was rewritten. 32 conditions.
 
+## 100. What each shipped convention is worth on all 865 cells (2026-11-18): 411.0 -> 411.0 (investigation)
+
+Contract R11-C. No default changes, no SCORE_LOG edit, no cell moved: this section, the page
+`report/replication/claims/CONVENTIONS_865.md` and the driver `scripts/experiments/conventions_865.py`.
+The base is the shipped check at `ab5c166`, **411.0 of 865** (322 / 178 / 365), reproduced before any
+build.
+
+**Why it exists.** The check header calls a list of conventions "our reading of the paper, not its
+words" and points the reader to "SCORE_LOG.md [for] the score without them". Most of those numbers were
+taken when the check had 291, 323 or 481 cells; the check has 865. This contract prices every convention
+the header names, on one base, with one build each and the four side caches held at their shipped
+caches, so a reader sees the current cost of each reading.
+
+**What a price cannot do.** Nothing here ships, unships, adds or drops a convention. Ship rule 3
+anchors each one to text or to support that is not the score; a price read off the check cannot make a
+convention, and the two readings that gain most on 865 cells are the two that were shipped while they
+lost or barely won. That is the disclosure, not a licence.
+
+| # | shipped setting / alternative | anchor (quote with page, or note) | last recorded "without" (cells) | 865 now | delta | blocks that move |
+|---|---|---|---|---|---|---|
+| 1 | same issuer excluded / `--same-issuer allow` | p. 803 names only "one or more days with no trade"; support 18 | 404.5 (865, 76); 163.0 (291, 18) | 410.0 | -1.0 | 1 -4.0, 2A +0.5, 2B +2.0, 3 -2.5, 4 -5.5, 5A -1.5, 5B -0.5, 7 +6.5, 8 +3.5, text +0.5 |
+| 2 | near-frozen quotes dropped at 95% / `--max-stale-share none` | p. 803's screen; support `GAPS.md` section 9: printed pairs 2,057 and 1,870, top-20 size decile 2.71 | no 865 number for `none`; 396.0 / 389.0 at 0.90 / 0.99 (865, 76); 158.5 (291, 18) | 390.5 | -20.5 | 1 -7.5, 2A +1.0, 2B -2.0, 3 +1.0, 4 -5.0, 5A -5.5, 5B -1.5, 7 +1.0, 8 -2.0 |
+| 3 | telephone SIC 4811 / `--telephone-sic 481x` | paper gives no SIC range (p. 802); support 20 (CRSP's 1972 code) | 401.5 (865, 76); 169.5 (291, 20) | 406.5 | -4.5 | 2B -0.5, 3 -4.0 |
+| 4 | waste management 4950-4959 Industrials / `--waste-sic utilities` | classification only, GICS; 24 | 404.0 (865, 76); 178.5 (291, 24) | 409.0 | -2.0 | 3 -2.0 |
+| 5 | trigger sigma = RMS about zero / `--trigger-sigma std` | p. 804's "two historical standard deviations", direction unstated; support 21 (the draft's 0.0399 trigger) | 405.5 (865, 76); 172.0 (291, 21) | 406.5 | -4.5 | 2A -1.0, 3 -2.0, 4 -3.5, 5A +2.0, 7 -0.5, 8 +0.5 |
+| 6 | trading prices continue the formation index / `--normalization rebased` | Figure 1, p. 804: both paths continue from the formation levels | 342.5 (865, 76); 143.5 (291, 20) | 346.0 | -65.0 | F4 -0.5, 1 -12.5, 2A -2.0, 3 -28.0, 4 -8.0, 5A -2.0, 5B -11.5, 7 +1.5, 8 -2.0 |
+| 7 | a short weights at its own return, eq. (3) / `--short-weights value` | eq. (3), p. 805, "the simple interpretation of a buy-and-hold strategy"; support 29 (Table 5 B daily "all", Table 7 short book) | 389.5 (865, 76); 183.5 (323, 76) | 390.0 | -21.0 | 1 +2.5, 3 -10.0, 4 -6.5, 5A -1.0, 5B -5.0, 7 +0.5, 8 -2.0, text +0.5 |
+| 8 | fully invested on the value-weighted books / `--capital-base count` | p. 805's committed / fully invested sentence; support 25 and 29 (the printed ratios) | 397.5 (865, `NEAR_MISS_CENSUS.md` 2); 184.5 (291, 25) | 395.0 | -16.0 | 1 +3.5, 3 -9.5, 4 -9.0, 5A -1.0, 8 -0.5, text +0.5 |
+| 9 | 1, 2 and 5 off together | not a convention: the joint price of the three | not measured before | 417.5 | **+6.5** | 1 -1.0, 2A -2.0, 2B -2.0, 3 +1.0, 4 -1.0, 5A -1.0, 7 +5.5, 8 +6.0, text +1.0 |
+
+The blocks are the report's own: 1 = Table 1, 3 = Table 3, 5A = Table 5 Panel A, and so on. Marks that
+move between the two runs, out of 865: 101, 130, 14, 12, 56, 243, 141, 135 and 159. Every check prints
+exactly one "2005 archives" paragraph. `claims/CONVENTIONS_865.md` carries the anchors in full, the code
+reading of which option can reach which block, and the side-cache rule below.
+
+**Sign change 1: the near-frozen-quote filter now earns its keep.** Sections 18 and `GAPS.md` section 9
+record this filter as a convention that *costs* the check -- the >95% screen alone read 158.5 against a
+164.0 baseline on the 291 cells of Tables 1-3 -- and it was shipped on the printed pair counts and the
+printed top-20 size decile, "because it lowers the RFS score". On the whole paper the same comparison is
+**+20.5** (411.0 with it, 390.5 without), the third-largest earner of the eight. The flip is not the
+filter: it is the check growing onto Tables 4, 5, 7 and 8, which did not exist in the scored set at 291
+cells and which the filter helps (Table 1 -7.5, 5A -5.5, 4 -5.0, 8 -2.0, 2B -2.0 without it, against
+gains of 1.0 in Tables 3, 7 and 2A). A reader of the old line would think the opposite.
+
+**Sign change 2: the payoff-count base now loses.** Section 25 measured `sum pi / n_t` at 184.5 against
+183.5 on 291 cells -- a gain of 1.0 -- and rejected it because it earns the Table 1 tail cells only by
+deepening February 2000. On 865 cells it loses 16.0 (395.0): Table 1 still gains 3.5, Table 3 gives back
+9.5 and Table 4 9.0. The objection and the price now agree; `NEAR_MISS_CENSUS.md`'s 397.5 is superseded
+as a current price, not as a record.
+
+**The joint row is not a lever.** With the same-issuer rule allowed, the stale filter off and the sigma
+demeaned, the check scores **417.5**, 6.5 above the shipped check, from three alternatives that score
+410.0, 390.5 and 406.5 alone -- a 41-point interaction. It is not a ship candidate: each of the three is
+anchored separately (the printed counts of `GAPS.md` section 9 and the 1999 draft's Table I for the two
+exclusions, the draft's printed 0.399% top-5 trigger for the sigma), the joint gains sit in Tables 7
+(+5.5) and 8 (+6.0) while its losses sit in Table 2 A (-2.0) and 2 B (-2.0) -- the composition cells the
+exclusions were adopted for -- and trading composition cells for large-portfolio levels is the move
+`GAPS.md` section 3 (S1) refuses. Recorded so that nobody has to re-run it.
+
+**What is held constant.** Every run passes the shipped `--table9a-cache`, `--table9b-cache`,
+`--table6-cache` and `--delist-cache`, so Table 9 A (44), Table 9 B (44), Table 6 (48) and footnote 4's
+two cells cannot move: 138 of the 865 cells are fixed by construction and each delta prices the 727 the
+main cache feeds. No run moves a side-cache block. Pricing them too would need four extra builds per
+convention against a budget of six.
+
+**What needs a build, read from the code.** Seven of the eight options are stamped into the cohort cache
+(`formation_options`) and are written per cohort: the two exclusions and the sigma change the pair
+selection and move every table; `--normalization` and `--short-weights` change the engine; and the two
+sector rules are written into the cached sector labels, which is why they can only reach Table 3 and
+Table 2 B -- the builds confirm it, 14 and 12 marks of 865 and no other block. `--capital-base count`
+adds no column (`_capital_base_options` selects series every cache already holds), so it is an
+aggregate-only run. `table3_sectors.py --label` can price a Table 3 label reading without a rebuild but
+cannot reach Table 2 B, so the builds are the honest price for 3 and 4.
+
+**Proposed header sentence (not applied here).** The header's "The paper states none of these three
+exclusions beyond screening out stocks with a no-trade day; REVIEW_NOTES section 18 gives the evidence,
+and SCORE_LOG.md the score without them." could read: "The paper states none of these three exclusions
+beyond screening out stocks with a no-trade day; REVIEW_NOTES section 18 gives the evidence, and section
+100 prices every convention this header names on all 865 cells -- the same-issuer rule 1.0, the
+near-frozen-quote filter 20.5, the telephone SIC 4.5, waste management 2.0, the trigger's RMS sigma 4.5,
+the continued trading index 65.0, eq. (3)'s short weight 21.0 and the value-weighted base 16.0, each of
+865, with the three exclusions of this paragraph off together gaining 6.5 and not adopted. The 291-, 323-
+and 481-cell numbers SCORE_LOG.md records are not comparable with this check."
+
+**Proposed SCORE_LOG addition (not applied here).** The paragraph that ends "the score without it (165.0,
+row 6)" and names `--telephone-sic 481x`, `--trigger-sigma std` and `--short-weights value` could close
+with: "Those numbers are 291-cell numbers; on the 865-cell check section 100 prices the same readings at
+410.0, 406.5, 409.0, 406.5, 346.0, 390.0 and 395.0 respectively, and the three exclusions of rows 7-9
+off together at 417.5 against 411.0, which is disclosed and not adopted."
+
+**Runs.** Base `.private/base` (411.0, one "2005 archives" paragraph); alternatives
+`.private/same_issuer_allow` 410.0 (315 / 190 / 360), `.private/stale_none` 390.5 (295 / 191 / 379),
+`.private/telephone_481x` 406.5 (319 / 175 / 371), `.private/waste_utilities` 409.0 (322 / 174 / 369),
+`.private/sigma_std` 406.5 (319 / 175 / 371), `.private/rebased` 346.0 (262 / 168 / 435),
+`.private/short_value` 390.0 (304 / 172 / 389), `.private/capital_count` 395.0 (315 / 160 / 390) and
+`.private/combo_1_2_5` 417.5 (323 / 189 / 353), all under the R11-C worktree, with the nine cohort caches
+under `.review/r11/C/caches/<name>/`. Each cache's `cache_meta.json` shows the single option that differs
+from the shipped stamp (three for the joint row). Reproduce with
+`scripts/experiments/conventions_865.py --scratch <dir> --out <dir>`; it smokes each build at
+`--stride 24`, then builds and scores it at `--workers 6`, sequentially, and writes `summary.tsv` beside
+the caches.
+
 ## Index of archived notes (1-77)
 
 Every number below is a live identifier. The text is in
