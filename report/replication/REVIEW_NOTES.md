@@ -1035,6 +1035,121 @@ IDs: T01-T05 the claims, T06-T15 the questions, T16-T23 the levers, T24-T28 the 
 
 **The draft it replaces.** The worktree carried an uncommitted four-line draft ending in a garbled token; its four verifiable facts (the paper citation, the 411.0 of 865 score, the SCORE_LOG row 29 reference, and the .private/r9_base run with its score line and 2005-archives paragraph) were audited and correct, the page around them was incomplete, and it was rewritten. 32 conditions.
 
+## 101. Code health with no output change: ruff 43 -> 0, a dead Table 3 report revived, and the LFS trap closed (2026-11-18): 411.0 -> 411.0 (code health)
+
+Contract R11-D. No cell moves, by construction and by measurement: the baseline command's
+`replication_check.md`, every `tables/*` file and `figures/figure1.png` are byte-identical before
+and after (evidence below). Four commits, one per task, on `chore/r11-code-health`.
+
+**What was broken.** `ruff check` reported 43 errors in seven files, and two of them were real
+failures rather than style: `scripts/experiments/table3_sectors.py` could not run its `report`
+subcommand at all, and two scripts on the Makefile's `build` and `edition-1999` targets could not
+import `project` in this checkout. Separately, note 88's silent trap -- a checkout whose factor
+files are Git LFS pointers writes a 544-cell check (331.5) that reads like a result -- was still
+armed.
+
+**Task 1: the F821s are one deleted line.** Round 6's R6-C (commit 442dc30) rewrote `report()` and
+dropped `t3, attr, book = load_fragments(root)` from its first statement, so the subcommand raised
+`NameError: name 't3' is not defined` at line 812 before reading a fragment (reproduced from the
+HEAD copy of the file). The path is not dead -- it prints the Table 3 readings table and the
+pair-kind attribution -- so it is repaired, not deleted: the line is restored. `load_fragments` is
+untouched, and the fragments it re-reads are the ones `build` writes (`-t3`, `-attr`, `-book`).
+Two unused unpacks (F841) and an unused `import json` (F401) go with it.
+
+One more bug in the same file: the `all` and `claim9` builds spelled their raw price directory
+from `ROOT`, which misses `project.paths`' shared-data fallback; in a checkout without its own
+`data/raw/wrds_api` they could not run. They now read `WRDS_API_DIR` (the same path where a local
+`data/raw/wrds_api` exists).
+
+Every mode was smoked on the shared cache with one cohort (`--limit 1`): `era`, `build`, `counts`,
+`all`, `claim9` (`--conv last_px`) and `report` all run to completion.
+`assemble`/`assemble9` were not smoked: they copy a whole 474-cohort cache and their code is
+untouched by the repair.
+
+**Task 2: the rest of ruff, 43 -> 0.** `ruff check --fix` was run with the default ruleset (safe
+fixes only) and every diff was read; the manual fixes are the ones the contract names. The
+archived `report/archive/data_review/B_checks.py` was fixed rather than added to
+`extend-exclude`: its six errors are four mechanical ones, and a linter that silently skips a
+directory hides the next real error. No `extend-exclude` was added anywhere.
+
+| file | rule | fix | behaviour change |
+|---|---|---|---|
+| `scripts/experiments/table3_sectors.py` | F821 x4 | restored the deleted `load_fragments` line in `report()` | none: the subcommand crashed with `NameError`; it runs (as it did before 442dc30) |
+| `scripts/experiments/table3_sectors.py` | F841 x2 | dropped the unused `form_start` and `frozen` unpacks | none |
+| `scripts/experiments/table3_sectors.py` | F401 | dropped an unused `import json` in `assemble_c9` | none |
+| `scripts/experiments/table3_sectors.py` | -- | `RAW_PRICE_DIR` from `project.paths.WRDS_API_DIR` | none where a local `data/raw/wrds_api` exists; the `all`/`claim9` modes now resolve the shared tree |
+| `report/build_initial_proposal.py` | RUF100 x10 | dropped ten unused `# noqa: E402` (E402 is not enabled here) | none |
+| `report/build_initial_proposal.py` | UP037 | `list["Block"]` -> `list[Block]` | none |
+| `report/build_initial_proposal.py` | ISC004 x8 | the eight implicit concatenations in the `bullets`/`card` lists are parenthesised | none: same string values |
+| `report/build_initial_proposal.py` | EXE001 | `chmod +x` (shebang kept) | none |
+| `report/archive/data_review/B_checks.py` | I001 | the two-name import sorted | none |
+| `report/archive/data_review/B_checks.py` | F841 x3 | dropped the `b3b1`, `b3b2` and `errmsg` bindings; the queries still run and still write their parquet | none: no reader of those variables existed |
+| `report/archive/data_review/B_checks.py` | SIM114 | the two identical `elif phase == "rerun"` arms became one | none |
+| `report/archive/data_review/B_checks.py` | SIM115 | the manifest is read inside `with open(...)` | none |
+| `src/project/evaluation.py` | BLE001 x3 | the broad `except Exception` stays, with `# noqa: BLE001` and the reason on each: an absent calendar, a series that is not month-indexed, and an unreadable cohort cache all mean "unknown" | none: narrowing the catch would change what the check treats as unknown |
+| `src/project/run_benchmark.py` | RUF100 x4 | dropped the unused `E402` parts of four directives, kept `F401` | none |
+| `src/project/run_benchmark.py` | EXE001 | `chmod +x` (shebang kept: it is a trampoline meant to be run) | none |
+| `tests/test_paper_targets.py` | PLW1510 | `check=False` written out | none: it is the default and the test asserts on `returncode` |
+| `tests/test_replicate.py` | C408 | `dict(...)` -> a literal | none |
+
+`git diff` includes the two mode changes (`100644 -> 100755`) for the EXE001 fix; no shebang was
+dropped.
+
+**Task 3: the LFS trap is closed.** `project.factors` gains `LFS_POINTER_PREFIX` (now the one
+spelling of the pointer line, used by `_french_text` and `load_ibbotson_factors` too),
+`is_lfs_pointer(path)`, `factor_inputs(vintage)` (the five raw files the three loaders read, per
+vintage) and `factor_problem_files(paths)` -> `[(path, "missing" | "git-lfs pointer")]`.
+
+The driver gains `guard_factor_inputs(steps, allow_missing)`, called from `main()` after the steps
+are validated and before any cohort is read. For the steps that read factor files -- `tables` and
+`check`; `table3` and `figure1` open none -- it names every offending file with the reason, names
+the fix (`git lfs pull`, or copy the real archives over `data/raw/french`,
+`data/raw/french_vintage_2005`, `data/raw/goyal_welch`), prints that to stderr and **exits 1**.
+`--allow-missing-factors` is the explicit way back to the old fallback; it prints the same listing
+as a warning and carries on.
+
+Evidence, from a fake checkout built in the scratch dir out of pointer files only (real cache,
+real scripts): without the flag the driver exits 1, names the five pointer files, and writes
+nothing; with the flag it prints `- Score: 331.5 of 544 compared cells`, the trap exactly as note
+88 recorded it. `tests/test_lfs_guard.py` (new, 17 tests) covers the pointer/missing detection,
+the step scoping, the flag, the driver's argv path, and the exit code -- temporary directories
+only, no market data. The two tests that call `main()` restore the factor vintage `main()` sets
+globally, which otherwise leaked into `tests/test_paper_consistency.py`.
+
+**Task 4: every script starts.** All 41 of `scripts/*.py`, `scripts/claims/*.py`,
+`scripts/experiments/*.py` pass `python -m py_compile`. The 30 that use argparse also pass
+`--help` under a 20 s timeout. Two failed and are fixed: `02_build_dataset.py` and
+`edition_1999.py` died with `ModuleNotFoundError: No module named 'project'` because they lack the
+`sys.path` line every other script in the tree carries, and the Makefile's `build` /
+`edition-1999` targets do not export `PYTHONPATH` -- both targets were unrunnable in this venv.
+They now carry the same line and print their usage. No script imports a module that no longer
+exists: a static scan of every `project.*` import in the 41 files resolves against `src/project`
+(importing a script without argparse would run it, so `--help` is not the right probe there).
+
+**Byte-identity (`cmp`).** Before: the baseline command run at the branch point into
+`.private/base_before` (411.0 of 865, the 2005-archives paragraph present), copied to
+`.private/snap_before`. After: the same command, same out-root name, final tree.
+
+```
+cmp .private/snap_before/tables/replication_check.md .private/base_before/tables/replication_check.md   # exit 0
+md5sum  them: 694a809a7a7c26b2a62b22f44eaea052  (758 lines)
+cmp .private/snap_before/figures/figure1.png .private/base_before/figures/figure1.png                  # exit 0
+md5sum  them: fc235ea9d11764744a69110ea1f7321b
+```
+
+All 20 files of `tables/` compare equal, `monthly_returns.parquet` and `table1_vs_paper.md`
+included, and so does `figures/figure1.png`. Score line both times:
+`- Score: 411.0 of 865 compared cells`; the "2005 archives" paragraph appears once in each.
+
+**Tests.** Before: 376 collected, 368 passed, 8 skipped. After: 393 collected, 385 passed, 8
+skipped (the 17 new tests; no existing test needed `--allow-missing-factors`, and none depended on
+the silent fallback -- the whole suite passes with the guard armed).
+`ruff check` at the tip: 0 errors.
+
+**What this note does not claim.** Nothing here is a ship candidate: no default, no typed paper
+value, no threshold and no row of `SCORE_LOG.md` changes, and the score is 411.0 before and after.
+`scripts/rebuild_manifest.json` and its pin are untouched, so the pin test sees no change.
+
 ## Index of archived notes (1-77)
 
 Every number below is a live identifier. The text is in
