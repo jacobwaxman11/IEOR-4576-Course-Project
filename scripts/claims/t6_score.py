@@ -24,7 +24,7 @@ import json
 import sys
 from pathlib import Path
 
-import pandas as pdx
+import pandas as pd
 
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / "scripts"))
@@ -45,7 +45,7 @@ def score(run_dir: Path, reps: int | None = None) -> dict:
     stamp = json.loads((run_dir / "run_params.json").read_text())
     reps = int(reps or stamp["reps"])
     stats, _diffs, _meta = table6_report.collect(run_dir, reps)
-    frame = pdx.DataFrame(index=list(driver.PAPER_TABLE6), columns=list(driver.TABLE6_PORTS),
+    frame = pd.DataFrame(index=list(driver.PAPER_TABLE6), columns=list(driver.TABLE6_PORTS),
                           dtype=float)
     for _, row in stats.iterrows():
         panel = driver.PANEL_OF_WAIT[int(row["wait"])]
