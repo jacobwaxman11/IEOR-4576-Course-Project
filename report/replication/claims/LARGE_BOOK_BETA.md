@@ -50,10 +50,11 @@ rather than approximate: `--verify` reproduces the cached `monthly.parquet` long
 rows for the first 24 cohorts and all six trading months each, with a worst absolute difference
 of **6.7e-16**. As a second check, the rank slices reproduce R10-C's decomposition of Table 7
 to the last digit: top-5 long 0.355, top-20 long 0.404, 101-120 long 0.656, all long 1.137,
-and the matching short books 0.360 / 0.390 / 0.614 / 1.025. `tests/test_large_book_beta.py` pins all three claims: the
-rebuilt books equal the cache to 1e-12 on five cohorts across the sample (the late ones are
-what exercise the short weight's zero floor), ranks 1-20 and 101-120 rebuilt as masks are the
-cached top-20 and 101-120 books, and the rank contributions sum to the book's own return.
+and the matching short books 0.360 / 0.390 / 0.614 / 1.025. `tests/test_large_book_beta.py`
+pins all three claims: the rebuilt books equal the cache to 1e-12 on five cohorts across the
+sample (the late ones are what exercise the short weight's zero floor), ranks 1-20 and 101-120
+rebuilt as masks are the cached top-20 and 101-120 books, and the rank contributions sum to the
+book's own return.
 
 Two betas are reported for each slice. The **standalone** beta regresses the slice's own book
 series on Mkt-RF, which is what "the beta of the Nasdaq slice" means. The **contribution**
@@ -61,7 +62,8 @@ regresses the slice's daily dollar payoff per dollar of the *whole* book, a seri
 across slices to the book's own return, so the contributions add up exactly to the book's beta
 and say where the exposure sits rather than where it would be if the slice were a portfolio of
 its own. Position-months are the sum over cohort-months of the mean daily open positions in the
-slice; the value share is the slice's share of the book's value-days.
+slice, split by Table 8's halves wherever the tables carry a per-era beta; the value share is
+the slice's share of the book's value-days.
 
 ## 2. By era (Table 8's halves)
 
@@ -93,10 +95,10 @@ SD fixed):
 Read with the measured SDs instead of the printed ones, `theta` is +1.122 / +0.610 and the
 All-column residuals are +0.082 / +0.047. R10-C's own control on these panels returns
 +1.268 / +0.723; the three readings differ in which sample's four-factor covariance the
-identity is solved on, and all three leave the spread inside 0.09 of the print. **Table 8 Panel A's regressions are class A** (`GAPS.md` section 11: its
-four printed FF/momentum loadings alone imply an R2 of 1.5-2.8), so the pre-1989 comparison is
-weak evidence whatever it returns; the post-1988 panel is not class A and its All-column
-residual is +0.007.
+identity is solved on, and all three leave the spread inside 0.09 of the print. **Table 8
+Panel A's regressions are class A** (`GAPS.md` section 11: its four printed FF/momentum
+loadings alone imply an R2 of 1.5-2.8), so the pre-1989 comparison is weak evidence whatever it
+returns; the post-1988 panel is not class A and its All-column residual is +0.007.
 
 ## 3. By exchange
 
@@ -152,7 +154,7 @@ Size does not carry the excess either. The gradient is real - the long book's be
 the largest 14% of the book is already at 0.99 against the paper's implied 0.875 for the whole
 book, and the contributions are almost exactly proportional to the value shares (13.8% of value
 gives 12.8% of the beta). The size composition is also right: our all-pairs book puts 13.8% of
-its value in decile 1 and 37.6% in the top three deciles against Table 2 Panel B's printed 0.40
+its value in decile 1 and 37.5% in the top three deciles against Table 2 Panel B's printed 0.40
 weight in the top three, so a composition mismatch in size is not available as an explanation.
 
 ## 5. By the pair's rank inside "all"
@@ -293,7 +295,7 @@ And the residual, which is what the reading was built to test:
 |---|---|---|---|
 | 20 after top 100 long | 0.656 (+0.149) | 0.731 (+0.225) | **worse by 0.076** |
 | 20 after top 100 short | 0.614 (+0.104) | 0.678 (+0.168) | worse by 0.064 |
-| all long | 1.137 (+0.289) | 1.159 (+0.312) | worse by 0.023 |
+| all long | 1.137 (+0.289) | 1.159 (+0.311) | worse by 0.022 |
 | all short | 1.025 (+0.186) | 1.050 (+0.212) | worse by 0.026 |
 
 **Verdict: closed.** The literal screen fails both pre-registered conditions - the counts move
@@ -328,13 +330,20 @@ rule moves; 411.0 of 865 before and after.
 
     Q=/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish
     $Q/.venv/bin/python scripts/experiments/large_book_beta.py \
-        --out $Q/.review/r11/A/slices --workers 6 --verify
-    for tag in r7wide r7wide_top3 r7wide_noleak r7wide_delist100 r10allpx; do ... done
-    $Q/.venv/bin/python scripts/experiments/table7_betas.py \
-        --cache-root $Q/.review/r11/A/cache_stale0 --json ... --report ...
+        --out $Q/.review/r11/A/slices --workers 6 --verify      # sections 1-6
     $Q/.venv/bin/python scripts/experiments/cache_residual.py \
         --cache-root $Q/data/processed/replication/vol_common \
-        --cache-root $Q/data/processed/replication/vol_common_top3
+        --cache-root $Q/data/processed/replication/vol_common_top3 \
+        --cache-root $Q/.review/r7/A/wide_main \
+        --cache-root $Q/.review/r7/A/wide_no_leak \
+        --cache-root $Q/.review/r7/A/wide_delist100 \
+        --cache-root $Q/.review/r7/A/wide_top3 \
+        --cache-root $Q/.review/r10/coord/allpx \
+        --cache-root $Q/.review/r10/A/nd/cache \
+        --cache-root $Q/.review/r10/A/m1/cache \
+        --cache-root $Q/.review/r11/A/cache_stale0            # section 7's rows, one line each
+    $Q/.venv/bin/python scripts/experiments/table7_betas.py \
+        --cache-root <a cache> --json ... --report ...        # the five-frame study of note 96
 
 The slice run takes about four minutes at six threads off the shipped cache and writes only
 `--out`; the strict-screen cache took 124 s to build at six workers with

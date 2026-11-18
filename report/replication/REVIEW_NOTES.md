@@ -1249,7 +1249,7 @@ the four books worse, and is Table 9 Panel A's robustness universe.
 | full check | **411.0 of 865** | **365.0 of 865** | |
 | the 729 main-cache cells | 350.0 | 304.0 (-46.0) | |
 | 101-120 long / short residual | +0.149 / +0.104 | **+0.225 / +0.168** | |
-| all long / short residual | +0.289 / +0.186 | **+0.312 / +0.212** | |
+| all long / short residual | +0.289 / +0.186 | **+0.311 / +0.212** | |
 
 Both runs print the "2005 archives" paragraph. The screen bites only where CRSP carries no
 volume field: measured on four formation windows, the 1974-75 universe falls 2,661 -> 911
