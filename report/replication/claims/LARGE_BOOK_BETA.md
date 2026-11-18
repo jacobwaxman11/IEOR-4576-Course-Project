@@ -360,8 +360,8 @@ with it, which is why the residual grows rather than shrinks.
 
 **The residual is the loose-pair tail's common market exposure.** Measured, not inferred: ranks
 501+ are 73.3% of the all-pairs book's value and 76% of its market beta; the top 120 pairs carry
-4% of the beta and sit at or below the paper's own level; every exchange and every size decile
-is above 1.0 on its own; the excess is in both books and cancels in the spread, which is why
+4% of the beta and sit at or below the paper's own level; every exchange is above 1.0 on its own
+and every size decile above the paper's implied 0.848 (the largest at 0.989); the excess is in both books and cancels in the spread, which is why
 the spread blocks (Tables 1, 4 and 8) are not where this defect shows, Table 8's All column
 landing within 0.034 / 0.007, while Table 7's book rows miss by 0.10 to 0.29.
 
