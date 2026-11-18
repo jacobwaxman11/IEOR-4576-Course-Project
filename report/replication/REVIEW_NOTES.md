@@ -1035,6 +1035,238 @@ IDs: T01-T05 the claims, T06-T15 the questions, T16-T23 the levers, T24-T28 the 
 
 **The draft it replaces.** The worktree carried an uncommitted four-line draft ending in a garbled token; its four verifiable facts (the paper citation, the 411.0 of 865 score, the SCORE_LOG row 29 reference, and the .private/r9_base run with its score line and 2005-archives paragraph) were audited and correct, the page around them was incomplete, and it was rewritten. 32 conditions.
 
+## 94. T10's Transportation attribution and T09's merger delisting reading (2026-11-18): 411.0 -> 411.5 (levers closed, nothing shipped)
+
+Contract R10-A, branch `replication/r10-named-levers`. Two levers `TBD.md` listed as never run:
+T10's "pairs and SIC 47xx in the Transportation band" and T09's "delisting and merger handling
+after 1983". Both are closed here and nothing ships. The pre-registration (the paper sentences, what
+I would measure, what would make me ship it) is `.review/r10/A/PREREG.md`, written before either
+measurement; the base is this worktree run into `.private/base` (411.0 of 865, the 2005-archives
+paragraph present once) before any lever was touched.
+
+**What the 93 notes already held** (`grep -n -i` over `REVIEW_NOTES.md`,
+`REVIEW_NOTES_ARCHIVE.md`, `GAPS.md`, `TBD.md`, `claims/*.md`). T10: REVIEW_NOTES 24 (46xx pipelines
+out neutral; 41xx transit out and 47xx services out each lift Transportation by half a cell and cost
+Industrials a full one), GAPS section 10 Q6 (the count and the sector map already match; a
+five-source SIC sweep moves Table 3 by at most 6 of 135 points). T09: `last_px` scores 412.5 on 865
+(REVIEW_NOTES 83, TBD T19), and `--long-delisting-loss` ships as the `vol_common_delist100` cache
+for footnote 4's own cells. Neither a Transportation pair attribution nor a delisting-code-class
+reading had ever been run.
+
+### T10: the attribution (no rebuild)
+
+`scripts/experiments/table3_transport_47xx.py build` rebuilds only the Transportation book from the
+shipped panel under the build's own conventions (the same group labels, `select_pairs` on the
+group's own columns, wait=1, continued normalization, the same-issuer exclusion, `start_levels`
+from the last formation day), and `report` reads it beside the shipped cache. **The reconstruction
+is exact**: the employed monthly return matches the shipped cache's Table 3 rows on 2,806 top-5,
+2,829 top-20 and 2,829 all-pairs cohort-months with a maximum absolute difference of 0.000e+00
+(`.review/r10/A/t10/report/table3_transport_47xx.md`), so the attribution describes the book the
+check scores.
+
+**The level, on the paper's monthly series** (Table 3 B, p. 812, prints the full sample only):
+
+| era | top-5 | top-20 | all |
+|---|---|---|---|
+| 1963-72 | 0.01147 | 0.00802 | 0.00414 |
+| 1973-82 | 0.00973 | 0.00590 | 0.00883 |
+| 1983-88 | 0.01584 | 0.01011 | 0.00708 |
+| 1989-98 | 0.00699 | 0.00538 | 0.00176 |
+| 1999-2002 | -0.00483 | -0.00453 | 0.00116 |
+| full, 474 months | 0.00891 | 0.00586 | 0.00487 |
+| paper, p. 812 | 0.00497 | 0.00577 | 0.00440 |
+
+The gap is a top-5 gap: ours is 79% high, the top-20 mean is 1.5% high, and all three standard
+deviations match (0.0387 / 0.0279 / 0.0278 against 0.0389 / 0.0294 / 0.0287).
+
+**What SIC 47xx carries.** Pairs with a 47xx leg are 6.2% of all top-5 slots (146 of 2,370 over 474
+cohorts) and 6.6% of the top-5 book's summed payoff; on the daily-contribution decomposition they
+carry 12.7% of the top-5 level (21.5 bp of 104.8 bp per month) and 15.0% of the top-20 level. No
+top-5 pair in any era has both legs in 47xx. By era their payoff share is +4.1% (1963-72), -4.5%
+(1973-82), +27.3% (1983-88), +5.2% (1989-98) and -32.3% (1999-2002): a small positive contributor in
+three eras, and the only era where it is negative is the one where our top-5 is flat (-0.48% for
+1999-2002).
+
+**What does carry the level.** The top-5 book is railroad and airline pairs: 4011/4011 takes 648 of
+2,370 slots (27%) and the largest summed payoff (19.17 of 76.69 in 1963-72), 4511/4511 326 slots and
+11.06, 4213/4213 90 slots and 5.71. By 2-digit class the largest share of the level is 16.1% (44xx
+water transport with 45xx air), then 14.4% (40xx with itself), 14.2% (42xx with 45xx) and 11.0%
+(45xx with itself); no class exceeds a sixth. Mean payoff by rank is flat (ranks 1-5 in 1963-72:
+0.052 / 0.038 / 0.050 / 0.049 / 0.050), so this is not a rank-1 selection effect, but a single pair
+holds a median 62-84% of its cohort's top-5 payoff: the five-pair mean is dominated by its best pair
+in every cohort.
+
+**T10 closed.** The one paper-supported lever is the S&P group definition (p. 803: "Each [stock] is
+assigned to one of these four groups, based on the stock's SIC code"); the paper gives no SIC range,
+no field and no day, and its printed count (61 stocks, p. 812) already matches. 47xx is the SIC's own
+transportation-services class and lies inside our 40xx-47xx band; holding it out would remove 6.6% of
+the top-5 payoff rather than add to it, and that membership move was measured in REVIEW_NOTES 24
+(half a cell up, a full cell down in Industrials). Nothing here has a quote behind it, so nothing was
+scored: the lever is closed as an attribution, and what remains of Q6 is the paper's own pair list.
+
+### T09: the delisting-code-class reading (one full build)
+
+The sentence (p. 804): "If a stock in a pair is delisted from CRSP, we close the position in that
+pair, using the delisting return, or the last available price." The shipped engine already
+implements both clauses per row: the terminal row's `ret` is CRSP's delisting return where one exists
+(14,596 of the 17,358 terminal rows 1963-2002) and 0.0, the last available price, where none does
+(METHOD.md's daily-total-return row). The sentence does not separate a merger from a for-cause
+delisting, and footnote 4's robustness check covers mergers, which is why the reading below is a
+sensitivity by construction.
+
+**The class inventory behind the lever.** The contract names the classic CRSP classes (2xx mergers,
+3xx exchanges, 5xx drops); our panel's terminal rows carry CIZ's `delactiontype`, where `MER` is the
+2xx merger, `GEX` the 3xx exchange, `GDR` the 5xx drop for cause and `GLI` a liquidation. All 17,358
+terminal rows in 1963-2002 match the `delisting` table, and the panel's terminal-row return equals
+`delret` wherever CRSP supplies one (14,596 rows; the match is exact on every matched row):
+
+| class | terminal rows 1963-83 | 1984-2002 | rows with a delisting return | mean terminal return 1984-2002 |
+|---|---|---|---|---|
+| `MER` (2xx merger) | 2,208 | 6,409 | 8,613 of 8,617 | +1.36% |
+| `GDR` (5xx for cause) | 1,591 | 5,963 | 4,816 of 7,554 | -9.06% (median 0) |
+| `GEX` (3xx exchange) | 231 | 536 | 767 of 767 | -0.36% |
+| `GLI` (liquidation) | 208 | 209 | 400 of 417 | -1.28% |
+| `LOS` | 0 | 3 | 0 of 3 | 0.00% |
+
+That inventory is why the reading below is the merger one: post-1983 the mergers are the largest
+class (6,409 rows), they always carry a delisting return, and that return is the only place where
+"the delisting return" and "the last available price" can differ for a class the paper never names.
+
+**A structural fact, checked before the build.** The seven Table 2 Panel B cells T09 was meant to
+reach are `composition_stats`: they are read from the pairs list and the label-day SIC and caps
+before any trading. On a 20-cohort stride sample the reading's `table2_panelB.csv` is byte-identical
+to the default's, and on the full 474-cohort run **both Table 2 panels are byte-identical**. No
+delisting payoff rule can move those cells.
+
+**The reading (M1, new option `--delist-last-px merge`, default `off`).** A leg whose CRSP
+`delactiontype` is `MER` books a zero return on its terminal row, the last available price, instead
+of its delisting return; `GDR` (for cause), `GEX` and `GLI` keep the shipped treatment. Full
+474-cohort build into `.review/r10/A/m1/cache` (stamped `delist_last_px: merge`), scored
+`--aggregate-only` with the four side caches at their shipped versions and the 2005 factor vintage
+(`.private/m1/tables/replication_check.md`, the 2005-archives paragraph present once).
+
+**What it moves.** M1 reads **411.5 of 865** (+0.5: Table 1 50 / 14 / 24, Table 3 57 / 46 / 36,
+Table 7 33 / 21 / 82, Table 8 27 / 20 / 83), and every mark it moves is a marginal miss tipping over
+a 10% or 25% band: Table 1 Panel A's all-pairs median 0.65% -> 0.66% against the printed 0.73%
+(~ -> ✓, +0.5); Table 3 Financials' all-pairs median 0.64% -> 0.63% against 0.51%
+(✗ -> ~, +0.5); Table 3 Transportation's share of negative months 0.397 -> 0.395 against 0.44,
+a check tipping out (✓ -> ~, -0.5); Table 7's t of the long book on momentum (-1.63 against -1.48,
+✓ -> ~, -0.5); Table 8's post-1988 reversal mean -0.0789 -> -0.0781 against -0.0626 (✗ -> ~, +0.5).
+**Transportation's four level cells do not move** (top-5 mean 0.891%, t 5.27, median 0.93%; "all"
+t 3.99 -> 4.00), which is the point: the lever cannot reach the cells it was named for.
+
+**The whole class family, and a cross-check against the recorded `last_px` figure.**
+All three settings are built and scored, so the lever is closed at every point of it, not sampled:
+`merge` **411.5**, `nondistress` (mergers, exchange moves, liquidations) **412.0**
+(`.review/r10/A/nd/cache`, `.private/nd/tables/replication_check.md`) and `all` **412.0**
+(`.review/r10/A/allpx/cache`), against 411.0 for the shipped rule. The family therefore spans +0.5 to
++1.0 of 865: the for-cause (`GDR`) class is worth 0.0 net on the check (nondistress and all land on
+the same score), and the exchange/liquidation classes supply the other half point. Nothing in the
+family comes near a shippable move.
+The `all` build is also the rule TBD T19 recorded as `last_px`, and on a full build it reads
+**412.0** (`.private/allpx/tables/replication_check.md`, 2005-archives paragraph once), not the
+**412.5** that REVIEW_NOTES 83, `claims/CLAIM9_PRE1989.md` and `claims/NEAR_MISS_CENSUS.md` row 28
+carry. The difference is the measurement path, not the rule: the recorded figure came from
+`scripts/experiments/table3_sectors.py`'s assembled cache, whose `assemble_c9` docstring is exactly
+"A complete cohort cache with Table 1's and Table 3's employed rows replaced", so every other block
+stays the shipped one's, where a full build moves all of them. By block, the full build reads
+Table 1 50 / 14 / 24 (+0.5, exactly the recorded block), Table 3 58 / 45 / 36 (+0.5), Table 7
+33 / 21 / 82 (-0.5), Table 4 28 / 21 / 55 (-0.5), Table 5 Panel A 8 / 6 / 6 (+1.0) and Table 8
+unchanged: +1.0 net. The blocks the partial assembly left alone net 0.0, so they do not explain the
+residual half point; that one has to sit in the assembly's Table 3, whose sector books came from the
+claim-9 experiment's own ranking rather than the build's, and those fragments are not in this
+worktree. What can be stated is what was measured: `last_px` is +1.0 on an exact full build, and the
+412.5 is not reproducible here. The verdict is unchanged either way (above the baseline, far below
+anything shippable), but 412.5 should not be quoted as a full-build number. TBD T19, `CLAIM9_PRE1989.md` and `NEAR_MISS_CENSUS.md` row 28 are
+outside this contract's ownership and are left for the coordinator.
+
+**T09 closed as a measured negative.** M1 is +0.5 on 865, no printed sentence distinguishes a merger
+delisting from any other, and it cannot touch the seven cells it was named for: the paper's first
+clause, the delisting return, is confirmed against a measured alternative. Candidates closed without
+a build, with the reason: a pair held to the end of the window (contradicted by "we close the
+position in that pair"); a merged leg at the acquirer's terms (no such clause, and the data we hold
+carries `delret`, `deldtprc` and the payment type but no exchange ratio); the -100% long-leg extreme
+as a scored reading (it is footnote 4's robustness variant, already a shipped cache).
+
+**The option.** `--delist-last-px {off,merge,nondistress,all}` on `scripts/03_replicate.py`, default
+`off`, stamped into `cache_meta.json` only when set. The default path is unchanged: the baseline
+command re-run into `.private/base2` after the edit prints 411.0 with the 2005-archives paragraph
+once, its four tables are byte-identical to `.private/base`'s (`cmp`), and the check differs in one
+line only, the figure path it prints for its own out-root. No typed paper value, no mark rule, no
+threshold and no ceiling is touched.
+
+## 95. A definition audit of the 165 crosses outside the reversal and paper-side classes (2026-11-18): 411.0 -> 411.0 (investigation)
+
+Contract R10-B. The page is `claims/DEFINITION_AUDIT.md`; the pre-registration is
+`.review/r10/B/PREREG.md`, written before anything was scored. Nothing ships as a scored
+change: the score, the 865 ceiling, the mark rule, every typed paper value, the manifest and
+the shared caches are untouched, and the branch's default run is byte-identical to the base.
+
+**The question.** 365 cells are cross. Class C (the reversal factor, 145 crosses) and A (the
+paper's own arithmetic, 55) have their own arguments (section 11 of GAPS), and Table 6's draw
+construction is R10-D's. This contract asked whether the rest - F, D, G, B, E, H, 165 crosses
+- are misses of the *statistic*: do we compute what the caption names?
+
+**The answer: no. Every family's estimator is the paper's, and every definitional variant
+that could be argued is measured and loses or ties.** The misses are populations.
+
+**What was audited.** The check has 233 row families; **77 carry a cross outside A and C: 295
+cells worth 94.0 points** (all 165 such crosses). The page lists all 77, one row each, with
+(a) the caption or text that defines the row, quoted with its page, (b) the function and file
+that computes ours, (c) the choices the quote leaves open or fixes, and (d) the verdict. Ten
+groups share an estimator. Nothing was measured before `PREREG.md` was written; the `grep`s it
+records found the campaign had measured one of these questions on the 291-cell set (excess
+instead of absolute kurtosis, archive section 29, 177.0) and disclosed two more as readings
+(the percentile interpolation and the serial-correlation lag, archive section 30) without
+measuring them.
+
+**The measurements.** Five conventions, seven aggregate-only runs over the shipped caches
+(`.review/r10/B/run_variants.sh`), each scored by the check itself:
+
+| reading | option | score | cells that move |
+|---|---|---|---|
+| base | none | 411.0 (322 / 178 / 365) | - |
+| percentile method: nearest rank (`lower`) | `--quantile-method lower` | 409.5 (320 / 179 / 366) | 3 |
+| percentile method: `midpoint` | `--quantile-method midpoint` | 410.0 (321 / 178 / 366) | 2 |
+| bias-corrected moments (spreadsheet SKEW/KURT) | `--moments sample` | 410.5 (321 / 179 / 365) | 1 |
+| "<= 0" instead of "< 0" | `--sign-zero nonpositive` | 411.0 | 0 |
+| arithmetic S&P 500 excess as the Ibbotson market leg | `--ibbotson-market excess` | 411.0 | 0 |
+| Newey-West with statsmodels' n/(n-k) | `--nw-correction df` | 411.0 | 0 |
+
+The percentile alternatives lose on the 1% row alone (which carries no cross at the base):
+var_1 at 101-120 goes -2.749% -> -3.067% and its t~ to ✗, "all" goes -2.170% -> -2.386% and
+its ✓ to ~, and `lower` also takes var_5 top 20 from ✓ to ~. The corrected kurtosis moves
+Table 9 B's top-5 cell from 5.90 (9.5% under the printed 5.39, ✓) to 5.936 (10.1% under, ~) -
+one cell, on a band edge. The `<= 0` boundary changes nothing because **no month of any
+portfolio's 474 is exactly zero**. The Newey-West factor moves each `nw_se` by 0.1057% and
+each t by 0.1055%, and no mark.
+
+**The one textual finding, measured and immaterial.** Table 4's caption (p. 814) calls the
+three Ibbotson premia "monthly geometric difference" and says of the fourth only that "S&P 500
+returns are calculated in excess of Treasury bill returns"; we compute all four geometrically.
+The arithmetic leg differs from ours by -0.128 bp a month (13.3 bp in its largest month),
+has a standard deviation of 4.3859% against 4.3631%, correlates 0.9999977 with it, and moves
+no regression cell by more than 6.3e-4. It is disclosed here and available as
+`--ibbotson-market excess`; it is not flipped, because the shipped geometric leg is the one
+the other three factors share and no printed value identifies either.
+
+**Two confirmations worth having.** The paper's "Observations with excess return < 0" row is
+pinned by its own text: "a portfolio of 20 pairs experienced 71 monthly periods with negative
+payoffs, compared to 124 months for a portfolio of 5 pairs" (p. 806), and 124/474 = 26.2% and
+71/474 = 15.0% are the printed 26% and 15% - so the denominator is the 474 months of the
+overlap-averaged series, which is ours. And the serial-correlation estimator is confirmed by a
+row nothing was fitted to: Table 4 prints the equity premium's serial correlation 0.05 beside
+our 0.0476, its Sharpe 0.09 beside 0.0905 and its standard deviation 4.509% beside 4.515%.
+
+**The code.** Five default-off options on `scripts/03_replicate.py` - `--moments`,
+`--quantile-method`, `--sign-zero`, `--nw-correction` and `--ibbotson-market` - reaching
+`src/project/evaluation.py`'s moment, percentile and sign helpers and `project.factors`'
+Ibbotson loader. With every option at its default the seven table CSVs of a fresh
+aggregate-only run are byte-identical to the pre-change baseline's (`.private/base2` against
+`.private/base`), and the check prints 411.0 with its "2005 archives" paragraph. The check's
+own generated text was deliberately not touched, so no other round-10 branch inherits a
+rebased `REPLICATION_CHECK.md`; this section and the claims page are the disclosure.
+
 ## 97. Table 6's random pairs: twelve construction choices, four of them measured, none shipped (2026-11-18): 411.0 -> 411.0 (investigation)
 
 Contract R10-D. Table 6's 48 cells (8 check / 10 tilde / 30 cross = 13.0, `SCORE_LOG.md` row 28)
