@@ -45,15 +45,16 @@ invested base fourth at +16.0. The remaining four are small: telephone SIC +4.5,
 sigma +4.5, waste management +2.0, same issuer +1.0.
 
 **Six of the eight are worth more on 865 cells than their Tables 1-3 record**, one is worth
-the same and one is worth less. The two that grow most are the ones the campaign shipped
-while they lost or barely won: the near-frozen filter, recorded as "-5.5" (it lowered the
-291-cell check), is +20.5; the short weight, 3.5 at 323 cells, is +21.0; the rebased index
-43.5 is 65.0; the payoff-count base, which *gained* 1.0 at 291 cells and was rejected for
-it, now loses 16.0 (see the second sign change below). The sector rules move the other
-way: telephone SIC 2.5 becomes 4.5, but waste management 5.0 becomes 2.0, and the
-same-issuer rule is 1.0 on both cell sets -- not the +4.5 of joint credit note 18 gave the
-two exclusions together on 291 cells. The sigma rule is 4.5, close to its 4.0 at 291, and
-not the 0.5 the 865-cell table of note 76 recorded.
+the same and one is worth less. The two that grow most are the near-frozen filter, which
+the campaign shipped while it *lost* points, and the rebased index; the short weight, barely
+a winner when it shipped, grows as well. In points: the near-frozen filter, recorded as
+-5.5 (it lowered the 291-cell check), is +20.5; the short weight, 3.5 at 323 cells, is
++21.0; the rebased index 43.5 is 65.0; the payoff-count base, which *gained* 1.0 at 291
+cells and was rejected for it, now loses 16.0 (see the second sign change below). The
+sector rules move the other way: telephone SIC 2.5 becomes 4.5, but waste management 5.0
+becomes 2.0, and the same-issuer rule is 1.0 on both cell sets -- not the +4.5 of joint
+credit note 18 gave the two exclusions together on 291 cells. The sigma rule is 4.5, close
+to its 4.0 at 291, and not the 0.5 the 865-cell table of note 76 recorded.
 
 **Two prices changed sign, and both are disclosed below.**
 

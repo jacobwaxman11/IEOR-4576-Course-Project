@@ -1050,8 +1050,9 @@ caches, so a reader sees the current cost of each reading.
 
 **What a price cannot do.** Nothing here ships, unships, adds or drops a convention. Ship rule 3
 anchors each one to text or to support that is not the score; a price read off the check cannot make a
-convention, and the two readings that gain most on 865 cells are the two that were shipped while they
-lost or barely won. That is the disclosure, not a licence.
+convention, and two of the three readings that gain most on 865 cells (the near-frozen filter and the
+short weight) were shipped while they lost or barely won, on support the score never entered. That is
+the disclosure, not a licence.
 
 | # | shipped setting / alternative | anchor (quote with page, or note) | last recorded "without" (cells) | 865 now | delta | blocks that move |
 |---|---|---|---|---|---|---|
