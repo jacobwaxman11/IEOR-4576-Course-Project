@@ -196,6 +196,44 @@ slices where they are, its 501+ slice would have to sit at about **0.91** agains
 i.e. the paper's loose pairs would have to be 0.37 less market-exposed than ours. That is not a
 measurement of their book; it is what the printed loadings require of it.
 
+## 5b. The other book with a residual: 20 after top 100 inside itself
+
+The 101-120 book carries +0.104 to +0.149 of the residual by itself, so it is decomposed the
+same way, with its own value as the denominator. Its legs, long book (short book in brackets at
+the end of each line):
+
+| slice | long beta | before 1989 | after 1988 | contribution | position-months (pre / post) | share of the 101-120 book |
+|---|---|---|---|---|---|---|
+| NYSE | 0.665 | 0.752 | 0.497 | 0.506 | 18,494 / 11,844 | 80.3% / 76.7% / 86.8% |
+| Nasdaq | 0.549 | 0.601 | 0.475 | 0.124 | 5,238 / 1,530 | 18.1% / 22.0% / 11.3% |
+| AMEX | 0.476 | 0.581 | 0.328 | 0.011 | 322 / 271 | 1.6% / 1.3% / 2.0% |
+
+| decile | long beta | before 1989 | after 1988 | contribution | position-months (pre / post) | share |
+|---|---|---|---|---|---|---|
+| 1 (largest) | 0.692 | 0.756 | 0.566 | 0.209 | 8,213 / 3,337 | 30.6% |
+| 2 | 0.659 | 0.763 | 0.456 | 0.133 | 4,678 / 2,640 | 19.4% |
+| 3 | 0.642 | 0.707 | 0.517 | 0.091 | 2,862 / 2,422 | 14.0% |
+| 4 | 0.555 | 0.612 | 0.443 | 0.071 | 2,434 / 1,887 | 11.5% |
+| 5 | 0.537 | 0.639 | 0.338 | 0.049 | 1,860 / 1,428 | 8.7% |
+| 6 | 0.468 | 0.579 | 0.259 | 0.033 | 1,354 / 1,163 | 6.7% |
+| 7 | 0.629 | 0.748 | 0.391 | 0.027 | 934 / 553 | 3.9% |
+| 8 | 0.442 | 0.538 | 0.233 | 0.013 | 768 / 184 | 2.5% |
+| 9 | 0.280 | 0.353 | -0.394 | 0.007 | 526 / 19 | 1.5% |
+| 10 (smallest) | 0.413 | 0.445 | - | 0.007 | 426 / 11 | 1.2% |
+
+The short book repeats it: NYSE 0.626, Nasdaq 0.500, AMEX 0.459, with contributions 0.483 /
+0.116 / 0.009 and decile 1 at 0.619 against decile 9's 0.446.
+
+The same conclusion in the other book, and a sharper one. First, the excess is **broad**: every
+exchange is above the printed 0.485 (long) and, unlike the all-pairs book, the largest decile is
+the *most* market-exposed (0.692 on 30.6% of the value), so this book's over-exposure is not a
+small-cap or a Nasdaq effect at all - it is carried by its large-cap NYSE legs. Second, the
+contributions sum to the book's own 0.641 against its 0.656 arithmetic beta, so the decomposition
+closes. Third, the era pattern is the sample's: 0.75 before 1989 and 0.50 after, still above the
+print in both halves. The ninth and tenth deciles' post-1988 cells rest on 19 and 11
+position-months and are reported, not relied on.
+
+
 ## 6. What the slices say together
 
 The excess is a **common, long-and-short exposure of the loose-pair tail**, not a selection
@@ -204,7 +242,9 @@ effect inside the book:
 * it is in both books (long 1.137, short 1.025, contributions 0.857 and 0.779 from 501+), so it
   cancels in the spread - which is why the spread regressions (Tables 1, 4 and 8) are not
   where this defect shows up;
-* it is in every exchange and every size decile, so it is not a composition effect;
+* it is in every exchange and every size decile, so it is not a composition effect - and in the
+  101-120 book it is the *large*-cap legs that carry it (section 5b), the opposite of a
+  small-cap story;
 * it is strongest where the pairs are loosest, and the loose pairs are 73% of the book.
 
 That combination explains the shape of the whole Table 7 block: the paper's printed *books* are

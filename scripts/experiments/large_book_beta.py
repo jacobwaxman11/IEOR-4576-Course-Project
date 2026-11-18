@@ -88,6 +88,11 @@ EXCHANGES = (("NYSE", "N"), ("AMEX", "A"), ("Nasdaq", "Q"))
 EXCHANGE_OTHER = "other"
 SIZE_SLICES = tuple((str(d), d, d) for d in range(1, 11))
 SIZE_UNKNOWN = "unknown"
+#: Rank scopes beyond "all". 20-after-top-100 is the other book R10-C's residual lives in,
+#: so its own exchange and size slices are reported beside the all-pairs ones.
+PF_SCOPES = (("101-120", 101, 120),)
+#: Which scope each scoped dimension belongs to.
+SCOPE_OF_DIM = {"exchange101": "101-120", "size101": "101-120"}
 
 
 # --------------------------------------------------------------------------------------
@@ -185,6 +190,16 @@ def _slice_masks(trades: pd.DataFrame, info: pd.DataFrame) -> dict:
         for label, _, _ in SIZE_SLICES:
             out[side][("size", label)] = dec[side] == int(label)
         out[side][("size", SIZE_UNKNOWN)] = ~np.isfinite(dec[side].astype(float))
+        for scope, low, high in PF_SCOPES:
+            inside = (rank >= low) & (rank <= high)
+            for label, code in EXCHANGES:
+                out[side][(f"exchange{low}", label)] = (exch[side] == code) & inside
+            out[side][(f"exchange{low}", EXCHANGE_OTHER)] = (
+                ~np.isin(exch[side], codes)) & inside
+            for label, _, _ in SIZE_SLICES:
+                out[side][(f"size{low}", label)] = (dec[side] == int(label)) & inside
+            out[side][(f"size{low}", SIZE_UNKNOWN)] = (
+                ~np.isfinite(dec[side].astype(float))) & inside
     return out
 
 
@@ -267,8 +282,11 @@ def build_cohort(job: dict) -> dict:
     counts: dict = {}
     values: dict = {}
     verify: dict = {}
+    rank = trades["rank"].to_numpy()
     for side, pay, value in (("long", lpay, lval), ("short", spay, sval)):
-        total = value.sum(axis=1)
+        totals = {"all": value.sum(axis=1)}
+        for scope, low, high in PF_SCOPES:
+            totals[scope] = value[:, (rank >= low) & (rank <= high)].sum(axis=1)
         book = _book(pay, value)
         verify[side] = book
         series[("total", "all", side)] = cohort_monthly(pd.Series(book, index=calendar))
@@ -277,10 +295,11 @@ def build_cohort(job: dict) -> dict:
             sub = _book(pay[:, mask], value[:, mask]) if mask.any() else np.full(
                 len(calendar), np.nan)
             series[key] = cohort_monthly(pd.Series(sub, index=calendar))
+            den = totals[SCOPE_OF_DIM.get(dim, "all")]
             with np.errstate(invalid="ignore", divide="ignore"):
-                contrib = np.where(total > 0, pay[:, mask].sum(axis=1)
-                                   / np.where(total > 0, total, 1.0), np.nan)
-            series[("contrib", label, side)] = _sum_monthly(contrib, calendar)
+                contrib = np.where(den > 0, pay[:, mask].sum(axis=1)
+                                   / np.where(den > 0, den, 1.0), np.nan)
+            series[("contrib", f"{dim}:{label}", side)] = _sum_monthly(contrib, calendar)
             counts[key] = _position_months(value[:, mask], calendar)
             values[key] = _value_days(value[:, mask], calendar)
         values[("total", "all", side)] = _value_days(value, calendar)
@@ -337,8 +356,10 @@ def slice_table(series: dict, counts: dict, values: dict, factors: dict) -> pd.D
         if key[0] == "total" or len(monthly) == 0:
             continue
         dim, label, side = key
-        contrib = series.get(("contrib", label, side))
-        total_value = values.get(("total", "all", side), {})
+        contrib = series.get(("contrib", f"{dim}:{label}", side))
+        # a scoped dimension's share is taken against its own book's value, not the whole
+        scope = SCOPE_OF_DIM.get(dim)
+        total_value = values.get(("rank", scope, side) if scope else ("total", "all", side), {})
         slice_value = values.get(key, {})
         for era in ("full", "pre", "post"):
             months = pd.DatetimeIndex(monthly.index)
@@ -600,7 +621,9 @@ def render(result: dict) -> str:
         lines += ["## The all-pairs book", "", _fmt(wide.reset_index(drop=True)), ""]
     for dimension, title in (("rank", "By rank inside all pairs"),
                              ("exchange", "By exchange"),
-                             ("size", "By size decile at formation")):
+                             ("size", "By size decile at formation"),
+                             ("exchange101", "20 after top 100, by exchange"),
+                             ("size101", "20 after top 100, by size decile")):
         wide = _wide(slices, dimension)
         if len(wide):
             lines += [f"## {title}", "", _fmt(wide), ""]

@@ -1223,6 +1223,13 @@ book rows miss by 0.10 to 0.29, and the spread blocks are not where this defect 
 regressions are class A (`GAPS.md` section 11), so the pre-1989 comparison is weak evidence
 whatever it returns; Panel B is not class A and its All-column residual is +0.007.
 
+**The 101-120 book inside itself** (section 5b): its own exchange slices are NYSE 0.665 on 80.3%
+of the book (contribution 0.506), Nasdaq 0.549 (18.1%, 0.124) and AMEX 0.476 (1.6%, 0.011), and
+its size slices put the *largest* decile at the top (0.692 on 30.6% of the value) rather than the
+smallest - so this book's residual is not a small-cap or a Nasdaq effect either, and the
+contributions close on its own 0.656 (0.641 arithmetic). Short book: NYSE 0.626, Nasdaq 0.500,
+AMEX 0.459.
+
 **The universe variants already built, read without a rebuild.** `table7_betas.py --cache-root`
 on every 474-cohort side cache carrying format-7 book rows. At the paper's `theta` = +0.724, the
 four large-book residuals: shipped **0.656 (+0.149) / 0.614 (+0.104) / 1.137 (+0.289) / 1.025
