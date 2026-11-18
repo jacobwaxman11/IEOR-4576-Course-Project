@@ -373,11 +373,26 @@ Financials 1, Industrials 2, mixed sector 2); class B. Mark: cross.
    unrestricted pairs scores 394.5 on the whole check and loses two columns the paper prints
    (`GAPS.md` section 8 Q5; `claims/NEAR_MISS_CENSUS.md` section 2, row 30). Cost: 0, measured.
    Impact: -16.5 points.
-2. One lever is named and unrun: the price-sign day rule. Cost: one rebuilt cache plus one check.
-   Impact: unknown, bounded by the 7 cells (3.5 points).
+2. The price-sign day rule is **run and closed** (REVIEW_NOTES 102, contract R12-A): two full
+   474-cohort builds in scratch, each scored with the shipped side caches, each printing the "2005
+   archives" paragraph. `price_common` (a formation day counts when CRSP flags the price as a trade,
+   `dlyprcflg == 'TR' and dlyprc > 0`) scores **361.5 of 865** and **300.5 on the 729 main-cache
+   cells** (-49.5); `volpos_common` (`dlyvol > 0`, so a missing volume is a no-trade day) **365.0**
+   and **304.0**. Both cut the printed counts far below the paper's: mean stocks per cohort **1,799.8**
+   and **1,847.1** against the printed 2,317 (-22.3% / -20.3%) and mean pairs **1,563.8** and
+   **1,606.7** against the printed 2,057 (-24.0% / -21.9%) - the 1,562 that `GAPS.md` S1 predicted
+   (REVIEW_NOTES 10) measured on all 865 for the first time. Each rule moves **one** of T09's 7 cells
+   (Financials top-5, 0.14 -> 0.0861 against the printed 0.11, ✗ -> ~) and pushes the other six
+   further from the print: Transportation's top-5 and top-20 weights halve (0.00949 against 0.02),
+   Industrials falls (0.0646 / 0.0725 against 0.15 / 0.14) and mixed-sector pairs fall (0.0667 /
+   0.0966 against 0.20 / 0.22). Cost: two builds and two checks, paid.
 3. The delisting/merger lever is **closed** (REVIEW_NOTES 94): its 7 cells are composition statistics
    that no trading rule can reach, and the one reading the sentence allows scores 411.5. Cost: 0,
    measured.
+4. **No untried lever is left for Q5.** The price-sign reading was the last one, and it is a measured
+   negative. What remains is not a lever inside our data: the authors' own sector and share-type
+   coding and the CRSP vintage behind the RFS's 1997-2002 extension (`GAPS.md` section 7), the
+   population question T27 records. Cost: external.
 
 **What has been tried.**
 
@@ -397,6 +412,10 @@ Financials 1, Industrials 2, mixed sector 2); class B. Mark: cross.
   Table 3). Table 2 Panel B, the 7 cells this lever was named for, is **byte-identical** to the
   default build: those cells are `composition_stats`, read from the pairs list before any trading, so
   no delisting rule can move them. Closed as a measured negative; the option ships default off.
+- 2026-11-18, `REVIEW_NOTES` 102 (contract R12-A): the price-sign day rule on all 865. `price_common`
+  361.5 / `volpos_common` 365.0 against 411.0 shipped, 300.5 / 304.0 on the 729 main-cache cells,
+  one T09 cell up (+0.5) and six down, and both rules 20-24% below the printed 2,317 stocks and
+  2,057 pairs. `REVIEW_NOTES` 10's 1,562 pairs reproduces as 1,563.8. Closed.
 - 2026-11-18, `REVIEW_NOTES` 94 (contract R10-A), the whole class family, all three settings built
   and scored over 474 cohorts: `merge` 411.5 (+0.5), `nondistress` 412.0 (+1.0), `all` (the rule T19
   records as `last_px`) 412.0 (+1.0), against 411.0 shipped. The for-cause (`GDR`) class is therefore
@@ -1162,7 +1181,7 @@ One line per condition: ID, current status, and the best remaining action.
 | T06 | Q1, loose pairs 1999-2002 | narrowed | needs the late-sample population (T27) |
 | T07 | Q2, frozen-quote Nasdaq 1973-82 | narrowed | needs the 2002 CRSP file (T26) |
 | T08 | Q3, Figure 1 pair rank | narrowed, unscored | needs the 2002 share-code coding (T26) |
-| T09 | Q5, top-5/20 sector mix | narrowed; delisting lever closed (411.5) | try the price-sign day rule (the only lever left) |
+| T09 | Q5, top-5/20 sector mix | narrowed; no untried lever is left (`REVIEW_NOTES` 102) | none inside our data: the price-sign day rule is closed (361.5 / 365.0, 300.5 / 304.0 on the 729 main-cache cells, +0.5 of T09's 3.5 and the printed counts 20-24% short), as is the delisting lever (411.5); only the RFS's own coding and vintage remain (T27) |
 | T10 | Q6, Transportation levels | narrowed; 47xx lever closed (attribution) | none; needs the paper's pair list |
 | T11 | Q7, Table 2 trigger | narrowed, 2 tilde | none; formation-stage matching depth |
 | T12 | Q8, universe count and era split | narrowed | decide the share filter (T16); era split not testable |
