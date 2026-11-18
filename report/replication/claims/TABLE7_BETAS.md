@@ -1,4 +1,5 @@
-# Table 7's market-beta gap: mostly the factor, with a book-level tail (round 10C)
+# Table 7's market-beta gap: mostly the reversal factor, and the book-level tail is the
+# loose-pair tail (rounds 10C and 11A, final)
 
 Table 7 is the largest cross block of the check after Table 8: 136 cells, 34 check / 20 tilde /
 82 cross = 44.0 of 136. Its failure has one face. The eight book disaggregations reproduce the
@@ -223,6 +224,14 @@ show: `beta_CAPM - sum_k b_k beta_k - b_r theta`.
 | All Short | 1.025 | 0.731 | +0.031 | -0.138 | 0.917 | **+0.186** |
 | All Spread | 0.112 | -0.145 | -0.009 | -0.145 | -0.042 | **+0.103** |
 
+The "implied market" column is **our** book's five-factor market loading, not the paper's CAPM
+beta: it is our measured CAPM beta plus the market components of the paper's own printed
+SMB/HML/momentum/reversal loadings (the two middle columns), so 0.494 is what the top-20 long book
+would print inside the paper's frame against its printed 0.476. The reverse quantity - the CAPM beta
+the paper's **own** printed loadings imply - is 0.476 - 0.160 + 0.069 = **0.385**, and that is the
+number our independently measured 0.404 is 0.019 **above** (`REVIEW_NOTES` 98, its fix commit
+`3e46e0d`; the T03 row once compared 0.404 with the 0.494 and read the sign backwards).
+
 The paper's own factor reproduces the four smallest books' market loadings to **+0.015 to +0.035** -
 2% to 7% of the printed loadings, at the edge of what the five-decimal print can resolve. The residual
 is confined to the two larger portfolios: **+0.149 / +0.104** in 20-after-top-100 and
@@ -325,8 +334,37 @@ than "the factor".
   consistent with the paper's own factor (residual +0.018), so the loadings no longer argue against the
   printed alpha; the claim still fails on the level of the alpha itself, and the row's stored readings
   stand.
-- No scored cell changes: 411.0 of 865 before and after, no option added, no default touched, and the
-  Table 1 = Table 7 identity (REVIEW_NOTES 33) is untouched because the books' series are not.
+- The R11-A construction lead (where the large books' excess exposure comes from) is **closed**:
+  section 7 places it in the loose-pair tail (ranks 501+, 76% of the all-pairs book's market
+  exposure), where it cancels in the long-minus-short spread, survives every universe our
+  data allows, and is made worse by the literal no-trade screen (`REVIEW_NOTES` 98,
+  `claims/LARGE_BOOK_BETA.md`). No lever this campaign holds can build a Table 7 book without it.
+- **With section 7 this page is final**: nothing in Table 7's market-loading block is open, and no
+  reading below moved a scored cell. 411.0 of 865 before and after, no option added, no default
+  touched, and the Table 1 = Table 7 identity (`REVIEW_NOTES` 33) is untouched because the books'
+  series are not.
+
+## 7. After round 11: the large-book residual
+
+`REVIEW_NOTES` 98 and `claims/LARGE_BOOK_BETA.md` located the residual of section 2.3. The all-pairs
+long book's rank bands: 1-5 0.355, 1-20 0.404, 1-120 0.534, 21-120 0.558, 101-120 0.656, 121-500
+0.863, **501+ 1.276**. Ranks 501+ are **73.3%** of the book's value-days and **76% of its market
+exposure** (contribution 0.857 of 1.137), so the residual is the **loose-pair tail**, not the
+20-after-top-100 band, whose own slices (NYSE 0.665 on 80.3% of it) sit *below* the printed beta.
+
+**It cancels in the spread.** Through Table 8's printed columns the **All spread's** residual is
+**+0.034 before 1989 and +0.007 after 1988**: the excess is a common long-and-short exposure, which is
+why Table 8's All column lands inside the print while Table 7's book rows miss by 0.10 to 0.29.
+
+**No universe our data allows reaches it.** The share-class universe (the widest we can build) moves
+the four large-book residuals by only **0.012 to 0.032**, and the paper's size screen makes three of
+the four worse. The **literal no-trade screen** (`--max-stale-share 0.0`, p. 803's sentence at its
+extreme) scores **365.0 of 865** against 411.0, pushes both residuals the wrong way (to +0.225 /
++0.168 and +0.311 / +0.212), and cuts mean pairs 21.9% below the printed 2,057.
+
+The block is final: the factor carries the four smallest books (section 2.3), the loose tail carries
+the two largest and is common to both legs, and every reading of the paper's words that could change
+which pairs the formation holds has been priced.
 
 ## 6. Reproduce
 

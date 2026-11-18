@@ -412,10 +412,10 @@ partition exactly once. The `✓` and `~` counts quoted in the same column are t
 | ID | Question | Cells it explains | Status | Next test |
 |---|---|---|---|---|
 | Q1 | Loosely matched pairs (ranks beyond about 500) are 2.5-4x too volatile in 1999-2002, so every "all" tail is off | Table 1's "all" column, 9 ✗ (Panel A skew, kurtosis, min, max, share_negative; Panel B skew, kurtosis, min, max); Table 3's "all" column, 12 ✗ (Utilities skew, kurtosis; Transportation t, kurtosis, min; Financials median, skew, kurtosis, max; Industrials skew, kurtosis, min). The Table 2 A std-of-time-open miss is resolved: censored last-five-cohort windows biased the dispersion rows, fixed by the completed-window reading (REVIEW_NOTES 23, SCORE_LOG row 11) | narrowed; the February 2000 loss is also in a large-cap-only universe (Table 9 A: minimum -6.9% against -2.7%), so it is mechanics or 1999-2000 data, not small-cap noise (cross-checks, round two); section 26 puts the whole gap in 1999-2002: without it the "all" minimum is -2.70% against the paper's -2.72% and the standard deviation 1.62% against 1.67%, while every cohort trading in 2000-02 loses 5-16% on real 22-29x Nasdaq short legs. Round 5 re-scored on all 865 cells the driver flags earlier rounds had rejected for this band, and each still loses (`REVIEW_NOTES` 76: `--short-weights value` 389.5, the three universes 349.5-359.0, `--normalization rebased` 342.5); the code-only readings scored since are in the closed-levers table below | Find what in the paper's rules or data would damp the short leg of loose pairs in 1999-2000; a -100% loss floor per trade and equal weighting were tried and rejected. Round nine splits it further with the paper's own Table 7 and Table 4: the concentrated portfolios replicate to 0-3% on both books, the whole defect is the "all" portfolio's long book (-7%) plus the dispersion of both books in the loose bands (+8% to +11%), and its factor profile is the mirror image of the paper's (market +0.06 against -0.15), so the loose pairs are a different population rather than a different weighting. The standard-error reading is not a cause of the inference cells among these: the paper fixes six Newey-West lags, and the df, median and zero-share readings flip no cell, so these cells need the levels to move - see 'Estimator conventions of Tables 1 and 3, measured' |
-| Q2 | Frozen-quote Nasdaq pairs (1973-82) fill our top ranks and earn almost nothing; the paper's top pairs earn more | Table 1's top-5 and top-20 columns, 9 ✗ (Panel A: top-5 skew; top-20 skew, kurtosis, max. Panel B: top-5 skew, max; top-20 skew, kurtosis, max); Table 3's top-5 and top-20 columns, 22 ✗ (Utilities 4, Transportation 7, Financials 5, Industrials 6). The Table 2 B top-5/top-20 mix it would also explain is Q5's 7; Figure 2's January 1975 bar is unscored | narrowed; not closable with the data we hold. The paths are read (evidence below): our top-ranked January 1975 pairs are quote-only Nasdaq names, its top pairs earn 15-25% that month. No threshold separates them without contradicting the paper's own pair count, so the question is which securities the 2002 CRSP carried, as in Q3 | Revisit only with the 2002 CRSP file, or with a paper statement about quote-only stocks; section 26 shows this month carries the small portfolios' skewness. Round 2 of the score goal closed the screen question with WRDS queries. The paper's own count settles it: a screen at 25% frozen days would drop 555 of the 2,626 stocks in the 1974-12 formation universe (21%), taking the pair count to about 1,590 against the paper's 2,057, so their screen cannot have removed our frozen names - their Nasdaq data either carried volume or was not screened. And no CRSP field can replace the missing trade flag: for the frozen and the liquid Nasdaq names alike, `stksecurityinfohist` returns tradingstatusflg 'A', exchangetier 'N/A', securityactiveflg 'Y', conditionaltype 'RW', and a populated nasdcompno, and neither `crsp.dsf` nor `crsp_q_stock` records vol or numtrd for any Nasdaq name in 1974 (the NYSE control has volume on all 128 days of 1974H2 and numtrd null throughout). Round nine closes the tuning route: --max-stale-share 0.99 / 0.95 / 0.90 / 0.85 score 173.0 / 187.0 / 182.0 / 180.5, so the shipped 0.95 is a measured maximum and the tail cells it would win (Table 1 Panel B 101-120 maximum 5.85% -> 8.86%) cost more level cells than they gain |
+| Q2 | Frozen-quote Nasdaq pairs (1973-82) fill our top ranks and earn almost nothing; the paper's top pairs earn more | Table 1's top-5 and top-20 columns, 9 ✗ (Panel A: top-5 skew; top-20 skew, kurtosis, max. Panel B: top-5 skew, max; top-20 skew, kurtosis, max); Table 3's top-5 and top-20 columns, 22 ✗ (Utilities 4, Transportation 7, Financials 5, Industrials 6). The Table 2 B top-5/top-20 mix it would also explain is Q5's 7; Figure 2's January 1975 bar is unscored | narrowed; not closable with the data we hold. The paths are read (evidence below): our top-ranked January 1975 pairs are quote-only Nasdaq names, its top pairs earn 15-25% that month. No threshold separates them without contradicting the paper's own pair count - now measured on all 865 (`REVIEW_NOTES` 102): the strictest screen the paper's own sentence describes, a trade-flagged price on every formation day, leaves **1,563.8 pairs per cohort, 24.0 % below the printed 2,057**, so the question is which securities the 2002 CRSP carried, as in Q3 | Revisit only with the 2002 CRSP file, or with a paper statement about quote-only stocks; section 26 shows this month carries the small portfolios' skewness. Round 2 of the score goal closed the screen question with WRDS queries. The paper's own count settles it: a screen at 25% frozen days would drop 555 of the 2,626 stocks in the 1974-12 formation universe (21%), taking the pair count to about 1,590 against the paper's 2,057, so their screen cannot have removed our frozen names - their Nasdaq data either carried volume or was not screened. And no CRSP field can replace the missing trade flag: for the frozen and the liquid Nasdaq names alike, `stksecurityinfohist` returns tradingstatusflg 'A', exchangetier 'N/A', securityactiveflg 'Y', conditionaltype 'RW', and a populated nasdcompno, and neither `crsp.dsf` nor `crsp_q_stock` records vol or numtrd for any Nasdaq name in 1974 (the NYSE control has volume on all 128 days of 1974H2 and numtrd null throughout). Round nine closes the tuning route: --max-stale-share 0.99 / 0.95 / 0.90 / 0.85 score 173.0 / 187.0 / 182.0 / 180.5, so the shipped 0.95 is a measured maximum and the tail cells it would win (Table 1 Panel B 101-120 maximum 5.85% -> 8.86%) cost more level cells than they gain |
 | Q3 | Kennecott-Uniroyal is the paper's pair 5 in the cohort trading from August 1963 and our pair 4 | Figure 1's pair rank - the three Figure 1 checks are pass or fail and unscored, so this question explains no scored cell of its own; every top-5 statistic it would also touch is Q2's | Subset not testable with the data we hold (see evidence). Revisit only if the 2002 share-code coding of funds can be found |
 | Q4 | What does "average decile difference for mixed pairs" (0.97-0.98 RFS, 1.0 in 1999, flat across portfolios) measure? | Table 2 B's `avg_decile_diff_mixed_pairs`, 4 ✗ (top 5, top 20, 101-120, all) | parked, and the row is now scored on the quantity the paper names: both editions print the same flat value - 0.97/0.97/0.97/0.98 in the RFS and 1.0 in every column of the 1999 draft's Table II B - and a mean of integer gaps among mixed pairs cannot be below 1, so the row is definitional on their side, not a gap we can close by matching size deciles more tightly. Our mixed-only mean is 1.67 / 1.74 / 2.17 / 2.64 (the check's row); the all-pairs mean, 1.12 / 1.22 / 1.61 / 2.15, is kept beside it as `avg_decile_diff_all_pairs` | **Answered in round nine by the paper's own prose**, which says "the stocks in mixed pairs differ on average by a single decile": the row is the mean |decile difference| *among mixed pairs*, and 0.97 means that in the paper almost every mixed pair is exactly one decile apart. Measured on our pairs with the same CRSP deciles the other rows match on: ours average 1.66 / 1.68 / 2.33 / 2.67 apart, with only 50 / 53 / 39 / 33% of mixed pairs adjacent, and recomputing the deciles inside each sector does not help (2.43 / 2.44 / 2.58 / 2.58). The row is therefore a composition fact, not a formula we have not guessed. The bug the round-nine probe exposed - `composition_stats` computing `avg_decile_diff_mixed_pairs` over *all* pairs - was fixed in SCORE_LOG row 17 and the row now scores the mixed-only mean (`REVIEW_NOTES` 54) |
-| Q5 | Top-5 and top-20 sector mix: our top pairs are too purely Utilities/Financials (mixed-sector 0.10 / 0.13 against 0.20 / 0.22; Industrials 0.07 / 0.08 against 0.15 / 0.14) | Table 2 B's top-5 and top-20 sector rows, 7 ✗ (Transportation 2: both columns; Financials 1: top 5; Industrials 2: both; mixed-sector 2: both; the decile row is Q4's) | the editions disagree on the target itself: the 1999 draft's Table II B has 81% Utilities, 4% Financials and 13% Industrials in the top 5 against the RFS's 72 / 11 / 15, and ours (77 / 14 / 7.5) sits between them on Utilities and Financials but below both on Industrials. Under EDITION_1999.md's rule the RFS is the target and the draft can only veto, so the Industrials shortfall is the part worth chasing; narrowed; no reading of the paper's by-sector rule changes it (section 27: a same-sector subset of the unrestricted pairs scores 157.5 and loses two columns the paper prints). The 495x move of REVIEW_NOTES 24 leaves the top-mix cells untouched (weight_utilities 0.774 in both states) and fixes only the far end of the Utilities ranking; not the sector map, the stale limit, funds or post-1983 data errors (sections above and below); the RFS gap is bigger than the 1999 gap. The unknown-SIC fallback order was reversed and shipped (header SIC first, REVIEW_NOTES 22, SCORE_LOG row 10): it moves eight Table 3 cells but none of the top-mix cells, so the question stands | Find what differs between the RFS and 1999 editions' data; delisting handling and the price-sign day rule remain untried |
+| Q5 | Top-5 and top-20 sector mix: our top pairs are too purely Utilities/Financials (mixed-sector 0.10 / 0.13 against 0.20 / 0.22; Industrials 0.07 / 0.08 against 0.15 / 0.14) | Table 2 B's top-5 and top-20 sector rows, 7 ✗ (Transportation 2: both columns; Financials 1: top 5; Industrials 2: both; mixed-sector 2: both; the decile row is Q4's) | the editions disagree on the target itself: the 1999 draft's Table II B has 81% Utilities, 4% Financials and 13% Industrials in the top 5 against the RFS's 72 / 11 / 15, and ours (77 / 14 / 7.5) sits between them on Utilities and Financials but below both on Industrials. Under EDITION_1999.md's rule the RFS is the target and the draft can only veto, so the Industrials shortfall is the part worth chasing; narrowed; no reading of the paper's by-sector rule changes it (section 27: a same-sector subset of the unrestricted pairs scores 157.5 and loses two columns the paper prints). The 495x move of REVIEW_NOTES 24 leaves the top-mix cells untouched (weight_utilities 0.774 in both states) and fixes only the far end of the Utilities ranking; not the sector map, the stale limit, funds or post-1983 data errors (sections above and below); the RFS gap is bigger than the 1999 gap. The unknown-SIC fallback order was reversed and shipped (header SIC first, REVIEW_NOTES 22, SCORE_LOG row 10): it moves eight Table 3 cells but none of the top-mix cells, so the question stands | Find what differs between the RFS and 1999 editions' data. Both levers once listed here are now measured and closed: delisting and merger handling after 1983 (411.5, REVIEW_NOTES 94) and the price-sign day rule (361.5 for `price_common` and 365.0 for `volpos_common`, with 1,799.8 / 1,847.1 stocks and 1,563.8 / 1,606.7 pairs per cohort against the printed 2,317 and 2,057; REVIEW_NOTES 102). No untried lever is left for Q5 |
 | Q6 | Transportation: our top-5, top-20 and "all" means, t-stats and medians are too high (top-5 mean 0.89% against 0.50%) | Table 3 Transportation, 10 ✗ in all: 4 on its level rows (top-5 mean, t and median; "all" t - this question's own cells, inside Q1's and Q2's column sets) and 6 on its tails (top-5 skew, kurtosis, min; top-20 skew; "all" kurtosis, min - Q2's and Q1's) | narrowed; the membership end was tried too: 46xx pipelines out is neutral, 41xx transit out and 47xx services out each lift Transportation by half a cell and cost Industrials a full one (REVIEW_NOTES 24). Section 26: a level gap, not a tail gap -- the standard deviations match (3.93 / 2.93 / 2.96% against 3.89 / 2.94 / 2.87%), the mean is 2x in both sub-periods (1.22% before 1989, 0.48% after) and the ten largest months are only 24% of the total, so it is a selection difference of about two pairs per cohort among roughly 54 | The sector count already matches (61); check pairs and SIC 47xx, then sample noise (about 61 stocks). The standard-error reading is not a cause of the inference cells among these: the paper fixes six Newey-West lags, and the df, median and zero-share readings flip no cell, so these cells need the levels to move - see 'Estimator conventions of Tables 1 and 3, measured'. |
 | Q7 | Table 2 trigger: ours 0.041 / 0.047 against 0.0476 / 0.0528 (the check reads 0.0409 / 0.0466 on the RMS trigger) | Table 2 A's trigger row, 0 ✗ (2 ~: top 5 and top 20); the rest of Panel A - the trigger's 101-120 and "all" cells and the other five rows - scores 17 ✓ / 5 ~ | narrowed: sigma as the RMS of the spread about zero gives 0.0409 / 0.0467 and the 1999 draft's 0.0399 / 0.0449 exactly (round six); shipped (REVIEW_NOTES section 21) | The formula question is closed (2026-10-28, 'Table 2 Panel A counting conventions'): the trigger follows Table 2's own note, and composition explains about 1.5 of the 14% top-5 gap, so what remains (top 5 / top 20 still 14% / 12% low) is a formation-stage, matching-depth gap; only a formation-stage experiment can move it. Round nine rules out a trigger error as the cause of the tail gap: the same portfolios' Table 4 persistence is right for the top 5 and top 20 (0.11 / 0.14 and 0.24 / 0.24) and only the 101-120 band is off (0.07 / 0.19), so the depth of the trigger and the shape of the returns disagree in one band rather than everywhere |
 | Q8 | Universe size: ours 2,009 pairs against 2,057 (-4% before 1997, +5% after), Financials 347 against 371 | Table 3's stocks-per-cohort row, 0 ✗ (3 ✓, 1 ~: Utilities 137 against 156); indirect through Q1, Q2 and Q3 | narrowed: adding shares of beneficial interest (REITs, trusts) gives 2,034 pairs and Financials 376 but scores 168.5 and leaves the era split (round five) | Explain the era split; decide whether the share filter should take beneficial-interest shares |
@@ -462,7 +462,7 @@ against 411.0, and two of them pass it (the last row).
 |---|---|---|
 | `--normalization rebased` (trading prices rebased to 1) | 291 cells (143.5 against 187.0) | 342.5, loses |
 | `--short-weights value` (a short weighted by the stock's value) | 323 cells (183.5 against 187.0) | 389.5, loses |
-| `--universe volpos_common` / `vol_ns` / `price_common` | 291 cells | 359.0 / 349.5 / 357.0, all lose |
+| `--universe volpos_common` / `vol_ns` / `price_common` | 291 cells | 359.0 / 349.5 / 357.0, all lose; re-scored on all 865 in R12 (`REVIEW_NOTES` 102): **365.0 / not re-run / 361.5**, both far below the 411.0 baseline |
 | `--max-stale-share 0.90` / `0.99` | 323 cells | 396.0 / 389.0, both lose |
 | `--telephone-sic 481x` | 291 cells | 401.5, loses |
 | `--waste-sic utilities` | 291 cells | 404.0, loses |
@@ -674,8 +674,11 @@ Readings:
 
 **What this settles for Q5.** The gap is not a ranking, sector-map, stale-limit or fund effect. It is
 absent from the 1999 edition's pair characteristics and present in the RFS ones, so it is specific to
-what the RFS computed. Untried: delisting and merger handling after 1983, the price-sign day rule, and
-whether the RFS used a different CRSP vintage for 1997-2002.
+what the RFS computed. Both levers named here have since been measured and closed: delisting and
+merger handling after 1983 (411.5 on 865, and Table 2 Panel B byte-identical, REVIEW_NOTES 94) and the
+price-sign day rule (361.5 for `price_common`, 365.0 for `volpos_common`, REVIEW_NOTES 102). Left:
+whether the RFS used a different CRSP vintage for 1997-2002, which is the population question T27
+records and needs data we do not hold.
 
 
 
@@ -810,12 +813,18 @@ but the five-source sweep (section 15) moved Table 3 by at most 6 of 135 points 
 Every number in this section is either (a) printed in the paper, or (b) computed by
 `scripts/paper_consistency.py` from the factor series the paper's own "Factor sd" column
 identifies; the machine record is `analysis/paper_consistency.json`, and
-`tests/test_paper_consistency.py` pins the headline figures so they cannot rot:
+`tests/test_paper_consistency.py` and `tests/test_paper_consistency_agreement.py` pin the
+headline figures so they cannot rot:
 
 ```bash
 python scripts/paper_consistency.py            # prints the tables, exits non-zero on drift
 python scripts/paper_consistency.py --json report/replication/analysis/paper_consistency.json
 ```
+
+The script reads **French's 2005 archives**, the vintage the paper had and every scored check
+runs, and Table 8's loadings at their **printed five decimals** - both fixed in R12 (contract
+R12-A, `REVIEW_NOTES` 102, on the audit of `REVIEW_NOTES` 99). Every figure below is the
+regenerated output, and the vintage is printed in it on the `Factors:` line.
 
 No cohort cache is needed. The factor sections need French's public zips and the
 Goyal-Welch workbook; the Table 4 Ibbotson control additionally needs the WRDS
@@ -852,15 +861,16 @@ Table 8 prints a "Factor sd" column, once per panel. Compared with the series we
 | panel | market | SMB | HML | momentum | reversal |
 |---|---|---|---|---|---|
 | pre-1989 printed | 0.04580 | 0.02923 | 0.02597 | 0.03506 | 0.07228 |
-| pre-1989 measured | 0.04595 | 0.02919 | 0.02601 | 0.03497 | 0.02588 (French `ST_Rev`) |
+| pre-1989 measured | 0.04580 | 0.02920 | 0.02610 | 0.03500 | 0.02588 (French `ST_Rev`) |
 | post-1988 printed | 0.04390 | 0.03856 | 0.03641 | 0.04926 | 0.04448 |
-| post-1988 measured | 0.04449 | 0.03885 | **0.03359** | 0.04941 | 0.04032 (French `ST_Rev`) |
+| post-1988 measured | 0.04407 | 0.03887 | 0.03644 | 0.04937 | 0.04032 (French `ST_Rev`) |
 
-Seven of the eight printed FF/momentum standard deviations reproduce ours to three
-decimals. The miss is post-1988 HML, 0.03641 printed against 0.03359 measured: close,
-but not a three-decimal match, and it is the only one. That is enough to identify the
-four Fama-French/momentum factors as the series we hold, in the vintage we hold, while
-leaving the usual small vintage differences in place.
+**All eight** printed FF/momentum standard deviations reproduce ours to three decimals on
+the 2005 archives this section reads. On today's files the same test misses one, post-1988
+HML (0.03641 printed against 0.03359 measured, -7.7 %), which is why this section used to
+report seven of eight: that was a vintage artefact of the script's old default, not a
+loose match (`REVIEW_NOTES` 99's vintage table, `REVIEW_NOTES` 102). Either way the four
+Fama-French/momentum factors are the series we hold.
 
 The reversal factor is the one series the paper prints statistics for but that we
 cannot name: its printed standard deviation is **2.8x** French's short-term reversal
@@ -895,8 +905,8 @@ That is the first thing to look at, and it is a diagnostic rather than a contrad
 |---|---|---|---|---|---|
 | top 5 | 2.259 % | 0.19 | 1.53× | 1.95× | 0.952 |
 | top 20 | 1.689 % | 0.23 | 1.46× | 2.03× | 0.947 |
-| 101-120 | 1.527 % | 0.26 | 1.32× | 1.86× | 0.932 |
-| all | 1.651 % | 0.70 | 2.59× | 3.92× | 0.911 |
+| 101-120 | 1.527 % | 0.26 | 1.33× | 1.85× | 0.931 |
+| all | 1.651 % | 0.70 | 2.60× | 3.92× | 0.911 |
 
 **The four-loading total is not a bound, and the earlier version of this document was
 wrong to call it one.** It argued that the four-factor R² is a lower bound for the
@@ -911,7 +921,7 @@ var(b_ff'f + b_rev r) = b_ff' Sigma b_ff  +  2 b_rev cov(r, b_ff'f)  +  b_rev^2 
 whose cross term is free to be negative. A column can therefore have its four loadings
 alone exceed `sigma_y^2` and still be realised, by a reversal factor strongly
 anti-correlated with them. The printed columns require exactly that: `rho` of
-**−0.952 / −0.947 / −0.932 / −0.911**, every one inside [−1, 1]. Each column is feasible
+**−0.952 / −0.947 / −0.931 / −0.911**, every one inside [−1, 1]. Each column is feasible
 on its own.
 
 Worked example, "all", pre-1989, diagonal terms:
@@ -925,7 +935,7 @@ Worked example, "all", pre-1989, diagonal terms:
                          5.672e-4      against sigma_y^2 = (0.01651)^2 = 2.726e-4
 ```
 
-The diagonal is 2.08× the total variance and the measured cross terms take it to 2.59×,
+The diagonal is 2.08× the total variance and the measured cross terms take it to 2.60×,
 so the reversal factor has to supply a large *negative* covariance with the four-factor
 fit to bring the total back to the printed 0.70.
 
@@ -943,16 +953,25 @@ exactly when the four factors do not explain more than all of its variance:
 
 | panel | R² of the implied reversal factor on Mkt-RF/SMB/HML/UMD | feasible? | cond(B) | rounding: share feasible | rounding: 1st / 50th / 99th pct | French ST_Rev's own R² |
 |---|---|---|---|---|---|---|
-| Panel A, pre-1989 | **0.950** | yes (≤ 1) | 103 | **98.2 %** | 0.931 / 0.951 / **1.006** | **0.256** |
-| Panel B, post-1988 | 0.790 | yes (≤ 1) | 9 | 82.0 % | 0.601 / 0.810 / 1.204 | 0.132 |
+| Panel A, pre-1989 | **0.943** | yes (≤ 1) | 103 | **99.8 %** | 0.928 / 0.945 / 0.989 | **0.259** |
+| Panel B, post-1988 | 0.784 | yes (≤ 1) | 9 | 84.4 % | 0.599 / 0.806 / 1.176 | 0.130 |
 
 The rounding column perturbs every input within half a unit of its own last printed digit
-— 5e-4 for a loading printed as `-0.434` but 5e-5 for one printed as `0.0357`, since
-Table 8 prints three significant figures — and re-solves the joint system each time. Panel
-A survives 98.2 % of those draws, with the 99th percentile at 1.006: feasible, and by a
-margin of about one rounding step rather than a wide one. Panel B's own joint figure sits
-lower but its tail crosses 1 in 18 % of draws, so its feasibility is thinner than Panel
-A's — the opposite of what a per-column reading would suggest.
+— 5e-6 for a loading the paper prints to five decimals (`-0.43395`), half a percent for a
+two-decimal R², 5e-6 for a five-decimal standard deviation — and re-solves the joint system
+each time. Panel A survives 99.8 % of those draws, with the 99th percentile at 0.989:
+feasible, and not narrowly. Panel B's own joint figure sits lower and its tail crosses 1 in
+15.6 % of draws, so its feasibility is thinner than Panel A's — the opposite of what a
+per-column reading would suggest.
+
+Two corrections the R12 rerun made to this block, neither moving a verdict
+(`REVIEW_NOTES` 99 and 102). The loadings used to come from `paper_cells.json`'s
+three-significant-figure transcription (`-0.434` for `-0.43395`) and the width was half a
+unit of the *third significant figure*, some thirty times the paper's own slack; at the
+print's own precision the joint R² is **0.9434**, not the 0.9502 this document carried, and
+the rounding band stops being thin. The levels also used to be today's factor files'
+rather than the 2005 archives'; the agreement *within* a panel is what the finding rests
+on, so it is unchanged.
 
 The condition number of 103 is reported and gated (the gate fails if it passes 200), so
 "not a knife-edge" is a checked statement rather than an impression. This document makes
@@ -961,12 +980,12 @@ check is out of reach.
 
 ### What the numbers do say
 
-The reversal factor that Panel A requires is one whose variance is **95 % explained** by
+The reversal factor that Panel A requires is one whose variance is **94 % explained** by
 Mkt-RF/SMB/HML/UMD. The reversal series that actually exists, French's `ST_Rev`, is
 **26 %** explained by the same four factors over the same months. Section 4 adds the mean
-identity: the same columns pin the factor's premium at 2.19 %/month with a 7.23 % monthly
+identity: the same columns pin the factor's premium at 2.18 %/month with a 7.23 % monthly
 standard deviation, where `ST_Rev` averages 0.64 % with σ 2.59 %. The printed
-t-statistics (4.44 to 7.98) are not brought in as evidence here: at the 95 % collinearity
+t-statistics (4.44 to 7.98) are not brought in as evidence here: at the 94 % collinearity
 the joint test requires, the partial standard deviation of the reversal factor is about
 1.6 % rather than 7.2 %, and the printed t's are what that would produce.
 
@@ -987,10 +1006,10 @@ The same test applied where it can pass:
 
 | panel | printed R² | R² from the four loadings | required \|rho\| for reversal | verdict |
 |---|---|---|---|---|
-| Panel B top 5 | 0.02 | 0.03 | 0.66 | feasible |
-| Panel B top 20 | 0.04 | 0.07 | 0.87 | feasible |
-| Panel B 101-120 | 0.19 | 0.15 | 0.36 | feasible |
-| Panel B all | 0.64 | 0.27 | 0.06 | feasible |
+| Panel B top 5 | 0.02 | 0.03 | 0.65 | feasible |
+| Panel B top 20 | 0.04 | 0.07 | 0.86 | feasible |
+| Panel B 101-120 | 0.19 | 0.15 | 0.37 | feasible |
+| Panel B all | 0.64 | 0.26 | 0.06 | feasible |
 | Table 4 all | 0.54 | 0.38 | 0.01 | feasible |
 
 Panel B and Table 4 pass. That matters twice: it shows the test is not constructed to
@@ -999,7 +1018,7 @@ fail, and it corrects an earlier version of this document.
 **Correction.** A previous draft scored Panel B 101-120 against the wrong sample's
 standard deviation and reported a requirement of |rho| = 2.02. That came from dividing by Table 1 Panel B's *full-sample* standard
 deviation (1.440 %) where Panel B prints its own post-1988 `post_std` of **1.121 %**.
-With the correct figure the required correlation is **+0.36**, which is feasible. The
+With the correct figure the required correlation is **+0.37**, which is feasible. The
 "7 infeasible Panel B cells" do not exist, and the earlier headline count of 35 cells
 was wrong for the same reason. The script now takes every `sigma_y` from the same
 panel it scores, and `_verify` fails if Panel B stops being feasible.
@@ -1028,14 +1047,14 @@ portfolios of a panel must agree:
 
 | panel | implied reversal premium per portfolio | agreement |
 |---|---|---|
-| Table 4, full sample | 2.267 / 2.384 / 2.392 / 2.317 %/month | 0.13 pp |
-| Table 8 Panel A, pre-1989 | 2.188 / 2.187 / 2.185 / 2.189 %/month | **0.004 pp** |
-| Table 8 Panel B, post-1988 | 2.693 / 2.654 / 2.617 / 2.652 %/month | 0.08 pp |
+| Table 4, full sample | 2.284 / 2.401 / 2.379 / 2.305 %/month | 0.12 pp |
+| Table 8 Panel A, pre-1989 | 2.181 / 2.182 / 2.184 / 2.185 %/month | **0.004 pp** |
+| Table 8 Panel B, post-1988 | 2.596 / 2.564 / 2.656 / 2.602 %/month | 0.09 pp |
 
 Panel A's four portfolios agree to four thousandths of a percentage point a month on a
 quantity none of them was calibrated to. That is not a coincidence: the paper's
-reversal block is internally consistent, with a premium of about **2.19 %/month**
-pre-1989 and **2.65 %/month** post-1988, and printed standard deviations of 7.23 % and
+reversal block is internally consistent, with a premium of about **2.18 %/month**
+pre-1989 and **2.60 %/month** post-1988, and printed standard deviations of 7.23 % and
 4.45 %.
 
 French's `ST_Rev` averages 0.64 %/month with a standard deviation of 2.59 %. So the
@@ -1121,7 +1140,7 @@ census of section 2 carries the consequence (class C, 200 cells at 0.20).
 
 | claim | command | expected |
 |---|---|---|
-| all findings | `python scripts/paper_consistency.py` | 15 `OK` lines, exit 0 (14 + 1 `SKIP` without the WRDS parquets) |
+| all findings | `python scripts/paper_consistency.py` | 16 `OK` lines, exit 0 (15 `OK` + 1 `SKIP` without the WRDS parquets) |
 | pins | `pytest tests/test_paper_consistency.py -q` | passed |
 | finding 5's re-ranking | `python scripts/experiments/table7_rerank.py` | the 72-row table of `REVIEW_NOTES` 82, 0 passing the ship test |
 | score | `make -s benchmark` | the SCORE_LOG's current line |
@@ -1145,6 +1164,12 @@ lean on, and writes the record to `analysis/reversal_factor_audit.md`
    bottom three deciles less the T-bill gives 0.0685 with the implied correlations,
    which is the scored series of SCORE_LOG rows 20-21 and the hypothesis section 3
    records.
+
+The constructions were ranked a third time since, against the covariance vector both Table 8 panels
+imply with the reversal factor's standard deviation free in a band: of 78 constructions, 2 close the
+norm gap in both panels, 2 keep the factor's direction after 1988 and 2 sit inside both bands, and
+none does all three. `claims/PANEL_A_RERANK.md` carries the targets, the rule and the tables
+(`REVIEW_NOTES` 103).
 
 ## How to update this page
 
