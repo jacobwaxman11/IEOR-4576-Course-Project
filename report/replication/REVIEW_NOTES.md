@@ -1937,7 +1937,7 @@ value, no threshold and no row of `SCORE_LOG.md` changes, and the score is 411.0
 Contract R12-D, branch `docs/r12-summary`. The page that already existed is now the campaign's final
 summary, per round 9's rule of one home per fact: no `SUMMARY.md` was created, and every number on
 the page links to its ledger rather than copying it. No new measurement was made; the only thing run
-is the reproduce command, whose score line is quoted below. The page is 252 lines (the contract's
+is the reproduce command, whose score line is quoted below. The page is 253 lines (the contract's
 guide was about 230: it carries the seven required parts, the seventeen exhibit rows the generator
 pins, thirteen lever rows and the nine-class census). `$Q/.review/r12/D/SOURCES.md` lists every
 number on the page with its `file:line`, and `$Q/.review/r12/D/check_sources.py` re-checks all 73 of
