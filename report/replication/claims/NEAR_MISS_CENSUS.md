@@ -157,7 +157,7 @@ transferable to the shipped check.
 | 25 | Table 3 modal 18-month label | `... --label modal18` | 405.5 | REVIEW_NOTES 83 |
 | 26 | Table 3, unknown-SIC stocks dropped | `... --label nosic_drop` | 399.5 | REVIEW_NOTES 83 |
 | 27 | Table 3, 481x telephone as its own group | `... --label 481x` | 401.5 | REVIEW_NOTES 83 |
-| 28 | delisted leg closes at its last available price, no delisting return | `--delist-loss last_px` | 412.5 | REVIEW_NOTES 83 |
+| 28 | delisted leg closes at its last available price, no delisting return | `--delist-last-px all` (round 6: `table3_sectors.py`) | 412.0 on the driver's full build; 412.5 in the round-6 engine, not reproduced | REVIEW_NOTES 83, 94 |
 | 29 | $5 floor on the cheaper leg | `--min-price 5` | 398.0 | REVIEW_NOTES 83 |
 | 30 | both legs in one sector group | `--match same-sector` | 394.5 | REVIEW_NOTES 83 |
 | 31 | today's factor files instead of the 2005 archives | `--factor-vintage today` | 411.0 (neutral: Table 7 -1.0, Table 4 +0.5, Table 8 +0.5) | REVIEW_NOTES 72 |
@@ -172,7 +172,7 @@ scores: they cannot be added to a full-check number without re-running the check
 **What the library says before any combination is run.** Of the 31 full-check rows, exactly five sit
 above 411.0: `--cohort-weights selected` 411.5 (+0.5), the two share-class variants 415.0 (+4.0,
 which REVIEW_NOTES 87 records as indefensible as the paper's universe), the first-formation-day
-Table 3 label 411.5 (+0.5, one cell, no textual support), and `last_px` 412.5 (+1.5, expressly the
+Table 3 label 411.5 (+0.5, one cell, no textual support), and `last_px` 412.0 (+1.0 on the driver's full build, REVIEW_NOTES 94; first recorded as 412.5, expressly the
 paper's robustness variant rather than its stated rule). Every other reading loses, most by more
 than five points.
 
