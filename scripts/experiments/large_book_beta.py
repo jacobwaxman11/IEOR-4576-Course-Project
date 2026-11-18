@@ -207,6 +207,14 @@ def control_series(cdir: Path) -> dict:
     return out
 
 
+def _value_days(value: np.ndarray, calendar: pd.DatetimeIndex) -> dict:
+    """Value-days held by a slice, split by Table 8's halves."""
+    total = value.sum(axis=1)
+    pre = np.asarray(calendar <= ERA_EDGE)
+    return {"all": float(total.sum()), "pre": float(total[pre].sum()),
+            "post": float(total[~pre].sum())}
+
+
 def _book(pay: np.ndarray, value: np.ndarray) -> np.ndarray:
     """``sum dL / sum L`` over the columns given; NaN on a day with no such position."""
     num = pay.sum(axis=1)
@@ -259,8 +267,8 @@ def build_cohort(job: dict) -> dict:
             counts[key] = float(
                 pd.Series(held, index=calendar)
                 .groupby(calendar.to_period("M")).mean().sum())
-            values[key] = float(value[:, mask].sum())
-        values[("total", "all", side)] = float(value.sum())
+            values[key] = _value_days(value[:, mask], calendar)
+        values[("total", "all", side)] = _value_days(value, calendar)
     return {"cohort": cohort, "series": series, "counts": counts, "values": values,
             "verify": verify, "calendar": calendar,
             "control": control_series(Path(job["cache"]) / cohort)}
@@ -282,8 +290,10 @@ def aggregate(results: list) -> tuple[dict, dict, dict, dict, dict]:
             buckets.setdefault(key, {})[ts] = monthly
         for key, n in res["counts"].items():
             counts[key] = counts.get(key, 0.0) + n
-        for key, v in res["values"].items():
-            values[key] = values.get(key, 0.0) + v
+        for key, parts in res["values"].items():
+            bucket = values.setdefault(key, {"all": 0.0, "pre": 0.0, "post": 0.0})
+            for era, v in parts.items():
+                bucket[era] = bucket.get(era, 0.0) + v
         for side, book in res["verify"].items():
             contracts.setdefault(side, {})[ts] = cohort_monthly(
                 pd.Series(book, index=res["calendar"]))
@@ -311,18 +321,16 @@ def slice_table(series: dict, counts: dict, values: dict, factors: dict) -> pd.D
             continue
         dim, label, side = key
         contrib = series.get(("contrib", label, side))
-        total_value = values.get(("total", "all", side), np.nan)
-        share = values.get(key, np.nan) / total_value if total_value > 0 else np.nan
+        total_value = values.get(("total", "all", side), {})
+        slice_value = values.get(key, {})
         for era in ("full", "pre", "post"):
             months = pd.DatetimeIndex(monthly.index)
             keep = _era(months, era)
             y = monthly[keep]
             if len(y) < 24:
-                rows.append({"book": side, "dimension": dim, "slice": label, "era": era,
-                             "n_months": len(y), "beta": np.nan, "t": np.nan,
-                             "contrib_beta": np.nan,
-                             "position_months": counts.get(key, np.nan),
-                             "value_share": share})
+                rows.append(_slice_row(side, dim, label, era, len(y), np.nan, np.nan,
+                                       np.nan, counts.get(key, np.nan), slice_value,
+                                       total_value))
                 continue
             excess = _excess(y, base)
             frame = base[["market"]]
@@ -334,14 +342,26 @@ def slice_table(series: dict, counts: dict, values: dict, factors: dict) -> pd.D
                 ckeep = _era(cm, era)
                 if ckeep.sum() >= 24:
                     cbeta = float(factor_regression(contrib[ckeep], frame)["market"])
-            rows.append({"book": side, "dimension": dim, "slice": label, "era": era,
-                         "n_months": len(y), "beta": float(coef["market"]),
-                         "t": float(tstat), "contrib_beta": cbeta,
-                         "position_months": counts.get(key, np.nan),
-                         "value_share": share,
-                         "r2": float(coef["r2"]),
-                         "mean": float(excess.mean())})
+            rows.append(_slice_row(side, dim, label, era, len(y), float(coef["market"]),
+                                   float(tstat), cbeta, counts.get(key, np.nan),
+                                   slice_value, total_value,
+                                   extra={"r2": float(coef["r2"]),
+                                          "mean": float(excess.mean())}))
     return pd.DataFrame(rows)
+
+
+def _slice_row(book: str, dimension: str, label: str, era: str, n_months: int,
+               beta: float, tstat: float, contrib: float, position_months: float,
+               slice_value: dict, total_value: dict, extra: dict | None = None) -> dict:
+    """One row of the slice table, with the slice's share of the book's value-days."""
+    key = "pre" if era == "pre" else ("post" if era == "post" else "all")
+    den = total_value.get(key, 0.0) if total_value else 0.0
+    share = (slice_value.get(key, 0.0) / den) if den else np.nan
+    row = {"book": book, "dimension": dimension, "slice": label, "era": era,
+           "n_months": n_months, "beta": beta, "t": tstat, "contrib_beta": contrib,
+           "position_months": position_months, "value_share": share}
+    row.update(extra or {})
+    return row
 
 
 def _excess(series: pd.Series, base: pd.DataFrame) -> pd.Series:
@@ -528,12 +548,12 @@ def _wide(slices: pd.DataFrame, dimension: str) -> pd.DataFrame:
         for era in ("full", "pre", "post"):
             hit = group[group["era"] == era]
             row[f"beta {era}"] = float(hit["beta"].iloc[0]) if len(hit) else np.nan
+            row[f"share {era}"] = float(hit["value_share"].iloc[0]) if len(hit) else np.nan
         hit = group[group["era"] == "full"]
         if len(hit):
             row["t"] = float(hit["t"].iloc[0])
             row["contrib"] = float(hit["contrib_beta"].iloc[0])
             row["position months"] = float(hit["position_months"].iloc[0])
-            row["value share"] = float(hit["value_share"].iloc[0])
         out.append(row)
     order = {"long": 0, "short": 1}
     frame = pd.DataFrame(out)

@@ -101,21 +101,23 @@ Exchange is read for each leg on the cohort's label day (the last formation day)
 delisting-day row, never a position's primary exchange, so it falls in "other" (0.4% of the
 book).
 
-| book | slice | beta (full) | before 1989 | after 1988 | contribution | position-months | value share |
+| book | slice | beta (full) | before 1989 | after 1988 | contribution | position-months | value share (all / pre / post) |
 |---|---|---|---|---|---|---|---|
-| long | NYSE | 1.049 | 1.150 | 0.854 | 0.597 | 1,937,876 | 54.7% |
-| long | AMEX | 1.350 | 1.542 | 0.978 | 0.099 | 203,173 | 5.5% |
-| long | Nasdaq | 1.199 | 1.056 | 1.401 | 0.427 | 1,430,785 | 39.8% |
-| short | NYSE | 0.958 | 1.072 | 0.734 | 0.562 | 1,961,723 | 55.5% |
-| short | AMEX | 1.218 | 1.346 | 0.967 | 0.084 | 188,165 | 5.2% |
-| short | Nasdaq | 1.080 | 0.974 | 1.226 | 0.378 | 1,421,048 | 39.3% |
+| long | NYSE | 1.049 | 1.150 | 0.854 | 0.597 | 1,937,876 | 54.7% / 53.1% / 56.7% |
+| long | AMEX | 1.350 | 1.542 | 0.978 | 0.099 | 203,173 | 5.5% / 6.7% / 4.1% |
+| long | Nasdaq | 1.199 | 1.056 | 1.401 | 0.427 | 1,430,785 | 39.8% / 40.2% / 39.2% |
+| short | NYSE | 0.958 | 1.072 | 0.734 | 0.562 | 1,961,723 | 55.5% / 53.9% / 57.5% |
+| short | AMEX | 1.218 | 1.346 | 0.967 | 0.084 | 188,165 | 5.2% / 6.3% / 3.9% |
+| short | Nasdaq | 1.080 | 0.974 | 1.226 | 0.378 | 1,421,048 | 39.3% / 39.8% / 38.6% |
 
 Nasdaq legs have 348 months, not 474: the CRSP daily file carries no Nasdaq names in the first
 cohorts. Contributions sum to the book's 1.123 / 1.024 arithmetic beta.
 
-No exchange carries the excess. Each of the three is above 1.0 on its own, and each one's
+No exchange carries the excess. Each of the three is above 1.0 on its own, each one's
 contribution is close to its value share (NYSE 54.7% of value, 53.2% of the beta; Nasdaq 39.8%
-and 38.0%; AMEX 5.5% and 8.8%). AMEX legs are the most market-exposed per dollar and the
+and 38.0%; AMEX 5.5% and 8.8%), and the exchange mix does not move across the halves (NYSE
+53.1% -> 56.7% of the long book, Nasdaq 40.2% -> 39.2%), so the era changes in the beta column
+are not a composition shift. AMEX legs are the most market-exposed per dollar and the
 smallest slice. The one pattern worth stating: our Nasdaq long book is *more* exposed after
 1988 (1.401) than before (1.056), which is the direction the paper's own late-sample
 composition does not suggest; but the NYSE book alone (1.049) already exceeds the printed
