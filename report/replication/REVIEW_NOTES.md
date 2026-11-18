@@ -1071,6 +1071,23 @@ move between the two runs, out of 865: 101, 130, 14, 12, 56, 243, 141, 135 and 1
 exactly one "2005 archives" paragraph. `claims/CONVENTIONS_865.md` carries the anchors in full, the code
 reading of which option can reach which block, and the side-cache rule below.
 
+**Where the prior numbers came from.** `SCORE_LOG.md` rows 6-13 hold the 291-cell scores, `REVIEW_NOTES`
+76 the 865-cell re-score of six of the eight (same issuer 404.5, telephone 401.5, waste 404.0, sigma
+405.5, rebased 342.5, short 389.5), and `NEAR_MISS_CENSUS.md` 2 the capital bases (count 397.5). The
+one convention with **no 865-cell price** was the near-frozen filter's disabling value: section 76
+priced 0.90 and 0.99, and the on/off comparison exists only on 291 cells (section 18), which is why
+this row needed a build. `TBD.md` already carries three: T14 (same issuer, "narrowed, kept", last line
+404.5), and its closing paragraph puts the stale-share limit, the fully-invested denominator and the
+alternative eq. (3) weights on `GAPS.md` section 8's closed list.
+
+**One ledger line row 9 contradicts.** T22 records the combination library as measured, "none left ...
+a fourth would have to pair readings whose signatures do not overlap, of which none remain". The three
+readings of row 9 are the *same* signature -- each moves which pairs form -- and pairing them is worth
+41 points of interaction against the sum of their parts. Proposed T22 status, not applied here:
+"measured; C1-C3 lose and the same-issuer / stale-filter / sigma combination gains 6.5 over the shipped
+check (417.5), disclosed in section 100 and not adopted; the overlap between formation-stage readings
+is the exploitable part." It is recorded rather than used because ship rule 3 forbids it.
+
 **Sign change 1: the near-frozen-quote filter now earns its keep.** Sections 18 and `GAPS.md` section 9
 record this filter as a convention that *costs* the check -- the >95% screen alone read 158.5 against a
 164.0 baseline on the 291 cells of Tables 1-3 -- and it was shipped on the printed pair counts and the

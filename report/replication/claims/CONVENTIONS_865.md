@@ -58,6 +58,37 @@ to its 4.0 at 291, and not the 0.5 the 865-cell table of note 76 recorded.
 
 **Two prices changed sign, and both are disclosed below.**
 
+## What the search found before anything was built
+
+The campaign's notes, log and ledgers were read for a prior price of each convention:
+`SCORE_LOG.md` rows 6-13 for the 291-cell scores, `REVIEW_NOTES` 76 (live set) and its
+archive for the 865-cell re-score, `NEAR_MISS_CENSUS.md` section 2 for the capital bases,
+and `TBD.md` for the ledger's status of each.
+
+- Six of the eight already had a **865-cell** price in `REVIEW_NOTES` 76: same issuer
+  404.5, telephone 481x 401.5, waste as Utilities 404.0, sigma std 405.5, rebased 342.5,
+  short value 389.5. Row 8's is in `NEAR_MISS_CENSUS.md` (397.5). Those were measured on
+  the 406.0 base, so they are cited but re-measured rather than adopted; the shift table
+  below shows why (up to 4.0 points for the sigma alone).
+- **One had no 865-cell price at all**: the disabling value of the near-frozen-quote
+  filter. `REVIEW_NOTES` 76 priced 0.90 and 0.99; the on/off comparison exists only on
+  291 cells (164.0 with neither exclusion, 158.5 with the filter alone, 169.5 with both,
+  `REVIEW_NOTES` 18). That row is the reason the contract needed a build.
+- The `TBD.md` ledger already carries three of the eight. T14 is the same-issuer exclusion,
+  status "narrowed, kept", whose last line is section 76's 404.5; the ledger's closing
+  paragraph puts "the stale-share limit as a fix, the fully-invested denominator and the
+  alternative eq. (3) weights" on `GAPS.md` section 8's closed list, which is consistent
+  with all three costing points here.
+- **One ledger line row 9 contradicts.** T22 records the combination library as measured
+  with "none left in the library: ... a fourth would have to pair readings whose signatures
+  do not overlap, of which none remain". Conventions 1, 2 and 5 all move the pair set
+  (they are the same signature, not disjoint ones), and pairing them is worth **+41 points**
+  of interaction -- the opposite of the ledger's premise. Proposed T22 status, not applied
+  here: "measured; C1-C3 lose, and the same-issuer / stale-filter / sigma combination gains
+  6.5 over the shipped check (417.5), disclosed in `REVIEW_NOTES` 100 and not adopted; the
+  overlap between formation-stage readings is the exploitable part". Recording it is only
+  safe because ship rule 3 forbids acting on it.
+
 ## Sign change 1: the near-frozen-quote filter now earns its keep
 
 Note 18 and `GAPS.md` section 9 record the filter as a convention that **costs** the
@@ -112,6 +143,16 @@ first and the ship rule second:
 For the coordinator: the honest line for the header is the price, not the ranking.
 
 ## What each option can reach, read from the code
+
+All eight option names and every choice the contract names were checked against
+`scripts/03_replicate.py --help` before any build, and each exists under exactly that
+name: `--same-issuer {exclude,allow}`, `--max-stale-share SHARE|none`, `--telephone-sic
+{4811,481x}`, `--waste-sic {industrials,utilities}`, `--trigger-sigma {rms,std}`,
+`--normalization {continued,rebased}`, `--short-weights {value,position}` and
+`--capital-base {book,count,gross,long}`. The shipped values read off the code (and off
+the shared cache's `cache_meta.json`) are `exclude`, `0.95`, `4811`, `industrials`, `rms`,
+`continued`, `position` and `book`; the value that disables the stale filter is `none`
+(`_stale_share` returns `None`, dropping the volume flags `formation_columns` adds).
 
 Work the options the check header names, and how far a change to each one travels
 (`scripts/03_replicate.py`: `formation_options`, `build_cohort`, `_capital_base_options`):
