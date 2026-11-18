@@ -201,6 +201,10 @@ error. That does not make the t-statistics paper-side. It makes them a weak test
 | R2 of ST_Rev on the four | 0.2562 | 0.2586 | 0.002 | window/vintage |
 | R2 of the **scored** series on the four | not computed | **0.9493** | -- | (below) |
 
+Every figure in the left column is what the script printed **before** R12; the two defects that
+produced the 0.007 and the vintage gap were fixed in R12 (`REVIEW_NOTES` 102), and the script now
+returns **0.9434** on the same panel, i.e. this audit's number to four decimals.
+
 Three findings, all traced:
 
 1. **The 0.950 is a three-significant-figure number, not the printed one.** The script's typed
@@ -208,7 +212,8 @@ Three findings, all traced:
    figures (`-0.434` for the printed `-0.43395`, `0.452` for `0.45222`). Feeding its own values back
    reproduces 0.9509 exactly; the printed five-decimal transcriptions in `PAPER_TABLE8` give 0.9434.
    The verdict is identical, but the headline number in GAPS section 11 is 0.007 high, and it is high
-   for a reason no reader of that section can see.
+   for a reason no reader of that section can see. (Fixed in R12, `REVIEW_NOTES` 102: the script
+   reads `PAPER_TABLE8` and now prints 0.9434.)
 2. **The rounding band is wider than the print warrants.** `rounding_sensitivity` perturbs each
    loading within half a unit of its third significant figure, which is ~30x wider than the paper's
    five printed decimals. That is why it reports 98.2 % feasible with the 99th percentile at 1.006,
@@ -221,7 +226,8 @@ Three findings, all traced:
    implied reversal premium is 2.181 / 2.182 / 2.184 / 2.185 % pre-1989 and 2.596 / 2.564 / 2.656 /
    2.602 % post-1988, against the script's 2.188 / 2.187 / 2.185 / 2.189 and 2.693 / 2.654 / 2.617 /
    2.652. The agreement *within* a panel is unchanged (0.004 pp and 0.09 pp), which is the claim
-   GAPS section 11 makes, so no verdict moves -- but the levels are vintage artefacts.
+   GAPS section 11 makes, so no verdict moves -- but the levels are vintage artefacts. (Fixed in R12,
+   `REVIEW_NOTES` 102: the script reads the 2005 archives and prints the vintage.)
 
 And one gap: the script never measures the span of **the series the replication actually scores**.
 GAPS section 11 contrasts the required 95 % with French's `ST_Rev` at 26 %, and `ST_Rev` is not the
