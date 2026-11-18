@@ -1932,6 +1932,240 @@ the silent fallback -- the whole suite passes with the guard armed).
 value, no threshold and no row of `SCORE_LOG.md` changes, and the score is 411.0 before and after.
 `scripts/rebuild_manifest.json` and its pin are untouched, so the pin test sees no change.
 
+## 102. T09's price-sign day rule on all 865, T03 closed, Table 7 final, and paper_consistency.py's two defects fixed (2026-11-18): 411.0 -> 411.0 (one lever closed, two ledgers final, one script fixed)
+
+Contract R12-A, branch `replication/r12-last-lever`, worktree `$Q/.review/wt/r12-A`, scratch
+`$Q/.review/r12/A/`. Baseline from this worktree before any edit: `.private/base` **411.0 of 865**,
+the "2005 archives" paragraph present once. Four tasks, one commit each. Tests 416 passed / 10
+skipped before, **418 passed / 10 skipped** after (the two new tests are task 4's); `ruff check`
+clean repo-wide; the baseline check still prints 411.0 under the branch's defaults.
+
+### Task 1: T09's price-sign day rule, scored on all 865 cells (the lever is closed)
+
+`TBD.md` T09 named one unrun lever and `GAPS.md` section 9 listed it as untried: the price-sign day
+rule. The sentence is p. 803's, section 2.1 "Pairs formation" (the text layer puts each page's
+number in its footer, and "803" closes the page carrying the heading):
+
+> "In each pairs formation period, we screen out all stocks from the CRSP daily files that have one
+> or more days with no trade. This serves to identify relatively liquid stocks as well as to
+> facilitate pairs formation."
+
+`src/project/data.py`'s `UNIVERSES` gives the same `common` share filter three day rules, so the
+reading is which panel row counts as a traded formation day:
+
+| universe | day rule | counts when | what a no-trade day is |
+|---|---|---|---|
+| `vol_common` (shipped) | `vol_nonzero` | `prc_ok and not vol_zero` | a row whose volume is recorded **0**; a null volume is not zero, so a quote-only Nasdaq name passes |
+| `volpos_common` | `vol_pos` | `prc_ok and vol_pos` | volume recorded 0 **or missing** (`vol_pos = dlyvol > 0`) |
+| `price_common` | `tr` | `dlyprcflg == 'TR' and dlyprc > 0` | a row CRSP does not flag as an actual trade, whatever its volume |
+
+**Pre-registration** (`$Q/.review/r12/A/PREREG.md`, written before any cache was built): the
+sentence above; the two rules; the measurement (a full 474-cohort main cache per rule, then the full
+check with the four **shipped** side caches); and the ship criterion, whose binding half is the
+printed counts:
+
+> * **the printed counts are kept or improved as independent support.** `GAPS.md` S1 argues these
+>   rules cannot be the paper's, from the printed counts: the strict price-sign screen gives **1,562
+>   pairs on the published window against 2,057** (REVIEW_NOTES 10). A rule whose mean pairs per
+>   cohort falls further below 2,057 than the shipped 2,008.9, or whose mean stocks per cohort falls
+>   further below 2,317 than 2,293.1, is asserted by the paper's own printed numbers to be *not* the
+>   screen the paper used. **This is the binding condition** [...]
+> * **and T09's 7 cells improve** (strictly more of the 7 marked ✓ or ~) without the 729-cell
+>   main-cache score falling materially (it must not fall by more than the 7 cells could be worth,
+>   3.5 points).
+
+and the prediction: both targets fail the count test by 20% or more, so the reading is a sensitivity
+at best whatever the cells do, and `volpos_common` is built only if `price_common` gains on T09's
+cells.
+
+**Builds.** `--stride 24` smoke first (20 cohorts, 27 s, separate cache root; only its `figure1`
+step fails, because a strided cache has no 1963-08 cohort - a smoke artifact, not a build defect).
+Then the full builds, `--workers 4` after `free -g` showed 19 GB available: `cache_price` **474
+cohorts in 158 s** (`$Q/.review/r12/A/price_build.log`), `cache_volpos` (`volpos_build.log`), each
+scored `--aggregate-only` with the shipped side caches and the 2005 vintage into `.private/price`
+and `.private/volpos`. Both checks print the "2005 archives" paragraph once.
+
+**The scores.** Block marks read from the checks by `$Q/.review/r12/A/score_blocks.py`, which
+reproduces note 98's 729-cell figure for the shipped run exactly (350.0), so the 136 side-cache cells
+(Tables 9A, 9B, 6) are excluded from the like-for-like column and reported inside the full line:
+
+| | shipped | `price_common` | `volpos_common` |
+|---|---|---|---|
+| full check | **411.0 of 865** | **361.5 of 865** (-49.5) | **365.0 of 865** (-46.0) |
+| the 729 main-cache cells | 350.0 | **300.5** (-49.5) | **304.0** (-46.0) |
+| mean stocks per cohort | 2,293.1 | **1,799.8** (-22.3%) | **1,847.1** (-20.3%) |
+| mean pairs per cohort | 2,008.9 | **1,563.8** (-24.0%) | **1,606.7** (-21.9%) |
+| printed | 2,317 stocks / 2,057 pairs | | |
+
+Counts are the 474-cohort means of `summary.json`'s `stocks` and `pairs` (`$Q/.review/r12/A/counts.py`);
+the shipped column reproduces note 98's 2,293.1 / 2,008.9 to the digit. By block, shipped ->
+`price_common` -> `volpos_common`: Table 1 Panel A 27.0 -> 25.5 -> 25.5, Table 1 Panel B 29.5 ->
+25.0 -> 25.0, Table 2 Panel A 20.5 -> 19.0 -> 19.5, Table 2 Panel B 28.5 -> 18.0 -> 19.5, Table 3
+stocks 3.5 -> 1.5 -> 1.5, Table 3 Utilities 24.5 -> 19.5 -> 24.0, Transportation 12.5 -> 13.0 ->
+13.5, Financials 21.0 -> 14.0 -> 13.0, Industrials 18.5 -> 13.0 -> 12.0, Table 7 44.0 -> 38.0 ->
+39.5, Table 4 39.0 -> 34.0 -> 32.5, Table 8 36.5 -> 40.0 -> 39.0, the text numbers 4.0 -> 3.5 ->
+3.5.
+
+**T09's 7 cells, one by one** (Table 2 Panel B; printed value and mark, shipped / `price_common` /
+`volpos_common`):
+
+| cell | printed | shipped | `price_common` | `volpos_common` |
+|---|---|---|---|---|
+| weight_transportation, top 5 | 0.02 | 0.0118 ✗ | 0.00949 ✗ | 0.00949 ✗ |
+| weight_transportation, top 20 | 0.02 | 0.0105 ✗ | 0.00949 ✗ | 0.00949 ✗ |
+| weight_financials, top 5 | 0.11 | 0.14 ✗ | **0.0861 ~** | **0.0861 ~** |
+| weight_industrials, top 5 | 0.15 | 0.0745 ✗ | 0.0646 ✗ | 0.0646 ✗ |
+| weight_industrials, top 20 | 0.14 | 0.0819 ✗ | 0.0727 ✗ | 0.0725 ✗ |
+| share_mixed_sector_pairs, top 5 | 0.20 | 0.105 ✗ | 0.0667 ✗ | 0.0667 ✗ |
+| share_mixed_sector_pairs, top 20 | 0.22 | 0.13 ✗ | 0.0966 ✗ | 0.0968 ✗ |
+
+**One** of the seven cells moves, and in the reading's favour by marking alone: Financials' top-5
+weight tips from ✗ to ~ (+0.5 of the 3.5 points the block could be worth). The other six stay ✗ and
+five of the six move **further** from the print: Transportation's weights halve, Industrials' fall
+(0.0745 -> 0.0646 against 0.15), mixed-sector pairs fall by a third. The composition direction is
+away from the paper, which is the opposite of what Q5 needed.
+
+**Verdict: closed.** Both pre-registered conditions fail, and the count condition is not close:
+1,563.8 pairs against the printed 2,057 is the **1,562 of REVIEW_NOTES 10** (measured there on the
+old window) reproduced on all 865 cells - `GAPS.md` S1's argument is now a measurement, and it is
+right. `volpos_common` was built only because `price_common` did gain one T09 cell; it lands 3.5 points
+above it (365.0 / 304.0) and does no better on any of the 7, whose seven values agree to three digits
+(Table 2 Panel B is 19.5 against 18.0, the rest of that block moving the other way). Neither reading
+is a sensitivity worth quoting as an alternative: they are the paper's
+sentence read through flags that exclude exactly the pre-1983 Nasdaq quote-only names its printed
+count says it kept. Ledgers updated: `TBD.md` T09's "What can still be tried", its "What has been
+tried", and its INDEX row now name **no untried lever** and point at the RFS's own coding and CRSP
+vintage (T27) as the only thing left; `GAPS.md` section 8's Q5 row and section 9's "Untried"
+sentence say the same.
+
+### Task 2: T03 closed, and the 0.494 explained
+
+`TBD.md` T03's last "What has been tried" bullet compared the top-20 long book's measured CAPM beta
+(0.404) with "the paper's implied 0.494" and read the sign backwards. What 0.494 is, in one line:
+**it is our book's five-factor market loading inside the paper's frame** - our measured CAPM beta
+plus the market components of the paper's own printed SMB/HML/momentum/reversal loadings
+(`0.404 + 0.160 - 0.069`), i.e. what the top-20 long book would print against the printed 0.476. The
+reverse quantity - the CAPM beta the paper's **own** printed loadings imply - is
+`0.476 - 0.160 + 0.069 = 0.385`, and note 98's fix commit `3e46e0d` had already shown our 0.404 sits
+0.019 **above** it. The bullet is corrected to that comparison, and `claims/TABLE7_BETAS.md` section
+2.3 now carries the same one-line identification under its table (task 3's commit).
+
+T03 then gets its closing line, citing notes 85, 96 and 98: **nothing admissible is left for claim
+16**. Note 85's five readings exhaust the estimator (every full-sample one keeps the long t at 2.07
+or above; only French `ST_Rev` gets the top 5 under 1.96, and T25 excludes it); note 96's
+construction catalogue prices five book-construction choices and none moves the market loading by
+more than 0.005, with the surviving residual in the two *larger* books; note 98 puts that residual in
+ranks 501+ and puts this book 0.019 above its own implied beta. What fails is the level of the long
+alpha (40 bp at t 2.93 against 24 bp at 1.27), and no reading of the paper's words moves a level. The
+INDEX row now says "closed". No verdict was changed: claim 16 was already "not as stated" and stays
+there.
+
+### Task 3: `claims/TABLE7_BETAS.md` reads as final
+
+The page's title said "(round 10C)" and predated note 98. Title now reads "mostly the reversal
+factor, and the book-level tail is the loose-pair tail (rounds 10C and 11A, final)". A new section 7,
+"After round 11: the large-book residual", 22 lines, copies note 98 and `claims/LARGE_BOOK_BETA.md`
+with no new measurement: the residual is the **loose-pair tail** (ranks 501+ at 1.276 of market
+beta, 73.3% of the book's value-days and 76% of its market exposure); it **cancels in the spread**
+(Table 8's All column residual +0.034 / +0.007); the **share-class universe** moves the four
+large-book residuals by only 0.012 to 0.032, and the paper's size screen makes three of four worse;
+the **literal no-trade screen** scores 365.0 of 865 and pushes both residuals the wrong way (+0.225 /
++0.168 and +0.311 / +0.212). Section 5 gains a bullet closing the R11-A construction lead and a line
+saying the page is final; its T23/T03 bullets are unchanged because they were already right.
+
+### Task 4: `scripts/paper_consistency.py`'s two defects, and the 0.007
+
+`claims/CLASS_A_AUDIT.md` section 4 found two defects; both are fixed, and nothing about a verdict
+moves (R11-B showed the verdict is identical).
+
+**1. Vintage.** The script called `load_factors()` with no argument, so it read the module default,
+`current`, while every scored check runs French's **2005** archives. It now reads 2005 through a new
+`FACTOR_VINTAGE` constant and `load_check_factors()`, and prints it: the first output line is
+`Factors: French's 2005 archives (the vintage the paper had and every scored check runs)`. A
+`--factor-vintage {2005,current}` flag keeps the old reading reproducible, and the vintage is
+recorded in the JSON. On the 2005 archives **8 of 8** printed FF/momentum factor sds reproduce ours
+at three decimals (today's files miss post-1988 HML, 0.03359 against 0.03641), so the script's gate
+constant `THREE_DP_MATCHES` moved 7 -> 8 and `tests/test_paper_consistency.py`'s fixture now loads the
+scored vintage; that count rose, it was not loosened.
+
+**2. Precision.** Table 8's loadings came from `scripts/paper_cells.json` at three significant
+figures (`-0.434` for the printed `-0.43395`). The script now reads `scripts/03_replicate.py`'s
+five-decimal transcriptions (`PAPER_TABLE8`) through a new `typed_table8()`, which returns them in
+`paper_cells.json`'s own shape and units (percent for the mean, the sd and the intercept) so every
+call site keeps working; no typed value was edited, only read. `rounding_sensitivity` now perturbs
+each loading within half a unit of its **printed** last decimal (5e-6, from `BETA_DECIMALS = 5`)
+instead of half a unit of its third significant figure (5e-4 / 5e-5), which was ~30x the paper's own
+slack.
+
+**The regenerated record** (`report/replication/analysis/paper_consistency.json`, from
+`python scripts/paper_consistency.py --json ... > $Q/.review/r12/A/pc_regen.log`), old -> new:
+
+| quantity | before (current vintage, 3 s.f.) | after (2005, five decimals) |
+|---|---|---|
+| Panel A joint R2 of the implied reversal factor | 0.9502 | **0.9434** |
+| Panel A print-rounding: share of 10,000 draws feasible | 98.25% | **99.83%** |
+| Panel A rounding p01 / p50 / p99 | 0.9315 / 0.9515 / 1.0056 | **0.9284 / 0.9446 / 0.9891** |
+| Panel B joint R2 | 0.7904 | **0.7841** |
+| Panel B print-rounding: share feasible / p99 | 82.0% / 1.204 | **84.4% / 1.176** |
+| R2 of French ST_Rev on the four (pre / post) | 0.2562 / 0.132 | **0.2592 / 0.1297** |
+| Panel A mean identity, four columns | 2.188 / 2.187 / 2.185 / 2.189 %/mo | **2.181 / 2.182 / 2.184 / 2.185 %/mo** |
+| Panel B mean identity | 2.693 / 2.654 / 2.617 / 2.652 %/mo | **2.596 / 2.564 / 2.656 / 2.602 %/mo** |
+| Table 4 mean identity | 2.267 / 2.384 / 2.392 / 2.317 %/mo | **2.284 / 2.401 / 2.379 / 2.305 %/mo** |
+| per-column required rho, Panel A | -0.952 / -0.947 / -0.932 / -0.911 | **-0.952 / -0.947 / -0.931 / -0.911** |
+| per-column four-loading variance, Panel A | 1.53 / 1.46 / 1.32 / 2.59 | **1.53 / 1.46 / 1.33 / 2.60** |
+
+The zero of the two defects is the 0.9434: it is `class_a_audit.py`'s number to four decimals, which
+is what the new `tests/test_paper_consistency_agreement.py` pins (its Panel A joint R2 equals the
+audit's to 1e-3, the audit's own value asserted at 0.9434, and the script reports the 2005 vintage in
+its `Factors:` line and in the JSON). A third assertion records that the old three-significant-figure
+transcription would miss the audit by more than 5e-3, so the test fails if the precision fix is
+reverted. The test is data-light: it skips with a reason when the factor archives are LFS pointers.
+
+`GAPS.md` section 11 is rewritten to the new output: the vintage table and its "seven of eight" (now
+eight, with the miss named as today's files'), the per-column variance ratios (1.32 -> 1.33, 2.59 ->
+2.60) and required rhos (0.932 -> 0.931), the joint table (0.950 -> 0.943, 98.2% -> 99.8%,
+0.931/0.951/1.006 -> 0.928/0.945/0.989, Panel B 0.790 -> 0.784 and its band), the rounding
+paragraph (three significant figures -> the printed five decimals; "by a margin of about one
+rounding step" -> "not narrowly"; Panel B's tail "1 in 18%" -> "1 in 15.6%"), the 95% span (94%), the
+Panel B and Table 4 rho rows (0.66/0.87/0.36/0.06 -> 0.65/0.86/0.37/0.06), and the mean-identity
+premiums above. Two paragraphs say why the numbers moved and cite note 99. **No verdict changes**:
+every gate still passes (`OK: all 16 checks reproduce`), Panel A is still feasible, still above 90%
+span, still above three times `ST_Rev`'s, and the 0.9434 is still implausible as an economic series.
+
+**The check is untouched.** `scripts/03_replicate.py` is not modified on this branch
+(`git diff --name-only` lists no driver file) and mentions `paper_consistency.py` only in a doc
+string (line 2969), so the script is not on the check's path. Confirmed by measurement: two
+consecutive `--aggregate-only` runs of the baseline command into `.private/base` and
+`.private/base_b` produce `replication_check.md` files that `diff` shows identical apart from
+`cmp`'s single byte offset at line 106, the figure path each run prints for its own out-root
+(`Plot: .private/base[_b]/figures/figure1.png`); 411.0 and one "2005 archives" paragraph in both.
+
+### Test count, lint, and the baseline
+
+`pytest tests/ -q` **416 passed / 10 skipped -> 418 passed / 10 skipped** (the two new tests; the
+`test_paper_consistency.py` edits do not add tests). `ruff check` clean on the whole repo. The
+baseline command run last, after every edit, prints **411.0 of 865** with the "2005 archives"
+paragraph once (`.private/base`, `.private/base_b`).
+
+### For the coordinator (files I do not own, left untouched)
+
+- `claims/CLASS_A_AUDIT.md` section 4's comparison table is now a description of a fixed script: its
+  "Panel A joint R2" row reads `0.9502 | 0.9434 | 0.007`, which is now `0.9434 | 0.9434 | 0.000`;
+  finding 1 ("The 0.950 is a three-significant-figure number") and finding 3 (the vintage) are
+  historical and want one line each saying they were fixed in R12; the "98.25 %" and "one rounding
+  step" cells likewise move to 99.8% and "not narrowly". B owns the file's section-6 pointer; the
+  section-4 table is not assigned to anyone.
+- `GAPS.md` section 8's closed-levers table row "`--universe volpos_common` / `vol_ns` /
+  `price_common` | 291 cells | 359.0 / 349.5 / 357.0, all lose" is superseded for two of the three
+  by this round's 865-cell measurements (361.5 and 365.0, both losing by far more); the row is
+  outside my assigned part of section 8.
+- `TBD.md` T19 and `claims/CLAIM9_PRE1989.md` still carry the 412.5 that note 94 showed is 412.0 on a
+  full build (flagged there; still open).
+- `claims/NEAR_MISS_CENSUS.md` row 28 carries the same 412.5.
+- `GAPS.md` section 9's Q2 item still says "No threshold separates them without contradicting the
+  paper's own pair count" without the now-measured number; the price-sign measurement backs it
+  (1,563.8 pairs, -24.0%), and that item is C's part of the file.
+
 ## Index of archived notes (1-77)
 
 Every number below is a live identifier. The text is in
