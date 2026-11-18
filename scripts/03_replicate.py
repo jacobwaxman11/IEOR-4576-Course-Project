@@ -75,13 +75,20 @@ from project.data import (
 )
 from project.evaluation import (
     PORTFOLIOS,
+    QUANTILE_METHODS,
     cohort_monthly,
     composition_stats,
     overlap_average,
     portfolio_daily,
     portfolio_legs,
     portfolio_monthly,
+    quantile,
     restrict_to_size_deciles,
+    set_moments,
+    set_nw_correction,
+    set_quantile_method,
+    set_sign_zero,
+    share_negative,
     summary_stats,
     trading_components,
     trading_stats_from_components,
@@ -95,6 +102,7 @@ from project.factors import (
     load_factors,
     load_ibbotson_factors,
     load_losers_only,
+    set_ibbotson_market,
     set_vintage,
     vintage,
 )
@@ -1711,8 +1719,8 @@ def _daily_risk_stats(series: pd.Series) -> pd.Series:
         "mean": float(s.mean()),
         "std": float(s.std(ddof=1)),
         "serial_correlation": _daily_autocorr(s),
-        **{f"var_{q}": float(s.quantile(q / 100)) for q in (1, 5, 10, 25)},
-        "share_negative": float((s < 0).mean()),
+        **{f"var_{q}": quantile(s, q / 100) for q in (1, 5, 10, 25)},
+        "share_negative": share_negative(s),
         "min": float(s.min()),
     }).reindex(DAILY_ROWS)
 
@@ -2126,7 +2134,7 @@ def write_outputs(
                 s = strategy[1][pname][T1_FI].dropna()
                 var_rows[pname] = pd.Series({
                     "serial_correlation": monthly_autocorr(s),
-                    **{f"var_{q}": float(s.quantile(q / 100)) for q in (1, 5, 10, 25)},
+                    **{f"var_{q}": quantile(s, q / 100) for q in (1, 5, 10, 25)},
                 })
                 pre, post = s[s.index <= split], s[s.index > split]
                 halves = {
@@ -3730,6 +3738,23 @@ def _share_classes_stamp(path: str | None) -> str | None:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12]
 
 
+def _estimator_options(args) -> None:
+    """Point the moment tables at the requested estimator conventions (R10-B).
+
+    Four switches, each with the shipped reading as its default, so an
+    unswitched run is byte-identical: ``--moments`` (raw Pearson moments, the
+    reading the caption's "Absolute kurtosis is reported" asks for, p. 807),
+    ``--quantile-method`` (Table 5's percentiles), ``--sign-zero`` ("< 0", the
+    printed row label) and ``--nw-correction`` (Newey-West with or without the
+    n/(n-k) factor). ``--ibbotson-market`` is the fifth, in ``project.factors``.
+    """
+    set_moments(args.moments)
+    set_quantile_method(args.quantile_method)
+    set_sign_zero(args.sign_zero)
+    set_nw_correction(args.nw_correction)
+    set_ibbotson_market(args.ibbotson_market)
+
+
 def _capital_base_options(base: str) -> None:
     """Point the tables at the requested fully-invested base (``--capital-base``).
 
@@ -3888,6 +3913,33 @@ def main() -> None:
              "data/raw/shareclass_sb_ad.parquet, the value none the shipped filter",
     )
     parser.add_argument(
+        "--moments", choices=("raw", "sample"), default="raw",
+        help="skewness and kurtosis of the moment rows: raw Pearson central moments "
+             "(default; the caption's 'Absolute kurtosis is reported', p. 807) or the "
+             "bias-corrected spreadsheet moments (contract R10-B)",
+    )
+    parser.add_argument(
+        "--quantile-method", choices=QUANTILE_METHODS, default="linear",
+        help="interpolation of Table 5's VaR percentiles: pandas' linear default (the "
+             "shipped reading) or another numpy method (contract R10-B)",
+    )
+    parser.add_argument(
+        "--sign-zero", choices=("strict", "nonpositive"), default="strict",
+        help="the 'Observations with excess return < 0' boundary: a strictly negative "
+             "month (default, the printed label) or also a zero month (R10-B)",
+    )
+    parser.add_argument(
+        "--nw-correction", choices=("none", "df"), default="none",
+        help="Newey-West standard errors without (default) or with statsmodels' n/(n-k) "
+             "small-sample factor; the paper states neither (contract R10-B)",
+    )
+    parser.add_argument(
+        "--ibbotson-market", choices=("geometric", "excess"), default="geometric",
+        help="Table 4's Ibbotson market leg: a geometric difference like the other three "
+             "premia (default) or the arithmetic S&P 500 minus T-bill the caption's "
+             "'in excess of' reads as (contract R10-B)",
+    )
+    parser.add_argument(
         "--capital-base", choices=("book", "count", "gross", "long"), default="book",
         help="the fully-invested series Tables 1, 3, 4, 5 Panel A and 8 and Figure 4 read: "
              "the value-weighted books (default), the payoff counts sum(pi)/n_t, the "
@@ -4003,6 +4055,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     _capital_base_options(args.capital_base)
+    _estimator_options(args)
     set_vintage(args.factor_vintage)
     global REVERSAL_CSV
     REVERSAL_CSV = args.reversal_csv

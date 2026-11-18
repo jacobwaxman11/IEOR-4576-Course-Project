@@ -1195,6 +1195,77 @@ once, its four tables are byte-identical to `.private/base`'s (`cmp`), and the c
 line only, the figure path it prints for its own out-root. No typed paper value, no mark rule, no
 threshold and no ceiling is touched.
 
+## 95. A definition audit of the 165 crosses outside the reversal and paper-side classes (2026-11-18): 411.0 -> 411.0 (investigation)
+
+Contract R10-B. The page is `claims/DEFINITION_AUDIT.md`; the pre-registration is
+`.review/r10/B/PREREG.md`, written before anything was scored. Nothing ships as a scored
+change: the score, the 865 ceiling, the mark rule, every typed paper value, the manifest and
+the shared caches are untouched, and the branch's default run is byte-identical to the base.
+
+**The question.** 365 cells are cross. Class C (the reversal factor, 145 crosses) and A (the
+paper's own arithmetic, 55) have their own arguments (section 11 of GAPS), and Table 6's draw
+construction is R10-D's. This contract asked whether the rest - F, D, G, B, E, H, 165 crosses
+- are misses of the *statistic*: do we compute what the caption names?
+
+**The answer: no. Every family's estimator is the paper's, and every definitional variant
+that could be argued is measured and loses or ties.** The misses are populations.
+
+**What was audited.** The check has 233 row families; **77 carry a cross outside A and C: 295
+cells worth 94.0 points** (all 165 such crosses). The page lists all 77, one row each, with
+(a) the caption or text that defines the row, quoted with its page, (b) the function and file
+that computes ours, (c) the choices the quote leaves open or fixes, and (d) the verdict. Ten
+groups share an estimator. Nothing was measured before `PREREG.md` was written; the `grep`s it
+records found the campaign had measured one of these questions on the 291-cell set (excess
+instead of absolute kurtosis, archive section 29, 177.0) and disclosed two more as readings
+(the percentile interpolation and the serial-correlation lag, archive section 30) without
+measuring them.
+
+**The measurements.** Five conventions, seven aggregate-only runs over the shipped caches
+(`.review/r10/B/run_variants.sh`), each scored by the check itself:
+
+| reading | option | score | cells that move |
+|---|---|---|---|
+| base | none | 411.0 (322 / 178 / 365) | - |
+| percentile method: nearest rank (`lower`) | `--quantile-method lower` | 409.5 (320 / 179 / 366) | 3 |
+| percentile method: `midpoint` | `--quantile-method midpoint` | 410.0 (321 / 178 / 366) | 2 |
+| bias-corrected moments (spreadsheet SKEW/KURT) | `--moments sample` | 410.5 (321 / 179 / 365) | 1 |
+| "<= 0" instead of "< 0" | `--sign-zero nonpositive` | 411.0 | 0 |
+| arithmetic S&P 500 excess as the Ibbotson market leg | `--ibbotson-market excess` | 411.0 | 0 |
+| Newey-West with statsmodels' n/(n-k) | `--nw-correction df` | 411.0 | 0 |
+
+The percentile alternatives lose on the 1% row alone (which carries no cross at the base):
+var_1 at 101-120 goes -2.749% -> -3.067% and its t~ to ✗, "all" goes -2.170% -> -2.386% and
+its ✓ to ~, and `lower` also takes var_5 top 20 from ✓ to ~. The corrected kurtosis moves
+Table 9 B's top-5 cell from 5.90 (9.5% under the printed 5.39, ✓) to 5.936 (10.1% under, ~) -
+one cell, on a band edge. The `<= 0` boundary changes nothing because **no month of any
+portfolio's 474 is exactly zero**. The Newey-West factor moves each `nw_se` by 0.1057% and
+each t by 0.1055%, and no mark.
+
+**The one textual finding, measured and immaterial.** Table 4's caption (p. 814) calls the
+three Ibbotson premia "monthly geometric difference" and says of the fourth only that "S&P 500
+returns are calculated in excess of Treasury bill returns"; we compute all four geometrically.
+The arithmetic leg differs from ours by -0.128 bp a month (13.3 bp in its largest month),
+has a standard deviation of 4.3859% against 4.3631%, correlates 0.9999977 with it, and moves
+no regression cell by more than 6.3e-4. It is disclosed here and available as
+`--ibbotson-market excess`; it is not flipped, because the shipped geometric leg is the one
+the other three factors share and no printed value identifies either.
+
+**Two confirmations worth having.** The paper's "Observations with excess return < 0" row is
+pinned by its own text: "a portfolio of 20 pairs experienced 71 monthly periods with negative
+payoffs, compared to 124 months for a portfolio of 5 pairs" (p. 806), and 124/474 = 26.2% and
+71/474 = 15.0% are the printed 26% and 15% - so the denominator is the 474 months of the
+overlap-averaged series, which is ours. And the serial-correlation estimator is confirmed by a
+row nothing was fitted to: Table 4 prints the equity premium's serial correlation 0.05 beside
+our 0.0476, its Sharpe 0.09 beside 0.0905 and its standard deviation 4.509% beside 4.515%.
+
+**The code.** Five default-off options on `scripts/03_replicate.py` - `--moments`,
+`--quantile-method`, `--sign-zero`, `--nw-correction` and `--ibbotson-market` - reaching
+`src/project/evaluation.py`'s moment, percentile and sign helpers and `project.factors`'
+Ibbotson loader. With every option at its default the seven table CSVs of a fresh
+aggregate-only run are byte-identical to the pre-change baseline's (`.private/base2` against
+`.private/base`), and the check prints 411.0 with its "2005 archives" paragraph. The check's
+own generated text was deliberately not touched, so no other round-10 branch inherits a
+rebased `REPLICATION_CHECK.md`; this section and the claims page are the disclosure.
 
 ## Index of archived notes (1-77)
 
