@@ -5060,3 +5060,68 @@ The checks are `.private/check_wide` (411.0) and `.private/check_mixed` (412.0);
 re-aggregations are `.private/r6_s7` (411.0), `.private/r6_s7all` (415.0), `.private/r6_s7sb`
 (407.5) and `.private/r6_s7ad` (415.0). Mark-by-mark diffs come from
 `.review/r7/A/verify/diff_marks.py`, which reproduces each page's own score line before it diffs.
+
+## 88. The near-miss census and three reading combinations, all measured, none shipped (2026-11-17): 411.0 -> 411.0 (investigation)
+
+Contract R8-A asked two questions the campaign had never put to the whole check: which of the missed
+cells are near their band edges, and whether any *combination* of already-measured readings stacks on
+them. The page is `claims/NEAR_MISS_CENSUS.md`; its section 1 is the census, section 2 the library of
+31 full-check readings, section 3 the pre-registration (written before anything was scored), section 4
+the measurements and section 5 the verdict. Nothing ships; the 411.0 of 865 is unchanged, as are
+`tests/replication_conformance.json`, `SCORE_LOG.md`, the manifest and the shared caches.
+
+**The census.** Excluding the SIC-dependent surface (every Table 3 block and Table 2 Panel B's four
+sector-weight rows: 155 cells), 710 cells worth 320.0 remain, of which 457 are tilde or cross. For
+each, the distance to the band edge it has to cross, in the driver's own units
+(`gap = |ours/paper - 1|`, band at 0.25 and 0.10): 456 measured, **427 ranked**, 29 inside the page's
+own printing precision (listed, never ranked) and 1 scored against a printed zero. The distribution is
+a thin tail on a long body: 5 cells within 0.5 pp of an edge, 4 within 0.5-1 pp, 18 within 1-2 pp, 39
+within 2-5 pp, and **361 beyond 5 pp** - so the whole cheap tail is worth at most about 30 points, and
+the top ten are Table 8's post-1988 dispersion and reversal, Table 5 Panel B's daily minimum,
+Table 6's fully-invested standard deviation, Table 7's long-book SD and the Table 4 momentum
+t-statistic. The clusters (66 cells within 5 pp) sit in Table 8 (19), Table 7's short book (8),
+Table 6 (7), Table 4's Ibbotson block (7), and the dispersion rows of Tables 1, 2 A, 5 A, 5 B and 9.
+
+**The library.** 31 readings already carry a full-check score; five sit above 411.0 and every one of
+them was rejected in an earlier round for a stated reason (the two share-class variants with no
+textual support for the class list, `formstart` on one cell, `last_px` as the paper's robustness
+variant, `selected` by half a point as a tie-break inside the mark bands). The rest lose, most by more
+than five points.
+
+**The combinations.** Three were pre-registered with the ship rule fixed first (beat 411.0, textual
+support for every component, one global reading set, no per-table mixing): C1
+`--cohort-weights positions --panel-a-cohorts all`, C2 `--cohort-weights selected --panel-a-cohorts
+all`, C3 `--cohort-weights positions --capital-base count`. All three are aggregation-time readings, so
+each is one `--aggregate-only` run over the shipped caches at one worker, and all three print the
+2005-archives paragraph and 865 cells:
+
+| id | combination | score | delta | marks moved |
+|---|---|---|---|---|
+| C1 | `positions` + `panel-a-cohorts all` | 401.5 | -9.5 | 70 |
+| C2 | `selected` + `panel-a-cohorts all` | 410.0 | -1.0 | 8 |
+| C3 | `positions` + `capital-base count` | 398.5 | -12.5 | 147 |
+
+The pre-registered prediction (all three lose, C2 by least) held exactly. Two things the prediction did
+not size: **C3's damage is one block** - 10.0 of its 12.5 points are Table 4, because the payoff-count
+base rescales the fully-invested series every regression in that block is fitted to - and **the
+near-miss clusters are not where the combinations bite**: C1 and C3 both move Table 8 the right way
+(+0.5, +1.0) and lose far more in Table 4 and the sector blocks, which are not near-miss territory. The
+combination that comes closest to the baseline, C2, cancels itself: `selected` buys back its half point
+in Table 2 Panel A precisely when Panel A is read over every cohort, which is what the other half of
+the pair does.
+
+**What this closes.** The "combinations were never scored" question is now answered negatively on the
+whole paper: no admissible pairing of readings in the library beats the baseline, because their
+signatures overlap where the check is weakest (Table 4 and Table 8, both dominated by the factor frame)
+and the near-miss tail is a property of the paper's estimates, not of the levers. The next real move is
+the one REVIEW_NOTES 61 and 73 name - a factor frame that reproduces the paper's implied reversal
+factor in both subperiods - or a book definition that fixes Tables 5 and 7's tails without breaking
+Tables 1 and 4, and the second is the interaction C3 measured at -12.5 points.
+
+**One operational trap, recorded.** A fresh worktree ships `data/raw/french` and `data/raw/goyal_welch`
+as LFS pointers. The driver treats that as "factor files unavailable", prints a warning, and still
+writes a check - a **544-cell** one that scores 331.5, with Table 4 down to 4 marks, Table 8 to 16 and
+Table 7's regression block gone. It is not an error exit, and a script that only reads the score line
+will believe it. Every number in this section was taken after copying the real factor files into the
+worktree (`data/raw`, never staged); a run is only valid if its page prints 865 cells and the
+"2005 archives" paragraph.
