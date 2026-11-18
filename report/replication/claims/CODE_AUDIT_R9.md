@@ -67,7 +67,7 @@ is named in no report page; the code is then its only documentation.
 | `data.py` | `_split_pgpass` | 16 | LIVE-PROD | `src/project/data.py:59` in `wrds_username` | - |
 | `data.py` | `wrds_username` | 11 | LIVE-PROD | `src/project/data.py:82` in `wrds_connection` | - |
 | `data.py` | `wrds_connection` | 28 | LIVE-PROD | `scripts/01_get_data.py:238` in `__init__` | COMMON_RULES.md x4, DATA_REVIEW.md x1 |
-| `data.py` | `query_to_parquet` | 8 | LIVE-PROD | `report/data_review/B_checks.py:256` in `run` | COMMON_RULES.md x1 |
+| `data.py` | `query_to_parquet` | 8 | LIVE-PROD | `report/archive/data_review/B_checks.py:256` in `run` | COMMON_RULES.md x1 |
 | `data.py` | `pin_arrow_threads` | 21 | LIVE-PROD | `scripts/03_replicate.py:3402` in `build_shard` | - |
 | `data.py` | `processed_source_identity` | 14 | LIVE | traced in the 411.0 run | REVIEW_NOTES.md x1 |
 | `data.py` | `universe_flags` | 8 | LIVE-PROD | `src/project/data.py:471` in `formation_universe` | METHOD.md x1, REVIEW_NOTES.md x1 |
@@ -252,7 +252,7 @@ C1-C3 name the flag as their reproducing path, and `FULLSET_RESCORE.md` describe
 |---|---:|---|
 | `evaluation.trading_stats` | 51 | TEST-ONLY by call sites: the driver composes `trading_components` + `trading_stats_from_components` itself. It is the documented specification of Table 2 Panel A's six rows (the paper's values for each row, and why only completed windows enter the moments), named by `METHOD.md` and listed as read-checked against the spec in `REVIEW_NOTES` section 2. Deleting it would delete that documentation, not just code. Candidate for a later round if that prose is moved first. |
 | `features.ssd_matrix` | 30 | TEST-ONLY by call sites, but it is the reference implementation the fast path is checked against: `_nearest_neighbours` states it computes "the same arithmetic ... so every entry is bit-identical" and keeps the blocked form only to avoid n x n temporaries in the build. `METHOD.md` names it, and `REVIEW_NOTES` section 13 records the PR #1 fix it now guards (an empty window raising instead of returning zeros), so its tests are the regression guard for a logged bug. |
-| `data.query_to_parquet` | 8 | Referenced from `report/data_review/B_checks.py` (7 call sites) and mandated by `report/data_review/COMMON_RULES.md` as the only way row-level samples are saved. |
+| `data.query_to_parquet` | 8 | Referenced from `report/archive/data_review/B_checks.py` (7 call sites) and mandated by `report/archive/data_review/COMMON_RULES.md` as the only way row-level samples are saved. |
 
 `features._nearest_neighbours` is the deliberate non-consolidation in this area: it duplicates
 `ssd_matrix`'s arithmetic on purpose, for memory, and says so in its docstring. Folding it into

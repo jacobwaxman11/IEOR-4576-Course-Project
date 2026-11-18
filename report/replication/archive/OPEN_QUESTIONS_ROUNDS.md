@@ -782,7 +782,7 @@ Contract G tested three leads for marks and shipped nothing; `REVIEW_NOTES` 66 h
   switching any of them to move the mark would be reading-shopping. The full cell table is
   `REVIEW_NOTES` 66. Rejected, not re-run.
 - **Ibbotson block (24 cells, class G).** The SBBI monthly series is not on this account's WRDS
-  (`sbbi` and `ibbotson` schemas returned `SchemaNotFoundError`; `report/data_review/B_results/B5d_entitlements.csv`),
+  (`sbbi` and `ibbotson` schemas returned `SchemaNotFoundError`; `report/archive/data_review/B_results/B5d_entitlements.csv`),
   and Morningstar Direct is unavailable, so the block stays on Goyal-Welch's bond premia plus the
   CRSP DFSCX rebuild.
 - **Old-base levers.** The fitted trigger constant (176.5), the Nasdaq-only universe (174.0), payoff
