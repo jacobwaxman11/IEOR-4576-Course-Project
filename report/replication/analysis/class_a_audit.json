@@ -30,414 +30,552 @@
     "section": "Table 2 Panel B (composition)",
     "row": "avg_decile_diff_mixed_pairs",
     "column": "top5",
+    "ours": "1.67",
+    "paper": "0.97",
     "mark": "\u2717"
    },
    {
     "section": "Table 2 Panel B (composition)",
     "row": "avg_decile_diff_mixed_pairs",
     "column": "top20",
+    "ours": "1.74",
+    "paper": "0.97",
     "mark": "\u2717"
    },
    {
     "section": "Table 2 Panel B (composition)",
     "row": "avg_decile_diff_mixed_pairs",
     "column": "101-120",
+    "ours": "2.17",
+    "paper": "0.97",
     "mark": "\u2717"
    },
    {
     "section": "Table 2 Panel B (composition)",
     "row": "avg_decile_diff_mixed_pairs",
     "column": "all",
+    "ours": "2.64",
+    "paper": "0.98",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_intercept",
     "column": "top5",
+    "ours": "0.966%",
+    "paper": "0.353%",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_intercept",
     "column": "top20",
+    "ours": "1.114%",
+    "paper": "0.670%",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_intercept",
     "column": "101-120",
+    "ours": "0.901%",
+    "paper": "0.710%",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_intercept",
     "column": "all",
+    "ours": "0.804%",
+    "paper": "0.446%",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_intercept",
     "column": "top5",
+    "ours": "6.33",
+    "paper": "1.72",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_intercept",
     "column": "top20",
+    "ours": "8.48",
+    "paper": "4.41",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_intercept",
     "column": "101-120",
+    "ours": "9.27",
+    "paper": "6.54",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_intercept",
     "column": "all",
+    "ours": "11.5",
+    "paper": "4.19",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_market",
     "column": "top5",
+    "ours": "-0.211",
+    "paper": "-0.434",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_market",
     "column": "top20",
+    "ours": "-0.194",
+    "paper": "-0.312",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_market",
     "column": "101-120",
+    "ours": "-0.24",
+    "paper": "-0.289",
     "mark": "~"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_market",
     "column": "all",
+    "ours": "-0.284",
+    "paper": "-0.434",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_market",
     "column": "top5",
+    "ours": "-2.05",
+    "paper": "-4.29",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_market",
     "column": "top20",
+    "ours": "-2.53",
+    "paper": "-3.57",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_market",
     "column": "101-120",
+    "ours": "-4.86",
+    "paper": "-3.8",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_market",
     "column": "all",
+    "ours": "-5.5",
+    "paper": "-7.26",
     "mark": "~"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_smb",
     "column": "top5",
+    "ours": "-0.225",
+    "paper": "-0.442",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_smb",
     "column": "top20",
+    "ours": "-0.226",
+    "paper": "-0.332",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_smb",
     "column": "101-120",
+    "ours": "-0.221",
+    "paper": "-0.275",
     "mark": "~"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_smb",
     "column": "all",
+    "ours": "-0.292",
+    "paper": "-0.402",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_smb",
     "column": "top5",
+    "ours": "-1.98",
+    "paper": "-3.75",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_smb",
     "column": "top20",
+    "ours": "-2.17",
+    "paper": "-2.86",
     "mark": "~"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_smb",
     "column": "101-120",
+    "ours": "-3.93",
+    "paper": "-2.86",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_smb",
     "column": "all",
+    "ours": "-4.05",
+    "paper": "-5.76",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_hml",
     "column": "top5",
+    "ours": "-0.0173",
+    "paper": "0.0357",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_hml",
     "column": "top20",
+    "ours": "-0.00297",
+    "paper": "0.0316",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_hml",
     "column": "101-120",
+    "ours": "-0.0631",
+    "paper": "-0.0684",
     "mark": "\u2713"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_hml",
     "column": "all",
+    "ours": "-0.0505",
+    "paper": "-0.0698",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_hml",
     "column": "top5",
+    "ours": "-0.36",
+    "paper": "0.64",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_hml",
     "column": "top20",
+    "ours": "-0.0683",
+    "paper": "0.73",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_hml",
     "column": "101-120",
+    "ours": "-2.08",
+    "paper": "-1.84",
     "mark": "~"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_hml",
     "column": "all",
+    "ours": "-1.92",
+    "paper": "-1.97",
     "mark": "\u2713"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_momentum",
     "column": "top5",
+    "ours": "-0.0767",
+    "paper": "0.0129",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_momentum",
     "column": "top20",
+    "ours": "-0.0696",
+    "paper": "-0.0163",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_momentum",
     "column": "101-120",
+    "ours": "-0.171",
+    "paper": "-0.0769",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_momentum",
     "column": "all",
+    "ours": "-0.179",
+    "paper": "-0.158",
     "mark": "~"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_momentum",
     "column": "top5",
+    "ours": "-2.14",
+    "paper": "0.29",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_momentum",
     "column": "top20",
+    "ours": "-2.46",
+    "paper": "-0.5",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_momentum",
     "column": "101-120",
+    "ours": "-8.13",
+    "paper": "-2.92",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_momentum",
     "column": "all",
+    "ours": "-8.61",
+    "paper": "-5.01",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_reversal",
     "column": "top5",
+    "ours": "0.167",
+    "paper": "0.436",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_reversal",
     "column": "top20",
+    "ours": "0.2",
+    "paper": "0.333",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_reversal",
     "column": "101-120",
+    "ours": "0.247",
+    "paper": "0.288",
     "mark": "~"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_reversal",
     "column": "all",
+    "ours": "0.355",
+    "paper": "0.452",
     "mark": "~"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_reversal",
     "column": "top5",
+    "ours": "1.67",
+    "paper": "4.44",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_reversal",
     "column": "top20",
+    "ours": "2.6",
+    "paper": "3.62",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_reversal",
     "column": "101-120",
+    "ours": "6.14",
+    "paper": "4.05",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: pre_reversal",
     "column": "all",
+    "ours": "6.29",
+    "paper": "7.98",
     "mark": "~"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_r2",
     "column": "top5",
+    "ours": "0.0522",
+    "paper": "0.19",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_r2",
     "column": "top20",
+    "ours": "0.0917",
+    "paper": "0.23",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_r2",
     "column": "101-120",
+    "ours": "0.338",
+    "paper": "0.26",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "pre_r2",
     "column": "all",
+    "ours": "0.654",
+    "paper": "0.7",
     "mark": "\u2713"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "post_intercept",
     "column": "101-120",
+    "ours": "0.564%",
+    "paper": "0.363%",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: post_intercept",
     "column": "101-120",
+    "ours": "7.51",
+    "paper": "3.01",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "post_market",
     "column": "101-120",
+    "ours": "0.0163",
+    "paper": "0.00241",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: post_market",
     "column": "101-120",
+    "ours": "0.31",
+    "paper": "0.06",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "post_smb",
     "column": "101-120",
+    "ours": "0.00279",
+    "paper": "0.0233",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: post_smb",
     "column": "101-120",
+    "ours": "0.0586",
+    "paper": "0.69",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "post_hml",
     "column": "101-120",
+    "ours": "0.0257",
+    "paper": "0.0183",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: post_hml",
     "column": "101-120",
+    "ours": "0.829",
+    "paper": "0.5",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "post_momentum",
     "column": "101-120",
+    "ours": "-0.0823",
+    "paper": "-0.0884",
     "mark": "\u2713"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: post_momentum",
     "column": "101-120",
+    "ours": "-2.44",
+    "paper": "-4.17",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "post_reversal",
     "column": "101-120",
+    "ours": "0.046",
+    "paper": "0.024",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "t: post_reversal",
     "column": "101-120",
+    "ours": "1.15",
+    "paper": "0.54",
     "mark": "\u2717"
    },
    {
     "section": "Table 8 (subperiod analysis)",
     "row": "post_r2",
     "column": "101-120",
+    "ours": "0.202",
+    "paper": "0.19",
     "mark": "\u2713"
    }
   ]

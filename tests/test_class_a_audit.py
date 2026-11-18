@@ -12,6 +12,7 @@ and this file must not import it, so a change there cannot silently move the aud
 
 from __future__ import annotations
 
+import collections
 import json
 import sys
 from pathlib import Path
@@ -46,6 +47,19 @@ def test_the_69_cell_list_and_its_tally(result):
     assert cells["cells"] == 69
     assert cells["tally"] == {"✓": 5, "~": 9, "✗": 55}
     assert cells["points"] == 9.5
+
+
+def test_every_class_a_row_carries_its_printed_values(result):
+    """Task 1 asks for table, row, column, ours, paper and mark, not just the marks."""
+    rows = result["cells"]["rows"]
+    assert len(rows) == 69
+    assert all(r["ours"] and r["paper"] and r["mark"] in "✓~✗" for r in rows)
+    by_table = collections.Counter("2B" if r["section"].startswith("Table 2") else "8"
+                                   for r in rows)
+    assert by_table == {"8": 65, "2B": 4}
+    decile = [r for r in rows if r["row"] == "avg_decile_diff_mixed_pairs"]
+    assert [r["paper"] for r in decile] == ["0.97", "0.97", "0.97", "0.98"]
+    assert [r["ours"] for r in decile] == ["1.67", "1.74", "2.17", "2.64"]
 
 
 def test_panel_a_loadings_carry_more_variance_than_the_dependent_variable(result):

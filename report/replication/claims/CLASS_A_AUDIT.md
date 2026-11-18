@@ -52,6 +52,9 @@ because section 11 compared French's `ST_Rev` instead; and the trace of the thre
 points, total 411.0 of 865. The 69 are Table 8's pre-1989 regression block (7 rows x 4 columns = 28),
 its 24 t-statistics, its post-1988 101-120 coefficient column (7) and its 6 t-statistics, and Table 2
 Panel B's decile row (4): 28 + 24 + 7 + 6 + 4 = 69, read from the check rather than reconstructed.
+`class_a_audit.py` prints the 69 rows themselves -- table, row, column, ours, paper, mark -- and the
+census rule that files each one comes from `gaps_census.classify`, not from a copy, so no cell can be
+listed here that the census files elsewhere.
 
 Typed paper values were cross-checked against the PDF text layer, not taken on trust:
 `PAPER_TABLE8` and `PAPER_TABLE8_T` (**130 numbers**, p. 822) and `PAPER_TABLE2B`'s decile row

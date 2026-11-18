@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -45,6 +46,8 @@ POST_SD = 0.04448  # its Panel B value
 PRE_WINDOW = ("1963-07-31", "1988-12-31", 306)   # Table 8 caption, p. 822
 POST_WINDOW = ("1989-01-31", "2002-12-31", 168)
 PORTFOLIOS = ("top5", "top20", "101-120", "all")
+#: One scored cell as the check prints it: ``ours / paper mark``.
+CELL_VALUES = re.compile(r"^(.+?)\s+/\s+(.+?)\s+(✓|~|✗)$")
 FF = ("market", "smb", "hml", "momentum")
 
 
@@ -535,18 +538,36 @@ def decile_row(rep, ours: Path | None) -> dict:
 # --------------------------------------------------------------------------- the cell list
 
 def class_a_cells(check: Path = CHECK) -> dict:
-    """The 69 class-A cells, read from the check with the shipped census rule."""
+    """The 69 class-A cells: table, row, column, ours, paper, mark, under the shipped census rule.
+
+    The class comes from ``gaps_census.classify`` and not from a copy of it, so a cell cannot be
+    filed here that the census files elsewhere. The census reader keeps the mark only, so the two
+    printed values are read from the same cell with the same layout, ``ours / paper mark``.
+    """
     sys.path.insert(0, str(ROOT / "scripts" / "experiments"))
     import gaps_census  # the shipped rule, not a copy of it
 
     if not check.exists():
         return {"available": False, "check": str(check)}
     rows = []
-    for section, label, col, mark in gaps_census.read_cells(check.read_text()):
-        if gaps_census.classify(section, label, col) != "A":
+    section = None
+    for line in check.read_text().splitlines():
+        if line.startswith("## "):
+            section = line[3:].strip()
             continue
-        rows.append({"section": section, "row": label, "column": PORTFOLIOS[col - 1],
-                     "mark": mark})
+        if section is None or not line.startswith("|") or " / " not in line:
+            continue
+        parts = line.strip().strip("|").split("|")
+        label = parts[0].strip()
+        for col, raw in enumerate(parts[1:], start=1):
+            match = CELL_VALUES.match(raw.strip())
+            if not match:
+                continue
+            if gaps_census.classify(section, label, col) != "A":
+                continue
+            rows.append({"section": section, "row": label, "column": PORTFOLIOS[col - 1],
+                         "ours": match.group(1).strip(), "paper": match.group(2).strip(),
+                         "mark": match.group(3)})
     tally = {m: sum(r["mark"] == m for r in rows) for m in ("✓", "~", "✗")}
     return {"available": True, "check": str(check), "cells": len(rows), "tally": tally,
             "points": tally["✓"] + 0.5 * tally["~"], "rows": rows}
@@ -614,7 +635,14 @@ def render(result: dict) -> str:
     if cells.get("available"):
         t = cells["tally"]
         lines += [(f"Cells: {cells['cells']}; check {t['✓']}, tilde {t['~']}, cross {t['✗']} "
-                   f"= {cells['points']:.1f} points."), ""]
+                   f"= {cells['points']:.1f} points."), "",
+                  "| table | row | column | ours | paper | mark |",
+                  "|---|---|---|---|---|---|"]
+        for r in cells["rows"]:
+            table = "8" if r["section"].startswith("Table 8") else "2B"
+            lines.append(f"| {table} | {r['row']} | {r['column']} | {r['ours']} | "
+                         f"{r['paper']} | {r['mark']} |")
+        lines.append("")
     lines += ["## Finding 1, re-derived: Panel A's four printed loadings", "",
               ("| portfolio | printed sd | b' Sigma b | x its own variance | printed R2 |"
                " |rho| the column needs | feasible alone |"),
