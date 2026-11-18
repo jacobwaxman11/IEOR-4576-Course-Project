@@ -18,7 +18,9 @@ does not keep:
   book, read on the cohort's label day (the last formation day);
 * by size - the CRSP size decile of the leg on the label day, NYSE/AMEX breakpoints;
 * by the pair's rank inside "all" - cumulative (1-5, 1-20, 1-120, all) and disjoint
-  (1-20, 21-120, 101-120, 121-500, 501+).
+  (1-20, 21-120, 101-120, 121-500, 501+);
+* and the 20-after-top-100 book inside itself, by exchange and by size decile, against its
+  own value - the other book R10-C's residual lives in.
 
 **The reconstruction is exact, not an approximation.** Eq. (2)'s long book is ``sum dL / sum
 L`` and the shipped short weights are ``position`` (``sum Q_t r_t / sum Q_t`` with
