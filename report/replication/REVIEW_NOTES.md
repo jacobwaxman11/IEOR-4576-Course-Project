@@ -2168,6 +2168,139 @@ row now quotes the measured count (1,563.8 pairs, -24.0 %); and section 11's two
 `claims/CLAIM9_PRE1989.md` and `claims/NEAR_MISS_CENSUS.md` row 28 carry the 412.5 that note 94
 showed is 412.0 on a full build.
 
+## 103. The reversal constructions re-ranked against the factor both Table 8 panels imply (2026-11-18): 411.0 -> 411.0 (investigation)
+
+Contract R12-B. No cell moves, no option ships, no default changes: the work is
+`scripts/experiments/panel_a_rerank.py`, `tests/test_panel_a_rerank.py`, an additive
+extension of `scripts/experiments/class_a_audit.py` (Panel B's `c_req`, `s_r` and band, and the
+affine family `c(v)`, as new keys only), the page `claims/PANEL_A_RERANK.md`, `TBD.md`'s T23 and T29
+sections and INDEX rows, five lines in `GAPS.md` section 12,
+one pointer line in `claims/CLASS_A_AUDIT.md` section 6, and this section. The baseline was
+reproduced first from this worktree: **411.0 of 865**, one "2005 archives" paragraph
+(`.private/base/tables/replication_check.md`).
+
+**The control (step 0).** `python scripts/experiments/class_a_audit.py --ours .private/base/tables
+--draws 10000` on that run's tables reproduces `claims/CLASS_A_AUDIT.md` section 5 and its machine
+record: the fresh JSON is identical to the committed `analysis/class_a_audit.json` field for field,
+the two path strings aside. Section 5's rows: French `ST_Rev` `s_r` 0.02588, mean 0.806, ratio
+0.166, cosine +0.807, R2 0.259, R2 it would print 1.37 / 1.34 / 1.27 / 2.56; the scored losers-only
+series `s_r` 0.06852, mean 1.274, ratio 0.965486, cosine +0.999102, R2 0.949, R2 it would print
+0.1267 / 0.1544 / 0.1793 / 0.4979. The page printed that ratio as 0.966 where the record gives
+0.965; fixed in the review commit below.
+
+**Pre-registration.** `.review/r12/B/PREREG.md`, written after the control and the target arithmetic
+and before any candidate was built: the paper sentence (p. 813 and footnote 7, quoted), the two
+panels' targets, the 78 candidates, the five metrics, and the decision rule. The rule needs all
+three of the following **in both windows** -- a strictly smaller norm gap `|1 - |c|/|c_req||`, a
+cosine no more than 0.002 below the shipped series', and an `s_r` inside that panel's band -- before
+note 82's Table 7 test (`s < 6`, `R < R(LO)`, `M < M(LO)`) gates the 865-cell check, which would
+still be a sensitivity without p. 813's textual support. The rule as registered, quoted: "A
+candidate **beats the shipped series** `french_ew_d3_losers_only` only if, **in both windows**: (i)
+`gap` is strictly smaller than the shipped series' `gap` in that window; (ii) `cosine` is no more
+than 0.002 below the shipped series' cosine in that window; (iii) its `s_r` is inside that panel's
+feasible band." Nothing was added to it after the first candidate was scored.
+
+**Targets, both panels, French's 2005 archives, `Sigma` rescaled to Table 8's factor SDs** (the
+convention `claims/CLASS_A_AUDIT.md` section 5 uses, so its row reproduces to the last printed
+digit):
+
+| | Panel A, 306 months | Panel B, 168 months |
+|---|---|---|
+| `c_req` (market, SMB, HML, momentum) | 0.002693, 0.001665, -0.000344, -0.000382 | 0.001399, 0.000872, -0.000586, -0.000674 |
+| `\|c_req\|` | 0.0032078 | 0.0018753 |
+| `s_r` band | 0.0608 to 0.0816 | 0.0388 to 0.0566 |
+| joint R2 on the four | 0.943 | 0.784 |
+| implied premium, %/month | 2.181 / 2.182 / 2.184 / 2.185 | 2.596 / 2.564 / 2.656 / 2.602 |
+
+**Panel B is feasible**, which is what this round adds to note 99: joint R2 0.784 (0.806 on our
+measured `Sigma`), its 101-120 column needs `|rho|` 0.372, no column fails an identity, and the
+printed 0.04448 is inside the band. The post-1988 panel is a target of the same shape as Panel A,
+not a contradiction.
+
+**Results: 0 of 78 pass, measured 2026-11-18 in one run** (`.review/r12/B/panel_a_rerank.csv`: 78
+candidates x 2 windows x every metric; the page prints the tables). The shipped series ranks **7th of 78** in Panel
+A (gap 0.0345, ratio 0.9655, cosine +0.9991, `s_r` 0.06852 in band, premium 1.274 %, R2 gap mass
+0.422) and **63rd of 78** in Panel B (gap 0.6428, ratio 1.6428, cosine +0.9969, `s_r` 0.06857
+**outside** the band, R2 it would print 0.041 / 0.028 / 0.221 / 1.269 against the printed 0.02 /
+0.04 / 0.19 / 0.64).
+
+| | closer than the shipped series | keeps direction (+/-0.002) | inside the band | all three |
+|---|---|---|---|---|
+| Panel A | 6 of 78 | 12 | 22 | 4 |
+| Panel B | 62 of 78 | 2 | 25 | 0 |
+| both | 2 | 0 | 2 | **0** |
+
+The two closer in both windows are `crsp_nyseamex_ew_d4_losers_only` (Panel A gap 0.0010, cosine
+0.9989, `s_r` 0.07120 in band; Panel B gap 0.3034, cosine 0.9795, `s_r` 0.05843 above the band) and
+`crsp_nyseamex_vw_d1_losers_only` (0.0210 / 0.9793 / 0.07111; 0.6110 / 0.9445 / 0.07242).
+
+**What binds: the direction, in the second window, across two windows.** The norm is not the wall --
+it can be closed in either window, and 15 of 78 close it in both under the own-dispersion reading
+below. The band is not the wall alone -- 25 candidates reach Panel B's. What no construction does is
+shrink to Panel B's 0.0018753 *and* keep the factor's direction: only 2 of 78 are within 0.002 of
+the shipped series' post-1988 cosine (the shipped series and `french_ew_d4_losers_only`), and
+neither is in that band or closer on the earlier window's norm. The two windows also disagree about
+which construction is best: no candidate is in both top-three sets and the Spearman correlation of
+the norm gap across the windows is **-0.385**. So the contract's fourth possibility is the answer:
+the best pre-1989 construction is a different one from the best post-1988 construction, and the
+constraint that binds is the later window's direction.
+
+**The class-A lead does not survive its own test.** `claims/CLASS_A_AUDIT.md` section 6 named a
+losers-only portfolio **more** co-moving with the four factors. Widening the bottom set from three
+deciles to four moves the other way: `french_ew_d4_losers_only` has ratio 0.9337 before 1989 (gap
+0.0663 against the shipped 0.0345) and 1.4891 after, with the direction intact (cosine 0.9986 in
+both windows). The one construction that does land on Panel A's target is the NYSE/AMEX
+equal-weighted bottom-four build (`crsp_nyseamex_ew_d4_losers_only`, gap 0.0010, cosine 0.9989,
+`s_r` 0.07120 in band, R2 gap mass 0.113 against the shipped 0.422) -- and it misses Panel B on both
+the band and the direction.
+
+**Note 82's Table 7 test, run on the six new builds** (the only readings of the grid that table does
+not cover): three pass its three numeric gates and three do not -- `crsp_nyseamex_vw_d4_losers_only`
+(s 3, R 0.7061, M 0.9775, P 1.0062), `french_vw_d4_losers_only` (3, 0.8428, 1.1866, 1.2117),
+`crsp_nyseamex_ew_d4_losers_only` (5, 0.9429, 1.2907, 1.3358) pass; `french_ew_d4_losers_only` (6,
+1.3806, 1.7681, 1.8905), `crsp_all_vw_d4_losers_only` (6, 1.4522, 1.8745, 1.9964) and
+`crsp_all_ew_d4_losers_only` (6, 1.4972, 1.8980, 2.0397) do not. None can ship: `d4` is not three
+deciles, so it fails p. 813's text gate whatever its numbers.
+
+**Sensitivity, added after the rule ran** (labelled as such, not part of the rule): the band exists
+because `c` is affine in the reversal variance, so the target can be read at each candidate's own
+`s_r` instead of the printed one. 24 of 78 are then closer than the shipped series before 1989, 42
+after, 15 in both; **0 still pass all three conditions in both windows**. The caveat is that outside
+its band the affine family extrapolates a long way (the shipped series' own post-1988 cosine against
+the own-dispersion vector is 0.50), so the reading is only informative inside the band.
+
+**Tests.** Before: 416 passed, 10 skipped. After: **428 passed, 10 skipped** (the 12 new tests in
+`tests/test_panel_a_rerank.py`, all data-free: the cosine and ratio pins, the printed identity, the
+rule's three conditions and its 0.002 tolerance, the ranking order, the `d4` extension of the grid
+and its restoration). `ruff check` on the whole repo: 0 errors. The baseline check still prints
+411.0 of 865 under this branch's defaults.
+
+**What this note does not claim.** No cell is re-marked or reclassified, no option is added, no
+typed paper value, mark rule, threshold or `SCORE_LOG.md` row changes, and the score is 411.0 before
+and after. No construction was scored on the 865 cells, because none passed the first gate. The
+verdict on T23/T29 stays "measured, none passes" / "unreachable" -- only the *reason* recorded for
+T29 changes, from "it contradicts its own OLS identity" (withdrawn in note 99) to the feasibility and
+construction target above.
+
+**The coordinator's review, and the two fixes it asked for.** The result was verified
+independently (`.review/r12/coord/check_b.py`, raw factor files, none of this contract's code): the
+shipped series' pre-1989 cosine 0.99911, ratio 0.9655, `s_r` 0.06852 and post-1988 cosine 0.99688,
+ratio 1.643, `s_r` 0.06857 match the CSV above to four decimals, and the verdict stands. The two fix
+requests were my own "For the coordinator" items 1 and 3, now fixed in this section's commit, since
+the coordinator granted sections 2 and 5 of that page (A keeps section 4):
+
+1. `claims/CLASS_A_AUDIT.md` section 5's table printed the losers-only `|c|` ratio as **0.966**; its
+   own committed JSON (`analysis/class_a_audit.json`,
+   `factor_proximity.series.losers_only.norm_ratio` = 0.965486) and a fresh run both give **0.965**.
+   The row now reads 0.965, and "3.5 % short" stays (0.9655 is 3.5 %, not 3.4 %).
+2. Section 5's summary sentence and section 2's band sentence printed 0.0816 and 0.0815 as if they
+   were one number. Both now say which `Sigma` each end belongs to: 0.0816 rescaled to Table 8's
+   printed factor SDs (section 5's convention), 0.0815 on our measured `Sigma` (section 2's), a
+   difference of 0.09 of a thousandth.
+
+Item 2 of that list (`TBD.md:29-31`'s "T29-T32 are paper-side impossibilities") is routed to C by
+the coordinator, not fixed here.
+
 ## Index of archived notes (1-77)
 
 Every number below is a live identifier. The text is in

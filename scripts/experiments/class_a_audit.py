@@ -273,6 +273,9 @@ def joint_test(columns: dict[str, dict], coef: pd.DataFrame, sigma: np.ndarray,
     implied_r2 = float(c @ M @ c / v) if v > 0 else float("inf")
     return {
         "covariances": c.tolist(), "variance_reversal": v,
+        # the whole affine family c(v) = c0 + v c1, so a caller can read the target at a
+        # candidate's own dispersion rather than at the printed one (R12-B's sensitivity)
+        "covariance_intercept": c0.tolist(), "covariance_slope": c1.tolist(),
         "s_r": float(np.sqrt(v)) if v > 0 else float("nan"),
         "least_squares_residual": resid, "rank": rank, "condition_number": float(np.linalg.cond(A)),
         "implied_r2_reversal_on_four": implied_r2, "min_eigenvalue": float(eig[0]),
@@ -429,9 +432,13 @@ def panel_b_checks(rep) -> dict:
                                      rep.PAPER_TABLE8[q]["post_std"],
                                      float(coef.loc[q, "r2"]), POST_SD) for q in PORTFOLIOS}
         joint = joint_test(cols, coef, sigma.to_numpy(), POST_SD)
+        # `covariances` and `s_r` are Panel B's target for a reversal-factor search (R12-B): the
+        # same two numbers Panel A's section 5 compares a series against, for the post-1988 window.
         out[tag]["joint"] = {k: joint[k] for k in
                              ("implied_r2_reversal_on_four", "min_eigenvalue", "feasible",
-                              "condition_number", "feasible_s_r_band", "partial_sd_reversal")}
+                              "condition_number", "feasible_s_r_band", "partial_sd_reversal",
+                              "covariances", "s_r", "variance_reversal",
+                              "feasible_variance_band")}
     return out
 
 
@@ -734,6 +741,11 @@ def render(result: dict) -> str:
                      f"{abs(c['required_rho']):.3f} | {'yes' if c['feasible_alone'] else 'NO'} | "
                      f"{j['implied_r2_reversal_on_four']:.3f} | "
                      f"{'yes' if j['feasible'] else 'NO'} |")
+    for tag, c in result["panel_b_101_120"].items():
+        j, band = c["joint"], c["joint"]["feasible_s_r_band"]
+        band_txt = f"{band[0]:.4f} to {band[1]:.4f}" if len(band) == 2 else "none"
+        lines.append(f"| {tag} target | |c| = {np.linalg.norm(j['covariances']):.4f}, "
+                     f"s_r band {band_txt}, pinned s_r {j['s_r']:.4f} | | | | |")
     lines += ["", "Mean identity (the implied reversal premium, % per month):", ""]
     for tag, c in result["panel_b_101_120"].items():
         lines.append(f"- {tag}: " + ", ".join(f"{p} {100 * v:.3f}" for p, v in
