@@ -302,7 +302,9 @@ required factor has a 2.19 %/month premium and 7.23 % dispersion against the los
 ## Reproducing
 
 ```bash
-python scripts/experiments/class_a_audit.py --ours results/replication/tables \
+# --ours is the tables/ directory of a baseline check run (COMMON_R11's command writes
+# <out-root>/tables); the committed record used 10000 rounding draws, not the 4000 default.
+python scripts/experiments/class_a_audit.py --ours results/replication/tables --draws 10000 \
     --json report/replication/analysis/class_a_audit.json
 pytest tests/test_class_a_audit.py -q
 ```
