@@ -66,6 +66,11 @@ IBBOTSON_FACTORS = ["market", "small_premium", "default_premium", "horizon_premi
 LFS_POINTER_PREFIX = b"version https://git-lfs"
 #: The small-company series switches from the CRSP rebuild to the DFA fund in January 1982.
 DFA_START = pd.Timestamp("1982-01-31")
+#: Table 4's Ibbotson market leg: the caption's "calculated in excess of Treasury bill
+#: returns" (arithmetic, ``"excess"``) or a geometric difference like the other three
+#: premia (``"geometric"``, the shipped reading).
+IBBOTSON_MARKETS = ("geometric", "excess")
+_IBBOTSON_MARKET = "geometric"
 
 
 def _monthly_block(text: str, title: str | None = None) -> pd.DataFrame:
@@ -154,6 +159,22 @@ def _txt_monthly_block(text: str) -> pd.DataFrame:
 def vintage() -> str:
     """The vintage of French's factors the loaders read unless told otherwise."""
     return _VINTAGE
+
+
+def set_ibbotson_market(kind: str) -> None:
+    """Table 4's Ibbotson market leg: ``"geometric"`` (shipped) or arithmetic ``"excess"``.
+
+    The caption reads "S&P 500 returns are calculated in excess of Treasury bill returns"
+    beside three factors it calls "monthly geometric difference" (p. 814), so the arithmetic
+    reading is the caption's own for this leg; the two series differ by about 1.5 bp a month
+    and the shipped default is the geometric one all four legs share. See
+    `report/replication/claims/DEFINITION_AUDIT.md`.
+    """
+    global _IBBOTSON_MARKET
+    if kind not in IBBOTSON_MARKETS:
+        raise ValueError(f"unknown Ibbotson market reading {kind!r}; choose from "
+                         f"{IBBOTSON_MARKETS}")
+    _IBBOTSON_MARKET = kind
 
 
 def set_vintage(name: str) -> None:
@@ -398,7 +419,8 @@ def load_ibbotson_factors(goyal_path: Path = GOYAL_WELCH,
     small = small_company_stocks(monthly, pd.Series(dfa["mret"].to_numpy(),
                                                     index=_month_end(dfa["caldt"])))
     frame = pd.DataFrame({
-        "market": (1 + large) / (1 + bill) - 1,
+        "market": (large - bill if _IBBOTSON_MARKET == "excess"
+                   else (1 + large) / (1 + bill) - 1),
         "small_premium": (1 + small) / (1 + large) - 1,
         "default_premium": (1 + gw["corpr"]) / (1 + gw["ltr"]) - 1,
         "horizon_premium": (1 + gw["ltr"]) / (1 + bill) - 1,
