@@ -1114,6 +1114,24 @@ implements both clauses per row: the terminal row's `ret` is CRSP's delisting re
 delisting, and footnote 4's robustness check covers mergers, which is why the reading below is a
 sensitivity by construction.
 
+**The class inventory behind the lever.** The contract names the classic CRSP classes (2xx mergers,
+3xx exchanges, 5xx drops); our panel's terminal rows carry CIZ's `delactiontype`, where `MER` is the
+2xx merger, `GEX` the 3xx exchange, `GDR` the 5xx drop for cause and `GLI` a liquidation. All 17,358
+terminal rows in 1963-2002 match the `delisting` table, and the panel's terminal-row return equals
+`delret` wherever CRSP supplies one (14,596 rows; the match is exact on every matched row):
+
+| class | terminal rows 1963-83 | 1984-2002 | rows with a delisting return | mean terminal return 1984-2002 |
+|---|---|---|---|---|
+| `MER` (2xx merger) | 2,208 | 6,409 | 8,613 of 8,617 | +1.36% |
+| `GDR` (5xx for cause) | 1,591 | 5,963 | 4,816 of 7,554 | -9.06% (median 0) |
+| `GEX` (3xx exchange) | 231 | 536 | 767 of 767 | -0.36% |
+| `GLI` (liquidation) | 208 | 209 | 400 of 417 | -1.28% |
+| `LOS` | 0 | 3 | 0 of 3 | 0.00% |
+
+That inventory is why the reading below is the merger one: post-1983 the mergers are the largest
+class (6,409 rows), they always carry a delisting return, and that return is the only place where
+"the delisting return" and "the last available price" can differ for a class the paper never names.
+
 **A structural fact, checked before the build.** The seven Table 2 Panel B cells T09 was meant to
 reach are `composition_stats`: they are read from the pairs list and the label-day SIC and caps
 before any trading. On a 20-cohort stride sample the reading's `table2_panelB.csv` is byte-identical
@@ -1136,6 +1154,21 @@ a check tipping out (✓ -> ~, -0.5); Table 7's t of the long book on momentum (
 ✓ -> ~, -0.5); Table 8's post-1988 reversal mean -0.0789 -> -0.0781 against -0.0626 (✗ -> ~, +0.5).
 **Transportation's four level cells do not move** (top-5 mean 0.891%, t 5.27, median 0.93%; "all"
 t 3.99 -> 4.00), which is the point: the lever cannot reach the cells it was named for.
+
+**The whole class family, and a cross-check against the recorded `last_px` figure.**
+`--delist-last-px all` (every class at the last available price, the rule TBD T19 recorded) built
+full over 474 cohorts into `.review/r10/A/allpx/cache` scores **412.0 of 865** (+1.0:
+`.private/allpx/tables/replication_check.md`, 2005-archives paragraph once), not the **412.5** that
+REVIEW_NOTES 83, `claims/CLAIM9_PRE1989.md` and `claims/NEAR_MISS_CENSUS.md` row 28 carry. The
+difference is the measurement path, not the rule: the recorded figure came from an assembled cache in
+which the `last_px` experiment replaced the Table 1 and Table 3 employed rows (with its own sector
+ranking) and left every other block at the shipped values, whereas a full build moves all of them.
+By block, the full build reads Table 1 50 / 14 / 24 (+0.5, as recorded), Table 3 58 / 45 / 36 (+0.5),
+Table 7 33 / 21 / 82 (-0.5), Table 4 28 / 21 / 55 (-0.5), Table 5 Panel A 8 / 6 / 6 (+1.0) and
+Table 8 unchanged: +1.0 net. So `last_px` is +1.0 on an exact full build and the record is 0.5 high;
+the verdict is unchanged (above the baseline, far below anything shippable), but the 412.5 should not
+be quoted as a full-build number. TBD T19, `CLAIM9_PRE1989.md` and `NEAR_MISS_CENSUS.md` row 28 are
+outside this contract's ownership and are left for the coordinator.
 
 **T09 closed as a measured negative.** M1 is +0.5 on 865, no printed sentence distinguishes a merger
 delisting from any other, and it cannot touch the seven cells it was named for: the paper's first
