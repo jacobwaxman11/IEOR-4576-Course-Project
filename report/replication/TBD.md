@@ -44,10 +44,12 @@ is the all-pairs net t, ours 1.10 against the paper's 2.09.
 
 **What can still be tried.**
 
-1. Nothing cheap. `--delist-loss last_px` (footnote 4's second clause) moves the all-pairs net t
-   from 1.10 to 1.22, 14% of the distance to 1.96, and scores 412.5 on the whole check. Cost: one
-   cohort rebuild plus one check; it is already measured, so a re-run is bookkeeping. Impact: +1.5
-   points on the check, 0.0 on this cell.
+1. Nothing cheap. `last_px` (footnote 4's second clause, built in round 6 by
+   `scripts/experiments/table3_sectors.py`) moves the all-pairs net t from 1.10 to 1.22, 14% of the
+   distance to 1.96. On the whole check the driver's full build of the same reading
+   (`--delist-last-px all`) reads 412.0, reproduced byte for byte by the coordinator; the 412.5 first
+   recorded came from the experiment script's engine and does not reproduce (`REVIEW_NOTES` 94).
+   Cost: measured. Impact: +1.0 point on the check, 0.0 on this cell.
 2. Obtain the paper's by-group returns. Our cross-group pairs carry 16-30% of the book against a
    29.7% population share and earn 0.00095 per month in 1963-72 against 0.00482 within group, and
    the printed all-pairs mean is 0.715% against our 0.629%. Cost: not obtainable - neither edition
@@ -70,7 +72,8 @@ is the all-pairs net t, ours 1.10 against the paper's 2.09.
   (306-cohort average against a 474-cohort one) and is withdrawn; like for like the count is -2.3%
   over 474 cohorts, -3.1% on pairs traded, -4.4% over the draft's 408.
 - Round 6C, corrected in round 7, `claims/CLAIM9_PRE1989.md` section 4: three readings built over
-  all 474 cohorts and scored on the whole check - `last_px` 412.5 (net t 1.22), `minpx5` 398.0
+  all 474 cohorts and scored on the whole check - `last_px` 412.5 in that script's engine, 412.0 on the driver's full build (`REVIEW_NOTES` 94)
+  (net t 1.22), `minpx5` 398.0
   (0.66), `samesector` 394.5 (1.82). `samesector` lifts the pre-1989 all-pairs mean to 0.989%
   against the paper's 0.992% and contradicts the paper's unrestricted rule, p. 803.
 
@@ -676,8 +679,11 @@ no printed statement behind the chronology.
 
 **What can still be tried.**
 
-1. Nothing proposed. The reading scores 412.5 (+1.5, Table 1 50 / 14 / 24 against 49 / 15 / 24) and
-   closes 14% of claim 9's distance to 1.96. Cost: 0, measured. Impact: +1.5 points.
+1. Nothing proposed. On the driver's full build (`--delist-last-px all`) the reading scores 412.0
+   (+1.0), reproduced byte for byte by the coordinator; the round-6 figure of 412.5 (+1.5, Table 1
+   50 / 14 / 24 against 49 / 15 / 24) came from the experiment script's engine and does not reproduce
+   (`REVIEW_NOTES` 94). It closes 14% of claim 9's distance to 1.96. Cost: 0, measured. Impact: +1.0
+   point.
 
 **What has been tried.**
 
@@ -685,6 +691,8 @@ no printed statement behind the chronology.
   clause as the rule where the sentence names the delisting return first, and one and a half cells is
   not support, so it does not ship.
 - 2026-11-17, `claims/NEAR_MISS_CENSUS.md` section 2 (row 28): 412.5.
+- 2026-11-18, `REVIEW_NOTES` 94: the driver's `--delist-last-px all`, built over all 474 cohorts by
+  the agent and again by the coordinator (byte-identical checks), reads 412.0.
 
 **Why it is unsure.** The footnote names two rules in one sentence - the delisting return and the last
 price - and both readings are defensible; the paper's robustness discussion is the only thing that
@@ -1090,7 +1098,7 @@ One line per condition: ID, current status, and the best remaining action.
 
 | ID | condition | status | best remaining action |
 |---|---|---|---|
-| T01 | claim 9, all-pairs net t | partly replicated | none admissible; `last_px` 412.5 moves the t only to 1.22 |
+| T01 | claim 9, all-pairs net t | partly replicated | none admissible; `last_px` (412.0 of 865) moves the t only to 1.22 |
 | T02 | claim 10, decile-difference row | partly replicated | none; needs the 2002 CRSP decile assignment (T26) |
 | T03 | claim 16, top-20 long alpha | not as stated | none full-sample; the ST_Rev reading is excluded (T25) |
 | T04 | claim 20 (b), the 4-13 bp decline | partly replicated | none new; R5 has the sign but contradicts the rule |
