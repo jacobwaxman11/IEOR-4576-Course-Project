@@ -152,6 +152,11 @@ t-statistic rows of the four columns; claim row 16 of `CLAIMS.md`. Mark: cross -
   Shipped long t 2.24 / 2.93 (top 5 / top 20); French ST_Rev 1.51 / 2.17; losers-only over two
   deciles 2.40 / 3.08; today's factor files 2.07 / 2.73. Claim 16 counts as "as stated" only if both
   long t fall below 1.96, and only the ST_Rev reading on the top 5 gets there.
+- 2026-11-18, `REVIEW_NOTES` 96 and `claims/TABLE7_BETAS.md`: the top-20 long book's unconditional
+  market beta is 0.404 against a printed five-factor loading of 0.476 and a printed reversal loading of
+  0.096, so a reversal factor with `theta` = -0.75 would be needed to lift its market loading to the
+  print - and the same factor must carry +1.4 in the all-pairs books. No factor can raise this alpha
+  without moving the loadings further away, which is why this row's readings stay closed.
 - Round 4, `claims/TABLE7_REGRESSIONS.md` section 6: the short-side asymmetry replicates (short
   alpha -40 bp, t -2.44 for the top 5, against the paper's -44 bp, -2.74); the short book's share of
   the pair alpha is 52% / 49% against the paper's 81% / 68%.
@@ -761,7 +766,14 @@ check / 32 tilde / 145 cross = 39.0, rate 0.20).
    (`REVIEW_NOTES` 82). Cost of a new construction: one regression pass over the shipped cache,
    minutes, if the series already exists in the panels. Impact: 0.0 - the two printed signatures pull
    toward opposite constructions (`GAPS.md` section 11, finding 5).
-2. Obtain the factor itself from the authors: see T25. Cost: external.
+2. **Table 7's market loadings are closed as a factor question** (`REVIEW_NOTES` 96,
+   `claims/TABLE7_BETAS.md`): the reversal factor's market beta `theta` that each printed book column
+   would need runs from -4.96 to +1.54 and changes sign between the top-5/top-20 books and the two
+   larger portfolios, so no single series can fit them, and the paper's own columns imply a `theta` of
+   +0.724 that removes only part of the gap (-0.13 left in the four smallest books, +0.16 / +0.27 in
+   the all-pairs books). A new construction is therefore only worth building for Tables 4 and 8, not
+   for Table 7.
+3. Obtain the factor itself from the authors: see T25. Cost: external.
 
 **What has been tried.**
 
@@ -780,13 +792,22 @@ check / 32 tilde / 145 cross = 39.0, rate 0.20).
 - `GAPS.md` section 11 finding 5: the value-weighted bottom three deciles less the top three gets 7 of
   the 8 loading signs right and still lands at a Table 8 distance of 3.61, and overshoots the all-pairs
   market betas (1.048 / 0.977 against the printed 0.586 / 0.731).
+- 2026-11-18, `REVIEW_NOTES` 96 and `claims/TABLE7_BETAS.md`: the decomposition of Table 7's market
+  loading that does not assume the gap is the factor - five nested frames off the shipped cache, then
+  the required `theta` per column, the paper-internal variance identity on the eight printed columns
+  (which needs a factor spanning 1.60 of its variance, i.e. none exists), and the five book conventions
+  the text leaves open (each fixed by the paper's words or measured at 0.005 or less).
 
 **Why it is unsure.** The paper never names the factor, and its two printed signatures disagree: the
 standard deviations want a long-only losers leg, the loading signs want a spread (`GAPS.md` section 11,
 finding 5).
 
 **Why it cannot be reproduced.** The factor is not published and is not derivable: every construction
-of the paper's sentence fails one of the two printed signatures.
+of the paper's sentence fails one of the two printed signatures, and `REVIEW_NOTES` 96 shows that even a
+factor custom-built to Table 7's eight printed columns would have to carry both signs of market beta -
+a contradiction in the printed table, not in the construction. The printed Table 7 columns also require
+a factor that the four known factors span 1.60 times over (`claims/TABLE7_BETAS.md` section 2.1), the
+same dormant-factor profile Table 8 shows.
 
 ---
 
@@ -1063,7 +1084,7 @@ One line per condition: ID, current status, and the best remaining action.
 |---|---|---|---|
 | T01 | claim 9, all-pairs net t | partly replicated | none admissible; `last_px` 412.5 moves the t only to 1.22 |
 | T02 | claim 10, decile-difference row | partly replicated | none; needs the 2002 CRSP decile assignment (T26) |
-| T03 | claim 16, top-20 long alpha | not as stated | none full-sample; the ST_Rev reading is excluded (T25) |
+| T03 | claim 16, top-20 long alpha | not as stated | none full-sample; the ST_Rev reading is excluded (T25); the book's market exposure closed in `REVIEW_NOTES` 96 |
 | T04 | claim 20 (b), the 4-13 bp decline | partly replicated | none new; R5 has the sign but contradicts the rule |
 | T05 | claim 24, post-1988 persistence | in substance, near the line | none; the verdict turns on T25 |
 | T06 | Q1, loose pairs 1999-2002 | narrowed | needs the late-sample population (T27) |
@@ -1082,7 +1103,7 @@ One line per condition: ID, current status, and the best remaining action.
 | T20 | recall readings R2-R5 | measured, not shipped | R3 +0.5 and R5's sign both contradict the text |
 | T21 | Table 6 draw readings | measured, none better | one untried draw definition at most, +0.5 |
 | T22 | combinations C1-C3 | measured, all lose | none left in the library |
-| T23 | 72 reversal constructions | measured, none passes | obtain the factor from the authors (T25) |
+| T23 | 72 reversal constructions | measured, none passes; Table 7's market loadings closed | obtain the factor from the authors (T25), for Tables 4 and 8 only (`REVIEW_NOTES` 96) |
 | T24 | Table 4 Ibbotson block, 44 cells | needs data | export the five SBBI series from Morningstar Direct |
 | T25 | the paper's reversal factor, 200 cells | needs data | obtain the series from the authors |
 | T26 | the 2002 CRSP vintage | needs data | obtain the file; unblocks T07 and T08 |

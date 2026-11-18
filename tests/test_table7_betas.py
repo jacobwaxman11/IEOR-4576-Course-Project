@@ -1,0 +1,111 @@
+"""The kernel of contract R10-C's Table 7 decomposition must be exact where a factor exists.
+
+``scripts/experiments/table7_betas.py`` decides two things from printed regression output:
+whether one reversal factor can satisfy a set of printed columns (``implied_reversal_factor``)
+and what a single factor's market beta would leave of each column's gap
+(``single_theta_fit``). A solver that answers "no such factor" is only worth something if it
+answers "this factor" when the columns were really produced by one, so these tests build a
+world in which they were, run the regressions, and require the moments back.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts" / "claims"))
+
+_spec = importlib.util.spec_from_file_location(
+    "table7_betas", ROOT / "scripts" / "experiments" / "table7_betas.py")
+table7_betas = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(table7_betas)
+
+
+def _world(seed: int = 7, n: int = 2000, n_columns: int = 8):
+    """One reversal factor, eight dependent series, and the printed-style output of each."""
+    rng = np.random.default_rng(seed)
+    four = rng.normal(size=(n, 4)) @ np.array(
+        [[1.0, 0.0, 0.0, 0.0],
+         [0.3, 1.0, 0.0, 0.0],
+         [-0.2, 0.1, 1.0, 0.0],
+         [0.1, 0.2, -0.1, 1.0]]) * 0.05
+    reversal = 0.7 * four[:, 0] + rng.normal(scale=0.03, size=n)
+    frames = pd.DataFrame(four, columns=["market", "smb", "hml", "momentum"])
+    frames["reversal"] = reversal
+    betas = [[0.4, -0.1, 0.3, -0.05] for _ in range(n_columns)]
+    reversal_betas = [0.15 + 0.05 * i for i in range(n_columns)]
+    columns = {"betas": [], "reversal": [], "r2": [], "sigma_y": []}
+    for i in range(n_columns):
+        beta = np.array(betas[i] + [reversal_betas[i]])
+        y = 0.001 + frames.to_numpy() @ beta + rng.normal(scale=0.02, size=n)
+        x = np.column_stack([np.ones(n), frames.to_numpy()])
+        coef, *_ = np.linalg.lstsq(x, y, rcond=None)
+        resid = y - x @ coef
+        r2 = 1.0 - resid @ resid / ((y - y.mean()) @ (y - y.mean()))
+        columns["betas"].append(list(coef[1:5]))
+        columns["reversal"].append(float(coef[5]))
+        columns["r2"].append(float(r2))
+        columns["sigma_y"].append(float(y.std(ddof=0)))
+    sigma4 = frames[["market", "smb", "hml", "momentum"]].cov().to_numpy()
+    sds4 = [float(frames[c].std()) for c in ("market", "smb", "hml", "momentum")]
+    return frames, columns, sigma4, sds4
+
+
+def test_the_kernel_returns_the_moments_of_the_factor_that_produced_the_columns():
+    frames, columns, sigma4, sds4 = _world()
+    result = table7_betas.implied_reversal_factor(
+        columns["betas"], columns["reversal"], columns["r2"], columns["sigma_y"], sigma4, sds4)
+    reversal = frames["reversal"]
+    market = frames["market"]
+    theta = float(np.cov(reversal, market, ddof=1)[0, 1] / market.var())
+    assert abs(result["theta"] - theta) < 0.02
+    assert abs(result["reversal_sd"] - float(reversal.std())) < 0.005
+    assert result["feasible"], result
+    assert result["resid_sd"] < 1e-4
+
+
+def test_the_kernel_rejects_a_column_set_no_single_factor_can_have_produced():
+    """Two columns whose reversal loadings cancel the same gap with opposite signs."""
+    _frames, columns, sigma4, sds4 = _world(n_columns=2)
+    columns["betas"] = [list(columns["betas"][0]), list(columns["betas"][0])]
+    columns["reversal"] = [0.30, -0.02]
+    columns["r2"] = [0.60, 0.60]
+    columns["sigma_y"] = [0.05, 0.05]
+    result = table7_betas.implied_reversal_factor(
+        columns["betas"], columns["reversal"], columns["r2"], columns["sigma_y"], sigma4, sds4)
+    assert result["resid_sd"] > 1e-4 or not result["feasible"]
+
+
+def test_a_single_theta_is_the_least_squares_fit_and_leaves_the_residuals():
+    frame = pd.DataFrame({
+        "printed_reversal": [0.10, 0.20, 0.05],
+        "gap": [0.10, 0.20, -0.10],
+    }, index=["a", "b", "c"])
+    fit = table7_betas.single_theta_fit(frame)
+    expected = float((frame["printed_reversal"] * frame["gap"]).sum()
+                     / (frame["printed_reversal"] ** 2).sum())
+    assert abs(fit["theta"] - expected) < 1e-12
+    for label, residual in fit["residual_by_column"].items():
+        row = frame.loc[label]
+        assert abs(residual - (row["gap"] - row["printed_reversal"] * expected)) < 1e-12
+    # a column whose gap is the wrong sign for the fitted theta keeps a residual
+    assert fit["residual_by_column"]["c"] < 0.0
+
+
+def test_filling_an_empty_month_adds_the_month_and_leaves_the_rest():
+    cohort = pd.Timestamp("1990-06-30")
+    series = {cohort: pd.Series({pd.Timestamp("1990-06-30"): 0.01,
+                                 pd.Timestamp("1990-08-31"): 0.02})}
+    filled = table7_betas.filled_series(series)
+    got = filled[cohort]
+    assert list(got.index) == list(pd.date_range("1990-06-30", periods=6, freq="ME"))
+    assert got.loc[pd.Timestamp("1990-07-31")] == 0.0
+    assert got.loc[pd.Timestamp("1990-06-30")] == 0.01
+    # the shipped reading is untouched by the fill
+    assert series[cohort].loc[pd.Timestamp("1990-08-31")] == 0.02
