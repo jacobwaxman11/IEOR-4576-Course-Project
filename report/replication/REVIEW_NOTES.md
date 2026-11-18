@@ -1146,10 +1146,11 @@ carries `delret`, `deldtprc` and the payment type but no exchange ratio); the -1
 as a scored reading (it is footnote 4's robustness variant, already a shipped cache).
 
 **The option.** `--delist-last-px {off,merge,nondistress,all}` on `scripts/03_replicate.py`, default
-`off`, stamped into `cache_meta.json` only when set. A default build's cache stamp, tables and check
-are byte-identical to `ab5c166`'s: the same command re-run into `.private/base2` prints 411.0 and
-`diff` against `.private/base` is empty. No typed paper value, no mark rule, no threshold and no
-ceiling is touched.
+`off`, stamped into `cache_meta.json` only when set. The default path is unchanged: the baseline
+command re-run into `.private/base2` after the edit prints 411.0 with the 2005-archives paragraph
+once, its four tables are byte-identical to `.private/base`'s (`cmp`), and the check differs in one
+line only, the figure path it prints for its own out-root. No typed paper value, no mark rule, no
+threshold and no ceiling is touched.
 
 
 ## Index of archived notes (1-77)
