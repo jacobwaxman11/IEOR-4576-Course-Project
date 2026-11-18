@@ -105,13 +105,15 @@ folder is the repository root; there is no extra nested `project-name/` folder.
 large, significant excess returns that transaction costs, conventional risk factors and
 short-term reversal do not explain. They link the profits to a latent common factor that weakened
 after 1988. Rebuilt from CRSP with the paper's stated rules, **the paper's conclusions replicate
-but its tables only partly do**. Of its 24 testable claims, 19 replicate (5 with the paper's
-numbers, 14 in direction and significance), 4 partly, and 1 does not hold as stated (the top-20
-long-book alpha is significant). The abstract's "temporary mispricing" is the paper's
-interpretation and is not counted. The check scores 406.0 weighted points over the 865 distinct
-numbers the paper prints about its results (✓ within 10% = 1, ~ within 25% = ½): 316 cells
-within 10% and 496 within 25%. The location, dispersion and composition of every series
-replicate (81% of those cells); the misses cluster in four named causes. The gaps trace to data
+but its tables only partly do**. Of its 24 testable claims, 20 replicate (5 with the paper's
+numbers, 15 in direction and significance), 3 partly, and 1 does not hold as stated (the top-20
+long-book alpha is significant); the four that fall short are measured under every reading the
+paper leaves open, and are catalogued in a TBD ledger landing with this round. The abstract's
+"temporary mispricing" is the paper's interpretation and is not counted. The check scores 411.0
+weighted points over the 865 distinct numbers the paper prints about its results (✓ within 10% = 1,
+~ within 25% = ½): 322 cells within 10% and 500 within 25%. No measured reading or combination of
+readings beats 411.0. The location, dispersion and composition of every series replicate (81% of
+those cells); the misses cluster in four named causes. The gaps trace to data
 and to underspecified methods, above all a reversal factor the paper's description does not pin
 down.
 

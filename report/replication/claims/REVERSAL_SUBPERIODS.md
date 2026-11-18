@@ -129,7 +129,7 @@ admits none. Every construction misses the post-1988 SD (0.0445): the losers-onl
 0.044-0.053) move away before 1989.
 
 Scored through the standard check (`--reversal-factor csv`): the losers-only series reproduces the
-shipped 406.0 of 865, and `french_ew_d3_winners_only`, the nearest three-decile candidate with another
-leg, scores 399.0. The post-1988 regression cells therefore stay out of reach of any construction the
+406.0 of 865 this page was written against, and `french_ew_d3_winners_only`, the nearest three-decile
+candidate with another leg, scores 399.0. The post-1988 regression cells therefore stay out of reach of any construction the
 p. 813 sentence describes (REVIEW_NOTES section 73).
 

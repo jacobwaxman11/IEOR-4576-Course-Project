@@ -108,13 +108,14 @@ the census):
 | [`COVERAGE.md`](COVERAGE.md) | all thirteen exhibits: what is printed, scored, excluded; the ceiling |
 | [`METHOD.md`](METHOD.md) | the rule as implemented, with the paper's words quoted per row |
 | [`GAPS.md`](GAPS.md) | the census by cause, the open questions Q1-Q12, the paper's own arithmetic |
-| [`REVIEW_NOTES.md`](REVIEW_NOTES.md) | the append-only running log of every finding (linked here, never quoted) |
+| [`REVIEW_NOTES.md`](REVIEW_NOTES.md) | the live end of the running log: the last notes, the index to the archive, never quoted |
+| [`REVIEW_NOTES_ARCHIVE.md`](REVIEW_NOTES_ARCHIVE.md) | notes 1-77 of the same log, verbatim and in order (the index in `REVIEW_NOTES.md` maps every number) |
 | [`EDITION_1999.md`](EDITION_1999.md) | the 1999 NBER draft as a separate, veto-only target |
 | [`claims/`](claims/) | one report per unscored or specially-read exhibit, with run logs in `claims/logs/` |
 | [`outputs/`](outputs/) | the generated tables and figures, committed (`make outputs` regenerates) |
 | [`reference/`](reference/) | the 1999 draft PDF and the digitised readings of Figures 2-3 |
 | [`analysis/`](analysis/) | machine-written records (`paper_consistency.json`, the reversal-factor audit) |
-| [`archive/`](archive/) | the dated experiment rounds, verbatim |
+| [`archive/`](archive/) | the dated experiment rounds, verbatim, and `archive/data_review/`, the October 2026 data-review campaign |
 
 ## Reproduce
 

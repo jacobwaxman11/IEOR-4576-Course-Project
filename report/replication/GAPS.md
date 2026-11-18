@@ -115,32 +115,19 @@ class F (6 / 10 / 12 -> 8 / 9 / 11, +1.5) and six of class D (4 / 6 / 6 -> 7 / 3
 reads 217 / 70 / 23 (252.0) and D 46 / 39 / 75 (65.5). Classes A, G, B, E and H do not move. The
 check stays at 865 cells and rises from 406.0 to 411.0.
 
-**Base note for row 26.** Contract I's 16 cells: Table 8's factor standard deviations (8 to class F, all
-✓; the reversal factor's two to class C, 1 / 0 / 1), the captions' pairs per cohort and footnote 4 (3,
-class F, all ✓) and section 1.2's hold-out (3, class E, 0 / 2 / 1): F +11 (11.0), C +2 (1.0), E +3
-(1.0), so the check grows from 849 to 865 cells and from 393.0 to 406.0.
+**Superseded base notes.** Rows 21-26 and PR #64 each added cells to this census before the
+current base. Each base's own arithmetic is below, one line each, so no cell count, mark tally or
+class total is lost; the full text of the note that measured it is in `REVIEW_NOTES_ARCHIVE.md`.
 
-**Base note for row 25.** The 140 printed regression t-statistics join their coefficients' classes: C +90
-(Tables 4 and 7, Table 8 after 1988 except 101-120: 7 / 15 / 68 = 14.5), A +30 (Table 8 before 1989 and
-its 101-120 column after 1988: 1 / 4 / 25 = 3.0) and G +20 (Ibbotson: 7 / 3 / 10 = 8.5), so the check
-grows from 709 to 849 cells and from 367.0 to 393.0, and no other row moves.
-
-**Base note for row 24.** Table 5 Panel B adds 36 cells: 12 class F (11 / 1 / 0 = 11.5), 20 class
-D (13 / 6 / 1 = 16.0) and 4 class H (2 / 1 / 1 = 2.5), so the check grows from 673 to 709 cells
-and from 337.0 to 367.0, and no other row moves.
-
-**Base note for rows 22 and 23.** Row 22 (Table 9 Panel B) adds 44 cells: 28 class F
-(6 / 10 / 12) and 16 class D (4 / 6 / 6), so class F reads 287 cells and 228.0 and class D 140
-cells and 48.0, and the check grows from 581 to 625 cells and from 308.0 to 326.0. Row 23
-(Table 6) adds class I's 48 cells (8 / 6 / 34 = 11.0) and nothing else moves: 673 cells, 337.0.
-
-**Base note for row 21.** Table 7's regression block adds 56 class-C cells (8 / 5 / 43 = 10.5): the check grows from 525 to 581 cells and from 297.5 to 308.0, class C from 52 to 108 cells and from 13.0 to 23.5 points, and no other row moves.
-
-**Base note for PR #64 and SCORE_LOG row 19.** This census is regenerated to the row-19 base (289.0 of 525) after
-#64 merged: two Table 1 committed-capital means moved from ~ to check, both class F, so class F
-reads 167 / 52 / 12 (193.0) and the total row 209 / 106 / 166, every other row and every points
-column unchanged. On the row-17 base this PR was first compiled against, class F was
-165 / 54 / 12 (192.0) and the total 261.0.
+| base | what joined | the tally it left | census, score | note |
+|---|---|---|---|---|
+| row 21 | Table 7's regression block, 56 class-C cells (8 / 5 / 43 = 10.5) | class C 52 -> 108 cells, 13.0 -> 23.5 points; no other row moves | 525 -> 581, 297.5 -> 308.0 | 63 |
+| row 22 | Table 9 Panel B's 44 cells: 28 class F (6 / 10 / 12), 16 class D (4 / 6 / 6) | class F 287 cells and 228.0, class D 140 cells and 48.0 | 581 -> 625, 308.0 -> 326.0 | 64 |
+| row 23 | Table 6, class I's 48 cells (8 / 6 / 34 = 11.0) | nothing else moves | 673 cells, 337.0 | 65 |
+| row 24 | Table 5 Panel B's 36 cells: 12 class F (11 / 1 / 0 = 11.5), 20 class D (13 / 6 / 1 = 16.0), 4 class H (2 / 1 / 1 = 2.5) | no other row moves | 673 -> 709, 337.0 -> 367.0 | 62 |
+| row 25 | the 140 printed regression t-statistics: C +90 (7 / 15 / 68 = 14.5), A +30 (1 / 4 / 25 = 3.0), G +20 (7 / 3 / 10 = 8.5) | no other row moves | 709 -> 849, 367.0 -> 393.0 | 67 |
+| row 26 | contract I's 16 cells: the 8 Table 8 factor standard deviations to class F (all ✓), the reversal's 2 to class C (1 / 0 / 1), the captions' pairs per cohort and footnote 4 to F (3, all ✓), the hold-out to E (3, 0 / 2 / 1) | F +11 (11.0), C +2 (1.0), E +3 (1.0) | 849 -> 865, 393.0 -> 406.0 | 68 |
+| PR #64 | two Table 1 committed-capital means (~ -> ✓), both class F | class F 167 / 52 / 12 (193.0), total row 209 / 106 / 166; on the row-17 base it was first compiled against, F 165 / 54 / 12 (192.0) and the total 261.0 | 289.0 of 525 | 59 |
 
 Two readings. First, the replication is not uniformly 48%: it is 81% on the cells that test
 the series' level and spread (class F) and 14-56% on the eight other classes, each with one named
@@ -262,8 +249,8 @@ moments the rest (16 + 16 + 16 + 20).
   position-weighted short (row 13) and book compounding (row 17) closed most of that: the "all"
   minimum is now -3.6% against -2.72% (no wait) and -4.0% against -2.95% (one-day wait), from
   -12.6% and -17.4% under earlier readings. What is left of class D in this era is the "all"
-  column's skewness and kurtosis, which the oracle test of `REVIEW_NOTES` 26.5 shows do not
-  reach the paper's even with the extremes replaced.
+  column's skewness and kurtosis, which the oracle test in `REVIEW_NOTES` 26 (subsection 5) shows
+  do not reach the paper's even with the extremes replaced.
 
 So the 92 Table 1 and Table 3 shape cells hang on which pairs occupy the top ranks in two windows,
 1974-75 and 1999-2000, and the first of those is a data-edition question. Every parameter that
@@ -293,13 +280,15 @@ reversal series, the scored reading since rows 20-21; ST_Rev printed unscored); 
 
 The readings that need only our own code have been scored on the whole check wherever a driver
 flag exists (`REVIEW_NOTES` 76 and 77); the closed-levers table under the tracker (section 8) lists
-them with the cell set each was first judged on. Two of them score above the shipped total, and the
-first row below is the decision they leave open. Everything after it needs a document or a file we
-do not hold.
+them with the cell set each was first judged on. Three of them scored above the shipped total on the
+base they were first measured on, and round 8 closed all three: S4b on the paper's averaging
+sentence, S7 when a re-measurement as one consistent universe showed no gain (`REVIEW_NOTES` 87).
+The S7 row stays below because it is the one an outside reader asks about; every row needs a
+document or a file we do not hold.
 
 | idea | cells at stake | needs |
 |---|---|---|
-| the formation universe without the share-type filter (S7, `--share-classes wide`) | the whole check: 417.5 of 865 against 411.0, mostly in Tables 7 and 8 (+4.5, +4.0) against Tables 3 and 4 (-3.0 each), measured on a base without round 4's factor files, so the Table 7 and 8 deltas are to be re-read on main (`claims/FULLSET_RESCORE.md` section 1) | a decision, not an experiment: its variants straddle the baseline (shares of beneficial interest alone 408.0, ADRs alone 418.0), so the evidence rule has to pick the family before the score can; prepared, not landed (`REVIEW_NOTES` 81, `claims/FULLSET_RESCORE.md`) |
+| the formation universe without the share-type filter (S7, `--share-classes wide`) | the whole check. First measured at 417.5 of 865 against 411.0, mostly in Tables 7 and 8 (+4.5, +4.0) against Tables 3 and 4 (-3.0 each), on a base without round 4's factor files; re-aggregated on the shipped base and as one consistent universe it reads 411.0, and its best variant, `s7all` on the SB + ADR + CE map (1,690 permnos), 415.0 (`REVIEW_NOTES` 81, 87, `claims/FULLSET_RESCORE.md` section 4) | **withdrawn in round 8**, and it was never an experiment but a decision: the variants straddle the baseline (shares of beneficial interest alone 408.0, ADRs alone 418.0), the printed counts do not corroborate the wide universe and the 1999 draft loses 5.5 points under it (`claims/S7_SUPPORT.md` sections 4 and 7) |
 | 1974-75 quote-only Nasdaq names behaving as in the paper's edition (Q2) | Table 1's and Table 3's shape cells: Q2's own 31 ✗ (top-5 and top-20: 9 in Table 1, 22 in Table 3), inside the 51 that the two tables' tails and loose bands contribute to class D's 75 ✗ | the 2002 CRSP file, or an archival quote source for 1973-82 Nasdaq: not available through WRDS (`REVIEW_NOTES` 41) |
 | 1999-2002 loose-pair population (Q1, Q9) | D, E and H, about 40 | the authors' universe list, which is not derivable from the printed aggregates |
 | which funds the 2002 CRSP carried as common stock (Q3) | Figure 1's rank; indirectly every top-5 statistic | the 2002 share-code coding: the legacy names table is back-filled with today's codes and the release notes are silent |
@@ -400,8 +389,8 @@ sector and share-type coding (Q5, Q8, Q11), or the late-sample Nasdaq population
 closed-levers table under the tracker records the convention route: the driver flags and the
 code-only readings earlier rounds rejected on a subset have been re-scored on all 865 cells
 (`REVIEW_NOTES` 76 and 77), and the only ones above the shipped total are S4b, which the paper's own
-averaging sentence rules out, and the S7 share-class family, which is a decision rather than an
-experiment (section 7).
+averaging sentence rules out, and the S7 share-class family, which was a decision rather than an
+experiment and which round 8 withdrew (section 7, `REVIEW_NOTES` 87).
 
 ### Tracker
 
@@ -479,13 +468,15 @@ against 411.0, and two of them pass it (the last row).
 | the late sample as one exchange's file (Nasdaq only / NYSE + AMEX only) | the 66 late cohorts' formation profile and returns (section 4) | no single screen fits; closed |
 | the shape levers: stale limits 0.50-0.99, screens, weights, trigger depth | 291 cells | each buys tail cells with more level cells (`REVIEW_NOTES` 40) |
 | Table 5 Panel B's "all" column as a construction question | Table 5 Panel B's 36 cells (scored since row 24) | the paper's daily and monthly "all" disagree with each other; reported, not chased (Q12) |
-| the thirteen code-only readings of rounds 5-6: the 2.33-sigma trigger, fresh divergence, frozen-quote demotion, cohort weights, the fully-invested capital base, Table 2 A over every cohort, and the share-type filter (`REVIEW_NOTES` 77, `claims/FULLSET_RESCORE.md`) | 291, 323 or 481 cells | scored against 411.0: every reading loses (395.0-410.0; the gross capital base 299.0) except two. S4b, cohort weights by pairs selected, 411.5, is a tie-break the paper's Jegadeesh-Titman averaging sentence rules out and is not proposed; S7, the formation universe without the share-type filter, 417.5, is prepared and not landed, with variants from 408.0 to 418.0 (`REVIEW_NOTES` 81; section 7) |
+| the thirteen code-only readings of rounds 5-6: the 2.33-sigma trigger, fresh divergence, frozen-quote demotion, cohort weights, the fully-invested capital base, Table 2 A over every cohort, and the share-type filter (`REVIEW_NOTES` 77, `claims/FULLSET_RESCORE.md`) | 291, 323 or 481 cells | scored against 411.0: every reading loses (395.0-410.0; the gross capital base 299.0) except two. S4b, cohort weights by pairs selected, 411.5, is a tie-break the paper's Jegadeesh-Titman averaging sentence rules out and is not proposed; S7, the formation universe without the share-type filter, was 417.5 on the base it was first measured on and reads 411.0 re-measured as one consistent universe, with variants from 408.0 to 418.0 (`REVIEW_NOTES` 81, 87), and round 8 withdrew it (section 7) |
 
 What this closes: none of the eleven re-scored driver flags, no factor vintage, no reversal
 construction, no Table 6 draw and no late-sample universe scores above the shipped reading on the
-whole check. Three readings do: the rolling recall threshold inside Table 9 B (21.5 against
-21.0) and S4b's cohort weights (411.5), both rejected on the text, and the S7 share-class family
-(417.5 against 411.0), which waits on a decision (section 7). Beyond them what is left is a population question - which securities sat at
+whole check. Three readings did on the base they were first measured on: the rolling recall threshold inside
+Table 9 B (21.5 against 21.0) and S4b's cohort weights (411.5), both rejected on the text, and the S7
+share-class family (417.5 against 411.0 then, 411.0 re-measured as one consistent universe), which
+round 8 withdrew on the referee tests rather than on the score (section 7, `REVIEW_NOTES` 87,
+`claims/S7_SUPPORT.md`). Beyond them what is left is a population question - which securities sat at
 the top of the ranking in 1974-75 and 1999-2000, and how the paper built its "all" portfolio -
 which no convention can reach.
 
