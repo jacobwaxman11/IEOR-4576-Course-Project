@@ -2054,7 +2054,7 @@ T03 then gets its closing line, citing notes 85, 96 and 98: **nothing admissible
 16**. Note 85's five readings exhaust the estimator (every full-sample one keeps the long t at 2.07
 or above; only French `ST_Rev` gets the top 5 under 1.96, and T25 excludes it); note 96's
 construction catalogue prices five book-construction choices and none moves the market loading by
-more than 0.005, with the surviving residual in the two *larger* books; note 98 puts that residual in
+more than 0.0052, with the surviving residual in the two *larger* books; note 98 puts that residual in
 ranks 501+ and puts this book 0.019 above its own implied beta. What fails is the level of the long
 alpha (40 bp at t 2.93 against 24 bp at 1.27), and no reading of the paper's words moves a level. The
 INDEX row now says "closed". No verdict was changed: claim 16 was already "not as stated" and stays
@@ -2156,24 +2156,17 @@ the joint-R2 test now reads the script's own `typed_table8()` inputs and pins 0.
 loads the scored vintage. No test was deleted, no tolerance widened, and no gate constant was
 lowered: `THREE_DP_MATCHES` went 7 -> 8.
 
-### For the coordinator (files I do not own, left untouched)
+### For the coordinator (files I do not own)
 
-- `claims/CLASS_A_AUDIT.md` section 4's comparison table is now a description of a fixed script: its
-  "Panel A joint R2" row reads `0.9502 | 0.9434 | 0.007`, which is now `0.9434 | 0.9434 | 0.000`;
-  finding 1 ("The 0.950 is a three-significant-figure number") and finding 3 (the vintage) are
-  historical and want one line each saying they were fixed in R12; the "98.25 %" and "one rounding
-  step" cells likewise move to 99.8% and "not narrowly". B owns the file's section-6 pointer; the
-  section-4 table is not assigned to anyone.
-- `GAPS.md` section 8's closed-levers table row "`--universe volpos_common` / `vol_ns` /
-  `price_common` | 291 cells | 359.0 / 349.5 / 357.0, all lose" is superseded for two of the three
-  by this round's 865-cell measurements (361.5 and 365.0, both losing by far more); the row is
-  outside my assigned part of section 8.
-- `TBD.md` T19 and `claims/CLAIM9_PRE1989.md` still carry the 412.5 that note 94 showed is 412.0 on a
-  full build (flagged there; still open).
-- `claims/NEAR_MISS_CENSUS.md` row 28 carries the same 412.5.
-- `GAPS.md` section 9's Q2 item still says "No threshold separates them without contradicting the
-  paper's own pair count" without the now-measured number; the price-sign measurement backs it
-  (1,563.8 pairs, -24.0%), and that item is C's part of the file.
+Raised by this note and **fixed in the review's one-commit follow-up** (the coordinator asked for
+items 1-2 of `$Q/.review/r12/coord/review_A.md`): `claims/CLASS_A_AUDIT.md` section 4 now carries one
+line under its comparison table and "(fixed in R12, `REVIEW_NOTES` 102)" in findings 1 and 3, with
+the historical numbers untouched; `GAPS.md` section 8's closed-levers row for the three universes
+keeps its 291-cell figures and adds the 865-cell results (365.0 / not re-run / 361.5); the Q2 tracker
+row now quotes the measured count (1,563.8 pairs, -24.0 %); and section 11's two leftovers (the 2.19
+%/month premium, the 15/16 `OK` line) are corrected. Still open, and C's: `TBD.md` T19,
+`claims/CLAIM9_PRE1989.md` and `claims/NEAR_MISS_CENSUS.md` row 28 carry the 412.5 that note 94
+showed is 412.0 on a full build.
 
 ## Index of archived notes (1-77)
 

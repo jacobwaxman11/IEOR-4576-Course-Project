@@ -151,7 +151,7 @@ estimator: every full-sample reading on the paper's own reversal factor keeps th
 above, and the only reading that puts the top 5 under 1.96 (French `ST_Rev`, a t of 1.51) swaps in a
 factor the paper's own arithmetic excludes (T25).
 Note 96's construction catalogue prices five book-construction choices and no supported one moves the
-market loading by more than 0.005, and the residual it leaves lives in the two *larger* books. Note
+market loading by more than 0.0052, and the residual it leaves lives in the two *larger* books. Note
 98 puts that residual in ranks 501+ (1.276 of market beta on 73.3% of the all-pairs book) and puts
 this book's own rank band 0.019 **above** the beta its printed loadings imply, so the loading is not
 the obstruction in either direction. What fails is the **level of the long alpha** - 40 bp at t 2.93
