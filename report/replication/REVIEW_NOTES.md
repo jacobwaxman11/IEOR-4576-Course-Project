@@ -2006,19 +2006,23 @@ the score without them", where the scores are 291-, 323- and 481-cell numbers. I
 
 ```
 evidence, and claims/CONVENTIONS_865.md prices every convention this header
-names on all 865 cells: its row 9, the same-issuer rule, the near-frozen filter
-and the sigma off together, gains 6.5 and is not adopted. Telephone utilities are
+names on all 865 cells: its row 9 - same issuer allowed, the near-frozen filter
+off, the trigger's sigma taken about the mean instead of the RMS about zero -
+gains 6.5 and is not adopted. Telephone utilities are
 ```
 
-The default-out-root command was run after the edit and `tables/replication_check.md` copied over
-`report/replication/REPLICATION_CHECK.md`. `git diff` on the committed file is **3 insertions and
-1 deletion, all in that sentence** (`git diff --stat` prints "4 +++-, 3 insertions(+), 1
-deletion(-)"), and the regenerated check against the pre-edit baseline run differs in exactly two
-places: that sentence and the figure-path line, which carries the out-root (`.private/base` there,
-`results/replication` here) and differs for any two out-roots. Score line both times: `- Score:
-411.0 of 865 compared cells`, one "2005 archives" paragraph in each. **No test pins the header
-text**: the suite is unchanged by the edit (below). The edit is its own commit, titled "Check
-header: cite the 865-cell convention prices (for user approval)", so it can be dropped alone.
+The first commit of the sentence (3 insertions, 1 deletion) said the three readings were "off
+together"; the coordinator's review (item 5) is right that row 9 does not switch the sigma off - it
+runs `--trigger-sigma std`, a standard deviation about the spread's mean instead of the RMS about
+zero - so a second commit rewords it (3 insertions, 2 deletions, again only in that sentence). The
+default-out-root run was made with `make benchmark` after the reword and `tables/replication_check.md`
+copied over `report/replication/REPLICATION_CHECK.md`; against the pre-edit baseline run the
+regenerated check differs in exactly two places: that sentence and the figure-path line, which
+carries the out-root (`.private/base` there, `results/replication` here) and differs for any two
+out-roots. Score line both times: `- Score: 411.0 of 865 compared cells`, one "2005 archives"
+paragraph in each. **No test pins the header text**: the suite is unchanged by both edits. The two
+header commits are self-contained (only `scripts/03_replicate.py` and the regenerated check), so they
+stand or fall together when the coordinator decides on the disclosure.
 
 **Tests and ruff.** Before (head of this branch, `results/` empty): 416 passed, 10 skipped. After
 the header edit, same tree state: 416 passed, 10 skipped. With the default out-root built the same
@@ -2026,6 +2030,40 @@ suite reads 423 passed, 3 skipped in this worktree: the seven extra tests are th
 without `results/replication/tables` (`test_cell_margins.py`, `test_class_a_audit.py`), and that
 directory is gitignored, so a fresh checkout of this branch is the 416 / 10 case. `ruff check`
 over the whole repo: clean before and after.
+
+**Coordinator review, round 12 (items 1, 2, 3, 5, 6, 7 and 8 applied; item 4 needs no action).**
+Seven fixes, two commits after the note's first five, and one re-run of everything:
+
+- **1, 6 (Makefile and the README's reproduce sentence).** `make benchmark` ran
+  `03_replicate.py --steps tables,table3,check` with none of the four side caches, so 138 of the 865
+  cells were absent and it could not print 411.0. It now passes `--cache-root` and the four side
+  caches through `PYTHON ?= python` and `REPL ?= data/processed/replication`, runs `figure1` too, and
+  writes the check to the default out-root `results/replication`, inside the worktree, where
+  `scripts/replication_score.py` reads it. Measured:
+  `make benchmark PYTHON=<venv>/python REPL=<cache-root>` prints
+  `{"score": 411.0, "valid": true, "full": 322, "half": 178, "miss": 365, "total_cells": 865}`, the
+  check carries `- Score: 411.0 of 865 compared cells` and one "2005 archives" paragraph, and the
+  file it writes is byte-identical to the committed `REPLICATION_CHECK.md`. The README now says which
+  target does what: `make benchmark` reproduces and scores the check, `make outputs` regenerates the
+  committed tables, figures and the pages' generated blocks but does not rerun the check.
+- **2.** The status paragraph's "four named causes" is the census's nine classes (`GAPS.md` section
+  2), as D's replication README will carry them.
+- **3.** One home per fact: the 417.5 / 412.0 sentence stays in the Status block and the later
+  paragraph now says only "every reading that scores higher is measured and not adopted".
+- **5.** The header sentence reworded, above.
+- **7.** `last_px` is 412.0 in all three places, with note 94: `TBD.md` T19's audit bullet, `T01`'s
+  (which now leads with the full-build number), `claims/CLAIM9_PRE1989.md`'s price cell and
+  `claims/NEAR_MISS_CENSUS.md` row 28. The 412.5 remains only where it is labelled as the round-6
+  script's engine and as not reproducing on a full build - `TBD.md` T09's section is A's and was left
+  alone.
+- **8.** `TBD.md`'s ID preamble now says paper-side "conditions no reading of this data closes": T29
+  unreachable rather than an identity violation (`REVIEW_NOTES` 99), T30-T32 impossible as printed.
+  T29's own rows stay B's.
+
+**Tests, ruff and the baseline after the review fixes.** `ruff check` clean repo-wide; `pytest tests/`
+423 passed, 3 skipped with the built tables and 416 passed, 10 skipped with `results/` empty; the
+contract's baseline command re-run into `.private/base_after` prints `- Score: 411.0 of 865 compared
+cells` with one "2005 archives" paragraph, and its tables are byte-identical to `.private/base`'s.
 
 **For the coordinator** - stale statements in files this contract does not give me:
 
