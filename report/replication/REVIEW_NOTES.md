@@ -1045,6 +1045,14 @@ and the script was written without opening `scripts/paper_consistency.py` or its
 read only after its own numbers were fixed, so the comparison in the claims page is a comparison and
 not a copy.
 
+**What had already been measured.** The arithmetic had been, and this contract's page records it
+rather than repeating it as new: section 52 (archived) records Panel A's required correlations of
+-0.91 to -0.95, the 98.2 % rounding agreement, and the caveat that Panel B's joint demand comes from
+two columns whose reversal loadings are statistically zero; section 61 scored the reversal factor
+the paper's Table 8 implies; section 16 and section 34 measured the decile row twice; GAPS section
+11 findings 1-5 and TBD T29 carry the rest. What none of them recorded is the span of the series the
+check actually scores, or the feasibility as a band of reversal variances.
+
 **The cell list, reproduced.** 69 cells, 5 / 9 / 55 = 9.5: Table 8's pre-1989 block (28 coefficient
 cells), its 24 t-statistics, its post-1988 101-120 column (7) with its 6 t-statistics, and Table 2
 Panel B's decile row (4). The typed paper values were cross-checked against the PDF text layer by

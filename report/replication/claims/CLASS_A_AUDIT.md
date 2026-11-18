@@ -20,6 +20,32 @@ reversal factor whose variance the four FF/momentum factors explain 94 % of -- a
 replication already scores is 95 % explained by them. The 69 cells are a construction target, not a
 paper-side closure.
 
+## 0b. What had already been measured, and what is new here
+
+The campaign's rule is to cite a measurement rather than repeat it, so this page records what it
+found before it measured anything:
+
+| where | what it settled about class A |
+|---|---|
+| REVIEW_NOTES 16 (archived) | the decile row: 0.97 is below the floor of a mixed-pair average, so it cannot be that statistic; the all-pairs reading was adopted then |
+| REVIEW_NOTES 34 (archived) | the reading was revised to the mixed-only mean and measured 1.66 / 1.68 / 2.33 / 2.67 against 0.97, read as "the same population difference Q2 and Q5 keep turning up" |
+| REVIEW_NOTES 52 (archived) | the Panel B joint figure is weak evidence, because the demand comes from the top 5 and top 20 columns whose reversal loadings (-0.063, t = -1.76 and -0.017, t = -0.67) are statistically zero; and it records Panel A's required correlations of -0.91 to -0.95 with 98.2 % of rounding draws agreeing |
+| REVIEW_NOTES 61 (archived) | the reversal factor the paper's own Table 8 implies, scored: class A moved 4.0 to 6.5 |
+| REVIEW_NOTES 67 (archived) | the printed t-statistics join the scored set: class A gained 30 cells at 3.0 |
+| `GAPS.md` section 11, findings 1-5 | the four-loading total is not a bound (the correction at line 895), the joint test, the premium, and the impossibility of one construction matching both printed signatures |
+| `TBD.md` T29 | the same three receipts, and "nothing" as the lever |
+
+Rounds 10's notes 94-97 are not on this base and none of them touches class A (they are the named
+levers, the definition audit, Table 7's betas and Table 6's draws).
+
+So the arithmetic had been measured, by reviews 52 and 61 and by `scripts/paper_consistency.py`, and
+the class-A *label* kept a reason those measurements had already retired. What is new here: the
+feasibility of Panel A as a **band** of reversal variances rather than a point; the same test under
+both covariance choices; the identity-implied standard error for all 30 t-statistics; the span of
+the **scored** series (0.949) measured against the required 0.943, which nothing recorded before
+because section 11 compared French's `ST_Rev` instead; and the trace of the three differences from
+`paper_consistency.py` in section 4 below.
+
 ## 1. The cell list, reproduced
 
 `scripts/experiments/gaps_census.py` on the committed check: class A 69 cells, 5 / 9 / 55, 9.5
