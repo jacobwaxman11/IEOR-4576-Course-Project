@@ -85,7 +85,6 @@ from project.evaluation import (
     summary_stats,
     trading_components,
     trading_stats_from_components,
-    weighted_overlap_average,
 )
 from project.factors import (
     FACTORS,
@@ -115,7 +114,7 @@ from project.sectors import (
     header_sic,
     sectors_for,
 )
-from project.table7 import excess, regression_rows
+from project.table7 import excess, monthly_autocorr, regression_rows, strategy_series
 
 PAPER_TABLE1: dict[str, dict[str, dict[str, float]]] = {
     "A": {
@@ -1265,22 +1264,14 @@ def load_summaries(cohorts: list[tuple[int, int]], universe: str) -> tuple[pd.Da
 
 
 def _strategy_series(frame: pd.DataFrame, end_ts: pd.Timestamp) -> pd.Series:
-    """Overlap-average one key's cohort monthly returns to the strategy series.
+    """``project.table7.strategy_series`` with this run's ``--cohort-weights``.
 
-    Equal-weighted by cohort (the shipped reading) unless ``--cohort-weights``
-    selected another one, in which case ``_COHORT_WEIGHTS`` carries this
-    portfolio's per-cohort weights (REVIEW_NOTES sections 27 and 76).
+    The overlap average lives in ``project.table7``; this wrapper only picks the
+    weights (equal-weighted by cohort, the shipped reading, unless
+    ``--cohort-weights`` chose another; REVIEW_NOTES sections 27 and 76).
     """
-    months = {
-        cohort: pd.Series(g["ret"].to_numpy(), index=pd.DatetimeIndex(g["month_end"]))
-        for cohort, g in frame.groupby("cohort", sort=True)
-    }
     weights = _cohort_weights_for(frame) if COHORT_WEIGHTS != "equal" else None
-    strat = (
-        weighted_overlap_average(months, weights) if weights is not None
-        else overlap_average(months)
-    )
-    return strat[strat.index <= end_ts]
+    return strategy_series(frame, end_ts, weights)
 
 
 def _cohort_weights_for(frame: pd.DataFrame) -> dict | None:
@@ -1642,22 +1633,10 @@ def delist100_from_cache(cache_root: Path, cohorts: list[tuple[int, int]],
                       "n_months": int(series.notna().sum())})
 
 
-def _monthly_autocorr(series: pd.Series) -> float:
-    """Lag-1 autocorrelation over calendar-adjacent months.
-
-    Missing months are reindexed in rather than dropped, so a strided sample
-    (or any gap) never pairs two months that are not one month apart.
-    """
-    s = series.dropna()
-    if len(s) <= 2:
-        return float("nan")
-    months = s.reindex(pd.date_range(s.index.min(), s.index.max(), freq="ME"))
-    return float(months.autocorr(lag=1))
-
 def _daily_autocorr(series: pd.Series) -> float:
     """Lag-1 autocorrelation over consecutive trading days (Table 5 Panel B).
 
-    The counterpart of ``_monthly_autocorr`` one frequency down: the series is
+    The counterpart of ``monthly_autocorr`` one frequency down: the series is
     reindexed to the exchange calendar between its first and last day, so a gap
     never pairs two days that are not trading-day neighbours. The paper states
     no estimator for Panel B's serial correlation any more than for Panel A's
@@ -1948,7 +1927,7 @@ def write_risk_tables(series: dict[str, pd.Series], factors: pd.DataFrame | None
         ep = factors["market"].reindex(series["top5"].index).dropna()
         pd.Series({"mean": float(ep.mean()), "std": float(ep.std(ddof=1)),
                    "sharpe": float(ep.mean() / ep.std(ddof=1)),
-                   "serial_correlation": _monthly_autocorr(ep)},
+                   "serial_correlation": monthly_autocorr(ep)},
                   name="equity_premium").rename_axis("statistic").to_csv(
             out_dir / "table4_equity_premium.csv")
 
@@ -2064,7 +2043,7 @@ def write_outputs(
                     rows[f"{side}: mean monthly return"] = st["mean"]
                     rows[f"{side}: standard error (Newey-West)"] = st["nw_se"]
                     rows[f"{side}: standard deviation"] = st["std"]
-                    rows[f"{side}: monthly serial correlation"] = _monthly_autocorr(series)
+                    rows[f"{side}: monthly serial correlation"] = monthly_autocorr(series)
                     if bill is None:
                         continue
                     book = regression_rows(excess(series, bill), factors)
@@ -2104,7 +2083,7 @@ def write_outputs(
             for pname in PORTFOLIOS:
                 s = strategy[1][pname][T1_FI].dropna()
                 var_rows[pname] = pd.Series({
-                    "serial_correlation": _monthly_autocorr(s),
+                    "serial_correlation": monthly_autocorr(s),
                     **{f"var_{q}": float(s.quantile(q / 100)) for q in (1, 5, 10, 25)},
                 })
                 pre, post = s[s.index <= split], s[s.index > split]
