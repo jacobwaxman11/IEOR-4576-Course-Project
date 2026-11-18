@@ -4222,7 +4222,8 @@ other cell of the check is byte-identical, so the total rises 406.0 -> 408.0 of 
 `max_diff_shipped` 0.0 over 948 cohort-waits and 5,688 cells: the shipped draw is unchanged.
 
 **The four draw readings** (50 replications, all 474 cohorts, on the book-share committed series;
-`scripts/claims/table6_draws.py <run>` re-marks each with the driver's `_mark`):
+`scripts/03_replicate.py::table6_from_cache` re-reads a run and marks each with the driver's
+`_mark`, as the retired one-off `table6_draws.py` did; recover it from commit 2f92de8):
 
 | id | reading | of 48 |
 |---|---|---|
@@ -5197,3 +5198,39 @@ before. `pytest -q`: 368 passed, 8 skipped, 0 failed, the same 8 skips as at bas
 daily counterpart of `_monthly_autocorr`". The symbol is now `project.table7.monthly_autocorr`;
 the historical note is not rewritten, by the round's rule that note numbers and their text are
 append-only.
+
+## 91. The one-off scripts, inventoried and trimmed (2026-11-17): 411.0 -> 411.0 (docs)
+
+Round 9's brief is a smaller repository that scores the same. This contract took the 48 files under
+`scripts/` that the driver does not own - 19 in `claims/`, 12 in `experiments/`, 17 elsewhere - and
+recorded each one's purpose, first commit and today's references in `claims/SCRIPT_LEDGER_R9.md`.
+Five files and 167 lines are gone and 43 stay, and the one `src/project` module left without a caller
+went with them on review (below); nothing removed is on the scoring path, and the check
+prints what it printed before.
+
+**The five.** Four are `argparse` front doors over one `src/project` function apiece:
+`audit_data_vintages.py` (5 lines, `vintage_audit`), `build_issuer_header.py` (13, `issuer_header`),
+`import_legacy_wrds.py` (24, `legacy_import`) and `import_wrds_ui.py` (41, `import_ui`). No page, no
+Makefile target, no workflow and no test names any of them, and the modules behind them keep their
+tests (`test_issuer_header`, `test_legacy_import`, `test_import_ui`); `vintage_audit` had no test and
+lost its last caller, so on the coordinator's review of PR #91 `src/project/vintage_audit.py`
+(48 lines) is deleted as well (recoverable from `2f92de8`; the ledger's "sixth retirement"). The fifth,
+`claims/table6_draws.py` (84 lines), was a second implementation of a rule the driver already owns: it
+read the same per-cohort `.npz` outputs through `table6_report.collect` and marked them with `_mark`.
+Its one reference was the section-75 line that introduced it, so that line now names
+`03_replicate.py::table6_from_cache` and points at commit `2f92de8`; the four draw readings keep a
+reproducing path with one implementation instead of two.
+
+**What the rule kept, and why.** Everything a live page, test or Makefile names; three modules that
+only their importer names (`t6_md`, `t6_draws`, `table7_report`), because they are the parts of the
+Table 6 and Table 7 pipelines rather than copies of them; and six scripts cited today only by
+`REVIEW_NOTES` plus a page or `archive/` (the four round-4 experiments, `s7_support`,
+`table7_rerank`), because those lines are the published record of how a number was produced. The
+ledger writes down the route for retiring that last group - rewrite the note line to a git pointer,
+as section 75 now does - and leaves the call to the next round.
+
+**Verification.** `pytest -q` 368 passed, 8 skipped. The check re-run from the shipped caches at one
+worker prints `Score: 411.0 of 865`, prints the 2005-archives paragraph rather than the 544-cell
+degraded page, and its `replication_check.md` diffs clean against this round's base run. `SCORE_LOG.md`
+gains no row; `tests/replication_conformance.json`, the manifest and the caches are untouched. Net: 5
+files and 167 lines out of `scripts/`, one module and 48 lines out of `src/project/`, one ledger in.
