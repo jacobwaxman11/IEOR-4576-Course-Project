@@ -364,21 +364,6 @@ def book_betas(contracts: dict, factors: dict) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def total_decomposition(series: dict, factors: dict, side: str, dimension: str) -> pd.DataFrame:
-    """The book beta split across one dimension: slices, shares and contributions."""
-    rows = []
-    labels = sorted({key[1] for key in series if key[0] == "contrib" and key[2] == side})
-    for label in labels:
-        monthly = series.get(("contrib", label, side))
-        if monthly is None or len(monthly) == 0:
-            continue
-        coef = factor_regression(monthly, factors["base"][["market"]])
-        rows.append({"book": side, "dimension": dimension, "slice": label,
-                     "contrib_beta": float(coef["market"]),
-                     "sum_contrib": float(monthly.sum())})
-    return pd.DataFrame(rows)
-
-
 # --------------------------------------------------------------------------------------
 # Table 8's printed halves through the same identity
 # --------------------------------------------------------------------------------------
