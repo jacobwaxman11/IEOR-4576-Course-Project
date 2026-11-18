@@ -23,14 +23,21 @@ stays pure ASCII.
 **IDs.** T01-T05 are the four open claims of `CLAIMS.md` (9, 10, 16, 20 (b)) plus claim 24, the
 fifth it calls nearest the line; T06-T15 are the `GAPS.md` questions that are not closed; T16-T23
 are levers that were measured and are not shipped; T24-T28 are conditions that need data we do not
-hold; T29-T32 are paper-side impossibilities. IDs are stable and never renumbered; new conditions
-append.
+hold; T29-T32 are paper-side conditions no reading of this data closes - T29 is unreachable rather
+than an identity violation, because the printed numbers are feasible alone and jointly and what it
+needs is a reversal series about 3.5% more co-moving with the four factors (`REVIEW_NOTES` 99,
+restated in `REVIEW_NOTES` 103), and T30-T32 are impossible as printed. IDs are stable and never
+renumbered; new conditions append.
 
 **What closes a condition.** A reading with textual support reaches the printed value, or a source
 we do not hold is obtained. Neither has happened for any condition below: the score has been 411.0
 since `SCORE_LOG.md` row 29, and every full-check reading measured against it is listed in
 `claims/NEAR_MISS_CENSUS.md` section 2 (31 readings, 5 above the baseline, every one of the 5
-rejected in an earlier round for a stated reason).
+rejected in an earlier round for a stated reason) or, since that census, in the notes that measured it -
+rounds 10 and 11 add six readings above the baseline, each recorded and none adopted: the three
+delisting-code readings at 411.5 / 412.0 / 412.0 (`REVIEW_NOTES` 94), Table 6's panel-decile
+population and one-decile-per-pair draw at 412.0 each (note 97), and the joint convention row at
+417.5, from an additive prediction of 385.0 (note 100).
 
 ---
 
@@ -72,7 +79,7 @@ is the all-pairs net t, ours 1.10 against the paper's 2.09.
   (306-cohort average against a 474-cohort one) and is withdrawn; like for like the count is -2.3%
   over 474 cohorts, -3.1% on pairs traded, -4.4% over the draft's 408.
 - Round 6C, corrected in round 7, `claims/CLAIM9_PRE1989.md` section 4: three readings built over
-  all 474 cohorts and scored on the whole check - `last_px` 412.5 in that script's engine, 412.0 on the driver's full build (`REVIEW_NOTES` 94)
+  all 474 cohorts and scored on the whole check - `last_px` 412.0 on the driver's full build, 412.5 in the round-6 script's engine (`REVIEW_NOTES` 94)
   (net t 1.22), `minpx5` 398.0
   (0.66), `samesector` 394.5 (1.82). `samesector` lifts the pre-1989 all-pairs mean to 0.989%
   against the paper's 0.992% and contradicts the paper's unrestricted rule, p. 803.
@@ -292,7 +299,10 @@ Mark: cross.
   and a worst month of -1.9%, 501-1000 2.5%, 1001-2000 4.1%, 2001+ 5.3% with -14%; February 2000 is
   -13.2% and broad (the top 200 short stocks carry 68% of the drag).
 - Round 5, `REVIEW_NOTES` 76: the driver flags re-scored on all 865 cells - `--short-weights value`
-  389.5, the three universes 349.5-359.0, `--normalization rebased` 342.5.
+  389.5, the three universes 349.5-359.0, `--normalization rebased` 342.5 (all against the 406.0
+  base of that day). Re-priced on the shipped 411.0 base the short weight reads 390.0 and the
+  rebased index 346.0 (`REVIEW_NOTES` 100, `claims/CONVENTIONS_865.md`); the three universes were
+  not re-priced.
 - `GAPS.md` section 8 (Q1): split by book - the concentrated portfolios replicate to 0-3% on both
   books, the defect is the "all" portfolio's long book (-7%) plus the dispersion of both books in the
   loose bands (+8% to +11%), and the factor profile is the mirror image of the paper's (market +0.06
@@ -325,7 +335,10 @@ Mark: cross.
 - 2026-10-25, `REVIEW_NOTES` 40: the six range controls (stale limits 0.50-0.99, screens, weights)
   each buy tail cells with level cells.
 - Round 5, `REVIEW_NOTES` 76: `--max-stale-share 0.90` scores 396.0 and `0.99` 389.0 on all 865
-  cells.
+  cells, on that round's base. The two limits round 11 added are on the shipped base: the filter
+  off (`none`) 390.5 (`REVIEW_NOTES` 100) and the literal reading of the screen, `0.0`, 365.0,
+  which bites only where CRSP carries no volume - the 1974-75 formation universe falls 2,661 ->
+  911 while 1984-85, 1994-95 and 2000-01 are unchanged (`REVIEW_NOTES` 98).
 - `GAPS.md` section 8 (Q2): the tuning route is closed - `--max-stale-share 0.99 / 0.95 / 0.90 /
   0.85` score 173.0 / 187.0 / 182.0 / 180.5 on the cell set they were first judged on, so the
   shipped 0.95 is a measured maximum.
@@ -527,8 +540,12 @@ Table 1's note (class F). Mark: check, with the era split open.
 1. Decide the share-type filter: that is T16, and the decision is the user's, not a measurement. Cost:
    five cache rebuilds (about 13 minutes at six workers, `REVIEW_NOTES` 87). Impact: 0.0 points on the
    complete map, -3.5 to +4.0 on the partial ones.
-2. Explain the era split: ours -4% before 1997 and +5% after. No lever in the library moves it
-   (`GAPS.md` section 8 Q8). Cost: unknown. Impact: 0 cells of its own.
+2. Explain the era split: ours -4% before 1997 and +5% after. No lever in the library moves it, and
+   rounds 10-11 measured the two that could: the stale-quote screen leaves the late formation
+   universes untouched (2,661 -> 911 stocks in 1974-75 at `--max-stale-share 0.0`, but 1984-85,
+   1994-95 and 2000-01 unchanged at every setting from 0.95 to 0.0, `REVIEW_NOTES` 98), and the pair
+   count reads 2,006-2,016 under five convention readings against the printed 2,057, every one of
+   them 2.0-2.5% short (`REVIEW_NOTES` 100). Cost: unknown. Impact: 0 cells of its own.
 
 **What has been tried.**
 
@@ -538,6 +555,9 @@ Table 1's note (class F). Mark: check, with the era split open.
   cells, and the map's own permnos swing the score by 7.5 points (T16).
 - 2026-11-17, `REVIEW_NOTES` 85: the pair count like for like - 2,008.9 against 2,057 (-2.3%) over 474
   cohorts, 1,884.0 against 1,944.22 (-3.1%) on pairs traded, -4.4% over the draft's 408.
+- 2026-11-18, `REVIEW_NOTES` 98 and 100: the last two measured levers that could reach it - the
+  literal no-trade screen and the eight shipped conventions - and neither moves the count closer
+  than 2.0% or the late-sample universe at all (item 2 above).
 
 **Why it is unsure.** The paper's 2,057 is a whole-sample number and it prints no era split, so the
 -4%/+5% cannot be tested against it (`REVIEW_NOTES` 85; `GAPS.md` section 1, stage S1).
@@ -588,7 +608,9 @@ indirectly every top-5 statistic. Mark: cross (as part of Q5).
   (neither exclusion) to 4.96 / 2.45 (shipped), against the 1999 draft's 4.97 / 2.4.
 - 2026-10-20, `SCORE_LOG.md` row 7 (PRs #15, #16): same-issuer and near-frozen-quote exclusions on by
   default.
-- Round 5, `REVIEW_NOTES` 76: `--same-issuer allow` scores 404.5 on all 865 cells.
+- Round 5, `REVIEW_NOTES` 76: `--same-issuer allow` scores 404.5 on all 865 cells (against the
+  406.0 base of its day); re-priced on the shipped 411.0 base it is 410.0, `REVIEW_NOTES` 100 and
+  `claims/CONVENTIONS_865.md`.
 
 **Why it is unsure.** The paper never mentions same-company pairs, so the exclusion is a disclosed
 deviation; three observables that do not come from the return tables favour it and one (months open)
@@ -732,7 +754,8 @@ no printed statement behind the chronology.
 - 2026-11-17, `REVIEW_NOTES` 83 and `claims/CLAIM9_PRE1989.md` section 4: it reads footnote 4's second
   clause as the rule where the sentence names the delisting return first, and one and a half cells is
   not support, so it does not ship.
-- 2026-11-17, `claims/NEAR_MISS_CENSUS.md` section 2 (row 28): 412.5.
+- 2026-11-17, `claims/NEAR_MISS_CENSUS.md` section 2 (row 28): first recorded as 412.5, from
+  the round-6 script's engine; a full build of the same rule reads 412.0 (`REVIEW_NOTES` 94).
 - 2026-11-18, `REVIEW_NOTES` 94: the driver's `--delist-last-px all`, built over all 474 cohorts by
   the agent and again by the coordinator (byte-identical checks), reads 412.0.
 
@@ -810,13 +833,23 @@ readings stacks. Mark: n/a.
 
 **What can still be tried.**
 
-1. Nothing in the library: the three pre-registered combinations lose, and a fourth would have to pair
-   readings whose signatures do not overlap, of which none remain (`claims/NEAR_MISS_CENSUS.md` section
-   5). Cost: one aggregate-only run per combination, about a minute. Impact: -1.0 to -12.5 points
-   measured.
+1. Nothing the ship rule admits. The three pre-registered combinations of *disjoint* signatures lose,
+   and the one family that does stack is the opposite case - readings that share a signature rather
+   than not overlapping - measured in round 11 and not adopted (below): the same-issuer rule, the
+   near-frozen filter and the RMS sigma off together gain 6.5 over the shipped check, 417.5 from an
+   additive prediction of 385.0 (`REVIEW_NOTES` 100). Cost of a further combination: one
+   aggregate-only run per combination, about a minute. Impact: -1.0 to -12.5 points measured for the
+   disjoint library; 6.5 for the joint row, which the ship rule forbids acting on.
 
 **What has been tried.**
 
+- 2026-11-18, `REVIEW_NOTES` 100 and `claims/CONVENTIONS_865.md` (row 9): the same-issuer rule
+  allowed, the near-frozen-quote filter off and the trigger sigma demeaned - all three readings move
+  which pairs form, so they are one signature, not three - read 417.5 of 865 (+6.5) where their three
+  separate prices (410.0, 390.5, 406.5) predict 385.0, a 32.5-point interaction. **Not a ship
+  candidate**: each of the three is anchored separately and none of the anchors to a score, and the
+  joint takes +5.5 in Table 7 and +6.0 in Table 8 against -2.0 in Table 2 A and -2.0 in Table 2 B,
+  the composition cells the two exclusions were adopted for. Recorded so that nobody re-runs it.
 - 2026-11-17, `REVIEW_NOTES` 88 and `claims/NEAR_MISS_CENSUS.md` sections 3-5: the pre-registration was
   written before any combination was scored and the ship rule fixed first (beat 411.0, textual support
   for every component, one global reading set, no per-table mixing). C1 `positions` + `panel-a-cohorts
@@ -829,10 +862,13 @@ readings stacks. Mark: n/a.
 
 **Why it is unsure.** The components do not compose additively: C3's damage is 10.0 points in Table 4
 alone, because the payoff-count base rescales the fully-invested series every regression in that block
-is fitted to (`REVIEW_NOTES` 88).
+is fitted to (`REVIEW_NOTES` 88). The joint row is the same fact with the sign reversed - three
+readings that each cost points together gain 6.5 - which is why its gain is a measurement of which
+pairs happen to form rather than of a reading the paper describes.
 
-**Why it cannot be reproduced.** Not blocked: the question is answered negatively on the whole paper
-for the readings the campaign holds.
+**Why it cannot be reproduced.** Not blocked: the question is answered on the whole paper for the
+readings the campaign holds, negatively for the disjoint library (C1-C3) and positively for the one
+overlapping family, which is recorded and not adopted.
 
 ### T23 - The reversal constructions
 
@@ -1219,7 +1255,7 @@ One line per condition: ID, current status, and the best remaining action.
 | T19 | `last_px` delisting close | measured, rejected | none; it is the paper's robustness variant |
 | T20 | recall readings R2-R5 | measured, not shipped | R3 +0.5 and R5's sign both contradict the text |
 | T21 | Table 6 draw readings | measured: +1.0 unsupported, 0.0 supported | none the text supports; the paper's draws are T28 |
-| T22 | combinations C1-C3 | measured, all lose | none left in the library |
+| T22 | combinations C1-C3 | measured; C1-C3 lose, and three readings of one signature off together gain 6.5 (417.5), not adopted | none the ship rule admits; the joint row is recorded (`REVIEW_NOTES` 100) |
 | T23 | the reversal constructions | measured, none passes on three targets (Table 8's moments, Table 7's loadings, both Table 8 panels' covariance vector) | obtain the factor from the authors (T25); a stronger-market-beta construction would reach the small books (`REVIEW_NOTES` 96), and Table 8's two panels do not want the same construction (`REVIEW_NOTES` 103) |
 | T24 | Table 4 Ibbotson block, 44 cells | needs data | export the five SBBI series from Morningstar Direct |
 | T25 | the paper's reversal factor, 200 cells | needs data | obtain the series from the authors |

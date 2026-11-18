@@ -122,6 +122,26 @@ Verdict classes:
 | SILENT | 5: 13 (disclosed since `REVIEW_NOTES` 47, score-neutral), 16 (reading disclosed), 18 (settled by the neighbouring rows), 22, 23 |
 | no longer a verdict: the undisclosed 16b and the row-19 bug | 0 (both fixed; see the rows) |
 
+#### The default-off readings of rounds 10-11
+
+Rounds 10 and 11 added seven options to `scripts/03_replicate.py`, each a reading of a rule or a
+statistic above that the paper leaves open. None is a default, none moves a mark, and every one is
+a sensitivity: the default path is byte-identical to the pre-change baseline's tables and prints
+411.0 of 865.
+
+| option | what it reproduces | note | status |
+|---|---|---|---|
+| `--delist-last-px {off,merge,nondistress,all}` | row 9's delisting sentence (p. 804) read by CRSP delisting-code class: the chosen classes book the last available price on the terminal row instead of CRSP's delisting return. `merge` = 2xx mergers, `nondistress` = mergers plus exchange and listing moves, `all` = every class | `REVIEW_NOTES` 94 | default off; sensitivity. `merge` 411.5, `nondistress` 412.0, `all` 412.0, every mark that moves a band-edge tip; the 7 Table 2 B cells it was named for are composition statistics and cannot move |
+| `--pair-decile {own,long,short}` | Table 6's draw: the caption's singular "within the same last-month performance decile" (p. 819) read as one decile per pair (the long leg's or the short leg's) against leg-by-leg matching | `REVIEW_NOTES` 97 | default off (`own`, leg by leg); sensitivity. `long` reads 14.0 of the 48 Table 6 cells and 412.0 on the whole check, `short` 12.0 and 410.0, against the shipped 13.0 and 411.0; `long`'s +1.0 is the choice of decile, not the reading |
+| `--moments {raw,sample}` | the shape rows' skewness and kurtosis: raw Pearson central moments (the caption's "Absolute kurtosis is reported", p. 807) or the bias-corrected spreadsheet moments | `REVIEW_NOTES` 95 | default off (`raw`); sensitivity. `sample` 410.5 of 865, 1 cell, on a band edge |
+| `--quantile-method {linear,lower,higher,nearest,midpoint,hazen,weibull,median_unbiased,normal_unbiased}` | Table 5's VaR percentiles, which the paper does not define: pandas' linear interpolation or another numpy method | `REVIEW_NOTES` 95 | default off (`linear`); sensitivity. `lower` 409.5 and `midpoint` 410.0 of 865, both on the 1% row |
+| `--sign-zero {strict,nonpositive}` | the "Observations with excess return < 0" row boundary: a strictly negative month, or also a zero month | `REVIEW_NOTES` 95 | default off (`strict`, the printed label); sensitivity. 411.0, 0 cells, because no month of any portfolio's 474 is exactly zero |
+| `--nw-correction {none,df}` | the Newey-West standard errors: without or with statsmodels' n/(n-k) small-sample factor, which the paper states neither way | `REVIEW_NOTES` 95 | default off (`none`); sensitivity. 411.0, 0 cells; each standard error moves 0.106% and each t 0.106% |
+| `--ibbotson-market {geometric,excess}` | Table 4's Ibbotson market leg: a geometric difference like the other three premia, or the arithmetic S&P 500 minus the T-bill the caption's words describe | `REVIEW_NOTES` 95 | default off (`geometric`, the leg the other three share); sensitivity. 411.0, 0 cells; the two legs correlate 0.9999977 |
+
+The user has not decided whether the five of `REVIEW_NOTES` 95 stay in the driver; this table
+records them as they exist today.
+
 ### What this diff changed
 
 1. **The one-day wait is contradictory, not silent** (row 12). The Table 1 note says

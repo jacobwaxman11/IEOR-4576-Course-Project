@@ -2301,6 +2301,168 @@ the coordinator granted sections 2 and 5 of that page (A keeps section 4):
 Item 2 of that list (`TBD.md:29-31`'s "T29-T32 are paper-side impossibilities") is routed to C by
 the coordinator, not fixed here.
 
+## 104. The ledgers brought to one state: the stale prices of notes 94-101 retired, and the check header pointed at the 865-cell prices (2026-11-18): 411.0 -> 411.0 (docs)
+
+Contract R12-C, branch `docs/r12-ledgers`. No cell moves and no default changes: the work is
+`README.md`, `TBD.md` (every section and INDEX row except T03 and T09, A's, and T23 and T29, B's),
+`GAPS.md` sections 1-7 and 10, `METHOD.md`, one sentence of the check header in
+`scripts/03_replicate.py` and the regenerated `REPLICATION_CHECK.md`. The baseline was reproduced
+first from this worktree into `.private/base` (**411.0 of 865**, 322 / 178 / 365, one "2005
+archives" paragraph) before any file was touched.
+
+**Why it exists.** Every round-10 and round-11 PR edited only the ledger lines it needed, so the
+pages had come to disagree with notes 94-101 in places. This note is the inventory, the fixes and
+the one disclosure that belongs in the check itself. Rounds 10 and 11 found no lever the paper's
+words support; nothing here is a lever either, and every number written is one a note, a claims
+page or this round's check already recorded.
+
+**The inventory** (`.review/r12/C/INVENTORY.md`, with each line number as of `2bcd80b` - the fixes
+move them - the stale text, the note that supersedes it and the fix). Twelve entries, each fixed
+here. Entry 12 was found on the final read of the branch, after the first three commits. The
+contract's third known-stale item - `GAPS.md` section 2's class-A reason - R11-B had already
+repaired before this worktree existed, so it is recorded below the table, not re-edited:
+
+| # | where | what was stale | fixed by |
+|---|---|---|---|
+| 1 | `README.md:114-115` | "No measured reading or combination of readings beats 411.0" - false as written | restated: no reading the *text supports* beats it; what does score higher - 417.5 for three formation-stage readings off together, 412.0 for the delisting codes - is measured and not adopted (notes 94, 100) |
+| 2 | `README.md:26-29` | "the project scaffold ... all `.py` files are empty placeholders ... no results are generated yet" | replaced: the pipeline is implemented and `make outputs` regenerates the check |
+| 3 | `README.md:56-58` | "the `tests/` directory ... no research tests or results are included yet" | replaced with what the suite pins |
+| 4 | `README.md` first screen | no score, no statement of what was not adopted | a Status block: 411.0 of 865, row 9 at 417.5 **not adopted** (pending the user's decision), the delisting codes at 412.0, and pointers to `report/replication/README.md` and `SCORE_LOG.md` |
+| 5 | `TBD.md:780-783` (T22) | "a fourth would have to pair readings whose signatures do not overlap, of which none remain" - backwards: the three overlapping readings are the ones that stack | the round-11 joint row recorded, 417.5 with a 32.5-point interaction over 385.0, not adopted (note 100) |
+| 6 | `TBD.md:1178` (INDEX T22) | "measured, all lose \| none left in the library" | "measured; C1-C3 lose, and three readings of one signature off together gain 6.5 (417.5), not adopted" |
+| 7 | `TBD.md:497` (T12) | "No lever in the library moves it" with no measurement behind it | sourced: the screen leaves 1984-85, 1994-95 and 2000-01 untouched at every setting 0.95 -> 0.0 while 1974-75 falls 2,661 -> 911 (note 98), and five readings put the pair count at 2,006-2,016 against 2,057, all 2.0-2.5% short (note 100) |
+| 8 | `GAPS.md:156-157` (S2) and `:75` (S3) | "rebasing scores 143.5" - a 291-cell price | 346.0 of 865, with the 291-cell figure kept as its provenance (note 100) |
+| 9 | `GAPS.md:283-291` (section 7) | "Three of them scored above the shipped total when first measured" - now five | notes 94 and 100 added: the delisting family at 412.0 and the joint row at 417.5 |
+| 10 | `GAPS.md:299` (section 7, Q6) | Transportation's "needs" cell named no measurement | note 94's attribution: SIC 47xx is 6.6% of the top-5 payoff, no top-5 pair has both legs in it, and the book is railroad and airline pairs |
+| 11 | `TBD.md:313-314` (T07), `:558` (T14), `:280-281` (T06) | note-76 prices on the 406.0 base quoted with no current price beside them | the current price added beside each: the filter off 390.5 and the literal screen 365.0 (notes 98, 100), the same-issuer rule 410.0, the short weight 390.0 and the rebased index 346.0 (note 100) |
+| 12 | `TBD.md:29-33` (the page's preamble) | "every full-check reading measured against it is listed in `claims/NEAR_MISS_CENSUS.md` section 2 (31 readings, 5 above the baseline ...)" - the census stopped at note 88 | rounds 10-11 add six readings above the baseline: the delisting codes 411.5 / 412.0 / 412.0 (note 94), Table 6's panel-decile population and one-decile-per-pair draw at 412.0 each (note 97, `claims/TABLE6_CONSTRUCTION.md` R-A and R-C), the joint convention row 417.5 (note 100) | named, with their notes, beside the census's five; every one recorded and none adopted |
+
+**Left in place, with the reason.** `GAPS.md` section 2's class-A row already carries the
+restatement the contract asks for: R11-B made it in `5b17e3c` before this worktree existed ("the
+identity argument this cell used to give is the one section 11 retracts ... every column is
+feasible alone and jointly"). It is verified against section 99 and left as it is; no second
+wording is needed and two would drift. Everything in A's and B's parts is untouched: T03, T09, T23,
+T29 and their INDEX rows, `GAPS.md` section 11, and section 8's Q5 row.
+
+**The census re-run.** `scripts/experiments/gaps_census.py --check .private/base/tables/replication_check.md`
+prints every shipped value, so section 2 is confirmed cell for cell and nothing was "fixed" to
+match: F 252.0 (310 cells, 217 / 70 / 23), D 65.5 (160, 46 / 39 / 75), C 39.0 (200, 23 / 32 / 145),
+A 9.5 (69, 5 / 9 / 55), G 19.0 (44, 14 / 10 / 20), B 4.0 (12, 3 / 2 / 7), E 4.5 (14, 2 / 5 / 7),
+H 4.5 (8, 4 / 1 / 3), I 13.0 (48, 8 / 10 / 30), total 865 / 322 / 178 / 365 / 411.0.
+
+**METHOD.md: the seven default-off options of rounds 10-11.** The table of the paper's rules had
+no row for any of them: it names `--short-weights` and `--reversal-factor` inside rows 16 and 16
+for the two older readings, and `--trigger-sigma` and `--telephone-sic` live in the page's prose
+(sections 2 and 3). So the new subsection "The default-off readings of rounds 10-11" gives one row
+each - the option, what it reproduces, its note, "default off; sensitivity" - for
+`--delist-last-px` (411.5 / 412.0 / 412.0, note 94), `--pair-decile` (14.0 and 12.0 of Table 6's
+48 cells, note 97) and `--moments` 410.5, `--quantile-method` 409.5 / 410.0, `--sign-zero` 411.0,
+`--nw-correction` 411.0 and `--ibbotson-market` 411.0 (note 95). R10-B's five are written as they
+exist today, with the open question recorded: the user has not decided whether they stay. The
+paper-rule table's numbering and its tally are unchanged.
+
+**"Rows 7-9" meant SCORE_LOG's rows, and the header no longer says it.** R11-C's proposed wording
+(section 100) said "the same-issuer rule, the near-frozen filter and the RMS sigma of rows 7-9 off
+together". `SCORE_LOG.md` row 7 is the row the two exclusions landed on, row 8 the telephone SIC
+("`--telephone-sic 481x` gives row 7's 169.5") and row 9 the sigma ("`--trigger-sigma std` gives
+row 8's 172.0"), so rows 7-9 are the three readings - but they are also the page's *table* rows 1,
+2 and 5, and the page's row 9 is the joint reading, so the phrase reads two ways. The header now
+cites the page and its own row 9, naming the three readings in the sentence, and the ambiguity is
+gone by construction.
+
+**The header sentence, and the diff.** The old sentence pointed the reader at "SCORE_LOG.md [for]
+the score without them", where the scores are 291-, 323- and 481-cell numbers. It now reads:
+
+```
+evidence, and claims/CONVENTIONS_865.md prices every convention this header
+names on all 865 cells: its row 9 - same issuer allowed, the near-frozen filter
+off, the trigger's sigma taken about the mean instead of the RMS about zero -
+gains 6.5 and is not adopted. Telephone utilities are
+```
+
+The first commit of the sentence (3 insertions, 1 deletion) said the three readings were "off
+together"; the coordinator's review (item 5) is right that row 9 does not switch the sigma off - it
+runs `--trigger-sigma std`, a standard deviation about the spread's mean instead of the RMS about
+zero - so a second commit rewords it (3 insertions, 2 deletions, again only in that sentence). The
+default-out-root run was made with `make benchmark` after the reword and `tables/replication_check.md`
+copied over `report/replication/REPLICATION_CHECK.md`; against the pre-edit baseline run the
+regenerated check differs in exactly two places: that sentence and the figure-path line, which
+carries the out-root (`.private/base` there, `results/replication` here) and differs for any two
+out-roots. Score line both times: `- Score: 411.0 of 865 compared cells`, one "2005 archives"
+paragraph in each. **No test pins the header text**: the suite is unchanged by both edits. The two
+header commits are self-contained (only `scripts/03_replicate.py` and the regenerated check), so they
+stand or fall together when the coordinator decides on the disclosure.
+
+**Tests and ruff.** Before (head of this branch, `results/` empty): 416 passed, 10 skipped. After
+the header edit, same tree state: 416 passed, 10 skipped. With the default out-root built the same
+suite reads 423 passed, 3 skipped in this worktree: the seven extra tests are the ones that skip
+without `results/replication/tables` (`test_cell_margins.py`, `test_class_a_audit.py`), and that
+directory is gitignored, so a fresh checkout of this branch is the 416 / 10 case. `ruff check`
+over the whole repo: clean before and after.
+
+**Coordinator review, round 12 (items 1, 2, 3, 5, 6, 7 and 8 applied; item 4 needs no action).**
+Seven fixes, two commits after the note's first five, and one re-run of everything:
+
+- **1, 6 (Makefile and the README's reproduce sentence).** `make benchmark` ran
+  `03_replicate.py --steps tables,table3,check` with none of the four side caches, so 138 of the 865
+  cells were absent and it could not print 411.0. It now passes `--cache-root` and the four side
+  caches through `PYTHON ?= python` and `REPL ?= data/processed/replication`, runs `figure1` too, and
+  writes the check to the default out-root `results/replication`, inside the worktree, where
+  `scripts/replication_score.py` reads it. Measured:
+  `make benchmark PYTHON=<venv>/python REPL=<cache-root>` prints
+  `{"score": 411.0, "valid": true, "full": 322, "half": 178, "miss": 365, "total_cells": 865}`, the
+  check carries `- Score: 411.0 of 865 compared cells` and one "2005 archives" paragraph, and the
+  file it writes is byte-identical to the committed `REPLICATION_CHECK.md`. The README now says which
+  target does what: `make benchmark` reproduces and scores the check, `make outputs` regenerates the
+  committed tables, figures and the pages' generated blocks but does not rerun the check.
+- **2.** The status paragraph's "four named causes" is the census's nine classes (`GAPS.md` section
+  2), as D's replication README will carry them.
+- **3.** One home per fact: the 417.5 / 412.0 sentence stays in the Status block and the later
+  paragraph now says only "every reading that scores higher is measured and not adopted".
+- **5.** The header sentence reworded, above.
+- **7.** `last_px` is 412.0 in all three places, with note 94: `TBD.md` T19's audit bullet, `T01`'s
+  (which now leads with the full-build number), `claims/CLAIM9_PRE1989.md`'s price cell and
+  `claims/NEAR_MISS_CENSUS.md` row 28. The 412.5 remains only where it is labelled as the round-6
+  script's engine and as not reproducing on a full build - `TBD.md` T09's section is A's and was left
+  alone.
+- **8.** `TBD.md`'s ID preamble now says paper-side "conditions no reading of this data closes": T29
+  unreachable rather than an identity violation (`REVIEW_NOTES` 99), T30-T32 impossible as printed.
+  T29's own rows stay B's.
+
+**Tests, ruff and the baseline after the review fixes.** `ruff check` clean repo-wide; `pytest tests/`
+423 passed, 3 skipped with the built tables and 416 passed, 10 skipped with `results/` empty; the
+contract's baseline command re-run into `.private/base_after` prints `- Score: 411.0 of 865 compared
+cells` with one "2005 archives" paragraph, and its tables are byte-identical to `.private/base`'s.
+
+**For the coordinator** - stale statements in files this contract does not give me:
+
+- `GAPS.md` section 8's closed-levers table (lines 450-486) is the one page still carrying the old
+  base. Six of its 865-cell prices were taken against the 406.0 base of their day and note 100
+  re-priced them: rebased 342.5 -> **346.0** (row 457), short value 389.5 -> **390.0** (row 458),
+  telephone 481x 401.5 -> **406.5** (row 461), waste 404.0 -> **409.0** (row 462), sigma std 405.5
+  -> **406.5** (row 463), same-issuer allow 404.5 -> **410.0** (row 464). Its closing paragraph's
+  "Three readings did when first measured" (lines 477-486) also needs note 94's delisting family
+  (412.0) and note 100's joint row (417.5), as section 7's equivalent sentence now has. The third
+  column's caption already says its scores are "on all 865 cells", which is why the omission
+  matters.
+- `GAPS.md` section 9's Q5 "Untried" sentence (lines 552-554) still lists "the delisting and merger
+  handling after 1983" as not yet tried; note 94 ran it (`--delist-last-px merge`, 411.5) and closed
+  it. The other candidate it names, the price-sign day rule, is still unrun and is the only lever
+  TBD's T09 row leaves open.
+- `scripts/03_replicate.py:2571-2579` (the `--short-weights` disclosure in the same header) still
+  cites "SCORE_LOG.md row 12" for the 183.5-of-291 comparison. The current price is 390.0 of 865
+  (note 100). It is outside the sentence this contract names, and the contract requires the
+  regenerated check to differ in that sentence and nothing else, so it is reported rather than
+  changed.
+- `TBD.md` T29 (lines 1025-1062) and its INDEX row 1185 are B's; B's R11-B pointer landed in
+  section 11 and in section 2 but not yet in T29's own "What can still be tried" item, which still
+  reads "the printed numbers violate an OLS identity or are portfolio-invariant" (line 1033) beside
+  its own corrected "Why it cannot be reproduced" paragraph (1056-1062). B's round-12 contract (T23,
+  T29) covers it.
+- `report/replication/README.md` is D's and is being rewritten as the final summary; the root
+  README's Status block points at it and assumes it will keep the score and the not-adopted
+  statement.
+
 ## Index of archived notes (1-77)
 
 Every number below is a live identifier. The text is in
