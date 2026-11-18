@@ -1156,18 +1156,28 @@ a check tipping out (✓ -> ~, -0.5); Table 7's t of the long book on momentum (
 t 3.99 -> 4.00), which is the point: the lever cannot reach the cells it was named for.
 
 **The whole class family, and a cross-check against the recorded `last_px` figure.**
-`--delist-last-px all` (every class at the last available price, the rule TBD T19 recorded) built
-full over 474 cohorts into `.review/r10/A/allpx/cache` scores **412.0 of 865** (+1.0:
-`.private/allpx/tables/replication_check.md`, 2005-archives paragraph once), not the **412.5** that
-REVIEW_NOTES 83, `claims/CLAIM9_PRE1989.md` and `claims/NEAR_MISS_CENSUS.md` row 28 carry. The
-difference is the measurement path, not the rule: the recorded figure came from an assembled cache in
-which the `last_px` experiment replaced the Table 1 and Table 3 employed rows (with its own sector
-ranking) and left every other block at the shipped values, whereas a full build moves all of them.
-By block, the full build reads Table 1 50 / 14 / 24 (+0.5, as recorded), Table 3 58 / 45 / 36 (+0.5),
-Table 7 33 / 21 / 82 (-0.5), Table 4 28 / 21 / 55 (-0.5), Table 5 Panel A 8 / 6 / 6 (+1.0) and
-Table 8 unchanged: +1.0 net. So `last_px` is +1.0 on an exact full build and the record is 0.5 high;
-the verdict is unchanged (above the baseline, far below anything shippable), but the 412.5 should not
-be quoted as a full-build number. TBD T19, `CLAIM9_PRE1989.md` and `NEAR_MISS_CENSUS.md` row 28 are
+All three settings are built and scored, so the lever is closed at every point of it, not sampled:
+`merge` **411.5**, `nondistress` (mergers, exchange moves, liquidations) **412.0**
+(`.review/r10/A/nd/cache`, `.private/nd/tables/replication_check.md`) and `all` **412.0**
+(`.review/r10/A/allpx/cache`), against 411.0 for the shipped rule. The family therefore spans +0.5 to
++1.0 of 865: the for-cause (`GDR`) class is worth 0.0 net on the check (nondistress and all land on
+the same score), and the exchange/liquidation classes supply the other half point. Nothing in the
+family comes near a shippable move.
+The `all` build is also the rule TBD T19 recorded as `last_px`, and on a full build it reads
+**412.0** (`.private/allpx/tables/replication_check.md`, 2005-archives paragraph once), not the
+**412.5** that REVIEW_NOTES 83, `claims/CLAIM9_PRE1989.md` and `claims/NEAR_MISS_CENSUS.md` row 28
+carry. The difference is the measurement path, not the rule: the recorded figure came from
+`scripts/experiments/table3_sectors.py`'s assembled cache, whose `assemble_c9` docstring is exactly
+"A complete cohort cache with Table 1's and Table 3's employed rows replaced", so every other block
+stays the shipped one's, where a full build moves all of them. By block, the full build reads
+Table 1 50 / 14 / 24 (+0.5, exactly the recorded block), Table 3 58 / 45 / 36 (+0.5), Table 7
+33 / 21 / 82 (-0.5), Table 4 28 / 21 / 55 (-0.5), Table 5 Panel A 8 / 6 / 6 (+1.0) and Table 8
+unchanged: +1.0 net. The blocks the partial assembly left alone net 0.0, so they do not explain the
+residual half point; that one has to sit in the assembly's Table 3, whose sector books came from the
+claim-9 experiment's own ranking rather than the build's, and those fragments are not in this
+worktree. What can be stated is what was measured: `last_px` is +1.0 on an exact full build, and the
+412.5 is not reproducible here. The verdict is unchanged either way (above the baseline, far below
+anything shippable), but 412.5 should not be quoted as a full-build number. TBD T19, `CLAIM9_PRE1989.md` and `NEAR_MISS_CENSUS.md` row 28 are
 outside this contract's ownership and are left for the coordinator.
 
 **T09 closed as a measured negative.** M1 is +0.5 on 865, no printed sentence distinguishes a merger

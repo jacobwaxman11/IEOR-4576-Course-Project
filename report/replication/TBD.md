@@ -385,14 +385,18 @@ Financials 1, Industrials 2, mixed sector 2); class B. Mark: cross.
   Table 3). Table 2 Panel B, the 7 cells this lever was named for, is **byte-identical** to the
   default build: those cells are `composition_stats`, read from the pairs list before any trading, so
   no delisting rule can move them. Closed as a measured negative; the option ships default off.
-- 2026-11-18, `REVIEW_NOTES` 94 (contract R10-A), the whole class family: `--delist-last-px all`
-  (every class at the last available price) built full over 474 cohorts scores 412.0 of 865 (+1.0),
-  and the class inventory (17,358 terminal rows: `MER` 8,617, `GDR` 7,554, `GEX` 767, `GLI` 417,
-  `LOS` 3) is tabulated there with the 2xx/3xx/5xx mapping. That full build **does not reproduce the
-  412.5 that T19 carries**: the recorded figure came from an assembled cache that replaced only the
-  Table 1 and Table 3 employed rows, so it misses the blocks a full build moves (Table 7 -0.5,
-  Table 4 -0.5, Table 5 Panel A +1.0). `last_px` is +1.0 on an exact full build; T19's number is 0.5
-  high.
+- 2026-11-18, `REVIEW_NOTES` 94 (contract R10-A), the whole class family, all three settings built
+  and scored over 474 cohorts: `merge` 411.5 (+0.5), `nondistress` 412.0 (+1.0), `all` (the rule T19
+  records as `last_px`) 412.0 (+1.0), against 411.0 shipped. The for-cause (`GDR`) class is therefore
+  worth 0.0 net on the check and the family spans +0.5 to +1.0 of 865. Note 94 also tabulates the
+  class inventory behind the lever (17,358 terminal rows: `MER` 8,617, `GDR` 7,554, `GEX` 767, `GLI`
+  417, `LOS` 3) with the 2xx/3xx/5xx mapping. **T19's 412.5 does not reproduce on a full build**:
+  412.0 is the number, because the recorded figure came from an assembled cache that replaced only
+  the Table 1 and Table 3 employed rows and so missed the blocks a full build moves (Table 7 -0.5,
+  Table 4 -0.5, Table 5 Panel A +1.0, and those net 0.0, so the residual half point has to sit in
+  the assembly's own Table 3, whose sector books came from the claim-9 experiment's ranking and whose
+  fragments are not in this worktree). T19's figure is therefore 0.5 high and not reproducible from
+  the artifacts this round holds.
 
 **Why it is unsure.** The editions disagree on the target itself: the 1999 draft's Table II B has 81%
 Utilities, 4% Financials and 13% Industrials in the top 5 against the RFS's 72 / 11 / 15, and ours
