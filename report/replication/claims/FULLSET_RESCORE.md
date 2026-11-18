@@ -163,7 +163,7 @@ stocks as well as to facilitate pairs formation." That is the whole screen. The 
 restricts the sample to CRSP's ordinary common shares, and our universe does: METHOD.md's universe
 row is `securitytype='EQTY' AND securitysubtype='COM' AND sharetype='NS'`. The `NS` is a convention
 we added, not a screen the paper names - though it is a convention with an independent basis:
-`report/data_review/A_FINDINGS.md` records `EQTY`/`COM`/`NS` as the legacy SHRCD 10/11
+`report/archive/data_review/A_FINDINGS.md` records `EQTY`/`COM`/`NS` as the legacy SHRCD 10/11
 equivalence (the codes the paper's generation called common stock) and `AD` as the SHRCD-30xx
 analogue the filter drops.
 

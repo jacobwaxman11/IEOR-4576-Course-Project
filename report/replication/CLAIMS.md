@@ -50,10 +50,10 @@ it is listed under "Not tested" below, so 24 claims are tested.
 Not counted: claim 4 (temporary mispricing), the paper's interpretation of the evidence above;
 see "Not tested".
 
-This ledger used to say "23 of 25 claims hold". That count put the partly replicated claims 9, 20
-and 24 and the interpretation in claim 4 among the claims that hold, and quoted claim 10 without
-the half of its sentence that does not replicate (the decile row then averaged all pairs). The
-table above counts each tested claim once, in the verdict it earns, and leaves claim 4 out.
+The table counts each tested claim once, in the verdict it earns, and leaves claim 4 out. An
+earlier version of this ledger said "23 of 25 claims hold", counting the partly replicated claims
+9, 20 and 24 and claim 4's interpretation among the claims that hold and quoting claim 10 without
+the half of its sentence that does not replicate; the re-read that replaced it is `REVIEW_NOTES` 85.
 
 ## Claims to cells
 

@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from project.evaluation import overlap_average, summary_stats
+from project.evaluation import overlap_average, summary_stats, weighted_overlap_average
 from project.factors import factor_regression, factor_tstats
 
 #: Paper portfolios, left to right as Table 7 prints them.
@@ -63,13 +63,23 @@ def monthly_autocorr(series: pd.Series) -> float:
     return float(months.autocorr(lag=1))
 
 
-def strategy_series(frame: pd.DataFrame, end_ts: pd.Timestamp) -> pd.Series:
-    """Overlap-average one key's cohort monthly returns to the strategy series."""
+def strategy_series(frame: pd.DataFrame, end_ts: pd.Timestamp,
+                    weights: dict | None = None) -> pd.Series:
+    """Overlap-average one key's cohort monthly returns to the strategy series.
+
+    The one home for the average the check and this module's Table 7 page read.
+    Equal-weighted by cohort (the shipped reading) unless ``weights`` carries the
+    ``--cohort-weights`` reading's per-cohort weights (REVIEW_NOTES sections 27 and
+    76); months after ``end_ts`` are dropped.
+    """
     months = {
         cohort: pd.Series(g["ret"].to_numpy(), index=pd.DatetimeIndex(g["month_end"]))
         for cohort, g in frame.groupby("cohort", sort=True)
     }
-    strat = overlap_average(months)
+    strat = (
+        weighted_overlap_average(months, weights) if weights is not None
+        else overlap_average(months)
+    )
     return strat[strat.index <= end_ts]
 
 
