@@ -2050,7 +2050,11 @@ item 5 is the coordinator's own, so the page does not change for it.
 
 So this commit quotes notes 102 and 103 that are not on this branch (the coordinator merges); the
 page's numbers on those two rows were read from the branches and re-checked by `check_sources.py`
-through `git show`. Tests 418 passed / 10 skipped and `ruff` clean again after the fix.
+through `git show`. **The portable form of the reproduce command was then run as written**, with
+`GGR_SHARED_REPLICATION` exported to the shared tree and the venv on `PATH`, into
+`.private/portable`: `- Score: 411.0 of 865 compared cells`, the "2005 archives" paragraph once,
+and the check equal to the committed one but for its own figure path (`106c106`). Tests 418
+passed / 10 skipped and `ruff` clean again after the fix; SOURCES 80 rows, ALL OK.
 
 ## Index of archived notes (1-77)
 
