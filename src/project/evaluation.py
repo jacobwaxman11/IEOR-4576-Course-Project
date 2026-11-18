@@ -722,6 +722,78 @@ def composition_stats(pairs_info: dict, ranks) -> pd.Series:
     return out
 
 
+#: Estimator conventions the paper does not state, one option each, with the
+#: shipped reading first. Every default leaves every output byte-identical;
+#: ``scripts/03_replicate.py`` exposes them as ``--moments``,
+#: ``--quantile-method``, ``--sign-zero`` and ``--nw-correction``, and the
+#: readings they produce are in `report/replication/claims/DEFINITION_AUDIT.md`.
+MOMENT_KINDS = ("raw", "sample")
+QUANTILE_METHODS = ("linear", "lower", "higher", "nearest", "midpoint", "hazen",
+                    "weibull", "median_unbiased", "normal_unbiased")
+SIGN_ZERO_KINDS = ("strict", "nonpositive")
+NW_CORRECTIONS = ("none", "df")
+
+_MOMENT_KIND = "raw"
+_QUANTILE_METHOD = "linear"
+_SIGN_ZERO = "strict"
+_NW_CORRECTION = "none"
+
+
+def set_moments(kind: str) -> None:
+    """Raw Pearson moments (``"raw"``, the shipped reading) or bias-corrected ones.
+
+    ``"sample"`` is the spreadsheet SKEW/KURT convention: G1 = sqrt(n(n-1))/(n-2)
+    times the raw skewness, and G2 + 3 for the absolute kurtosis.
+    """
+    global _MOMENT_KIND
+    if kind not in MOMENT_KINDS:
+        raise ValueError(f"unknown moment kind {kind!r}; choose from {MOMENT_KINDS}")
+    _MOMENT_KIND = kind
+
+
+def set_quantile_method(method: str) -> None:
+    """The percentile method of Table 5's VaR rows (pandas' ``linear`` by default)."""
+    global _QUANTILE_METHOD
+    if method not in QUANTILE_METHODS:
+        raise ValueError(f"unknown quantile method {method!r}; choose from {QUANTILE_METHODS}")
+    _QUANTILE_METHOD = method
+
+
+def set_sign_zero(kind: str) -> None:
+    """The "Observations with excess return < 0" boundary: strict (shipped) or ``<= 0``."""
+    global _SIGN_ZERO
+    if kind not in SIGN_ZERO_KINDS:
+        raise ValueError(f"unknown sign reading {kind!r}; choose from {SIGN_ZERO_KINDS}")
+    _SIGN_ZERO = kind
+
+
+def set_nw_correction(kind: str) -> None:
+    """Newey-West with (``"df"``) or without (``"none"``, shipped) statsmodels' n/(n-k)."""
+    global _NW_CORRECTION
+    if kind not in NW_CORRECTIONS:
+        raise ValueError(f"unknown Newey-West correction {kind!r}; choose from {NW_CORRECTIONS}")
+    _NW_CORRECTION = kind
+
+
+def quantile(series: pd.Series, q: float) -> float:
+    """One quantile under the configured method (Table 5's VaR rows).
+
+    The shipped ``linear`` reading is pandas' own ``Series.quantile``, so an
+    unswitched run is byte-identical; the other methods go through numpy, whose
+    nine ``method=`` names are the Hyndman-Fan types pandas also documents.
+    """
+    s = pd.Series(series).dropna()
+    if _QUANTILE_METHOD == "linear":
+        return float(s.quantile(q))
+    return float(np.quantile(s.to_numpy(dtype=float), q, method=_QUANTILE_METHOD))
+
+
+def share_negative(series: pd.Series) -> float:
+    """The paper's "Observations with excess return < 0", under the configured boundary."""
+    x = pd.Series(series).dropna()
+    return float((x < 0).mean() if _SIGN_ZERO == "strict" else (x <= 0).mean())
+
+
 def summary_stats(monthly: pd.Series, nw_lags: int = 6) -> pd.Series:
     """Table 1 summary statistics for a monthly return series.
 
@@ -736,6 +808,10 @@ def summary_stats(monthly: pd.Series, nw_lags: int = 6) -> pd.Series:
     ``kurtosis`` are raw Pearson central moments (normal kurtosis = 3);
     ``min``; ``max``; ``share_negative`` is the fraction of months < 0.
     NaN months are dropped.
+
+    The four estimator conventions above each have a configuration hook
+    (``set_moments``, ``set_nw_correction``, ``set_sign_zero``) whose default is
+    the reading the check ships.
     """
     x = pd.Series(monthly).dropna().to_numpy(dtype=float)
     if x.size == 0:
@@ -743,13 +819,20 @@ def summary_stats(monthly: pd.Series, nw_lags: int = 6) -> pd.Series:
     n = x.size
     mean = float(x.mean())
     res = sm.OLS(x, np.ones(n)).fit(
-        cov_type="HAC", cov_kwds={"maxlags": int(nw_lags), "use_correction": False}
+        cov_type="HAC",
+        cov_kwds={"maxlags": int(nw_lags), "use_correction": _NW_CORRECTION == "df"},
     )
     se = float(res.bse[0])
     u = x - mean
     m2 = float(np.mean(u**2))
     skew = float(np.mean(u**3) / m2**1.5) if m2 > 0 else np.nan
     kurt = float(np.mean(u**4) / m2**2) if m2 > 0 else np.nan
+    if _MOMENT_KIND == "sample" and n > 3 and m2 > 0:
+        raw_skew = skew
+        skew = float(np.sqrt(n * (n - 1)) / (n - 2) * raw_skew)
+        excess = kurt - 3.0
+        corrected = (n - 1) / ((n - 2) * (n - 3)) * ((n + 1) * excess + 6.0)
+        kurt = float(corrected + 3.0)
     return pd.Series(
         {
             "mean": mean,
@@ -761,7 +844,7 @@ def summary_stats(monthly: pd.Series, nw_lags: int = 6) -> pd.Series:
             "kurtosis": kurt,
             "min": float(x.min()),
             "max": float(x.max()),
-            "share_negative": float((x < 0).mean()),
+            "share_negative": share_negative(pd.Series(x)),
         },
         dtype=float,
     )
