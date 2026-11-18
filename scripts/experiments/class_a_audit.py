@@ -337,6 +337,34 @@ def _rounding_per_column(b0, beta0, r20, sy, steps, sigma, s_r, rng, draws) -> d
 
 # --------------------------------------------------------------------------- task 3
 
+def factor_sd_block(rep) -> dict:
+    """The printed "Factor sd" column against both factor vintages, which is what identifies them.
+
+    `scripts/paper_consistency.py` runs this comparison at whatever `project.factors`' default
+    vintage is, which is today's files. Every scored check in this repository runs the 2005
+    archives instead, because that is the vintage the paper had, so the audit prints both and the
+    printed column decides between them.
+    """
+    from project.factors import load_factors
+
+    out = {"printed": {}, "vintage_2005": {}, "vintage_current": {}}
+    for half, window in (("pre", PRE_WINDOW), ("post", POST_WINDOW)):
+        out["printed"][half] = dict(rep.PAPER_TABLE8_FACTOR_SD[half])
+    for tag, vintage in (("vintage_2005", "2005"), ("vintage_current", "current")):
+        frame = load_factors(vintage=vintage)
+        for half, window in (("pre", PRE_WINDOW), ("post", POST_WINDOW)):
+            part = frame[(frame.index >= pd.Timestamp(window[0]))
+                         & (frame.index <= pd.Timestamp(window[1]))]
+            out[tag][half] = {name: float(part[name].std(ddof=1)) for name in (*FF, "reversal")}
+    matches = {}
+    for tag in ("vintage_2005", "vintage_current"):
+        matches[tag] = sum(
+            1 for half in ("pre", "post") for name in FF
+            if abs(round(out[tag][half][name], 3) - round(out["printed"][half][name], 3)) < 1e-12)
+    out["matches_at_three_dp"] = matches
+    return out
+
+
 def factor_proximity(rep, columns: dict[str, dict], joint: dict, coef: pd.DataFrame,
                      sigma: np.ndarray, s_r: float) -> dict:
     """How close each reversal series we hold is to the factor the printed panel implies.
@@ -605,6 +633,7 @@ def audit(check: Path = CHECK, ours: Path | None = None, draws: int = 4000) -> d
         paper["pre"][0], sigma_from_factors(PRE_WINDOW, rep=rep)[0].to_numpy(),
         {p: rep.PAPER_TABLE8[p]["pre_std"] for p in PORTFOLIOS}, PRE_SD, draws=draws)
     sigma_pre = sigma_from_factors(PRE_WINDOW, rescaled=True, rep=rep, panel="pre")[0]
+    out["factor_sd"] = factor_sd_block(rep)
     out["factor_proximity"] = factor_proximity(
         rep, panel_a, joint_all["rescaled"]["pinned_s_r"], paper["pre"][0],
         sigma_pre.to_numpy(), PRE_SD)
@@ -671,6 +700,18 @@ def render(result: dict) -> str:
                f"{r['percentiles'][2]:.3f}; per column alone "
                + ", ".join(f"{k} {100 * v:.1f}%" for k, v in
                            r["share_feasible_by_column"].items()) + ".")]
+    fsd = result["factor_sd"]
+    lines += ["", "## The printed Factor sd column against both vintages", "",
+              "| panel | factor | printed | 2005 archives | today's files |",
+              "|---|---|---|---|---|"]
+    for half in ("pre", "post"):
+        for name in (*FF, "reversal"):
+            lines.append(f"| {half} | {name} | {fsd['printed'][half][name]:.5f} | "
+                         f"{fsd['vintage_2005'][half][name]:.5f} | "
+                         f"{fsd['vintage_current'][half][name]:.5f} |")
+    lines += ["", ("Three-decimal matches: 2005 archives "
+                  f"{fsd['matches_at_three_dp']['vintage_2005']} of 8, today's files "
+                  f"{fsd['matches_at_three_dp']['vintage_current']} of 8."), ""]
     prox = result["factor_proximity"]
     lines += ["", "## How close the series we hold are to the factor the panel implies", "",
               (f"The joint test pins |c| = {prox['required_norm']:.4f} and an s_r band of "

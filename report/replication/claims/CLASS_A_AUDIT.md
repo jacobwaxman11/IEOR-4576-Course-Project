@@ -220,6 +220,28 @@ And one gap: the script never measures the span of **the series the replication 
 GAPS section 11 contrasts the required 95 % with French's `ST_Rev` at 26 %, and `ST_Rev` is not the
 scored series. The scored one is the losers-only series.
 
+### The old script's other blocks, and why they are not re-derived here
+
+It prints seven blocks. Three carry class A and are compared above (the variance identity, the
+Panel A mean identity, the decile row). The other four are not class A, and each is pinned by its
+own test, so this audit does not repeat them: the factor-sd identification (classes F and C), the
+Table 8 to Table 1 pooling control (a control on `sigma_y`, gaps of at most 0.55 bp on a mean and
+0.18 % on a standard deviation), the Ibbotson block of Table 4 (class G) and Table 1's tails
+(class D, finding 3).
+
+The one of those four the audit does measure is the factor-sd identification, because it decides
+which vintage every other number is read on:
+
+| panel | factor | printed | 2005 archives | today's files |
+|---|---|---|---|---|
+| pre | market / SMB / HML / momentum | 0.04580 / 0.02923 / 0.02597 / 0.03506 | 0.04580 / 0.02920 / 0.02610 / 0.03500 | 0.04595 / 0.02919 / 0.02601 / 0.03497 |
+| post | market / SMB / HML / momentum | 0.04390 / 0.03856 / 0.03641 / 0.04926 | 0.04407 / 0.03887 / 0.03644 / 0.04937 | 0.04449 / 0.03885 / 0.03359 / 0.04941 |
+
+**8 of 8 printed standard deviations at three decimals on the 2005 archives, 7 of 8 on today's
+files**, the miss being post-1988 HML (0.03359 against 0.03641, 7.8 % low) -- the same miss
+REVIEW_NOTES 72 records. `paper_consistency.py` reads today's files, so every level it prints is
+that vintage's; the cells the check scores are the 2005 archives'.
+
 ## 5. How close the series we hold are to the factor the panel implies
 
 The joint test pins the covariance pattern: `|c| = 0.003208` and `s_r` in [0.0608, 0.0816].

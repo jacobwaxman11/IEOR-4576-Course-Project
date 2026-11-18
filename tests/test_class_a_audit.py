@@ -154,6 +154,16 @@ def test_every_printed_t_implies_a_standard_error_our_own_can_span(rep):
     assert ("all", "hml") in reachable
 
 
+def test_the_2005_archives_are_the_factor_vintage_the_printed_column_identifies(result):
+    """`paper_consistency.py` runs this comparison on today's files; the print decides."""
+    fsd = result["factor_sd"]
+    assert fsd["matches_at_three_dp"] == {"vintage_2005": 8, "vintage_current": 7}
+    assert fsd["vintage_2005"]["post"]["hml"] == pytest.approx(0.03644, abs=1e-4)
+    assert fsd["vintage_current"]["post"]["hml"] == pytest.approx(0.03359, abs=1e-4)
+    # the miss is the only one, and it is 7.8 % of the printed value
+    assert abs(0.03359 / 0.03641 - 1) > 0.07
+
+
 def test_the_paper_cells_file_rounding_explains_the_0_950(rep):
     """GAPS section 11's 0.950 is a three-significant-figure number, not the printed one."""
     path = REPO / "scripts" / "paper_cells.json"
