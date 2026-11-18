@@ -1937,11 +1937,12 @@ value, no threshold and no row of `SCORE_LOG.md` changes, and the score is 411.0
 Contract R12-D, branch `docs/r12-summary`. The page that already existed is now the campaign's final
 summary, per round 9's rule of one home per fact: no `SUMMARY.md` was created, and every number on
 the page links to its ledger rather than copying it. No new measurement was made; the only thing run
-is the reproduce command, whose score line is quoted below. The page is 253 lines (the contract's
-guide was about 230: it carries the seven required parts, the seventeen exhibit rows the generator
-pins, thirteen lever rows and the nine-class census). `$Q/.review/r12/D/SOURCES.md` lists every
-number on the page with its `file:line`, and `$Q/.review/r12/D/check_sources.py` re-checks all 73 of
-them by literal grep: **ALL OK** at the commit.
+is the reproduce command, whose score line is quoted below. The page is 258 lines after the
+coordinator's fix request (the contract's guide was about 230: it carries the seven required parts,
+the seventeen exhibit rows the generator pins, fifteen lever rows -- thirteen levers plus this
+round's two results -- and the nine-class census). `$Q/.review/r12/D/SOURCES.md` lists every number
+on the page with its `file:line`, and `$Q/.review/r12/D/check_sources.py` re-checks all 80 of them by
+literal grep, the two round-12 rows through `git show <branch>:<path>`: **ALL OK** at the commit.
 
 **The baseline, before any edit.** The COMMON command from this worktree into `.private/base`:
 `- Score: 411.0 of 865 compared cells`, the "2005 archives" paragraph present once, and the check it
@@ -1964,12 +1965,13 @@ prints for its own out-root (`diff`: `106c106`).
   implied factor; what is out of reach is the *premium* (2.19%/month against the scored series'
   1.27%). The paragraph now says both and adds note 96's decomposition: at the paper's own factor
   beta (+0.724) the four smallest books land within 0.035 of the print.
-- **The lever table is new** (13 rows, T16-T23 plus notes 94-100), with the numbers the contract
+- **The lever table is new** (15 rows, T16-T23 plus notes 94-100, and the two round-12 results
+  below), with the numbers the contract
   names: row 9 at **417.5** (not adopted, the user's decision, its gain all in Tables 7 and 8 -- the
   class C and A cells), the delisting family at **412.0** (`all`, `nondistress`; 411.5 for `merge`),
   the literal no-trade screen at **365.0**, the definition readings at **409.5-411.0**, Table 6's
   draws at +1.0 unsupported, and the eight shipped conventions priced on 865. The two placeholder
-  rows the coordinator fills (`<!-- R12-A: ... -->`, `<!-- R12-B: ... -->`) sit at its foot.
+  rows are now filled from the other branches: R12-A (note 102) and R12-B (note 103).
 - **What would move it** is T24-T27 with the data, the source, the cells at stake and what each
   unblocks, and T28-T32 one line each.
 - **Reproduce in one command.** The page leads with the driver invocation that produces the 865 cells
@@ -2023,6 +2025,32 @@ passed, 10 skipped** (+2, the new file).
   fills that row on the page, so the ledger and the page should agree when the round closes.
 - `GAPS.md` section 2's class-A row and the page's class-A paragraph now agree; nothing else in
   sections 1-7 that the page cites is stale as of this round's notes.
+
+**Coordinator review (same day): four fix requests, all applied.** `$Q/.review/r12/coord/review_D.md`
+item 5 is the coordinator's own, so the page does not change for it.
+
+1. **No machine-specific paths.** The reproduce block is now `R=${GGR_SHARED_REPLICATION:-data/processed/replication}`
+   and plain `python` with repo-relative paths; the run's provenance kept its date and lost the
+   worktree name; the cache bullet now says "point `R` at the directory holding them" instead of
+   describing this checkout's empty `data/processed/`.
+2. **The two placeholder rows are filled** with results that exist on local branches, read there with
+   `git show`: R12-A/T09 (branch `replication/r12-last-lever`, note 102) at 361.5 (`price_common`) and
+   365.0 (`volpos_common`) of 865, 300.5 / 304.0 on the 729 main-cache cells, with 1,799.8 / 1,847.1
+   stocks against 2,317 and 1,563.8 / 1,606.7 pairs against 2,057, one T09 cell up and six further
+   away; R12-B (branch `replication/r12-panel-a-rerank`, note 103) at 0 of 78 constructions passing in
+   both Table 8 windows. Nothing was re-measured here: both rows quote the other branches' recorded
+   numbers and cite their notes.
+3. **Classes C and A and T23 now carry note 103.** Class A's round-11 lead ("3.5% more co-moving") is
+   recorded as tested and not surviving -- 0 of 78 pass in both windows, the binding constraint is the
+   post-1988 panel (64% too large in covariance norm, outside the band) -- and class C's "it lands on
+   the required factor" is now windowed: it holds before 1989 and misses after 1988. T23's row reads 78
+   candidates in two rankings, 0 of 72 on note 82's test and 0 of 78 across both windows.
+4. **T29's bullet drops Q5**, which `TBD.md` T29 does not mention; it now says the cells need the
+   reversal factor (T25), which note 103 shows no construction we can build reaches in both windows.
+
+So this commit quotes notes 102 and 103 that are not on this branch (the coordinator merges); the
+page's numbers on those two rows were read from the branches and re-checked by `check_sources.py`
+through `git show`. Tests 418 passed / 10 skipped and `ruff` clean again after the fix.
 
 ## Index of archived notes (1-77)
 

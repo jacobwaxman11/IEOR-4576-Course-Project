@@ -116,18 +116,22 @@ cells (REVIEW_NOTES 40). What would move it: T26 and T27.
 footnote, printing neither its series nor its construction; its printed moments pin a 2.19%/month
 premium at 7.23% volatility, and no long-short construction reaches them -- winners-only 399.0 against
 losers-only 406.0 on the 865-cell base at `f33a1cc`, 0 of 72 passing (REVIEW_NOTES 73, 82). The scored
-rows use the reading the paper's own Table 8 arithmetic implies (REVIEW_NOTES 61), and it lands on the
-required factor: span 0.949 against 0.943, cosine 0.999 (note 99); Table 7's loading gap is mostly this
+rows use the reading the paper's own Table 8 arithmetic implies (REVIEW_NOTES 61): it lands on the
+required factor before 1989 (span 0.949 against 0.943, cosine 0.999; note 99) and misses it after 1988
+by 64% in covariance norm, outside the volatility band (note 103). Table 7's loading gap is mostly this
 column's, the four smallest books landing within 0.035 at the paper's own factor beta (note 96). What
 would move it: the authors' series (T25).
 
 **A, the regression cells (69 cells, 55 crosses, 9.5).** Table 8's pre-1989 block, its post-1988 101-120
 column and the decile row, with their 30 t-statistics. Note 99 retracted the paper-side reason: no
-printed loading violates an OLS identity, and every column is feasible alone and jointly (implied R2
-0.943; reversal-variance band 0.0608-0.0815 around the printed 0.07228). What the cells need is a
-losers-only series about 3.5% more co-moving with the four factors than the scored one, which is 3.5%
-short in norm at a cosine of 0.999. What would move it: the same construction as C
-(`claims/CLASS_A_AUDIT.md`).
+printed loading violates an OLS identity, and each panel is feasible -- Panel A's implied R2 0.943 with
+the feasible `s_r` band 0.0608-0.0815 around the printed 0.07228, Panel B's joint R2 0.784 inside
+0.0388-0.0566. Note 103 then tested round 11's construction lead, a losers-only portfolio more
+co-moving with the four factors, against both windows, and it does not survive: 0 of 78 constructions
+pass in both, the scored series ranks 7th of 78 on Panel A's target and 63rd on Panel B's, and what
+binds is the post-1988 panel, where it is 64% too large in covariance norm and outside the band
+(`claims/PANEL_A_RERANK.md`). What would move it: a construction that meets both windows, which none
+of the 78 does -- in the end the factor itself (T25).
 
 **G, the Ibbotson block (44 cells, 20 crosses, 19.0).** Table 4's regression on five Ibbotson series: two
 are Goyal and Welch's own copy of the Ibbotson inputs and the T-bill is French's `RF`, while the
@@ -169,14 +173,14 @@ the 865 cells unless the row says otherwise.
 | The other Table 9 B recall readings (T20) | 21.5 of 44 (R3); R5 has the paper's sign at 17.0 of 44 | R3 needs "the 18 months" to be a rolling window; R5 needs "the short positions" to mean either leg | 74 |
 | Table 6's draw construction (T21) | 14.0 of 48 (412.0), `--pool panel` or `--pair-decile long` | every +1.0 comes from readings whose 16 mean and 16 median cells all cross; the reading the caption supports scores 0.0 | 97 |
 | Combinations of readings (T22) | 410.0 (C2); C1 401.5, C3 398.5 | all three lose: the components' signatures overlap, so their deltas do not add | 88 |
-| The 72 reversal constructions (T23) | winners-only 399.0 against the losers-only 406.0 | 0 of 72 passes: the printed standard deviations want one construction and the printed loadings another | 73, 82 |
+| The reversal constructions (T23) | 78 candidates in two rankings: 0 of 72 pass note 82's Table 7 test, and 0 of 78 pass both Table 8 windows (winners-only 399.0 against the losers-only 406.0 on the `f33a1cc` base) | no construction satisfies both windows: the printed standard deviations want one construction and the printed loadings another, and the two windows rank candidates differently (Spearman -0.385) | 73, 82, 103 |
 | The eight shipped conventions, each off in turn | 410.0 / 390.5 / 406.5 / 409.0 / 406.5 / 346.0 / 390.0 / 395.0 | each is anchored to text or to a printed statistic, and a price read off the score cannot make a convention | 100 |
 | Row 9: the same-issuer rule, the near-frozen filter and the RMS sigma off together | 417.5 (+6.5, a 32.5-point interaction over the 385.0 their deltas predict) | not supported jointly: the gain is all in Tables 7 and 8 (+5.5, +6.0; the class C and A cells) and the loss in the Table 2 composition cells (-2.0, -2.0) the rules were adopted for. Not adopted: the user's decision | 100 |
 | The definition readings: percentile method, moments, sign boundary, Ibbotson market leg, Newey-West df | 409.5-411.0 | every family's estimator is the one its caption names and every variant loses or ties; the one textual finding moves no regression cell by more than 6.3e-4 | 95 |
 | The literal no-trade screen, `--max-stale-share 0.0` | 365.0 (-46.0) | a pre-1983-only screen cannot touch a residual that is 1.089 after 1988; the counts fall 19-22% and both book residuals move the wrong way | 98 |
 | T10's SIC 47xx Transportation attribution | not scored: an attribution, not a reading | 47xx is 6.6% of the top-5 book's summed payoff, so holding it out removes payoff; the paper quotes no SIC range and its printed count already matches | 94 |
-| <!-- R12-A: T09 price-sign day rule --> | | | |
-| <!-- R12-B: Panel A construction re-rank --> | | | |
+| R12-A, T09's price-sign day rule: a formation day counts as traded only when CRSP flags the price (`price_common`), or a missing volume counts as no trade (`volpos_common`) | 361.5 and 365.0 of 865 (300.5 / 304.0 on the 729 main-cache cells) | closed: both rules put the printed counts 20-24% below the paper's (1,799.8 / 1,847.1 stocks against 2,317; 1,563.8 / 1,606.7 pairs against 2,057) and move one of T09's seven cells up while pushing the other six further from the print; the last named lever for Q5 is gone | 102 |
+| R12-B, the construction re-rank against both Table 8 windows | 0 of 78 constructions pass in both | closed: the shipped series ranks 7th of 78 on Panel A's target and 63rd on Panel B's (covariance norm 1.64 times the required one, `s_r` 0.0686 outside Panel B's 0.0388-0.0566 band); the windows rank candidates differently (Spearman -0.385) and the bottom-four deciles move the wrong way | 103 |
 
 ## What would move it
 
@@ -192,7 +196,7 @@ Four conditions need data we do not hold. Each is a purchase or a request, not a
 Five are impossibilities, one line each:
 
 - **T28, Table 6's own random draws:** the draws and seed are unpublished, so its 48 cells compare our resampling with our own true pairs.
-- **T29, the paper's own arithmetic (69 cells, class A):** impossible as printed, but the identity half of that argument is retracted (note 99); a kurtosis of 0.02 beside a skewness of 7.01 and a flat decile row remain inconsistencies of description, and what the cells need is T25 and Q5.
+- **T29, the paper's own arithmetic (69 cells, class A):** impossible as printed, but the identity half of that argument is retracted (note 99); a kurtosis of 0.02 beside a skewness of 7.01 and a flat decile row remain inconsistencies of description, and what the cells need is the reversal factor itself (T25), which note 103 shows no construction we can build reaches in both Table 8 windows.
 - **T30, Table 9 Panel A's transposed skewness and kurtosis rows:** impossible as printed; the swap scores 27.5 against 27.0 and is an inference from internal consistency, not a printed statement.
 - **T31, the self-contradictions that score no cell** (Table 1's "all" maximum, Figure 3's fully-invested curve, Figure 2's caption months): as printed they are mutually inconsistent, so there is nothing to reproduce without choosing which half of the paper to believe.
 - **T32, the 1999 edition's disagreement (12 cells, class B):** impossible on this data -- ours matches the draft and the published edition differs from both.
@@ -201,23 +205,24 @@ Five are impossibilities, one line each:
 
 One command reproduces the 865-cell score from the built caches, in about 60 s:
 
-    Q=/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish
-    R=$Q/data/processed/replication
-    OMP_NUM_THREADS=2 $Q/.venv/bin/python scripts/03_replicate.py --universe vol_common \
+    R=${GGR_SHARED_REPLICATION:-data/processed/replication}
+    OMP_NUM_THREADS=2 python scripts/03_replicate.py --universe vol_common \
       --aggregate-only --workers 1 --cache-root $R/vol_common --table9a-cache $R/vol_common_top3 \
       --table9b-cache $R/vol_common_recalls_r1 --table6-cache $R/vol_common_t6_book \
       --delist-cache $R/vol_common_delist100 --out-root .private/base --steps tables,table3,figure1,check
     grep "^- Score" .private/base/tables/replication_check.md
 
 The last line prints `- Score: 411.0 of 865 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in
-SCORE_LOG.md.` (Run 2026-11-18 in worktree `docs/r12-summary`; what it wrote is the committed check
-apart from the figure path it names for its own out-root.) It needs two things:
+SCORE_LOG.md.` (Run 2026-11-18; what it wrote is the committed check apart from the figure path it
+names for its own out-root.) `python` is the checkout's virtualenv -- `make` puts `.venv/bin` on the
+`PATH` -- and `OMP_NUM_THREADS=2` keeps the BLAS pool small on a shared host. It needs two things:
 
-- **The shared caches.** This checkout's `data/processed/` is empty, so the five roots are absolute:
-  `vol_common` (474 cohorts), `vol_common_top3` (Table 9 A), `vol_common_recalls_r1` (Table 9 B),
-  `vol_common_t6_book` (Table 6), `vol_common_delist100` (footnote 4). The last four carry 138 of the
-  865 cells; leave one out and its section is dropped. `GGR_SHARED_DATA_RAW`, `GGR_SHARED_PROCESSED` and
-  `GGR_SHARED_REPLICATION` are the alternative routes to a shared tree.
+- **The built caches.** Point `R` at the directory holding them: `data/processed/replication` in a
+  full checkout, or a shared tree through `GGR_SHARED_REPLICATION` (with `GGR_SHARED_DATA_RAW` and
+  `GGR_SHARED_PROCESSED` pointing at the CRSP trees). Under it, `vol_common` is the 474 cohorts,
+  `vol_common_top3` Table 9 A, `vol_common_recalls_r1` Table 9 B, `vol_common_t6_book` Table 6 and
+  `vol_common_delist100` footnote 4; the last four carry 138 of the 865 cells, so leave one out and
+  its section is dropped.
 - **The real factor files** in `data/raw/french`, `data/raw/french_vintage_2005` and
   `data/raw/goyal_welch`; a checkout whose files are Git LFS pointers makes the driver exit 1 and name
   them (note 101), and `--allow-missing-factors` is the way back to the old fallback, which silently
