@@ -213,25 +213,39 @@ invisible to the spread regressions the paper prints in Tables 1, 4 and 8.
 ## 7. The universe variants already built (no rebuild)
 
 `table7_betas.py --cache-root` on every side cache that carries all 474 cohorts and the
-format-7 book rows. The four large books' CAPM beta, residual at the paper's `theta` = +0.724
+format-7 book rows; the two format-5 builds are read by `scripts/experiments/cache_residual.py`,
+which goes through the same kernels and skips only the format assertion, and both are paired
+with a control run of the shipped cache. The four large books' CAPM beta, residual at the paper's `theta` = +0.724
 in brackets.
 
 | cache | reading | 101-120 long | 101-120 short | all long | all short |
 |---|---|---|---|---|---|
-| shipped `vol_common` | - | 0.656 (+0.149) | 0.614 (+0.104) | 1.137 (+0.290) | 1.025 (+0.186) |
+| shipped `vol_common` | - | 0.656 (+0.149) | 0.614 (+0.104) | 1.137 (+0.289) | 1.025 (+0.186) |
 | `r7/A/wide_main` | share classes wide | 0.624 (+0.117) | 0.583 (+0.073) | 1.124 (+0.277) | 1.013 (+0.174) |
-| `r7/A/wide_delist100` | wide + delist at last price | 0.623 (+0.117) | 0.583 (+0.073) | 1.122 (+0.275) | 1.013 (+0.174) |
 | `r7/A/wide_no_leak` | wide, second share-class map | 0.628 (+0.121) | 0.585 (+0.075) | 1.124 (+0.277) | 1.013 (+0.174) |
+| `r7/A/wide_delist100` | wide + delist at last price | 0.623 (+0.117) | 0.583 (+0.073) | 1.122 (+0.275) | 1.013 (+0.174) |
+| `vol_common_top3` | top three size deciles | 0.827 (+0.320) | 0.760 (+0.250) | 1.037 (+0.189) | 0.950 (+0.111) |
 | `r7/A/wide_top3` | wide + top three size deciles | 0.812 (+0.305) | 0.742 (+0.232) | 1.032 (+0.184) | 0.944 (+0.105) |
 | `r10/coord/allpx` | every delisting at the last price | 0.656 (+0.149) | 0.614 (+0.104) | 1.137 (+0.289) | 1.025 (+0.186) |
+| `r10/A/nd` | delisting, non-distress only | 0.656 (+0.149) | 0.614 (+0.104) | 1.137 (+0.289) | 1.025 (+0.186) |
+| `r10/A/m1` | delisting, merged at last price | 0.655 (+0.149) | 0.614 (+0.104) | 1.137 (+0.289) | 1.025 (+0.186) |
+
+The two `vol_common_top3` and `claims-t9a/t9a/top3` builds are the paper's own size screen
+(Section 3.9, the Table 9 Panel A universe) with the shipped share classes; they agree to the
+digit with each other, and the `claims-t9a/t9a/ctl` control build reads the shipped numbers back
+exactly (0.656 / 0.614 / 1.137 / 1.025), which is what makes the older format-5 stamp safe to
+read here. Their top-5 and top-20 residuals are +0.088 and +0.061 against the shipped +0.035 and
++0.018.
 
 The share-class universe - the widest universe our data allows, and the one S7 measures - moves
 the four residuals by **0.012 to 0.032** toward zero, an order of magnitude short of the 0.10 to
-0.29 they have to lose, and it costs the printed pair count. The delisting readings move
-nothing. The one variant that cuts the all-pairs residual hard (+0.290 to +0.184) is the top
-three size deciles, Table 9 Panel A's robustness universe: it *raises* the 101-120 residuals
-(+0.149 to +0.305) and cannot be the main universe, because a book formed only from the largest
-30% of stocks cannot average 2,057 pairs per period.
+0.29 they have to lose, and it costs the printed pair count. The three delisting readings move
+nothing at all. The size screen is the one variant that cuts the all-pairs pair hard (+0.289 to
++0.189 long, +0.186 to +0.111 short), and it is not a reading that removes the residual: it
+moves it into the 101-120 book (**+0.149 to +0.320** long, **+0.104 to +0.250** short), raises
+the two smallest books (+0.035 to +0.088, +0.018 to +0.061) and, being Table 9 Panel A's
+robustness universe, cannot be the main universe anyway: a book formed only from the largest 30%
+of stocks cannot average 2,057 pairs per period. Three of the four books are worse under it.
 
 ## 8. The pre-registered universe reading: the no-trade screen, read literally
 
@@ -279,7 +293,7 @@ And the residual, which is what the reading was built to test:
 |---|---|---|---|
 | 20 after top 100 long | 0.656 (+0.149) | 0.731 (+0.225) | **worse by 0.076** |
 | 20 after top 100 short | 0.614 (+0.104) | 0.678 (+0.168) | worse by 0.064 |
-| all long | 1.137 (+0.290) | 1.159 (+0.312) | worse by 0.022 |
+| all long | 1.137 (+0.289) | 1.159 (+0.312) | worse by 0.023 |
 | all short | 1.025 (+0.186) | 1.050 (+0.212) | worse by 0.026 |
 
 **Verdict: closed.** The literal screen fails both pre-registered conditions - the counts move
@@ -302,8 +316,8 @@ landing within 0.034 / 0.007, while Table 7's book rows miss by 0.10 to 0.29.
 population change the paper's silence invites - moves the four residuals by 0.01-0.03 and loses
 the pair count. The literal no-trade screen makes all four worse and costs 46.0 points. The
 size screen that does cut the all-pairs residual (top three deciles) is Table 9 Panel A's
-robustness universe, breaks 101-120 in the other direction, and cannot be the main universe at
-2,057 pairs.
+robustness universe, makes three of the four books worse, and cannot be the main universe at
+2,057 pairs. The three delisting readings leave every number where it was.
 
 What this does *not* say: it does not say the paper's loose pairs were less market-exposed than
 ours for a reason we can name - the identity says they must have been (section 5's arithmetic),
@@ -318,6 +332,9 @@ rule moves; 411.0 of 865 before and after.
     for tag in r7wide r7wide_top3 r7wide_noleak r7wide_delist100 r10allpx; do ... done
     $Q/.venv/bin/python scripts/experiments/table7_betas.py \
         --cache-root $Q/.review/r11/A/cache_stale0 --json ... --report ...
+    $Q/.venv/bin/python scripts/experiments/cache_residual.py \
+        --cache-root $Q/data/processed/replication/vol_common \
+        --cache-root $Q/data/processed/replication/vol_common_top3
 
 The slice run takes about four minutes at six threads off the shipped cache and writes only
 `--out`; the strict-screen cache took 124 s to build at six workers with

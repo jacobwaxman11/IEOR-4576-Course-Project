@@ -1225,13 +1225,17 @@ whatever it returns; Panel B is not class A and its All-column residual is +0.00
 
 **The universe variants already built, read without a rebuild.** `table7_betas.py --cache-root`
 on every 474-cohort side cache carrying format-7 book rows. At the paper's `theta` = +0.724, the
-four large-book residuals: shipped **0.656 (+0.149) / 0.614 (+0.104) / 1.137 (+0.290) / 1.025
+four large-book residuals: shipped **0.656 (+0.149) / 0.614 (+0.104) / 1.137 (+0.289) / 1.025
 (+0.186)**; `wide_main` 0.624 (+0.117) / 0.583 (+0.073) / 1.124 (+0.277) / 1.013 (+0.174);
-`wide_delist100` and `wide_no_leak` the same to 0.005; `allpx` identical to the shipped; and
-`wide_top3` 0.812 (+0.305) / 0.742 (+0.232) / 1.032 (+0.184) / 0.944 (+0.105). The share-class
-universe - the widest our data allows - moves the residual by **0.012 to 0.032**, an order of
-magnitude short; the size screen that does cut the all-pairs residual breaks 101-120 in the
-other direction and is Table 9 Panel A's robustness universe.
+`wide_delist100` and `wide_no_leak` the same to 0.005; the three delisting readings (`allpx`,
+`r10/A/nd` non-distress, `r10/A/m1` merged) identical to the shipped; `wide_top3` 0.812 (+0.305)
+/ 0.742 (+0.232) / 1.032 (+0.184) / 0.944 (+0.105); and the paper's own size screen with the
+shipped share classes (`vol_common_top3`, two independent builds agreeing, with the
+`claims-t9a/t9a/ctl` control reading the shipped numbers back exactly) 0.827 (+0.320) / 0.760
+(+0.250) / 1.037 (+0.189) / 0.950 (+0.111) and top-5/top-20 +0.088 / +0.061 against +0.035 /
++0.018. The share-class universe - the widest our data allows - moves the residual by **0.012 to
+0.032**, an order of magnitude short; the size screen cuts the all-pairs pair but makes three of
+the four books worse, and is Table 9 Panel A's robustness universe.
 
 **The pre-registered reading: the no-trade screen, read literally.** The paper's sentence
 (p. 803) is the extreme of our share rule (`--max-stale-share 0.95` drops a stock only when
@@ -1245,7 +1249,7 @@ other direction and is Table 9 Panel A's robustness universe.
 | full check | **411.0 of 865** | **365.0 of 865** | |
 | the 729 main-cache cells | 350.0 | 304.0 (-46.0) | |
 | 101-120 long / short residual | +0.149 / +0.104 | **+0.225 / +0.168** | |
-| all long / short residual | +0.290 / +0.186 | **+0.312 / +0.212** | |
+| all long / short residual | +0.289 / +0.186 | **+0.312 / +0.212** | |
 
 Both runs print the "2005 archives" paragraph. The screen bites only where CRSP carries no
 volume field: measured on four formation windows, the 1974-75 universe falls 2,661 -> 911
