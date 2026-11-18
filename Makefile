@@ -17,8 +17,9 @@
 #                     rows use the caption's value-weighted book (book-share)
 #   make delist100  - build the delisting-loss cohort cache footnote 4's two
 #                     cells are scored from (--long-delisting-loss, about 25 minutes)
-#   make benchmark  - fast: regenerate Tables 1-3 from the full cohort cache
-#                     and score them (writes eval/score.json)
+#   make benchmark  - fast: regenerate the check from the full cohort cache and
+#                     the four side caches, and score it (writes eval/score.json);
+#                     PYTHON= and REPL= pick the interpreter and the cache root
 #   make outputs   - regenerate report/replication/outputs/ (the committed
 #                     tables and figures) and the generated parts of the
 #                     replication pages from the check
@@ -28,6 +29,12 @@
 # The venv is pinned on PATH so recipes call its interpreter directly.
 
 export PATH := $(CURDIR)/.venv/bin:$(PATH)
+
+# The interpreter and the shared cache root, so the targets can run against a
+# checkout whose .venv and caches live elsewhere: make benchmark \
+#   PYTHON=/path/.venv/bin/python REPL=/path/data/processed/replication
+PYTHON ?= python
+REPL ?= data/processed/replication
 
 .PHONY: test conformance-full build build-data benchmark edition-1999 verify-targets table9a table9b table6 delist100 outputs
 
@@ -45,8 +52,14 @@ build-data:
 	python scripts/02_build_dataset.py
 
 benchmark:
-	python scripts/03_replicate.py --universe vol_common --aggregate-only --steps tables,table3,check
-	python scripts/replication_score.py
+	$(PYTHON) scripts/03_replicate.py --universe vol_common --aggregate-only --workers 1 \
+		--cache-root $(REPL)/vol_common \
+		--table9a-cache $(REPL)/vol_common_top3 \
+		--table9b-cache $(REPL)/vol_common_recalls_r1 \
+		--table6-cache $(REPL)/vol_common_t6_book \
+		--delist-cache $(REPL)/vol_common_delist100 \
+		--steps tables,table3,figure1,check
+	$(PYTHON) scripts/replication_score.py
 
 edition-1999:
 	python scripts/edition_1999.py

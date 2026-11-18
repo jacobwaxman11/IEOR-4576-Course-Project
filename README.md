@@ -36,9 +36,14 @@ block reads the Goyal-Welch `.xls` through `xlrd`, and without it the check prin
 leaves those 24 cells unscored. `git lfs pull` fetches the factor files under `data/raw/french`
 and `data/raw/goyal_welch`; without them the factor-regression rows are not computed either.
 
-The pipeline is implemented: `make outputs` regenerates the scored tables, Figure 1 and the
-check. The initial sample periods, universe, parameters, and random seed are recorded in
-`configs/config.yaml`; the result is summarized under "Replication status" below.
+The pipeline is implemented, in two targets. `make benchmark` reproduces the check (411.0 of 865)
+from the shared cohort caches and the four side caches and scores it into `eval/score.json`; it
+reads the caches under `REPL` with the interpreter in `PYTHON`, so a checkout whose caches live
+elsewhere runs `make benchmark PYTHON=$PWD/.venv/bin/python REPL=/path/to/data/processed/replication`.
+`make outputs` regenerates the committed tables and figures and the pages' generated blocks from the
+check, but does not rerun the check. The initial sample periods, universe, parameters, and random
+seed are recorded in `configs/config.yaml`; the result is summarized under "Replication status"
+below.
 
 ### WRDS access
 
@@ -124,12 +129,10 @@ paper leaves open. The abstract's
 "temporary mispricing" is the paper's interpretation and is not counted. The check scores 411.0
 weighted points over the 865 distinct numbers the paper prints about its results (✓ within 10% = 1,
 ~ within 25% = ½): 322 cells within 10% and 500 within 25%. No reading the paper's text supports
-beats 411.0; what scores higher - up to 417.5 for three formation-stage readings off together, 412.0
-for the delisting codes - is measured and not adopted (`REVIEW_NOTES` 94 and 100, and "Status"
-above). The location, dispersion and composition of every series replicate (81% of
-those cells); the misses cluster in four named causes. The gaps trace to data
-and to underspecified methods, above all a reversal factor the paper's description does not pin
-down.
+beats 411.0, and every reading that scores higher is measured and not adopted ("Status" above). The
+location, dispersion and composition of every series replicate (81% of those cells); the misses fall
+into nine named classes (`GAPS.md` section 2). The gaps trace to data and to underspecified methods,
+above all a reversal factor the paper's description does not pin down.
 
 - **Start here:** [`report/replication/README.md`](report/replication/README.md),
   which has the thesis, every table and figure against the paper (marks generated from the
