@@ -1932,6 +1932,98 @@ the silent fallback -- the whole suite passes with the guard armed).
 value, no threshold and no row of `SCORE_LOG.md` changes, and the score is 411.0 before and after.
 `scripts/rebuild_manifest.json` and its pin are untouched, so the pin test sees no change.
 
+## 105. The final summary: `report/replication/README.md` rewritten against notes 94-101 (2026-11-18): 411.0 -> 411.0 (docs)
+
+Contract R12-D, branch `docs/r12-summary`. The page that already existed is now the campaign's final
+summary, per round 9's rule of one home per fact: no `SUMMARY.md` was created, and every number on
+the page links to its ledger rather than copying it. No new measurement was made; the only thing run
+is the reproduce command, whose score line is quoted below. The page is 252 lines (the contract's
+guide was about 230: it carries the seven required parts, the seventeen exhibit rows the generator
+pins, thirteen lever rows and the nine-class census). `$Q/.review/r12/D/SOURCES.md` lists every
+number on the page with its `file:line`, and `$Q/.review/r12/D/check_sources.py` re-checks all 73 of
+them by literal grep: **ALL OK** at the commit.
+
+**The baseline, before any edit.** The COMMON command from this worktree into `.private/base`:
+`- Score: 411.0 of 865 compared cells`, the "2005 archives" paragraph present once, and the check it
+wrote is `report/replication/REPLICATION_CHECK.md` byte for byte but for one line, the figure path it
+prints for its own out-root (`diff`: `106c106`).
+
+**What changed on the page, and why.**
+
+- **The four causes became the nine classes** (`GAPS.md` section 2). The old "Why the details
+  differ" section named four, merged the census rows and carried the class-A bullet's retracted
+  reason. The page now has one short paragraph per class -- points, cells, crosses, the strongest
+  evidence with its note, and what would move it -- over section 2's own table, and the tallies sum
+  to 865 cells and 411.0 points.
+- **Class A's reason is note 99's, not the older one.** "Table 8 Panel A's printed loadings violate
+  an OLS identity" is gone: every column is feasible alone and jointly (implied R2 0.943, feasible
+  reversal variance 0.0608-0.0815 around the printed 0.07228), and what the cells need is a
+  losers-only series 3.5% more co-moving with the four factors than the scored one, which is 3.5%
+  short in norm at a cosine of 0.999 (`claims/CLASS_A_AUDIT.md`).
+- **The reversal bullet is note 99's too.** The old text said no long-short construction reaches the
+  implied factor; what is out of reach is the *premium* (2.19%/month against the scored series'
+  1.27%). The paragraph now says both and adds note 96's decomposition: at the paper's own factor
+  beta (+0.724) the four smallest books land within 0.035 of the print.
+- **The lever table is new** (13 rows, T16-T23 plus notes 94-100), with the numbers the contract
+  names: row 9 at **417.5** (not adopted, the user's decision, its gain all in Tables 7 and 8 -- the
+  class C and A cells), the delisting family at **412.0** (`all`, `nondistress`; 411.5 for `merge`),
+  the literal no-trade screen at **365.0**, the definition readings at **409.5-411.0**, Table 6's
+  draws at +1.0 unsupported, and the eight shipped conventions priced on 865. The two placeholder
+  rows the coordinator fills (`<!-- R12-A: ... -->`, `<!-- R12-B: ... -->`) sit at its foot.
+- **What would move it** is T24-T27 with the data, the source, the cells at stake and what each
+  unblocks, and T28-T32 one line each.
+- **Reproduce in one command.** The page leads with the driver invocation that produces the 865 cells
+  and says what it needs; the five-command pipeline is below it. `make benchmark` is explicitly not
+  the command: it passes no side cache, so 138 of the 865 cells are absent (`REVIEW_NOTES` 100).
+- **The ledger list** gains `DEFINITION_AUDIT`, `TABLE6_CONSTRUCTION`, `TABLE7_BETAS`,
+  `LARGE_BOOK_BETA`, `CLASS_A_AUDIT` and `CONVENTIONS_865`.
+
+**Not changed:** the exhibit table's marks and verdicts (generated column untouched, verdicts as
+`CLAIMS.md` states them), the score, `SCORE_LOG.md`, every typed paper value, the mark rule, the
+ceiling, `COVERAGE.md` (written by C), `GAPS.md`, `TBD.md`, `CLAIMS.md` and the root README.
+
+**The reproduce command and its score line.** Run 2026-11-18 in this worktree:
+
+    Q=/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish
+    R=$Q/data/processed/replication
+    OMP_NUM_THREADS=2 $Q/.venv/bin/python scripts/03_replicate.py --universe vol_common \
+      --aggregate-only --workers 1 --cache-root $R/vol_common --table9a-cache $R/vol_common_top3 \
+      --table9b-cache $R/vol_common_recalls_r1 --table6-cache $R/vol_common_t6_book \
+      --delist-cache $R/vol_common_delist100 --out-root .private/base --steps tables,table3,figure1,check
+    grep "^- Score" .private/base/tables/replication_check.md
+
+    - Score: 411.0 of 865 compared cells (✓ = 1, ~ = ½, ✗ = 0); history in SCORE_LOG.md.
+
+and `grep -c "2005 archives"` on the same file prints `1`. It needs the shared caches (this
+checkout's `data/processed/` is empty) and the real factor files; the page says so.
+
+**The test.** `tests/test_replication_readme.py` (new, data-free, 2 tests) recounts ✓ / ~ / ✗ from
+the check's own per-block bullets, requires the recount to weigh to the check's score line and to its
+cell total (the control), and then requires the page's stamp line to equal all five numbers. Checked
+by mutation: with the page's `411.0` changed to `412.0` the test fails, and it passes again on
+restore. `tests/test_docs_pages.py`'s idempotency test also passes unchanged, so `scripts/docs_sync.py`
+would rewrite nothing.
+
+**Tests and lint.** Before: **416 passed, 10 skipped**, the base's count in `COMMON_R12.md`, and
+what this branch's suite reports with `tests/test_replication_readme.py` deselected. After: **418
+passed, 10 skipped** (+2, the new file).
+`ruff check` (whole repo): 0 errors, before and after.
+
+**For the coordinator** (files this contract does not own; listed, not edited):
+
+- `report/replication/COVERAGE.md:140` says the Figure 2 annual-sum correlation is "0.75 for both";
+  `REPLICATION_CHECK.md:724` prints 0.76. The page quotes the check. C owns `COVERAGE.md`.
+- The contract's summary of note 99 says the scored series is "|c| 3.4% short"; note 99, its table and
+  `claims/CLASS_A_AUDIT.md:261` say 3.5%. The page uses 3.5%.
+- `TBD.md`'s INDEX still carries two statements their sections have since retracted: T29's "it
+  contradicts its own OLS identity" (withdrawn by note 99; T29's own body says so at lines
+  1061-1064) and T22's "none left in the library" (note 100 measured the row-9 interaction and
+  proposed a replacement status at `REVIEW_NOTES` 1726-1730). T29 is B's section, the INDEX row C's.
+- `TBD.md` T09's INDEX row still says "try the price-sign day rule (the only lever left)"; R12-A
+  fills that row on the page, so the ledger and the page should agree when the round closes.
+- `GAPS.md` section 2's class-A row and the page's class-A paragraph now agree; nothing else in
+  sections 1-7 that the page cites is stale as of this round's notes.
+
 ## Index of archived notes (1-77)
 
 Every number below is a live identifier. The text is in
