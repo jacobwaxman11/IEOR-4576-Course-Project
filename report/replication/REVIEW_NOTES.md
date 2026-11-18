@@ -1267,6 +1267,79 @@ aggregate-only run are byte-identical to the pre-change baseline's (`.private/ba
 own generated text was deliberately not touched, so no other round-10 branch inherits a
 rebased `REPLICATION_CHECK.md`; this section and the claims page are the disclosure.
 
+## 97. Table 6's random pairs: twelve construction choices, four of them measured, none shipped (2026-11-18): 411.0 -> 411.0 (investigation)
+
+Contract R10-D. Table 6's 48 cells (8 check / 10 tilde / 30 cross = 13.0, `SCORE_LOG.md` row 28)
+compare our own 200-replication random-pair bootstrap with the paper's printed statistics. `TBD.md`
+T21 called the remaining room "+0.5 at most" and said in the same sentence that the number was a
+guess. This section replaces the guess with a measurement and closes the construction space:
+`claims/TABLE6_CONSTRUCTION.md` quotes every sentence the paper gives about the bootstrap - section
+3.6 (p. 818), the Table 6 caption (p. 819), and the further passages elsewhere that fix conventions
+the bootstrap section does not repeat (the sample screen, p. 803; the delisting close, p. 804; the
+capital basis and eqs. (2)-(3), p. 807) - lists the twelve construction choices those words leave
+open, and records for each what `scripts/claims/table6_random_pairs.py` does and whether it had
+already been measured.
+
+**The choice table, closed.** Five choices are fixed by a quoted sentence: the opening trigger is
+the true pair's ("when the stocks in the true pair diverge by two historical standard deviations",
+p. 819); the close is the next crossing (p. 819); a delisted leg closes the position at the
+delisting return or the last available price (p. 804), which is what `--close true` does; the
+committed basis scales the payoffs by the pairs selected (p. 807), which is the book-share reading
+shipped in row 28; and the weighting is eqs. (2)-(3) (p. 807), the engine's books, which `--mode
+control` reproduces exactly. Four had been measured (the decile population, the breakpoints, the
+decile month, the within-decile draw: `REVIEW_NOTES` 69 and 75, `claims/TABLE6_READINGS.md`), one
+is measured and neutral (the replication average), and two are stated in the caption (the columns
+and the two waits). One had never been tried: whether each drawn leg comes from its own true
+stock's decile, as "we replace the actual stocks" says (p. 818), or both from one decile, as the
+caption's singular "within the same last-month performance decile" can be read (p. 819). 72-87% of
+true pairs have their two legs in different deciles, so the two readings are not close.
+
+**The four runs.** All 474 cohorts, seed 20060101, 200 replications, `--committed-capital
+book-share` (the shipped Table 6 basis), scored with the driver's own `_mark` by the revived
+`scripts/claims/t6_score.py` against `PAPER_TABLE6`; on the shipped cache the scorer prints 13.0
+(8 / 10 / 30) and the implied 411.0, which is its control.
+
+| reading | option | block | check / tilde / cross | implied 865 |
+|---|---|---|---|---|
+| shipped control | all defaults | 13.0 | 8 / 10 / 30 | 411.0 |
+| the caption's decile month: the 21 trading days before the open | `--prior-month trading` | 13.0 | 6 / 14 / 28 | 411.0 |
+| the panel decile population | `--pool panel` | 14.0 | 13 / 2 / 33 | 412.0 |
+| one decile per pair, the long leg's | `--pair-decile long` | 14.0 | 10 / 8 / 30 | 412.0 |
+| one decile per pair, the short leg's | `--pair-decile short` | 12.0 | 8 / 8 / 32 | 410.0 |
+
+**What the four say.** The block is won and lost on dispersion and missed on levels: the shipped
+run's 30 crosses are 15 mean cells, 12 median cells and 3 standard-deviation cells. R-A (panel
+population) buys 11 dispersion marks and loses every level cell - all 16 mean cells and all 16
+median cells become crosses, and the fully invested mean doubles (-0.4125% against -0.2033% on the
+top 5, -0.7081% against -0.3397% on all 120, against the paper's -0.137% and -0.113%). R-C (one
+decile per pair) moves four cells inside the tolerance and the level slightly out (-0.2246% and
+-0.3840%). R-B (the caption's own decile month) is the only reading that improves the level
+(-0.1514% and -0.2772%) and it scores exactly nothing, because the tighter 21-day ranking also
+shrinks three committed standard deviations that were checks. R-D is the braces on R-C: the same reading
+from the short leg's decile scores 12.0, two median cells below the shipped run, so the one-decile
+reading moves the block a point either way depending on the decile and leaves the level worse.
+
+**T21's real remaining room.** +1.0 of 48, i.e. 411.0 -> 412.0, and only through readings whose
+central quantity gets worse; 0.0 through readings the text supports, and the same class of
+unsupported convention can lose a point as easily (R-D, 410.0). The "+0.5 at most" was generous
+rather than conservative.
+
+**The two mechanisms the caption leaves open are both excluded.** The cross-decile tilt (`long
+the laggard decile, short the winner decile`) is not the source of the loss: removing it makes the
+level worse. The drawn-leg exits touch 2.7% of positions (1.68% of random positions close early at
+a delisting or a last available row, 0.99% are dropped for a leg with no price at the open, over
+948 cohort-waits and 200 replications), and D3 (`--complete-legs`) already measured the reading
+that removes them from the draw at 13.0 of 48. What is left is a level difference between our
+uniform draw and the paper's unpublished draw, which is class I in `GAPS.md` section 2.
+
+**What ships.** Nothing. `scripts/claims/table6_random_pairs.py` gains `--pair-decile
+own|long|short` (default `own`, stamped, and `--mode control` with the new option untouched prints
+`max_diff_shipped` 0.0 over 948 cohort-waits and 5,688 cells), `scripts/claims/t6_draws.py` carries the same choice for
+the near/complete draws, and `scripts/claims/t6_score.py` (revived from the retired one-off at
+2f92de8) is committed so that a draw reading can be scored against the 48 cells without writing a
+new harness. The scored default, the typed paper values, the mark rule and the 865 ceiling are
+untouched.
+
 ## Index of archived notes (1-77)
 
 Every number below is a live identifier. The text is in
