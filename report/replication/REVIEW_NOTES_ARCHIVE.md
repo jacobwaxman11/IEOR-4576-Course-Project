@@ -4236,7 +4236,8 @@ other cell of the check is byte-identical, so the total rises 406.0 -> 408.0 of 
 `max_diff_shipped` 0.0 over 948 cohort-waits and 5,688 cells: the shipped draw is unchanged.
 
 **The four draw readings** (50 replications, all 474 cohorts, on the book-share committed series;
-`scripts/claims/table6_draws.py <run>` re-marks each with the driver's `_mark`):
+`scripts/03_replicate.py::table6_from_cache` re-reads a run and marks each with the driver's
+`_mark`, as the retired one-off `table6_draws.py` did; recover it from commit 2f92de8):
 
 | id | reading | of 48 |
 |---|---|---|
