@@ -238,3 +238,22 @@ contract's 8 GB floor) and sampled while it ran: 17, 16, 14 and 15 GB available 
 points, never near the floor. The driver does not gate on memory and no build failed. The
 nine builds took about 134 s each of wall time, the nine checks about as long again, run
 strictly one at a time.
+
+**The driver was re-run after it was committed.** Two rows first
+(`--only capital_count,stale_none --out .private/rerun`), which reproduce exactly: `stale_none`
+390.5 of 865 with 130 marks moving and the ten blocks of row 2, `capital_count` 395.0 with
+135 marks and the six blocks of row 8, one "2005 archives" paragraph each. Then all nine
+rows from the check files alone (`--summarise`), which is how `summary.tsv` beside the
+caches is rebuilt and how **every score, mark count, churn count and block delta of the
+table above was re-derived from the nine `replication_check.md` files by the committed
+code**: all nine match what is published here, to the last decimal.
+
+Two provenance notes for anyone reading the raw logs. The `moved ...` strings that
+`.review/r11/C/caches/driver.log` prints for rows 1-4 were written by the driver's first
+version, whose block diff took only a block's *first* section (so it printed Table 3 -76.5
+where the true diff is -2.5); the check files it wrote are unaffected, the block columns of
+this page and of `REVIEW_NOTES` 100 were recomputed per block from those files, and both
+the re-run and `--summarise` exercise the fixed code. The scratch summary is
+`.review/r11/C/caches/summary.tsv` (the driver writes it under `--scratch`, not `--out`);
+the copy that the two-row re-run left there held two rows until `--summarise` rebuilt all
+nine.

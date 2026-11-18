@@ -145,39 +145,52 @@ def run(name: str, options: list[str], build: bool, scratch: Path, out: Path) ->
     return ok and (out / name / "tables" / "replication_check.md").exists()
 
 
+def summarise(name: str, path: Path,
+              shipped: dict[str, list[str]]) -> tuple[str, object, int, list[str], int]:
+    """One variant's row: its score line, its "2005 archives" count and its block diff."""
+    text = path.read_text(encoding="utf-8")
+    alt = by_block(sections(text))
+    moved: list[str] = []
+    moves: dict[str, int] = {}
+    for name_block in sorted(alt):
+        was, now = shipped.get(name_block, []), alt[name_block]
+        if points(was) != points(now):
+            moved.append(f"{name_block} {points(now) - points(was):+.1f}")
+        for key, count in churn(was, now).items():
+            moves[key] = moves.get(key, 0) + count
+    row = (name, SCORE.search(text), text.count("2005 archives"), moved, sum(moves.values()))
+    print(f"{name}: {row[1].group(1)} of {row[1].group(2)}, archives {row[2]}, "
+          f"{row[4]} marks move, blocks {', '.join(moved) or 'none'}", flush=True)
+    return row
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scratch", required=True, help="cohort caches and logs")
     parser.add_argument("--out", required=True, help="run dirs (inside the worktree)")
     parser.add_argument("--base", default=None, help="shipped check to diff against")
     parser.add_argument("--only", default=None, help="comma-separated variant names")
+    parser.add_argument("--summarise", action="store_true",
+                        help="do not run anything: rebuild summary.tsv from the check files "
+                             "already under --out, which is how the table is regenerated")
     args = parser.parse_args()
     scratch, out = Path(args.scratch).resolve(), Path(args.out).resolve()
     scratch.mkdir(parents=True, exist_ok=True)
     base_path = Path(args.base) if args.base else ROOT / ".private" / "base" / "tables" / "replication_check.md"
-    base = read(base_path)
+    shipped = by_block(read(base_path))
     wanted = set(args.only.split(",")) if args.only else {v[0] for v in VARIANTS}
     rows = []
     for name, options, build in VARIANTS:
         if name not in wanted:
             continue
+        check = out / name / "tables" / "replication_check.md"
+        if args.summarise:
+            rows.append(summarise(name, check, shipped) if check.exists() else (name, None))
+            continue
         if not run(name, options, build, scratch, out):
             rows.append((name, None))
             continue
-        text = (out / name / "tables" / "replication_check.md").read_text(encoding="utf-8")
-        score = SCORE.search(text)
-        alt, shipped = by_block(sections(text)), by_block(base)
-        moved: list[str] = []
-        moves: dict[str, int] = {}
-        for name_block in sorted(alt):
-            was, now = shipped.get(name_block, []), alt[name_block]
-            if points(was) != points(now):
-                moved.append(f"{name_block} {points(now) - points(was):+.1f}")
-            for key, count in churn(was, now).items():
-                moves[key] = moves.get(key, 0) + count
-        rows.append((name, score, text.count("2005 archives"), moved, sum(moves.values())))
-        print(f"{name}: {score.group(1)} of {score.group(2)}, archives {text.count('2005 archives')}, "
-              f"{sum(moves.values())} marks move, blocks {', '.join(moved) or 'none'}", flush=True)
+        rows.append(summarise(name, check, shipped))
     (scratch / "summary.tsv").write_text(
         "\n".join("" if r[1] is None else
                   f"{r[0]}\t{r[1].group(1)}\t{r[1].group(2)}\t{r[2]}\t{r[4]}\t{'; '.join(r[3])}"
