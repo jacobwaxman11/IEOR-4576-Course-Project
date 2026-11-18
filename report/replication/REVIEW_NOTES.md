@@ -1949,8 +1949,8 @@ record: the fresh JSON is identical to the committed `analysis/class_a_audit.jso
 the two path strings aside. Section 5's rows: French `ST_Rev` `s_r` 0.02588, mean 0.806, ratio
 0.166, cosine +0.807, R2 0.259, R2 it would print 1.37 / 1.34 / 1.27 / 2.56; the scored losers-only
 series `s_r` 0.06852, mean 1.274, ratio 0.965486, cosine +0.999102, R2 0.949, R2 it would print
-0.1267 / 0.1544 / 0.1793 / 0.4979. The page prints that ratio as 0.966 where the record gives 0.965
-(see "For the coordinator").
+0.1267 / 0.1544 / 0.1793 / 0.4979. The page printed that ratio as 0.966 where the record gives
+0.965; fixed in the review commit below.
 
 **Pre-registration.** `.review/r12/B/PREREG.md`, written after the control and the target arithmetic
 and before any candidate was built: the paper sentence (p. 813 and footnote 7, quoted), the two
@@ -2046,20 +2046,24 @@ verdict on T23/T29 stays "measured, none passes" / "unreachable" -- only the *re
 T29 changes, from "it contradicts its own OLS identity" (withdrawn in note 99) to the feasibility and
 construction target above.
 
-**For the coordinator** (stale statements seen in files this contract does not own):
+**The coordinator's review, and the two fixes it asked for.** The result was verified
+independently (`.review/r12/coord/check_b.py`, raw factor files, none of this contract's code): the
+shipped series' pre-1989 cosine 0.99911, ratio 0.9655, `s_r` 0.06852 and post-1988 cosine 0.99688,
+ratio 1.643, `s_r` 0.06857 match the CSV above to four decimals, and the verdict stands. The two fix
+requests were my own "For the coordinator" items 1 and 3, now fixed in this section's commit, since
+the coordinator granted sections 2 and 5 of that page (A keeps section 4):
 
-1. `claims/CLASS_A_AUDIT.md:257` prints the losers-only `|c|` ratio as **0.966**; its own committed
-   JSON (`analysis/class_a_audit.json`, `factor_proximity.series.losers_only.norm_ratio`) and a
-   fresh run both give **0.965486**, i.e. 0.965. The sentence's "3.5 % short" is right for 0.9655
-   (it would be 3.4 % for 0.966). The page is section-by-section, so this is a one-digit slip and
-   not a different run.
-2. `TBD.md:29-31` still says "T29-T32 are paper-side impossibilities", while T29's own section and
-   its INDEX row (restated this round from note 99) say it is unreachable rather than impossible.
-   The ID-range sentence is not in this contract's remit.
-3. `claims/CLASS_A_AUDIT.md:252` and section 2 print the Panel A band's top end as 0.0816 and 0.0815
-   in different places; both are the same interval at one more digit (0.08160452 with the rescaled
-   `Sigma`, 0.08151587 with ours). The page's section 2 table says which `Sigma` each belongs to;
-   only the summary sentence is ambiguous.
+1. `claims/CLASS_A_AUDIT.md` section 5's table printed the losers-only `|c|` ratio as **0.966**; its
+   own committed JSON (`analysis/class_a_audit.json`,
+   `factor_proximity.series.losers_only.norm_ratio` = 0.965486) and a fresh run both give **0.965**.
+   The row now reads 0.965, and "3.5 % short" stays (0.9655 is 3.5 %, not 3.4 %).
+2. Section 5's summary sentence and section 2's band sentence printed 0.0816 and 0.0815 as if they
+   were one number. Both now say which `Sigma` each end belongs to: 0.0816 rescaled to Table 8's
+   printed factor SDs (section 5's convention), 0.0815 on our measured `Sigma` (section 2's), a
+   difference of 0.09 of a thousandth.
+
+Item 2 of that list (`TBD.md:29-31`'s "T29-T32 are paper-side impossibilities") is routed to C by
+the coordinator, not fixed here.
 
 ## Index of archived notes (1-77)
 

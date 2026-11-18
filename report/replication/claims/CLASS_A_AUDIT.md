@@ -95,8 +95,10 @@ positive semidefiniteness of the 5x5 covariance, `c' Sigma^-1 c <= v`:
 
 Neither `Sigma` choice changes the verdict. With `v` left free the system is underdetermined and
 `c` is affine in `v`, so feasibility is a quadratic in `v` and the set of admissible reversal
-variances is an interval: **s_r in [0.0608, 0.0815]**, which contains the printed 0.07228. Panel A
-is therefore feasible for a whole band of factors, not only at one point.
+variances is an interval: **s_r in [0.0608, 0.0815] with our measured `Sigma`**, [0.0608, 0.0816]
+with the `Sigma` rescaled to Table 8's printed factor SDs (section 5's convention, 0.09 of a
+thousandth higher), which contains the printed 0.07228. Panel A is therefore feasible for a whole
+band of factors, not only at one point.
 
 Perturbing every printed input within half a unit of its own last digit and re-solving gives
 **99.6 %** of 10000 draws feasible (1st / 50th / 99th percentile 0.928 / 0.946 / 0.992); each column
@@ -249,12 +251,14 @@ that vintage's; the cells the check scores are the 2005 archives'.
 
 ## 5. How close the series we hold are to the factor the panel implies
 
-The joint test pins the covariance pattern: `|c| = 0.003208` and `s_r` in [0.0608, 0.0816].
+The joint test pins the covariance pattern: `|c| = 0.003208` and `s_r` in [0.0608, 0.0816] on the
+`Sigma` rescaled to Table 8's printed factor SDs, the convention of this section and of every row
+below (our measured `Sigma` puts the same band at [0.0608, 0.0815], section 2).
 
 | series we hold | s_r | mean % / month | \|c\| / required | cosine | R2 on the four | R2 it would print (5 / 20 / 101-120 / all) |
 |---|---|---|---|---|---|---|
 | French `ST_Rev` | 0.02588 | 0.806 | 0.166 | +0.807 | 0.259 | 1.37 / 1.34 / 1.27 / 2.56 |
-| **losers-only (scored)** | **0.06852** | **1.274** | **0.966** | **+0.999** | **0.949** | 0.13 / 0.15 / 0.18 / 0.50 |
+| **losers-only (scored)** | **0.06852** | **1.274** | **0.965** | **+0.999** | **0.949** | 0.13 / 0.15 / 0.18 / 0.50 |
 | printed (target) | 0.07228 | 2.19 (premium) | 1.000 | +1.000 | 0.943 | 0.19 / 0.23 / 0.26 / 0.70 |
 
 The scored losers-only series sits **on** the factor the printed panel implies: its standard
