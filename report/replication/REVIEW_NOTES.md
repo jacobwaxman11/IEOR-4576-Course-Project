@@ -1064,8 +1064,9 @@ FF/momentum loadings carry 1.53 / 1.46 / 1.33 / 2.60 times the dependent variabl
 and the correlation each column needs with the four-factor fit is 0.952 / 0.947 / 0.931 / 0.912 --
 every one inside [-1, 1], so **every column is feasible alone**. The cross term is free to be
 negative; the multiple above one is a diagnostic, not a bound. Section 11 records exactly this
-correction ("the earlier version of this document was wrong to call it one") and then section 2's
-class-A row and T29 both keep the retracted form of the argument. That is the finding.
+correction ("the earlier version of this document was wrong to call it one"), yet section 2's
+class-A row and T29 both kept the retracted form of the argument until this round; both now point
+here. That is the finding.
 
 **The joint test, and the band.** One reversal series with a covariance vector `c` and a variance
 `v` must satisfy four variance identities. With `v` at the printed 0.07228 that is a 4x4 linear
@@ -1100,9 +1101,9 @@ below one, so the printed 0.97 requires same-decile pairs contributing zeros to 
 REVIEW_NOTES 34 already established that our 1.67 / 1.74 / 2.17 / 2.64 against 0.97 is a population
 fact about the pair pool (Q2 and Q5), not a formula we failed to guess. Of the 30 t-statistics, the
 standard error each implies (`coef / t`) is matched by our own six-lag Newey-West standard error to
-within a factor of 1.8 in every cell, and **three t-statistics out-mark their own coefficient** (`pre_hml` all at
-2.8 % against a cross, `pre_smb` top 20 and `pre_market` all at 24 % against crosses): a t is
-reached by a noisier series, not a better one.
+within a factor of 1.8 in every cell, and **three t-statistics out-mark their own coefficient**
+(`pre_hml` all at 2.8 % against a cross, `pre_smb` top 20 and `pre_market` all at 24 % against
+crosses): a t is reached by a noisier series, not a better one.
 
 **The comparison with `paper_consistency.py`, and what it traced.** Its numbers reproduce except
 for three items, all traced. (1) Its Panel A joint `R2` of **0.950** is computed from

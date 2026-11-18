@@ -8,8 +8,9 @@ Machine record: `report/replication/analysis/class_a_audit.json`. Baseline repro
 
 `GAPS.md` section 2 classes 69 scored cells as **A, paper-side** (5 check / 9 tilde / 55 cross =
 9.5), and its "what would move it" column says "nothing: the printed numbers violate an OLS
-identity or are portfolio-invariant (section 11)". `TBD.md` T29 and every downstream ledger repeat
-that sentence. It rests on one script written by one agent and pinned by its own test.
+identity or are portfolio-invariant (section 11)". `TBD.md` T29 and the downstream ledgers repeated
+that sentence until this round, and both now point here. It rests on one script written by one agent
+and pinned by its own test.
 
 **The verdict of this audit: the OLS-identity half of that sentence is false, and GAPS section 11
 already says so in its own hand.** Section 11 records that the four-loading total "is not a bound,
