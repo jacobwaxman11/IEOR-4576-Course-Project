@@ -103,7 +103,7 @@ driver is a priced risk, so the Law of One Price reading is the paper's, not tes
 Financials, the t and median of Industrials, the "all" column's share of negative months, the books'
 serial correlation and eleven of Table 9 B's. What would move it: nothing measured -- the one lever the
 paper names, a SIC range for Transportation, moves the wrong way (note 94: 47xx pairs are 6.6% of the
-top-5 payoff); what is left is the paper's own pair list (Q5).
+top-5 payoff); what is left is the paper's own pair list (Q6, T10).
 
 **D, the shape (160 cells, 75 crosses, 65.5).** One population question in two eras (`GAPS.md`
 section 5): before 1983 our top ranks hold Nasdaq names whose quotes do not move, and January 1975 is
@@ -113,7 +113,7 @@ cells (REVIEW_NOTES 40). What would move it: T26 and T27.
 
 **C, the reversal factor (200 cells, 145 crosses, 39.0).** The largest block of lost points (161.0 of the
 454) and the only named cause that is not a population. The paper puts the factor in a sentence and a
-footnote, printing neither its series nor its construction; its printed moments pin a 2.19%/month
+footnote, printing neither its series nor its construction; its printed moments pin a 2.18%/month
 premium at 7.23% volatility, and no long-short construction reaches them -- winners-only 399.0 against
 losers-only 406.0 on the 865-cell base at `f33a1cc`, 0 of 72 passing (REVIEW_NOTES 73, 82). The scored
 rows use the reading the paper's own Table 8 arithmetic implies (REVIEW_NOTES 61): it lands on the
@@ -228,8 +228,9 @@ names for its own out-root.) `python` is the checkout's virtualenv -- `make` put
   them (note 101), and `--allow-missing-factors` is the way back to the old fallback, which silently
   writes a 544-cell check that reads like a result.
 
-`make benchmark` is not this command: it names only `--steps tables,table3,check` and none of the four
-side caches, so 138 of the 865 cells are absent.
+`make benchmark REPL=<cache dir>` runs the same command. Before round 12 the target named only
+`--steps tables,table3,check` and none of the four side caches, so 138 of the 865 cells were absent
+(REVIEW_NOTES 104).
 
     python scripts/01_get_data.py                            # the licensed CRSP pull (WRDS); then:
     python scripts/02_build_dataset.py                       # yearly panels
