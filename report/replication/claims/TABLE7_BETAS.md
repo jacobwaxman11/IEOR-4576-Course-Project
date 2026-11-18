@@ -1,4 +1,4 @@
-# Table 7's market-beta gap: in the factor or in the books? (round 10C)
+# Table 7's market-beta gap: mostly the factor, with a book-level tail (round 10C)
 
 Table 7 is the largest cross block of the check after Table 8: 136 cells, 34 check / 20 tilde /
 82 cross = 44.0 of 136. Its failure has one face. The eight book disaggregations reproduce the
@@ -17,11 +17,15 @@ there with no reversal factor in the regression at all?** If it is, the factor c
 It then does the arithmetic the opposite way round: what market beta would the reversal factor need
 in order to carry the gap, and can one factor carry it for all eight books?
 
-The measured answer is no. The reversal factor cannot explain Table 7's market-loading gap, and the
-residual that is left after the paper's own factor is applied is a **book-level** difference whose
-sign changes with the portfolio (-0.13 in the top-5 and top-20 books, +0.16 / +0.27 in the
-all-pairs books). The five book-construction choices the contract names are all pinned by the text,
-and the two of them the shipped cache can settle move the market loading by 0.005 or less.
+The measured answer is **mostly the factor, with a book-level tail**. The reversal factor's own
+market beta has to be about **+1.4** to carry the eight books' market loadings, and one number of that
+size leaves 2.5% of the summed squared mismatch and residuals of at most 0.08, against net gaps of
+0.03 to 0.57. What survives is confined to the two largest portfolios: at the paper's own +0.724 the
+four top-5 and top-20 books land within 0.035 of the print (0.015 to 0.035), while
+20-after-top-100 keeps +0.10 to +0.15 and the all-pairs book +0.19 to +0.29, and two required values
+(+2.05, +1.70) exceed what a real factor can have. The five book-construction choices the contract
+names are all pinned by the text, and the two the shipped cache can settle move the market loading by
+0.005 or less.
 
 All numbers below come from one run of
 
@@ -79,8 +83,11 @@ Three readings of the table, and the first is the one that changes the story:
    loadings (the printed spread's reversal loading 0.102 is exactly the difference of the books'
    0.159 and 0.057), so the books' common error cancels there.
 
-So the gap has two faces and they point in opposite directions across the eight books. That alone
-rules out a single-parameter explanation, and the arithmetic below makes it exact.
+So the raw gap has two faces and they point in opposite directions across the eight books. Most of
+that split is not the reversal factor's doing: the books load 0.26 to 0.53 on HML, whose own market
+beta is -0.28, and -0.17 to +0.29 on SMB, whose is +0.21, so the HML and SMB exposures carry -0.02 to
+-0.17 of market beta that a CAPM-versus-five-factor comparison attributes to nothing. Section 2.2 puts
+those terms back, and the eight gaps then all point the same way.
 
 ## 2. The paper's own arithmetic: one reversal factor for eight printed columns
 
@@ -153,81 +160,97 @@ rounding but not of the standard deviation we measure.
 
 ### 2.2 What the gap requires (the contract's test)
 
-Under the hypothesis "same books, different reversal factor", the printed five-factor loading on the
-market is the book's market exposure net of the reversal factor, so
+Under the hypothesis "same books, different reversal factor", the omitted-variable identity for a
+five-factor regression relates a column's unconditional market beta to the printed loadings:
 
-    beta_CAPM - b_M = b_r * theta,     theta = (beta_CAPM - b_M) / b_r
+    beta_CAPM = b_M + b_SMB beta(SMB|M) + b_HML beta(HML|M) + b_MOM beta(MOM|M) + b_r theta
 
-per column, with `beta_CAPM` the column's unconditional market beta from section 1 and `b_M`, `b_r`
-the printed loadings. One factor means one `theta` for all twelve columns.
+with `beta(F|M) = cov(F, M)/var(M)` over the same 474 months, and hence
 
-| column | CAPM beta (t) | printed market | gap | printed reversal | theta required |
-|---|---|---|---|---|---|
-| Top 5 Long | 0.355 (8.5) | 0.374 | -0.019 (-0.5) | 0.1585 | **-0.12** |
-| Top 5 Short | 0.360 (8.3) | 0.441 | -0.080 (-1.8) | 0.0566 | **-1.42** |
-| Top 5 Spread | -0.006 (-0.2) | -0.067 | +0.061 (+2.5) | 0.1019 | **+0.60** |
-| Top 20 Long | 0.404 (9.5) | 0.476 | -0.072 (-1.7) | 0.0960 | **-0.75** |
-| Top 20 Short | 0.390 (9.8) | 0.508 | -0.117 (-2.9) | 0.0237 | **-4.96** |
-| Top 20 Spread | 0.014 (0.7) | -0.032 | +0.045 (+2.5) | 0.0724 | **+0.62** |
-| 20 after top 100 Long | 0.656 (15.1) | 0.485 | +0.170 (+3.9) | 0.1729 | **+0.99** |
-| 20 after top 100 Short | 0.614 (14.3) | 0.562 | +0.052 (+1.2) | 0.0783 | **+0.66** |
-| 20 after top 100 Spread | 0.042 (2.3) | -0.077 | +0.119 (+6.4) | 0.0946 | **+1.25** |
-| All Long | 1.137 (32.8) | 0.586 | +0.551 (+15.9) | 0.3921 | **+1.41** |
-| All Short | 1.025 (32.1) | 0.731 | +0.294 (+9.2) | 0.1913 | **+1.54** |
-| All Spread | 0.112 (4.5) | -0.145 | +0.257 (+10.4) | 0.2008 | **+1.28** |
+    theta = (beta_CAPM - b_M - sum_k b_k beta(F_k|M)) / b_r.
 
-The eight book columns require `theta` between **-4.96 and +1.54**: four of them negative (every
-top-5 and top-20 book), four positive (the two larger portfolios). No single factor can do that - a
-factor has one market beta - and the four negative ones would need a reversal factor that goes down
-when the market goes up, which is not the profile of any series in the campaign or of the factor
-Table 8's arithmetic implies (+0.81 correlation with the market). One of the eight (-4.96) is outside
-the feasibility bound of 1.60 in absolute value; the two largest positive ones (+1.41 and +1.54)
-need a correlation of +0.88 and +0.96 with the market at the paper's largest printed reversal SD.
+The three `beta(F_k|M)` are measured on French's 2005 archives over 1963-07 to 2002-12: **SMB +0.210,
+HML -0.282, momentum -0.047**. The term matters: Table 7's books load 0.26 to 0.53 on HML, so
+`sum_k b_k beta_k` is -0.02 to -0.17, as large as the gaps it is compared with. The first version of
+this page omitted it; section 2.4 records what that did and how the control caught it.
 
-How firm the individual gaps are, stated plainly: they are 3 to 30 standard errors from zero only in
-the larger portfolios. The four significant at 5% in their own right are the top-20 short book
-(-0.117, t -2.9), 20-after-top-100 long (+0.170, t +3.9), all long (+0.551, t +15.9) and all short
-(+0.294, t +9.2); the top-5 books' gaps of -0.019 and -0.080 are individually insignificant (t -0.5
-and -1.8). The argument below does not rest on any single one of them: it rests on the requirement
-that *one* number serve all eight columns, and on the residuals that the best single number leaves.
+| column | CAPM beta (t) | printed market | sum b_k beta_k | net gap (t) | printed reversal | theta required |
+|---|---|---|---|---|---|---|
+| Top 5 Long | 0.355 (8.5) | 0.374 | -0.169 | +0.150 (+3.6) | 0.1585 | **+0.95** |
+| Top 5 Short | 0.360 (8.3) | 0.441 | -0.146 | +0.065 (+1.5) | 0.0566 | **+1.15** |
+| Top 5 Spread | -0.006 (-0.2) | -0.067 | -0.024 | +0.085 (+3.5) | 0.1019 | **+0.83** |
+| Top 20 Long | 0.404 (9.5) | 0.476 | -0.160 | +0.088 (+2.1) | 0.0960 | **+0.91** |
+| Top 20 Short | 0.390 (9.8) | 0.508 | -0.150 | +0.032 (+0.8) | 0.0237 | **+1.37** |
+| Top 20 Spread | 0.014 (0.7) | -0.032 | -0.010 | +0.055 (+3.0) | 0.0724 | **+0.76** |
+| 20 after top 100 Long | 0.656 (15.1) | 0.485 | -0.104 | +0.274 (+6.3) | 0.1729 | **+1.59** |
+| 20 after top 100 Short | 0.614 (14.3) | 0.562 | -0.109 | +0.161 (+3.7) | 0.0783 | **+2.05** |
+| 20 after top 100 Spread | 0.042 (2.3) | -0.077 | +0.005 | +0.114 (+6.2) | 0.0946 | **+1.20** |
+| All Long | 1.137 (32.8) | 0.586 | -0.022 | +0.573 (+16.5) | 0.3921 | **+1.46** |
+| All Short | 1.025 (32.1) | 0.731 | -0.031 | +0.325 (+10.2) | 0.1913 | **+1.70** |
+| All Spread | 0.112 (4.5) | -0.145 | +0.009 | +0.248 (+10.0) | 0.2008 | **+1.24** |
 
-The best single `theta` for the eight book columns is **+1.09** (least squares), and it explains 70%
-of the summed squared gap while leaving a residual standard deviation of 0.129 in loading units and
-a worst residual of 0.192: -0.19 / -0.14 / -0.18 / -0.14 on the four small-portfolio books and
-+0.12 / +0.09 on the all-pairs books. The residual keeps the sign pattern the required `theta` range
-has.
+All eight required values are **positive**, from **+0.914 to +2.051** - a factor of 2.24 across the
+columns, and 1.26x to 2.83x the paper's own implied +0.724. The four top-5 and top-20 books need
++0.91 to +1.37, which brackets the +1.22 of the losers-only series we hold; 20-after-top-100 and the
+all-pairs book need +1.46 to +2.05. **Two exceed the feasibility bound** `|theta| <= 1.60` (the
+20-after-top-100 short book at +2.05, the all-pairs short book at +1.70), and three exceed the tighter
+1.52 bound our own reversal sd implies. The four spreads need the same order (+0.76 to +1.24).
 
-The factor series we hold are all on the wrong side of that pattern: losers-only has `theta` +1.22
-(corr with the market +0.80, sd 0.0685) and French's ST_Rev +0.18 (corr +0.25, sd 0.0318). Neither
-has a negative market beta, and neither can supply one to the top-5 and top-20 books while supplying
-+1.4 to the all-pairs books.
+The best single `theta` for the eight book columns is **+1.45** (least squares): it leaves a residual
+standard deviation of **0.042** in loading units, a worst residual of **0.080**, and **2.5%** of the
+summed squared net gap unexplained (residuals at that value: -0.080 / -0.017 / -0.051 / -0.002 on the
+four small books, +0.024 / +0.047 / +0.005 / +0.047 on the larger ones). One factor at that strength
+is therefore what the eight columns ask for; the series we hold is a little weaker (losers-only
++1.22, French's ST_Rev +0.18).
 
 ### 2.3 What is left when the paper's own factor is applied
 
-Take the paper's own `theta` = +0.724 from section 2.1 and ask each book what market loading it
-would show: `beta_CAPM - b_r * theta`.
+Take the paper's own `theta` = +0.724 from section 2.1 and ask each book what market loading it would
+show: `beta_CAPM - sum_k b_k beta_k - b_r theta`.
 
-| column | CAPM beta | printed market | - b_r x theta | implied market | residual gap |
-|---|---|---|---|---|---|
-| Top 5 Long | 0.355 | 0.374 | -0.115 | 0.240 | **-0.134** |
-| Top 5 Short | 0.360 | 0.441 | -0.041 | 0.319 | **-0.121** |
-| Top 5 spread | -0.006 | -0.067 | -0.074 | -0.079 | -0.013 |
-| Top 20 Long | 0.404 | 0.476 | -0.069 | 0.334 | **-0.142** |
-| Top 20 Short | 0.390 | 0.508 | -0.017 | 0.373 | **-0.134** |
-| Top 20 spread | 0.014 | -0.032 | -0.052 | -0.039 | -0.007 |
-| 20 after top 100 Long | 0.656 | 0.485 | -0.125 | 0.530 | +0.045 |
-| 20 after top 100 Short | 0.614 | 0.562 | -0.057 | 0.557 | -0.005 |
-| 20 after top 100 spread | 0.042 | -0.077 | -0.068 | -0.027 | +0.050 |
-| All Long | 1.137 | 0.586 | -0.284 | 0.853 | **+0.268** |
-| All Short | 1.025 | 0.731 | -0.138 | 0.887 | **+0.156** |
-| All spread | 0.112 | -0.145 | -0.145 | -0.033 | +0.112 |
+| column | CAPM beta | printed market | - sum b_k beta_k | - b_r x theta | implied market | residual gap |
+|---|---|---|---|---|---|---|
+| Top 5 Long | 0.355 | 0.374 | +0.169 | -0.115 | 0.410 | **+0.035** |
+| Top 5 Short | 0.360 | 0.441 | +0.146 | -0.041 | 0.465 | **+0.024** |
+| Top 5 Spread | -0.006 | -0.067 | +0.024 | -0.074 | -0.056 | **+0.011** |
+| Top 20 Long | 0.404 | 0.476 | +0.160 | -0.069 | 0.494 | **+0.018** |
+| Top 20 Short | 0.390 | 0.508 | +0.150 | -0.017 | 0.523 | **+0.015** |
+| Top 20 Spread | 0.014 | -0.032 | +0.010 | -0.052 | -0.029 | **+0.003** |
+| 20 after top 100 Long | 0.656 | 0.485 | +0.104 | -0.125 | 0.634 | **+0.149** |
+| 20 after top 100 Short | 0.614 | 0.562 | +0.109 | -0.057 | 0.666 | **+0.104** |
+| 20 after top 100 Spread | 0.042 | -0.077 | -0.005 | -0.068 | -0.032 | **+0.045** |
+| All Long | 1.137 | 0.586 | +0.022 | -0.284 | 0.875 | **+0.290** |
+| All Short | 1.025 | 0.731 | +0.031 | -0.138 | 0.917 | **+0.186** |
+| All Spread | 0.112 | -0.145 | -0.009 | -0.145 | -0.042 | **+0.103** |
 
-The factor removes the common part of the gap (the -0.52 that the all-pairs long book's reversal
-loading carries, the -0.115 in the top-5 long book) and leaves a residual with a clean portfolio
-pattern: **-0.13 in the top-5 and top-20 books, 0.00 to +0.05 in 20-after-top-100, +0.16 and +0.27
-in the all-pairs books.** A book whose market exposure was right would leave nothing here. The
-residual says our top-5 and top-20 books carry about 0.13 *less* unconditional market exposure than
-the paper's columns allow, and our all-pairs book carries 0.16 to 0.27 *more*.
+The paper's own factor reproduces the four smallest books' market loadings to **+0.015 to +0.035** -
+2% to 7% of the printed loadings, at the edge of what the five-decimal print can resolve. The residual
+is confined to the two larger portfolios: **+0.149 / +0.104** in 20-after-top-100 and
+**+0.290 / +0.186** in the all-pairs book, where our books carry 0.16 to 0.29 *more* market loading
+than a paper factor of the strength its own table implies, and where the required `theta` (1.46 to
+2.05) has left the feasible range.
+
+### 2.4 The control that caught the first version of this page
+
+The first version of readings 2b and 2c (commit `34b4aa6`) used `beta_CAPM = b_M + b_r theta` and so
+dropped the three `b_k beta(F_k|M)` terms. Readings 1, 2a and 3 did not depend on it and are unchanged.
+
+The control is decisive because our own eight books *are* one regression on one factor, so their
+reversal factor's market beta is known to be +1.2172 and a correct formula must return 1.2172 eight
+times. Applied to our own measured loadings and our own scored frame:
+
+| book | reversal-only formula | full identity |
+|---|---|---|
+| top-5 long / short | 2.821 / 4.419 | 1.217 / 1.217 |
+| top-20 long / short | 3.238 / 2.633 | 1.217 / 1.217 |
+| 20 after top 100 long / short | 2.152 / 1.746 | 1.217 / 1.217 |
+| all long / short | 1.352 / 2.200 | 1.217 / 1.217 |
+
+The short cut rejects "one factor" on data where it is true by construction, and its sign argument was
+an artefact of the dropped terms: the raw gaps do alternate in sign, but HML's market beta is -0.28 and
+Table 7's books load 0.26 to 0.53 on HML, so the missing term (-0.02 to -0.17) is as large as the gaps
+and flips them. `tests/test_table7_betas.py::test_the_corrected_identity_recovers_our_own_factor` is
+that control now, and it returns 1.2172 for all eight books within 1e-6.
 
 ## 3. The book-construction catalogue
 
@@ -264,45 +287,46 @@ book - is either excluded by eq. (2) or by the printed mean row.
 
 Pre-registered before measurement (`PREREG.md`, this contract's scratch): the factor explains the gap
 iff the eight required `theta` agree and are feasible; the books explain it iff they scatter by more
-than a factor of two or fall outside the bound. Measured:
+than a factor of two or fall outside the bound. Applied to the corrected numbers:
 
-- the eight required `theta` run from **-4.96 to +1.54** and change sign between the small portfolios
-  and the large ones, so one factor cannot carry them (section 2.2); the best single `theta` (+1.09)
-  leaves residuals of -0.19 to +0.12 and 30% of the summed squared gap unexplained;
-- the two largest positive requirements (+1.41, +1.54) need a correlation of +0.88 and +0.96 with
-  the market, against +0.80 for the most correlated series we hold and +0.81 for the factor Table 8's
-  arithmetic implies, and the one outside the early bound (-4.96) needs a negative one;
-- the paper's own columns imply `theta` = +0.724, and applying it leaves a residual of -0.13 in the
-  four top-5 / top-20 books and +0.16 / +0.27 in the all-pairs books (section 2.3);
-- the printed Table 7 columns additionally require a factor whose four-factor span is 1.60, i.e. no
-  series a regression on Mkt-RF/SMB/HML/UMD could produce (section 2.1), the same "dormant factor"
-  profile `paper_consistency.py` reports for Table 8.
+- the eight required `theta` are all positive, from **+0.914 to +2.051** - a scatter of 2.24, so the
+  strict "they agree" is not met, and **two lie outside the feasibility bound** of 1.60 (three outside
+  the 1.52 our own reversal sd implies);
+- but one factor nearly does carry them: the best single `theta` (+1.45) leaves **2.5%** of the summed
+  squared net gap, a residual standard deviation of 0.042 and a worst residual of 0.080;
+- and at the paper's own `theta` (+0.724) the four top-5 and top-20 books land within **0.035** of the
+  print, i.e. the paper's factor reproduces those four columns' market loadings from our books.
 
-**The market-beta gap is not the reversal factor's.** It is a book-level difference in market
-exposure whose sign depends on the portfolio, and the factor can only remove part of it. The sharp
-version of the second half: even a factor custom-built to fit the printed columns leaves the
-all-pairs book 0.16-0.27 too market-exposed and the top-5/top-20 books 0.12-0.14 too little.
+**So the answer is mixed, and this is the plain statement of it: the reversal factor carries most of
+Table 7's market-beta gap, and a book-level residual of +0.10 to +0.29 survives in the
+20-after-top-100 and all-pairs books**, where our books are more market-exposed than any factor of the
+strength the paper's own table implies can produce, and where the required `theta` (+1.46 to +2.05)
+has left the feasible range.
 
-What this **does not** establish is which construction of the *pairs* would close it. The five
-choices the text enumerates are exhausted, so what remains is upstream of the book arithmetic: which
-pairs the formation selects and which stocks it selects them from. The campaign's own evidence points
-the same way - the widest lever on Table 7 that has ever been measured is the formation universe
-(`--share-classes wide`, Table 7 +4.5 of 136, `REVIEW_NOTES` 81), not a book convention. That is a
-hypothesis drawn from two measurements, not a result of this contract, and it is stated as one.
+Two things this restates rather than settles. First, the small books' market-loading gap and note 82's
+reversal-loading *sign* gap are the same fact seen twice: with the paper's reversal loading (+0.159)
+and a factor of `theta` = +1.22, the top-5 long book would print 0.355 + 0.169 - 0.159 x 1.22 = 0.330
+against the printed 0.374; it is our -0.094 reversal loading, not the factor's market beta, that
+pushes the loading to 0.619. Second, the residuals at the best single `theta` are all negative on the
+four small books (-0.080 / -0.017 / -0.051 / -0.002) and all positive on the four larger ones (+0.024 /
++0.047 / +0.005 / +0.047): a systematic split, not noise, which is why the verdict is "mostly" rather
+than "the factor".
 
 ## 5. What this closes
 
-- `TBD.md` T23 (the reversal constructions): the Table 7 market loadings are **not** reachable
-  through the reversal column. Notes 73 and 82 closed the grid on Table 8 and on the loading signs;
-  this page closes it on the market loading, with the arithmetic that shows why: the required
-  `theta` changes sign across the books. T23's remaining hope is external (obtain the authors'
-  factor), and it is now only about Tables 4 and 8, not Table 7.
-- `TBD.md` T03 (claim 16, the top-20 long-book alpha): unchanged in substance. The top-20 long book's
-  printed alpha of 24 bp (t 1.27) sits with a market loading 0.476 and a reversal loading 0.096 on a
-  book whose unconditional market beta we measure at 0.404; nothing in the factor can lift that
-  alpha without moving the loadings further away. The row's stored readings stand.
-- No scored cell changes: 411.0 of 865 before and after, no option added, no default touched, and
-  the Table 1 = Table 7 identity (REVIEW_NOTES 33) is untouched because the books' series are not.
+- `TBD.md` T23 (the reversal constructions): the Table 7 market loadings are **mostly** the reversal
+  column's, and the factor the eight columns ask for has a market beta of about +1.45, close to the
+  +1.22 of the losers-only series we hold. What no construction we hold can reach is the two largest
+  portfolios (+0.10 to +0.29 of loading, `theta` +1.46 to +2.05, above the feasibility bound), and the
+  small books' *reversal* loading sign (`REVIEW_NOTES` 82) is a separate defect of the same block. A
+  new construction is only worth building if its market beta is stronger than any series we have, and
+  it cannot be tested against Table 8 (`REVIEW_NOTES` 73).
+- `TBD.md` T03 (claim 16, the top-20 long-book alpha): the top-20 long book's market loading is
+  consistent with the paper's own factor (residual +0.018), so the loadings no longer argue against the
+  printed alpha; the claim still fails on the level of the alpha itself, and the row's stored readings
+  stand.
+- No scored cell changes: 411.0 of 865 before and after, no option added, no default touched, and the
+  Table 1 = Table 7 identity (REVIEW_NOTES 33) is untouched because the books' series are not.
 
 ## 6. Reproduce
 

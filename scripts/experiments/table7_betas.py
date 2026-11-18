@@ -31,15 +31,26 @@ the reversal factor's own simple market beta, the same for every column. Two est
     exactly). The same identity for Table 4's four portfolios and Table 8's two panels
     gives the covariance those printed tables require.
 
-(b) *Data-implied.* Under the hypothesis "same books, different reversal factor", a book's
-    unconditional market beta and its printed FF3+REV loading on the market differ by the
-    factor's own market beta times the printed reversal loading::
+(b) *Data-implied.* Under the hypothesis "same books, different reversal factor", the
+    omitted-variable identity for a five-factor regression relates a book's unconditional
+    market beta to the printed loadings and to the market betas of the factors that are in
+    the frame but out of the CAPM regression::
 
-        beta_CAPM - b_M = b_r theta        so    theta = (beta_CAPM - b_M) / b_r
+        beta_CAPM = b_M + b_SMB beta(SMB|M) + b_HML beta(HML|M) + b_MOM beta(MOM|M)
+                    + b_r theta
+
+    with ``beta(F|M) = cov(F, M) / var(M)`` over the same months and ``theta`` the
+    reversal factor's own market beta. Solving for the factor::
+
+        theta = (beta_CAPM - b_M - sum_k b_k beta(F_k|M)) / b_r
 
     The eight per-column ``theta`` must agree, because there is one factor, and must be
     feasible: a regression beta cannot exceed the ratio of the two series' standard
-    deviations, ``|theta| <= s_R / s_M``.
+    deviations, ``|theta| <= s_R / s_M``. Dropping the three ``b_k beta(F_k|M)`` terms is
+    not a small approximation - Table 7's books load +0.26 to +0.53 on HML, whose market
+    beta is -0.28, so the dropped term is -0.02 to -0.17, as large as the gaps they are
+    compared with - and ``test_the_corrected_identity_recovers_our_own_factor`` is the
+    control that keeps them in.
 
 **Reading 3, the book-construction catalogue.** The choices the paper leaves open, each
 read against the text, with the two that can be measured off the shipped cache measured
@@ -385,13 +396,33 @@ def rounding_sensitivity(columns: dict, sigma4: np.ndarray, sds4, trials: int = 
     }
 
 
-def r2_ceiling_intervals(paper7: dict, s_market: float) -> pd.DataFrame:
+def other_factor_betas(factors: dict) -> dict:
+    """The market beta of the three non-reversal factors in the printed frames.
+
+    ``beta(F|M) = cov(F, M) / var(M)`` on the same 474 months as the book regressions, from
+    French's 2005 archives: SMB +0.210, HML -0.282, momentum -0.047. These are the terms the
+    omitted-variable identity needs and that a CAPM-versus-five-factor comparison drops at
+    its peril.
+    """
+    full = (factors["base"].index >= START) & (factors["base"].index <= END)
+    base = factors["base"].loc[full]
+    var_m = float(base["market"].var())
+    return {
+        name: float(np.cov(base[name].to_numpy(), base["market"].to_numpy(), ddof=1)[0, 1] / var_m)
+        for name in ("smb", "hml", "momentum")
+    }
+
+
+def r2_ceiling_intervals(paper7: dict, s_market: float,
+                         factor_betas: dict) -> pd.DataFrame:
     """The market beta each printed column can have, from its own printed R2 and SD.
 
     The five-factor regression nests the CAPM one, so a book's CAPM R2 cannot exceed its
     printed five-factor R2, and its CAPM beta is bounded by ``sqrt(R2) sigma_y / s_M``.
-    With ``beta_CAPM = b_M + b_r theta`` that bound is an interval for ``theta``. Uses the
-    market's standard deviation only: none of the other factors' moments enter.
+    With the full identity
+    ``beta_CAPM = b_M + sum_k b_k beta(F_k|M) + b_r theta`` that bound is an interval for
+    ``theta``. Uses the market's standard deviation, the printed loadings and the three
+    measured ``beta(F_k|M)``; no other moment enters.
     """
     rows = {}
     for pname in PAPER_PORTFOLIOS:
@@ -400,13 +431,16 @@ def r2_ceiling_intervals(paper7: dict, s_market: float) -> pd.DataFrame:
             b_r = float(paper7[pname][f"{side}: reversal"])
             r2 = float(paper7[pname][f"{side}: r2"])
             sy = float(paper7[pname][f"{side}: standard deviation"])
+            other = sum(float(paper7[pname][f"{side}: {name}"]) * beta
+                        for name, beta in factor_betas.items())
             ceiling = float(np.sqrt(r2) * sy / s_market)
             rows[f"{PAPER_LABELS[pname]} {side.title()}"] = {
                 "beta_capm_ceiling": ceiling,
                 "printed_market": b_m,
                 "printed_reversal": b_r,
-                "theta_low": (b_m - ceiling) / b_r,
-                "theta_high": (b_m + ceiling) / b_r,
+                "other_loadings": other,
+                "theta_low": (b_m + other - ceiling) / b_r,
+                "theta_high": (b_m + other + ceiling) / b_r,
             }
     return pd.DataFrame(rows).T
 
@@ -414,14 +448,33 @@ def r2_ceiling_intervals(paper7: dict, s_market: float) -> pd.DataFrame:
 # --------------------------------------------------------------------------------------
 # Reading 2b: what the gap itself requires of the factor
 # --------------------------------------------------------------------------------------
-def data_implied_theta(series: dict, factors: dict) -> pd.DataFrame:
+def required_theta(beta_capm: float, loadings: dict, printed_market: float,
+                   printed_reversal: float, factor_betas: dict) -> float:
+    """The reversal factor's market beta implied by the full omitted-variable identity.
+
+    ``beta_CAPM = b_M + sum_k b_k beta(F_k|M) + b_r theta`` solved for ``theta``, with
+    ``loadings`` the SMB/HML/momentum loadings of the column in question (the paper's
+    printed ones when judging the print, our own measured ones when the identity is
+    controlled on our own regressions).
+    """
+    other = sum(loadings[name] * factor_betas[name] for name in factor_betas)
+    return (beta_capm - printed_market - other) / printed_reversal
+
+
+def data_implied_theta(series: dict, factors: dict, factor_betas: dict) -> pd.DataFrame:
     """Per column, the reversal factor's market beta the printed loadings would need.
 
-    ``theta = (beta_CAPM - b_M) / b_r``: the printed five-factor loading on the market is the
-    book's market exposure net of the reversal factor's, so the difference between the
-    book's unconditional beta and that loading is what the factor has to carry. Also reports
-    the Newey-West t-statistic of the CAPM loading, so the gap can be read against its
-    standard error.
+    The full omitted-variable identity, not the reversal-only one::
+
+        beta_CAPM = b_M + b_SMB beta(SMB|M) + b_HML beta(HML|M) + b_MOM beta(MOM|M)
+                    + b_r theta
+
+    so ``theta = net_gap / b_r`` with
+    ``net_gap = beta_CAPM - b_M - sum_k b_k beta(F_k|M)``. The raw gap ``beta_CAPM - b_M``
+    and the three-factor term are reported beside it, so how much of the loading mismatch
+    the SMB/HML/momentum exposures already explain is visible. Books use Table 7's printed
+    SMB/HML/momentum loadings and spreads Table 4's. Also reports the Newey-West
+    t-statistic of the CAPM loading, so each gap can be read against its standard error.
     """
     from project.factors import factor_tstats
 
@@ -435,6 +488,7 @@ def data_implied_theta(series: dict, factors: dict) -> pd.DataFrame:
                 y = raw[(raw.index >= START) & (raw.index <= END)]
                 printed_market = paper4[pname]["market"]
                 printed_reversal = paper4[pname]["reversal"]
+                loadings = {name: float(paper4[pname][name]) for name in factor_betas}
                 label = f"{PAPER_LABELS[pname]} Spread"
                 kind = "control"
             else:
@@ -444,23 +498,32 @@ def data_implied_theta(series: dict, factors: dict) -> pd.DataFrame:
                                        factors["base"])
                 printed_market = paper7[pname][f"{side}: market"]
                 printed_reversal = paper7[pname][f"{side}: reversal"]
+                loadings = {name: float(paper7[pname][f"{side}: {name}"]) for name in factor_betas}
                 label = f"{PAPER_LABELS[pname]} {BOOK_LABELS[column]}"
                 kind = "book"
             frame = factors["frames"]["capm"][["market"]]
             coef = factor_regression(y, frame)
             t = factor_tstats(y, frame, lags=table7_core.NW_LAGS)
             beta = float(coef["market"])
+            t_market = float(t["market"])
+            beta_se = beta / t_market if t_market else float("nan")
+            other = sum(loadings[name] * factor_betas[name] for name in factor_betas)
+            gap = beta - printed_market
+            net = gap - other
             rows[label] = {
                 "kind": kind,
                 "portfolio": pname,
                 "beta_capm": beta,
-                "t_capm": float(t["market"]),
+                "t_capm": t_market,
                 "printed_market": printed_market,
+                "other_loadings": other,
                 "printed_reversal": printed_reversal,
-                "gap": beta - printed_market,
-                "t_gap": ((beta - printed_market) / (beta / float(t["market"]))
-                          if float(t["market"]) else float("nan")),
-                "theta_required": (beta - printed_market) / printed_reversal,
+                "gap": gap,
+                "t_gap": gap / beta_se if beta_se else float("nan"),
+                "net_gap": net,
+                "t_net": net / beta_se if beta_se else float("nan"),
+                "theta_required": required_theta(beta, loadings, printed_market,
+                                                 printed_reversal, factor_betas),
             }
     return pd.DataFrame(rows).T
 
@@ -468,11 +531,12 @@ def data_implied_theta(series: dict, factors: dict) -> pd.DataFrame:
 def single_theta_fit(frame: pd.DataFrame) -> dict:
     """The one ``theta`` least squares picks for a set of columns, and what it leaves.
 
-    Minimises ``sum_i (gap_i - b_r,i theta)^2``: with one factor, that residual is the part
-    of each column's market-loading mismatch the factor cannot carry.
+    Minimises ``sum_i (net_gap_i - b_r,i theta)^2``, the net gap being the raw gap less the
+    three ``b_k beta(F_k|M)`` terms: with one factor, that residual is the part of each
+    column's market-loading mismatch the factor cannot carry.
     """
     b = frame["printed_reversal"].to_numpy(dtype=float)
-    g = frame["gap"].to_numpy(dtype=float)
+    g = frame["net_gap"].to_numpy(dtype=float)
     theta = float((b * g).sum() / (b * b).sum())
     residual = g - b * theta
     return {
@@ -487,19 +551,21 @@ def single_theta_fit(frame: pd.DataFrame) -> dict:
 def residual_at_theta(theta: pd.DataFrame, theta_paper: float) -> pd.DataFrame:
     """What each book's market loading becomes under the paper's own implied factor.
 
-    With the printed five-factor loading ``b_M``, the printed reversal loading ``b_r`` and
-    one ``theta``, a book whose unconditional market beta is ``beta_CAPM`` would show the
-    five-factor loading ``beta_CAPM - b_r theta``. Subtracting the printed loading leaves
-    the part of the gap no single reversal factor can carry. The paper's own ``theta``
-    (0.724) is the one its eight printed columns imply, so this is the residual under the
-    paper's arithmetic, not under a construction of ours.
+    With the printed loadings, the measured ``beta(F_k|M)`` and one ``theta``, a book whose
+    unconditional market beta is ``beta_CAPM`` would show the five-factor loading
+    ``beta_CAPM - sum_k b_k beta(F_k|M) - b_r theta``. Subtracting the printed ``b_M``
+    leaves the part of the loading mismatch no single reversal factor can carry. The
+    paper's own ``theta`` (0.724) is the one its eight printed columns imply, so this is the
+    residual under the paper's arithmetic, not under a construction of ours.
     """
     rows = {}
     for label, row in theta.iterrows():
-        implied = row["beta_capm"] - row["printed_reversal"] * theta_paper
+        implied = (row["beta_capm"] - row["other_loadings"]
+                   - row["printed_reversal"] * theta_paper)
         rows[label] = {
             "beta_capm": row["beta_capm"],
             "printed_market": row["printed_market"],
+            "other_loadings": row["other_loadings"],
             "implied_market": implied,
             "residual": implied - row["printed_market"],
             "gap": row["gap"],
@@ -595,7 +661,9 @@ def build(cache_root: str | None = None, universe: str = "vol_common",
     t7 = implied_reversal_factor(t7_columns["betas"], t7_columns["reversal"], t7_columns["r2"],
                                  t7_columns["sigma_y"], sigma4, sds4)
     t7_sensitivity = rounding_sensitivity(t7_columns, sigma4, sds4)
-    t7_ceiling = r2_ceiling_intervals(paper7, float(factors["base"].loc[full, "market"].std()))
+    factor_betas = other_factor_betas(factors)
+    t7_ceiling = r2_ceiling_intervals(
+        paper7, float(factors["base"].loc[full, "market"].std()), factor_betas)
 
     # Validation 1: the same kernel on our own eight measured columns must return our
     # reversal series' moments, because those columns *are* one regression on one factor.
@@ -631,7 +699,7 @@ def build(cache_root: str | None = None, universe: str = "vol_common",
             sigma8, sds_printed, fixed_var=PRINTED_FACTOR_SD[half][4] ** 2)
 
     # Reading 2b: what the gap itself requires.
-    theta = data_implied_theta(series, factors)
+    theta = data_implied_theta(series, factors, factor_betas)
     books_only = theta[theta["kind"] == "book"]
     fit_books = single_theta_fit(books_only)
     fit_all = single_theta_fit(theta)
@@ -656,6 +724,7 @@ def build(cache_root: str | None = None, universe: str = "vol_common",
         "fit_books": fit_books,
         "fit_all": fit_all,
         "factor_moments": measured,
+        "factor_market_betas": factor_betas,
         "residual_at_paper_theta": residual,
         "readings": readings,
     }
@@ -666,7 +735,8 @@ def _fmt_theta_table(theta: pd.DataFrame) -> pd.DataFrame:
     out["CAPM beta (t)"] = [f"{r['beta_capm']:.3f} ({r['t_capm']:.1f})"
                             for _, r in theta.iterrows()]
     out["printed market"] = theta["printed_market"].astype(float).round(3).map("{:.3f}".format)
-    out["gap (t)"] = [f"{g:+.3f} ({t:+.1f})" for g, t in zip(theta["gap"], theta["t_gap"])]
+    out["sum b_k beta_k"] = theta["other_loadings"].astype(float).round(3).map("{:+.3f}".format)
+    out["net gap (t)"] = [f"{g:+.3f} ({t:+.1f})" for g, t in zip(theta["net_gap"], theta["t_net"])]
     out["printed reversal"] = theta["printed_reversal"].astype(float).round(4).map("{:.4f}".format)
     out["theta required"] = theta["theta_required"].astype(float).round(2).map("{:+.2f}".format)
     return out
@@ -677,6 +747,7 @@ def _fmt_ceiling(table: pd.DataFrame) -> pd.DataFrame:
     for column, label, digits in (
         ("beta_capm_ceiling", "CAPM beta ceiling", 3),
         ("printed_market", "printed market", 3),
+        ("other_loadings", "sum b_k beta_k", 3),
         ("printed_reversal", "printed reversal", 4),
         ("theta_low", "theta interval from", 2),
         ("theta_high", "theta interval to", 2),
@@ -689,7 +760,10 @@ def _fmt_residual(table: pd.DataFrame) -> pd.DataFrame:
     out = pd.DataFrame(index=table.index)
     out["CAPM beta"] = table["beta_capm"].astype(float).round(3).map("{:.3f}".format)
     out["printed market"] = table["printed_market"].astype(float).round(3).map("{:.3f}".format)
-    out["- b_r x theta"] = (table["implied_market"] - table["beta_capm"]).astype(float).round(3).map("{:+.3f}".format)
+    out["- sum b_k beta_k"] = (-table["other_loadings"]).astype(float).round(3).map("{:+.3f}".format)
+    negative_reversal = (table["implied_market"] - table["beta_capm"]
+                         + table["other_loadings"])
+    out["- b_r x theta"] = negative_reversal.astype(float).round(3).map("{:+.3f}".format)
     out["implied market"] = table["implied_market"].astype(float).round(3).map("{:.3f}".format)
     out["residual gap"] = table["residual"].astype(float).round(3).map("{:+.3f}".format)
     return out
@@ -752,13 +826,16 @@ def render(result: dict) -> str:
         "",
         rule,
         "READING 2b. The reversal-factor market beta each column's gap requires",
-        "   theta = (CAPM beta - printed market loading) / printed reversal loading",
+        ("   theta = (CAPM beta - printed b_M - sum_k b_k beta_k) / printed b_r, "
+         "k = SMB, HML, momentum"),
+        ("   beta_k measured on the same 474 months: "
+         + ", ".join(f"{k} {v:+.3f}" for k, v in result["factor_market_betas"].items())),
         rule,
         _fmt_theta_table(result["theta"]).to_string(),
         "",
         (f"  one theta for the eight book columns: {fit['theta']:+.2f}, residual gap sd"
          f" {fit['residual_sd']:.3f}, worst {fit['residual_max']:.3f}, leaving"
-         f" {fit['sum_sq_share']:.0%} of the summed squared gap unexplained"),
+         f" {fit['sum_sq_share']:.1%} of the summed squared gap unexplained"),
         (f"  one theta for all twelve columns (books and spreads):"
          f" {result['fit_all']['theta']:+.2f}, residual gap sd"
          f" {result['fit_all']['residual_sd']:.3f}"),
@@ -772,7 +849,8 @@ def render(result: dict) -> str:
          f" (corr {measured['st_rev']['corr_with_market']:+.2f})"),
         "",
         ("  The market loading each book would show under the paper's own factor"
-         f" (theta = {t7['theta']:+.3f}), and what that leaves of the gap:"),
+         f" (theta = {t7['theta']:+.3f}), and what that leaves of the gap"
+         " (the three-factor term included):"),
         _fmt_residual(result["residual_at_paper_theta"]).to_string(),
         "",
         rule,
@@ -830,6 +908,7 @@ def main(argv: list[str] | None = None) -> int:
              "fit_books", "fit_all", "factor_moments")
         }
         payload["table7_ceiling"] = result["table7_ceiling"].to_dict(orient="index")
+        payload["factor_market_betas"] = result["factor_market_betas"]
         payload["theta"] = (result["theta"].drop(columns=["kind", "portfolio"])
                             .astype(float).to_dict(orient="index"))
         payload["readings"] = result["readings"].astype(float).to_dict(orient="index")
