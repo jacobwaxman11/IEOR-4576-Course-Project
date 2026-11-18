@@ -1183,7 +1183,10 @@ the cached `monthly.parquet` book rows for 24 cohorts and all six trading months
 **6.7e-16**, and the rank slices reproduce every number of section 96's decomposition (0.355 /
 0.404 / 0.656 / 1.137 long, 0.360 / 0.390 / 0.614 / 1.025 short). It also caught its own first
 defect: the window ended at the fifth trading month (`MonthEnd(5)`), which the verify check
-showed as a missing sixth month; the corrected run matches on six.
+showed as a missing sixth month; the corrected run matches on six. `tests/test_large_book_beta.py` pins the
+three claims - cache equality to 1e-12 on five cohorts (the late ones exercise the short
+weight's zero floor), the rank bands against Table 7's own portfolios, and the contributions
+summing to the book's return - beside the six-month window and the era splits.
 
 **Where the excess sits: the loose-pair tail.** CAPM market loading, in excess of the bill, by
 rank band inside "all" (long book; the short book tracks it): **1-5 0.355, 1-20 0.404, 1-120

@@ -50,7 +50,10 @@ rather than approximate: `--verify` reproduces the cached `monthly.parquet` long
 rows for the first 24 cohorts and all six trading months each, with a worst absolute difference
 of **6.7e-16**. As a second check, the rank slices reproduce R10-C's decomposition of Table 7
 to the last digit: top-5 long 0.355, top-20 long 0.404, 101-120 long 0.656, all long 1.137,
-and the matching short books 0.360 / 0.390 / 0.614 / 1.025.
+and the matching short books 0.360 / 0.390 / 0.614 / 1.025. `tests/test_large_book_beta.py` pins all three claims: the
+rebuilt books equal the cache to 1e-12 on five cohorts across the sample (the late ones are
+what exercise the short weight's zero floor), ranks 1-20 and 101-120 rebuilt as masks are the
+cached top-20 and 101-120 books, and the rank contributions sum to the book's own return.
 
 Two betas are reported for each slice. The **standalone** beta regresses the slice's own book
 series on Mkt-RF, which is what "the beta of the Nasdaq slice" means. The **contribution**
