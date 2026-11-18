@@ -1948,8 +1948,9 @@ words support; nothing here is a lever either, and every number written is one a
 page or this round's check already recorded.
 
 **The inventory** (`.review/r12/C/INVENTORY.md`, with each line number as of `2bcd80b` - the fixes
-move them - the stale text, the note that supersedes it and the fix). Eleven entries, ten fixed and
-one already superseded by R11-B's fix:
+move them - the stale text, the note that supersedes it and the fix). Eleven entries, each fixed
+here. The contract's third known-stale item - `GAPS.md` section 2's class-A reason - R11-B had
+already repaired before this worktree existed, so it is recorded below the table, not re-edited:
 
 | # | where | what was stale | fixed by |
 |---|---|---|---|
@@ -1979,15 +1980,15 @@ A 9.5 (69, 5 / 9 / 55), G 19.0 (44, 14 / 10 / 20), B 4.0 (12, 3 / 2 / 7), E 4.5 
 H 4.5 (8, 4 / 1 / 3), I 13.0 (48, 8 / 10 / 30), total 865 / 322 / 178 / 365 / 411.0.
 
 **METHOD.md: the seven default-off options of rounds 10-11.** The table of the paper's rules had
-no row for any of them, and the option names appear there for the four older readings
-(`--trigger-sigma`, `--telephone-sic`, `--short-weights`, `--reversal-factor`), so the new
-subsection "The default-off readings of rounds 10-11" gives one row each - the option, what it
-reproduces, its note, "default off; sensitivity" - for `--delist-last-px` (411.5 / 412.0 / 412.0,
-note 94), `--pair-decile` (14.0 and 12.0 of Table 6's 48 cells, note 97) and `--moments` 410.5,
-`--quantile-method` 409.5 / 410.0, `--sign-zero` 411.0, `--nw-correction` 411.0 and
-`--ibbotson-market` 411.0 (note 95). R10-B's five are written as they exist today, with the open
-question recorded: the user has not decided whether they stay. The paper-rule table's numbering and
-its tally are unchanged.
+no row for any of them: it names `--short-weights` and `--reversal-factor` inside rows 16 and 16
+for the two older readings, and `--trigger-sigma` and `--telephone-sic` live in the page's prose
+(sections 2 and 3). So the new subsection "The default-off readings of rounds 10-11" gives one row
+each - the option, what it reproduces, its note, "default off; sensitivity" - for
+`--delist-last-px` (411.5 / 412.0 / 412.0, note 94), `--pair-decile` (14.0 and 12.0 of Table 6's
+48 cells, note 97) and `--moments` 410.5, `--quantile-method` 409.5 / 410.0, `--sign-zero` 411.0,
+`--nw-correction` 411.0 and `--ibbotson-market` 411.0 (note 95). R10-B's five are written as they
+exist today, with the open question recorded: the user has not decided whether they stay. The
+paper-rule table's numbering and its tally are unchanged.
 
 **"Rows 7-9" meant SCORE_LOG's rows, and the header no longer says it.** R11-C's proposed wording
 (section 100) said "the same-issuer rule, the near-frozen filter and the RMS sigma of rows 7-9 off
