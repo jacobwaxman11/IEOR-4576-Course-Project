@@ -1941,7 +1941,7 @@ is the reproduce command, whose score line is quoted below. The page is 258 line
 coordinator's fix request (the contract's guide was about 230: it carries the seven required parts,
 the seventeen exhibit rows the generator pins, fifteen lever rows -- thirteen levers plus this
 round's two results -- and the nine-class census). `$Q/.review/r12/D/SOURCES.md` lists every number
-on the page with its `file:line`, and `$Q/.review/r12/D/check_sources.py` re-checks all 80 of them by
+on the page with its `file:line`, and `$Q/.review/r12/D/check_sources.py` re-checks all 81 of them by
 literal grep, the two round-12 rows through `git show <branch>:<path>`: **ALL OK** at the commit.
 
 **The baseline, before any edit.** The COMMON command from this worktree into `.private/base`:
@@ -2054,7 +2054,7 @@ through `git show`. **The portable form of the reproduce command was then run as
 `GGR_SHARED_REPLICATION` exported to the shared tree and the venv on `PATH`, into
 `.private/portable`: `- Score: 411.0 of 865 compared cells`, the "2005 archives" paragraph once,
 and the check equal to the committed one but for its own figure path (`106c106`). Tests 418
-passed / 10 skipped and `ruff` clean again after the fix; SOURCES 80 rows, ALL OK.
+passed / 10 skipped and `ruff` clean again after the fix; SOURCES 81 rows, ALL OK.
 
 ## Index of archived notes (1-77)
 
