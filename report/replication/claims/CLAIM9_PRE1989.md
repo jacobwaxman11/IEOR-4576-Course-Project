@@ -120,7 +120,7 @@ and Table 3's employed rows, and scored on the whole 865-cell check (run directo
 | reading | rule | all-pairs mean pre-1989 / post-1988 / full | net t | score |
 |---|---|---|---|---|
 | shipped | - | 0.00896 / 0.00143 / 0.00629 | 1.10 | 411.0 |
-| `last_px` | a delisted leg closes at its last available price: no delisting return enters the payoff (fn. 4, p. 804) | 0.00903 / 0.00157 / 0.00639 | 1.22 | 412.5 |
+| `last_px` | a delisted leg closes at its last available price: no delisting return enters the payoff (fn. 4, p. 804) | 0.00903 / 0.00157 / 0.00639 | 1.22 | 412.5 (412.0 on the driver's full build, REVIEW_NOTES 94) |
 | `minpx5` | a pair whose cheaper leg traded below $5 at formation is not formed | 0.00758 / 0.00285 / 0.00590 | 0.66 | 398.0 |
 | `samesector` | both legs in the same group, ranked jointly (the "all" column of Table 3's rule) | 0.00989 / 0.00149 / 0.00691 | 1.82 | 394.5 |
 
