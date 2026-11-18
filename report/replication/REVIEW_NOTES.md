@@ -1948,9 +1948,10 @@ words support; nothing here is a lever either, and every number written is one a
 page or this round's check already recorded.
 
 **The inventory** (`.review/r12/C/INVENTORY.md`, with each line number as of `2bcd80b` - the fixes
-move them - the stale text, the note that supersedes it and the fix). Eleven entries, each fixed
-here. The contract's third known-stale item - `GAPS.md` section 2's class-A reason - R11-B had
-already repaired before this worktree existed, so it is recorded below the table, not re-edited:
+move them - the stale text, the note that supersedes it and the fix). Twelve entries, each fixed
+here. Entry 12 was found on the final read of the branch, after the first three commits. The
+contract's third known-stale item - `GAPS.md` section 2's class-A reason - R11-B had already
+repaired before this worktree existed, so it is recorded below the table, not re-edited:
 
 | # | where | what was stale | fixed by |
 |---|---|---|---|
@@ -1965,6 +1966,7 @@ already repaired before this worktree existed, so it is recorded below the table
 | 9 | `GAPS.md:283-291` (section 7) | "Three of them scored above the shipped total when first measured" - now five | notes 94 and 100 added: the delisting family at 412.0 and the joint row at 417.5 |
 | 10 | `GAPS.md:299` (section 7, Q6) | Transportation's "needs" cell named no measurement | note 94's attribution: SIC 47xx is 6.6% of the top-5 payoff, no top-5 pair has both legs in it, and the book is railroad and airline pairs |
 | 11 | `TBD.md:313-314` (T07), `:558` (T14), `:280-281` (T06) | note-76 prices on the 406.0 base quoted with no current price beside them | the current price added beside each: the filter off 390.5 and the literal screen 365.0 (notes 98, 100), the same-issuer rule 410.0, the short weight 390.0 and the rebased index 346.0 (note 100) |
+| 12 | `TBD.md:29-33` (the page's preamble) | "every full-check reading measured against it is listed in `claims/NEAR_MISS_CENSUS.md` section 2 (31 readings, 5 above the baseline ...)" - the census stopped at round 9 | rounds 10-11 add six readings above the baseline: the delisting codes 411.5 / 412.0 / 412.0 (note 94), Table 6's panel-decile population and one-decile-per-pair draw at 412.0 each (note 97, `claims/TABLE6_CONSTRUCTION.md` R-A and R-C), the joint convention row 417.5 (note 100) | named, with their notes, beside the census's five; every one recorded and none adopted |
 
 **Left in place, with the reason.** `GAPS.md` section 2's class-A row already carries the
 restatement the contract asks for: R11-B made it in `5b17e3c` before this worktree existed ("the
