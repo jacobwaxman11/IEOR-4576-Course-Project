@@ -23,8 +23,11 @@ stays pure ASCII.
 **IDs.** T01-T05 are the four open claims of `CLAIMS.md` (9, 10, 16, 20 (b)) plus claim 24, the
 fifth it calls nearest the line; T06-T15 are the `GAPS.md` questions that are not closed; T16-T23
 are levers that were measured and are not shipped; T24-T28 are conditions that need data we do not
-hold; T29-T32 are paper-side impossibilities. IDs are stable and never renumbered; new conditions
-append.
+hold; T29-T32 are paper-side conditions no reading of this data closes - T29 is unreachable rather
+than an identity violation, because the printed numbers are feasible alone and jointly and what it
+needs is a reversal series about 3.5% more co-moving with the four factors (`REVIEW_NOTES` 99,
+restated in `REVIEW_NOTES` 103), and T30-T32 are impossible as printed. IDs are stable and never
+renumbered; new conditions append.
 
 **What closes a condition.** A reading with textual support reaches the printed value, or a source
 we do not hold is obtained. Neither has happened for any condition below: the score has been 411.0
@@ -76,7 +79,7 @@ is the all-pairs net t, ours 1.10 against the paper's 2.09.
   (306-cohort average against a 474-cohort one) and is withdrawn; like for like the count is -2.3%
   over 474 cohorts, -3.1% on pairs traded, -4.4% over the draft's 408.
 - Round 6C, corrected in round 7, `claims/CLAIM9_PRE1989.md` section 4: three readings built over
-  all 474 cohorts and scored on the whole check - `last_px` 412.5 in that script's engine, 412.0 on the driver's full build (`REVIEW_NOTES` 94)
+  all 474 cohorts and scored on the whole check - `last_px` 412.0 on the driver's full build, 412.5 in the round-6 script's engine (`REVIEW_NOTES` 94)
   (net t 1.22), `minpx5` 398.0
   (0.66), `samesector` 394.5 (1.82). `samesector` lifts the pre-1989 all-pairs mean to 0.989%
   against the paper's 0.992% and contradicts the paper's unrestricted rule, p. 803.
@@ -718,7 +721,8 @@ no printed statement behind the chronology.
 - 2026-11-17, `REVIEW_NOTES` 83 and `claims/CLAIM9_PRE1989.md` section 4: it reads footnote 4's second
   clause as the rule where the sentence names the delisting return first, and one and a half cells is
   not support, so it does not ship.
-- 2026-11-17, `claims/NEAR_MISS_CENSUS.md` section 2 (row 28): 412.5.
+- 2026-11-17, `claims/NEAR_MISS_CENSUS.md` section 2 (row 28): first recorded as 412.5, from
+  the round-6 script's engine; a full build of the same rule reads 412.0 (`REVIEW_NOTES` 94).
 - 2026-11-18, `REVIEW_NOTES` 94: the driver's `--delist-last-px all`, built over all 474 cohorts by
   the agent and again by the coordinator (byte-identical checks), reads 412.0.
 
