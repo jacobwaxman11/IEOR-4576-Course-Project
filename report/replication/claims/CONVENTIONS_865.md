@@ -24,14 +24,14 @@ diff of the two checks.
 | # | shipped / alternative | anchor | last recorded (cells, note) | 865 now | delta | blocks that move |
 |---|---|---|---|---|---|---|
 | 1 | same issuer excluded / `--same-issuer allow` | p. 803's screen names only "one or more days with no trade"; support `REVIEW_NOTES` 18 | 404.5 (865, note 76); 163.0 (291, note 18) | **410.0** | -1.0 | 1 -4.0, 2A +0.5, 2B +2.0, 3 -2.5, 4 -5.5, 5A -1.5, 5B -0.5, 7 +6.5, 8 +3.5, text +0.5 |
-| 2 | near-frozen quotes dropped at 95% / `--max-stale-share none` | p. 803's screen; support `GAPS.md` section 9 (printed pair counts 2,057 and 1,870, top-20 size decile 2.71) | not measured on 865 for `none`; 396.0 / 389.0 at 0.90 / 0.99 (865, note 76); 158.5 (291, note 18) | **390.5** | -20.5 | 1 -7.5, 2A +1.0, 2B -2.0, 3 +1.0, 4 -5.0, 5A -5.5, 5B -1.5, 7 +1.0, 8 -2.0 |
+| 2 | near-frozen quotes dropped at 95% / `--max-stale-share none` | p. 803's screen; support `GAPS.md` section 9: the printed top-20 size decile 2.71 and the 1999 draft's 0.0399 top-5 trigger (the printed pair count does not discriminate -- see below) | not measured on 865 for `none`; 396.0 / 389.0 at 0.90 / 0.99 (865, note 76); 158.5 (291, note 18) | **390.5** | -20.5 | 1 -7.5, 2A +1.0, 2B -2.0, 3 +1.0, 4 -5.0, 5A -5.5, 5B -1.5, 7 +1.0, 8 -2.0 |
 | 3 | telephone utilities SIC 4811 / `--telephone-sic 481x` | the paper gives no SIC range (p. 802); support `REVIEW_NOTES` 20 (CRSP's 1972 telephone code) | 401.5 (865, note 76); 169.5 (291, note 20) | **406.5** | -4.5 | 2B -0.5, 3 -4.0 |
 | 4 | waste management 4950-4959 Industrials / `--waste-sic utilities` | classification only: GICS, `REVIEW_NOTES` 24 | 404.0 (865, note 76); 178.5 (291, note 24) | **409.0** | -2.0 | 3 -2.0 |
 | 5 | trigger sigma = RMS about zero / `--trigger-sigma std` | p. 804's "two historical standard deviations", direction unspecified; support `REVIEW_NOTES` 21 (the 1999 draft's printed 0.0399 trigger) | 405.5 (865, note 76); 172.0 (291, note 21) | **406.5** | -4.5 | 2A -1.0, 3 -2.0, 4 -3.5, 5A +2.0, 7 -0.5, 8 +0.5 |
 | 6 | trading prices continue the formation index / `--normalization rebased` | Figure 1, p. 804: both paths continue from the formation levels (~1.10 on day 0) | 342.5 (865, note 76); 143.5 (291, note 20) | **346.0** | -65.0 | F4 -0.5, 1 -12.5, 2A -2.0, 3 -28.0, 4 -8.0, 5A -2.0, 5B -11.5, 7 +1.5, 8 -2.0 |
 | 7 | a short weights at its own compounded return, eq. (3) / `--short-weights value` | eq. (3), p. 805, "the simple interpretation of a buy-and-hold strategy"; support `REVIEW_NOTES` 29 (Table 5 B's daily "all" column, Table 7's short book) | 389.5 (865, note 76); 183.5 (323, note 76) | **390.0** | -21.0 | 1 +2.5, 3 -10.0, 4 -6.5, 5A -1.0, 5B -5.0, 7 +0.5, 8 -2.0, text +0.5 |
 | 8 | fully invested on the value-weighted books / `--capital-base count` | p. 805: "the return on committed capital and the fully invested return"; support `REVIEW_NOTES` 25 and 29 (the printed fully-invested / committed ratios) | 397.5 (865, `NEAR_MISS_CENSUS.md` 2); 184.5 (291, note 25) | **395.0** | -16.0 | 1 +3.5, 3 -9.5, 4 -9.0, 5A -1.0, 8 -0.5, text +0.5 |
-| 9 | 1, 2 and 5 off together (`--same-issuer allow --max-stale-share none --trigger-sigma std`) | not a convention: the joint price of the three | not measured before | **417.5** | **+6.5** | 1 -1.0, 2A -2.0, 2B -2.0, 3 +1.0, 4 -1.0, 5A -1.0, 7 +5.5, 8 +6.0, text +1.0 |
+| 9 | the same-issuer rule, the near-frozen filter and the RMS sigma, off together (`--same-issuer allow --max-stale-share none --trigger-sigma std`) | not a convention: the joint price of 1, 2 and 5 (two of the header's three exclusions, plus the sigma) | not measured before | **417.5** | **+6.5** | 1 -1.0, 2A -2.0, 2B -2.0, 3 +1.0, 4 -1.0, 5A -1.0, 7 +5.5, 8 +6.0, text +1.0 |
 
 Marks that move between the two runs, out of 865: 1 101, 2 130, 3 14, 4 12, 5 56, 6 243,
 7 141, 8 135, 9 159.
@@ -82,19 +82,22 @@ and `TBD.md` for the ledger's status of each.
 - **One ledger line row 9 contradicts.** T22 records the combination library as measured
   with "none left in the library: ... a fourth would have to pair readings whose signatures
   do not overlap, of which none remain". Conventions 1, 2 and 5 all move the pair set
-  (they are the same signature, not disjoint ones), and pairing them is worth **+41 points**
-  of interaction -- the opposite of the ledger's premise. Proposed T22 status, not applied
-  here: "measured; C1-C3 lose, and the same-issuer / stale-filter / sigma combination gains
-  6.5 over the shipped check (417.5), disclosed in `REVIEW_NOTES` 100 and not adopted; the
-  overlap between formation-stage readings is the exploitable part". Recording it is only
-  safe because ship rule 3 forbids acting on it.
+  (they are the same signature, not disjoint ones), and pairing them is worth **+32.5 points**
+  of interaction (deltas -1.0, -20.5 and -4.5, so the additive prediction is 385.0; the joint
+  is 417.5) -- the opposite of the ledger's premise. Proposed T22 status, not applied
+  here: "measured; C1-C3 lose, and the same-issuer rule, the near-frozen filter and the RMS
+  sigma off together gain 6.5 over the shipped check (417.5), disclosed in `REVIEW_NOTES` 100
+  and not adopted; the overlap between formation-stage readings is the exploitable part".
+  Recording it is only safe because ship rule 3 forbids acting on it.
 
 ## Sign change 1: the near-frozen-quote filter now earns its keep
 
 Note 18 and `GAPS.md` section 9 record the filter as a convention that **costs** the
 check: the >95% screen alone read 158.5 against a 164.0 baseline on the 291 cells of
-Tables 1-3, and the note shipped it anyway, on the printed pair counts and the printed
-top-20 size decile, "because it lowers the RFS score". On the whole paper the same
+Tables 1-3, and the note shipped it anyway, "because it lowers the RFS score", on the
+printed top-20 size decile and the 1999 draft's top-5 trigger -- not on the pair count,
+the other leg of that support, which turns out not to discriminate at all (see "The one
+printed count that could arbitrate does not" below). On the whole paper the same
 comparison is **+20.5** (411.0 with the filter, 390.5 without): Table 1 gives back 7.5,
 Table 5 Panel A 5.5, Table 4 5.0, Table 8 2.0 and Table 2 B 2.0, against gains of 1.0 in
 Table 3, 1.0 in Table 7 and 1.0 in Table 2 A.
@@ -117,30 +120,67 @@ gains 3.5, but Table 3 gives back 9.5 and Table 4 9.0. The objection in note 25 
 price now agree, which they did not at 291 cells. Nothing is adopted; the entry in
 `NEAR_MISS_CENSUS.md` (397.5 at 865) carries over with this current price beside it.
 
-## The joint price of conventions 1, 2 and 5: +6.5 for turning all three off
+## The joint price of conventions 1, 2 and 5: +6.5 for turning three formation-stage readings off
 
-Row 9 is the one number on this page that a lever hunter would want: with the same-issuer
-rule allowed, the stale filter off and the sigma demeaned, the check scores **417.5**, 6.5
-above the shipped 411.0. It is **not** a ship candidate, and the reason is arithmetic
-first and the ship rule second:
+Row 9 pairs three readings that each move which pairs form: the same-issuer rule allowed,
+the near-frozen filter off and the trigger sigma demeaned. It is **not** "the three
+exclusions" of the check header: that header excludes a stock whose price never moves in
+the formation window (which has no option, so it is not priced here), a near-frozen quote
+and a same security pair. Row 9 carries two of those three and the sigma, which is not an
+exclusion.
 
-- The three conventions are anchored separately and none of them is anchored to a score:
-  the two exclusions rest on the printed pair counts and size deciles of `GAPS.md`
-  section 9 and on the 1999 draft's Table I (`REVIEW_NOTES` 18), and the sigma rests on
-  the draft's printed 0.399% top-5 trigger (`REVIEW_NOTES` 21). Row 9 measures a joint
-  effect that none of those three anchors speaks to.
-- The effect is an interaction, not an additive sum: the three alternatives score 410.0,
-  390.5 and 406.5 alone, and 417.5 together -- 41 points above the sum of their parts.
-  A combination whose price is 6.5 points off the individual prices is measuring which
-  pairs happen to form, not which reading the paper describes.
+With that, the check scores **417.5**, 6.5 above the shipped 411.0. It is **not** a ship
+candidate, and the reason is arithmetic first and the ship rule second:
+
+- **The interaction is +32.5, not the score difference.** Alone the three alternatives read
+  410.0, 390.5 and 406.5, so their deltas are -1.0, -20.5 and -4.5 and the additive
+  prediction is 411.0 - 26.0 = **385.0**. The joint run reads 417.5, which is 32.5 above
+  that prediction and 6.5 above the shipped check. A combination whose parts cost 26.0
+  between them and whose sum gains 6.5 is measuring which pairs happen to form, not which
+  reading the paper describes.
+- The three readings are anchored separately and none of them is anchored to a score: the
+  same-issuer rule and the near-frozen filter on `GAPS.md` section 9 and the 1999 draft's
+  Table I (`REVIEW_NOTES` 18), the sigma on the draft's printed 0.399% top-5 trigger
+  (`REVIEW_NOTES` 21). Row 9 measures a joint effect that none of those anchors speaks to.
 - The patterns are coherent with what the campaign already knows: the joint gains sit in
   Table 7 (+5.5) and Table 8 (+6.0), the two tables whose large-portfolio residuals
   round 10 and this round's contract A are still chasing, and the joint version loses
-  Table 2 A (-2.0) and Table 2 B (-2.0), the composition cells the exclusions were
+  Table 2 A (-2.0) and Table 2 B (-2.0), the composition cells the two exclusions were
   adopted for. Trading the composition cells for the large-portfolio levels is exactly
   the move `GAPS.md` section 3 (S1) refuses.
 
-For the coordinator: the honest line for the header is the price, not the ranking.
+### The one printed count that could arbitrate does not
+
+Table 1's note prints "The average number of pairs in the all-pair portfolio is 2057" (p.
+807), and the check reports that row for every run. Measured from the five checks of this
+contract:
+
+| run | average pairs, all-pair portfolio | against 2057 |
+|---|---|---|
+| shipped | 2,009 | -2.3% |
+| `--same-issuer allow` | 2,006 | -2.5% |
+| `--max-stale-share none` | 2,016 | -2.0% |
+| `--trigger-sigma std` | 2,009 | -2.3% |
+| row 9, the three readings | 2,013 | -2.1% |
+
+Every reading is marked ✓ on that cell and none is closer than 2.0%. The spread across the
+five runs is 10 pairs, less than a half percent, so **the count does not discriminate**; if
+it leans anywhere it leans toward the stale filter *off* (2,016 is the closest of the four
+single-flip runs) and toward row 9 (2,013). This is also the count `GAPS.md` section 9 uses
+as its first row, and its 1,991 for the 0.95 filter against 1,998 for none is the same way:
+the filter costs 0.3% of pairs, inside the noise of a printed number.
+
+**What remains of the anchor.** Not this count. `GAPS.md` section 9's other evidence, which
+does not depend on the score: the printed top-20 size decile, 2.71, where 0.95 gives 2.73
+(within 1%) and no limit gives 3.07 (13% off); the 1999 draft's printed top-5 trigger,
+0.0399, which 0.95 reproduces to 3% (0.0386) and no limit undershoots by 10% (0.0361); the
+RFS top-5 trigger, 0.0476, on which every setting sits 16-22% low and which is therefore
+neutral;
+and the 1999 draft's own Table I, which the filter lifts from 33.5 to 46.5 of 72
+(`REVIEW_NOTES` 18). The same-issuer rule's support is the draft's trigger and round-trip
+row and the printed Table 2 composition (`REVIEW_NOTES` 18, `TBD.md` T14); the sigma's is
+the draft's 0.0399 trigger (`REVIEW_NOTES` 21). Those four remain; the pair count no longer
+does, and the disclosure in note 100 says so.
 
 ## What each option can reach, read from the code
 
