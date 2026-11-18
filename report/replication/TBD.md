@@ -146,6 +146,17 @@ t-statistic rows of the four columns; claim row 16 of `CLAIMS.md`. Mark: cross -
    cell is not scored by window, so 0.0 points, and `CLAIMS.md` row 16 rules these out as window
    redefinitions.
 
+**Closing line: nothing admissible is left for claim 16.** Note 85's five readings exhaust the
+estimator: every full-sample reading on the paper's own reversal factor keeps the long t at 2.07 or
+above, and the only reading that puts the top 5 under 1.96 (French `ST_Rev`, a t of 1.51) swaps in a
+factor the paper's own arithmetic excludes (T25).
+Note 96's construction catalogue prices five book-construction choices and no supported one moves the
+market loading by more than 0.005, and the residual it leaves lives in the two *larger* books. Note
+98 puts that residual in ranks 501+ (1.276 of market beta on 73.3% of the all-pairs book) and puts
+this book's own rank band 0.019 **above** the beta its printed loadings imply, so the loading is not
+the obstruction in either direction. What fails is the **level of the long alpha** - 40 bp at t 2.93
+(top 20) against the printed 24 bp at 1.27 - and no reading of the paper's words moves a level.
+
 **What has been tried.**
 
 - 2026-11-16, `REVIEW_NOTES` 63 and `SCORE_LOG.md` row 21: Table 7's regression block (56 cells:
@@ -164,9 +175,12 @@ t-statistic rows of the four columns; claim row 16 of `CLAIMS.md`. Mark: cross -
   alpha -40 bp, t -2.44 for the top 5, against the paper's -44 bp, -2.74); the short book's share of
   the pair alpha is 52% / 49% against the paper's 81% / 68%.
 - 2026-11-18, `REVIEW_NOTES` 98 and `claims/LARGE_BOOK_BETA.md`: the top-20 long book measured as its
-  own rank band is 0.404 of market beta against the paper's implied 0.494, and the tail that carries
-  Table 7's residual sits in ranks 501+ (1.276 on 73.3% of the all-pairs book), so claim 16's book is
-  untouched by the residual in either direction and this row's readings stand as written.
+  own rank band is 0.404 of market beta against the **0.385 its own printed loadings imply** - 0.019
+  **above** it, not below (the sign this bullet read backwards was corrected by note 98's fix commit
+  `3e46e0d`; the 0.494 in `claims/TABLE7_BETAS.md` section 2.3 is a different quantity, that book's
+  market loading inside the paper's five-factor frame, and section 2.3 now says so). The tail that
+  carries Table 7's residual sits in ranks 501+ (1.276 on 73.3% of the all-pairs book), so claim 16's
+  book is untouched by the residual in either direction and this row's readings stand as written.
 
 **Why it is unsure.** The pairs effect is real and the short/long asymmetry has the paper's sign;
 what fails is the size of the long alpha, and it is level-driven rather than estimator-driven. The
@@ -1175,7 +1189,7 @@ One line per condition: ID, current status, and the best remaining action.
 |---|---|---|---|
 | T01 | claim 9, all-pairs net t | partly replicated | none admissible; `last_px` (412.0 of 865) moves the t only to 1.22 |
 | T02 | claim 10, decile-difference row | partly replicated | none; needs the 2002 CRSP decile assignment (T26) |
-| T03 | claim 16, top-20 long alpha | not as stated | none full-sample; the ST_Rev reading is excluded (T25); the loading is consistent with the paper's factor (`REVIEW_NOTES` 96), the alpha level is not |
+| T03 | claim 16, top-20 long alpha | not as stated | closed: nothing admissible left (`REVIEW_NOTES` 85, 96, 98); every full-sample reading keeps the long t at 2.07 or above, the ST_Rev one is excluded (T25), the loading sits 0.019 above the paper's implied 0.385, and the alpha level is what fails |
 | T04 | claim 20 (b), the 4-13 bp decline | partly replicated | none new; R5 has the sign but contradicts the rule |
 | T05 | claim 24, post-1988 persistence | in substance, near the line | none; the verdict turns on T25 |
 | T06 | Q1, loose pairs 1999-2002 | narrowed | needs the late-sample population (T27) |
