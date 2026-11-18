@@ -17,7 +17,9 @@ more than 95% of the formation days (near-frozen quotes); a stock is never
 matched with another security of its own issuer (same CRSP permco, e.g. two
 share classes). The paper states none of these three exclusions beyond
 screening out stocks with a no-trade day; REVIEW_NOTES section 18 gives the
-evidence, and SCORE_LOG.md the score without them. Telephone utilities are
+evidence, and claims/CONVENTIONS_865.md prices every convention this header
+names on all 865 cells: its row 9, the same-issuer rule, the near-frozen filter
+and the sigma off together, gains 6.5 and is not adopted. Telephone utilities are
 SIC 4811, the 1972 telephone code that CRSP carries before 1987 (4810 and the
 1987 codes 4812-4819 are Industrials); the paper gives no SIC ranges, and
 REVIEW_NOTES section 20 gives the evidence. Waste management (SIC
