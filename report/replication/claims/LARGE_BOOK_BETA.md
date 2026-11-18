@@ -73,8 +73,12 @@ the slice's share of the book's value-days.
 | all-pairs short | 1.025 | 1.064 | 0.947 |
 
 The residual is **not a pre-1989 artefact**: the all-pairs long book's market loading is 1.089
-after 1988, while the paper's own printed loadings imply 0.875 for that book once its implied
-factor (+0.724) is applied to them (`REVIEW_NOTES` 96, reading 2c).
+after 1988, while the paper's printed loadings imply an **unconditional** beta of **0.848** for
+that book - its printed five-factor loading, plus the SMB/HML/momentum market betas, plus its
+reversal loading times the paper's implied +0.724 (`REVIEW_NOTES` 96, reading 2c). The 0.875 in
+that page is a different quantity and is not used here: it is the *five-factor* market loading
+our book would show under the paper's factor (our CAPM beta less the three `b_k beta_k` terms and
+the reversal term), not a CAPM beta. The two differ by the residual, +0.289.
 
 Table 8's printed columns through the identity, with the panel's own printed factor SDs
 (`beta_CAPM = b_M + sum_k b_k beta(F_k|M) + b_r theta`, `beta(F|M)` measured on the half's
@@ -125,8 +129,9 @@ and 38.0%; AMEX 5.5% and 8.8%), and the exchange mix does not move across the ha
 are not a composition shift. AMEX legs are the most market-exposed per dollar and the
 smallest slice. The one pattern worth stating: our Nasdaq long book is *more* exposed after
 1988 (1.401) than before (1.056), which is the direction the paper's own late-sample
-composition does not suggest; but the NYSE book alone (1.049) already exceeds the printed
-all-pairs loading of 0.586 and the paper's implied book beta of 0.875.
+composition does not suggest; but the NYSE book alone (1.049) already exceeds the beta the
+paper's printed loadings imply for the whole all-pairs book (0.848), and the printed five-factor
+loading that beta starts from (0.586).
 
 ## 4. By size
 
@@ -151,7 +156,7 @@ Short book, for completeness: decile 1 is 0.945 / 0.930 / 0.952 (contribution 0.
 
 Size does not carry the excess either. The gradient is real - the long book's beta rises from
 0.99 in the largest decile to 1.31 in the ninth - but **every decile is far above the print**:
-the largest 14% of the book is already at 0.99 against the paper's implied 0.875 for the whole
+the largest 14% of the book is already at 0.99 against the paper's implied 0.848 for the whole
 book, and the contributions are almost exactly proportional to the value shares (13.8% of value
 gives 12.8% of the beta). The size composition is also right: our all-pairs book puts 13.8% of
 its value in decile 1 and 37.5% in the top three deciles against Table 2 Panel B's printed 0.40
@@ -180,10 +185,12 @@ with contributions 0.005 / 0.036 / 0.009 / 0.204 / 0.779 / 1.024.
 2. **It is concentrated where the book's money is.** The 501+ band is 73.3% of the all-pairs
    book's value and contributes 0.857 of its 1.123 arithmetic beta (76%); the top 120 pairs
    are 6.3% of the value and 0.044 of the beta.
-3. **The top of the book behaves like the paper's.** The top-120 cumulative book is 0.534
-   against the printed all-pairs 0.586 and the paper's implied all-pairs book beta of 0.875;
-   the top-20 book is 0.404 against R10-C's arithmetic implied value of 0.494. Both are at or
-   below the paper's own level. It is the tail that is +0.4 above it.
+3. **The concentrated books sit at the paper's level; the tail does not.** Same-portfolio
+   comparisons first: our top-20 long book is 0.404 against the 0.385 its own printed loadings
+   imply, so it is **0.019 above** - the one book that sits above the paper rather than below it -
+   and our 101-120 book is 0.656 against 0.507 (section 5b). Our top-120 cumulative book, which
+   has no printed counterpart, is 0.534, below the paper's whole all-pairs 0.848 even though it
+   is a subset of it. The tail is 0.43 above the paper's all-pairs level (1.276 against 0.848).
 
 The era split says the same thing twice: the tail's beta is 1.308 before 1989 and 1.218 after,
 so the excess is not a pre-1983 Nasdaq artefact either, and its contribution is 0.809 of the
@@ -191,10 +198,11 @@ book's 1.141 before 1989 (71%) and 0.952 of its 1.093 after 1988 (87%) - the tai
 *larger* share of the book's exposure in the late sample, not a smaller one.
 
 **Arithmetic on an assumption, labelled as such.** If the paper's all-pairs book has the same
-rank mix as ours and its implied book beta of 0.875, then holding our 1-20, 21-120 and 121-500
-slices where they are, its 501+ slice would have to sit at about **0.91** against our 1.276 -
-i.e. the paper's loose pairs would have to be 0.37 less market-exposed than ours. That is not a
-measurement of their book; it is what the printed loadings require of it.
+rank mix as ours and the unconditional beta of 0.848 its printed loadings imply, then holding our
+1-20, 21-120 and 121-500 slices where they are, its 501+ slice would have to sit at about
+**0.87** against our 1.276 - i.e. the paper's loose pairs would have to be 0.40 less
+market-exposed than ours. That is not a measurement of their book; it is what the printed
+loadings require of it.
 
 ## 5b. The other book with a residual: 20 after top 100 inside itself
 
@@ -225,7 +233,9 @@ The short book repeats it: NYSE 0.626, Nasdaq 0.500, AMEX 0.459, with contributi
 0.116 / 0.009 and decile 1 at 0.619 against decile 9's 0.446.
 
 The same conclusion in the other book, and a sharper one. First, the excess is **broad**: every
-exchange is above the printed 0.485 (long) and, unlike the all-pairs book, the largest decile is
+exchange is above the 0.507 the paper's own printed loadings imply for this book's long side (its
+0.485 five-factor loading plus the identity's SMB/HML/momentum and reversal terms), and, unlike
+the all-pairs book, the largest decile is
 the *most* market-exposed (0.692 on 30.6% of the value), so this book's over-exposure is not a
 small-cap or a Nasdaq effect at all - it is carried by its large-cap NYSE legs. Second, the
 contributions sum to the book's own 0.641 against its 0.656 arithmetic beta, so the decomposition
@@ -249,8 +259,9 @@ effect inside the book:
 
 That combination explains the shape of the whole Table 7 block: the paper's printed *books* are
 0.586 / 0.731 while its printed *spread* is -0.145, and ours are 1.137 / 1.025 with a spread of
-0.112. A book-level common exposure of about +0.26 / +0.11 is what our tail adds, and it is
-invisible to the spread regressions the paper prints in Tables 1, 4 and 8.
+0.112. A book-level common exposure of **+0.29 / +0.19** above the beta the paper's printed
+loadings imply (0.848 / 0.839) is what our books carry, and it is invisible to the spread
+regressions the paper prints in Tables 1, 4 and 8.
 
 ## 7. The universe variants already built (no rebuild)
 

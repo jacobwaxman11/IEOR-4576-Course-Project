@@ -1195,8 +1195,10 @@ each band's daily payoff per dollar of the whole book, which sum exactly to the 
 are **0.001 / 0.005 / 0.044 / 0.038 / 0.009 / 0.223 / 0.857** against 2.6% / 1.0% / 6.3% / 5.3%
 / 1.1% / 20.3% / **73.3%** of the book's value-days and 9,075 / 36,039 / 220,329 / 184,291 /
 37,700 / 717,314 / **2,634,191** position-months. So ranks 501+ are three quarters of the book
-and 76% of its market exposure, while the top 120 pairs carry 4% of the beta and sit at or below
-the paper's own level (0.534 against the printed 0.586 and the implied 0.875).
+and 76% of its market exposure, while the top 120 pairs carry 4% of the beta and sit below the
+beta the paper's printed loadings imply for the all-pairs book (0.534 against 0.848; the top-20
+book is 0.404 against the 0.385 its own printed loadings imply, so it sits 0.019 above rather
+than below).
 
 **By exchange** (read on the label day; Nasdaq has 348 months because CRSP carries no Nasdaq
 names in the first cohorts): long NYSE **1.049** (54.7% of value, 0.597 of the beta), AMEX
@@ -1207,7 +1209,7 @@ close to its value share.
 **By size** (CRSP deciles at formation, 1 = largest): long **0.989 / 1.067 / 1.115 / 1.138 /
 1.204 / 1.232 / 1.265 / 1.279 / 1.308 / 1.261** by decile, contributions 0.144 to 0.056 against
 value shares 13.8% to 5.8%. The gradient is real and small; the level is the problem - the
-largest decile alone is 0.989 against the paper's implied 0.875 for the whole book. Our all-pairs
+largest decile alone is 0.989 against the paper's implied 0.848 for the whole book. Our all-pairs
 book's size mix (37.5% of value in the top three deciles) is also the paper's (0.40, Table 2
 Panel B), so composition is not available as an explanation.
 
