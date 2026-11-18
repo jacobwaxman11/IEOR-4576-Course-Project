@@ -30,7 +30,7 @@ append.
 we do not hold is obtained. Neither has happened for any condition below: the score has been 411.0
 since `SCORE_LOG.md` row 29, and every full-check reading measured against it is listed in
 `claims/NEAR_MISS_CENSUS.md` section 2 (31 readings, 5 above the baseline, every one of the 5
-rejected in an earlier round for a stated reason) or, since round 9, in the notes that measured it -
+rejected in an earlier round for a stated reason) or, since that census, in the notes that measured it -
 rounds 10 and 11 add six readings above the baseline, each recorded and none adopted: the three
 delisting-code readings at 411.5 / 412.0 / 412.0 (`REVIEW_NOTES` 94), Table 6's panel-decile
 population and one-decile-per-pair draw at 412.0 each (note 97), and the joint convention row at
