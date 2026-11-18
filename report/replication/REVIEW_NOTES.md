@@ -1932,6 +1932,537 @@ the silent fallback -- the whole suite passes with the guard armed).
 value, no threshold and no row of `SCORE_LOG.md` changes, and the score is 411.0 before and after.
 `scripts/rebuild_manifest.json` and its pin are untouched, so the pin test sees no change.
 
+## 102. T09's price-sign day rule on all 865, T03 closed, Table 7 final, and paper_consistency.py's two defects fixed (2026-11-18): 411.0 -> 411.0 (one lever closed, two ledgers final, one script fixed)
+
+Contract R12-A, branch `replication/r12-last-lever`, worktree `$Q/.review/wt/r12-A`, scratch
+`$Q/.review/r12/A/`. Baseline from this worktree before any edit: `.private/base` **411.0 of 865**,
+the "2005 archives" paragraph present once. Four tasks, one commit each. Tests 416 passed / 10
+skipped before, **418 passed / 10 skipped** after (the two new tests are task 4's); `ruff check`
+clean repo-wide; the baseline check still prints 411.0 under the branch's defaults.
+
+### Task 1: T09's price-sign day rule, scored on all 865 cells (the lever is closed)
+
+`TBD.md` T09 named one unrun lever and `GAPS.md` section 9 listed it as untried: the price-sign day
+rule. The sentence is p. 803's, section 2.1 "Pairs formation" (the text layer puts each page's
+number in its footer, and "803" closes the page carrying the heading):
+
+> "In each pairs formation period, we screen out all stocks from the CRSP daily files that have one
+> or more days with no trade. This serves to identify relatively liquid stocks as well as to
+> facilitate pairs formation."
+
+`src/project/data.py`'s `UNIVERSES` gives the same `common` share filter three day rules, so the
+reading is which panel row counts as a traded formation day:
+
+| universe | day rule | counts when | what a no-trade day is |
+|---|---|---|---|
+| `vol_common` (shipped) | `vol_nonzero` | `prc_ok and not vol_zero` | a row whose volume is recorded **0**; a null volume is not zero, so a quote-only Nasdaq name passes |
+| `volpos_common` | `vol_pos` | `prc_ok and vol_pos` | volume recorded 0 **or missing** (`vol_pos = dlyvol > 0`) |
+| `price_common` | `tr` | `dlyprcflg == 'TR' and dlyprc > 0` | a row CRSP does not flag as an actual trade, whatever its volume |
+
+**Pre-registration** (`$Q/.review/r12/A/PREREG.md`, written before any cache was built): the
+sentence above; the two rules; the measurement (a full 474-cohort main cache per rule, then the full
+check with the four **shipped** side caches); and the ship criterion, whose binding half is the
+printed counts:
+
+> * **the printed counts are kept or improved as independent support.** `GAPS.md` S1 argues these
+>   rules cannot be the paper's, from the printed counts: the strict price-sign screen gives **1,562
+>   pairs on the published window against 2,057** (REVIEW_NOTES 10). A rule whose mean pairs per
+>   cohort falls further below 2,057 than the shipped 2,008.9, or whose mean stocks per cohort falls
+>   further below 2,317 than 2,293.1, is asserted by the paper's own printed numbers to be *not* the
+>   screen the paper used. **This is the binding condition** [...]
+> * **and T09's 7 cells improve** (strictly more of the 7 marked ✓ or ~) without the 729-cell
+>   main-cache score falling materially (it must not fall by more than the 7 cells could be worth,
+>   3.5 points).
+
+and the prediction: both targets fail the count test by 20% or more, so the reading is a sensitivity
+at best whatever the cells do, and `volpos_common` is built only if `price_common` gains on T09's
+cells.
+
+**Builds.** `--stride 24` smoke first (20 cohorts, 27 s, separate cache root; only its `figure1`
+step fails, because a strided cache has no 1963-08 cohort - a smoke artifact, not a build defect).
+Then the full builds, `--workers 4` after `free -g` showed 19 GB available: `cache_price` **474
+cohorts in 158 s** (`$Q/.review/r12/A/price_build.log`), `cache_volpos` (`volpos_build.log`), each
+scored `--aggregate-only` with the shipped side caches and the 2005 vintage into `.private/price`
+and `.private/volpos`. Both checks print the "2005 archives" paragraph once.
+
+**The scores.** Block marks read from the checks by `$Q/.review/r12/A/score_blocks.py`, which
+reproduces note 98's 729-cell figure for the shipped run exactly (350.0), so the 136 side-cache cells
+(Tables 9A, 9B, 6) are excluded from the like-for-like column and reported inside the full line:
+
+| | shipped | `price_common` | `volpos_common` |
+|---|---|---|---|
+| full check | **411.0 of 865** | **361.5 of 865** (-49.5) | **365.0 of 865** (-46.0) |
+| the 729 main-cache cells | 350.0 | **300.5** (-49.5) | **304.0** (-46.0) |
+| mean stocks per cohort | 2,293.1 | **1,799.8** (-22.3%) | **1,847.1** (-20.3%) |
+| mean pairs per cohort | 2,008.9 | **1,563.8** (-24.0%) | **1,606.7** (-21.9%) |
+| printed | 2,317 stocks / 2,057 pairs | | |
+
+Counts are the 474-cohort means of `summary.json`'s `stocks` and `pairs` (`$Q/.review/r12/A/counts.py`);
+the shipped column reproduces note 98's 2,293.1 / 2,008.9 to the digit. By block, shipped ->
+`price_common` -> `volpos_common`: Table 1 Panel A 27.0 -> 25.5 -> 25.5, Table 1 Panel B 29.5 ->
+25.0 -> 25.0, Table 2 Panel A 20.5 -> 19.0 -> 19.5, Table 2 Panel B 28.5 -> 18.0 -> 19.5, Table 3
+stocks 3.5 -> 1.5 -> 1.5, Table 3 Utilities 24.5 -> 19.5 -> 24.0, Transportation 12.5 -> 13.0 ->
+13.5, Financials 21.0 -> 14.0 -> 13.0, Industrials 18.5 -> 13.0 -> 12.0, Table 7 44.0 -> 38.0 ->
+39.5, Table 4 39.0 -> 34.0 -> 32.5, Table 8 36.5 -> 40.0 -> 39.0, the text numbers 4.0 -> 3.5 ->
+3.5.
+
+**T09's 7 cells, one by one** (Table 2 Panel B; printed value and mark, shipped / `price_common` /
+`volpos_common`):
+
+| cell | printed | shipped | `price_common` | `volpos_common` |
+|---|---|---|---|---|
+| weight_transportation, top 5 | 0.02 | 0.0118 ✗ | 0.00949 ✗ | 0.00949 ✗ |
+| weight_transportation, top 20 | 0.02 | 0.0105 ✗ | 0.00949 ✗ | 0.00949 ✗ |
+| weight_financials, top 5 | 0.11 | 0.14 ✗ | **0.0861 ~** | **0.0861 ~** |
+| weight_industrials, top 5 | 0.15 | 0.0745 ✗ | 0.0646 ✗ | 0.0646 ✗ |
+| weight_industrials, top 20 | 0.14 | 0.0819 ✗ | 0.0727 ✗ | 0.0725 ✗ |
+| share_mixed_sector_pairs, top 5 | 0.20 | 0.105 ✗ | 0.0667 ✗ | 0.0667 ✗ |
+| share_mixed_sector_pairs, top 20 | 0.22 | 0.13 ✗ | 0.0966 ✗ | 0.0968 ✗ |
+
+**One** of the seven cells moves, and in the reading's favour by marking alone: Financials' top-5
+weight tips from ✗ to ~ (+0.5 of the 3.5 points the block could be worth). The other six stay ✗ and
+five of the six move **further** from the print: Transportation's weights halve, Industrials' fall
+(0.0745 -> 0.0646 against 0.15), mixed-sector pairs fall by a third. The composition direction is
+away from the paper, which is the opposite of what Q5 needed.
+
+**Verdict: closed.** Both pre-registered conditions fail, and the count condition is not close:
+1,563.8 pairs against the printed 2,057 is the **1,562 of REVIEW_NOTES 10** (measured there on the
+old window) reproduced on all 865 cells - `GAPS.md` S1's argument is now a measurement, and it is
+right. `volpos_common` was built only because `price_common` did gain one T09 cell; it lands 3.5 points
+above it (365.0 / 304.0) and does no better on any of the 7, whose seven values agree to three digits
+(Table 2 Panel B is 19.5 against 18.0, the rest of that block moving the other way). Neither reading
+is a sensitivity worth quoting as an alternative: they are the paper's
+sentence read through flags that exclude exactly the pre-1983 Nasdaq quote-only names its printed
+count says it kept. Ledgers updated: `TBD.md` T09's "What can still be tried", its "What has been
+tried", and its INDEX row now name **no untried lever** and point at the RFS's own coding and CRSP
+vintage (T27) as the only thing left; `GAPS.md` section 8's Q5 row and section 9's "Untried"
+sentence say the same.
+
+### Task 2: T03 closed, and the 0.494 explained
+
+`TBD.md` T03's last "What has been tried" bullet compared the top-20 long book's measured CAPM beta
+(0.404) with "the paper's implied 0.494" and read the sign backwards. What 0.494 is, in one line:
+**it is our book's five-factor market loading inside the paper's frame** - our measured CAPM beta
+plus the market components of the paper's own printed SMB/HML/momentum/reversal loadings
+(`0.404 + 0.160 - 0.069`), i.e. what the top-20 long book would print against the printed 0.476. The
+reverse quantity - the CAPM beta the paper's **own** printed loadings imply - is
+`0.476 - 0.160 + 0.069 = 0.385`, and note 98's fix commit `3e46e0d` had already shown our 0.404 sits
+0.019 **above** it. The bullet is corrected to that comparison, and `claims/TABLE7_BETAS.md` section
+2.3 now carries the same one-line identification under its table (task 3's commit).
+
+T03 then gets its closing line, citing notes 85, 96 and 98: **nothing admissible is left for claim
+16**. Note 85's five readings exhaust the estimator (every full-sample one keeps the long t at 2.07
+or above; only French `ST_Rev` gets the top 5 under 1.96, and T25 excludes it); note 96's
+construction catalogue prices five book-construction choices and none moves the market loading by
+more than 0.0052, with the surviving residual in the two *larger* books; note 98 puts that residual in
+ranks 501+ and puts this book 0.019 above its own implied beta. What fails is the level of the long
+alpha (40 bp at t 2.93 against 24 bp at 1.27), and no reading of the paper's words moves a level. The
+INDEX row now says "closed". No verdict was changed: claim 16 was already "not as stated" and stays
+there.
+
+### Task 3: `claims/TABLE7_BETAS.md` reads as final
+
+The page's title said "(round 10C)" and predated note 98. Title now reads "mostly the reversal
+factor, and the book-level tail is the loose-pair tail (rounds 10C and 11A, final)". A new section 7,
+"After round 11: the large-book residual", 22 lines, copies note 98 and `claims/LARGE_BOOK_BETA.md`
+with no new measurement: the residual is the **loose-pair tail** (ranks 501+ at 1.276 of market
+beta, 73.3% of the book's value-days and 76% of its market exposure); it **cancels in the spread**
+(Table 8's All column residual +0.034 / +0.007); the **share-class universe** moves the four
+large-book residuals by only 0.012 to 0.032, and the paper's size screen makes three of four worse;
+the **literal no-trade screen** scores 365.0 of 865 and pushes both residuals the wrong way (+0.225 /
++0.168 and +0.311 / +0.212). Section 5 gains a bullet closing the R11-A construction lead and a line
+saying the page is final; its T23/T03 bullets are unchanged because they were already right.
+
+### Task 4: `scripts/paper_consistency.py`'s two defects, and the 0.007
+
+`claims/CLASS_A_AUDIT.md` section 4 found two defects; both are fixed, and nothing about a verdict
+moves (R11-B showed the verdict is identical).
+
+**1. Vintage.** The script called `load_factors()` with no argument, so it read the module default,
+`current`, while every scored check runs French's **2005** archives. It now reads 2005 through a new
+`FACTOR_VINTAGE` constant and `load_check_factors()`, and prints it: the first output line is
+`Factors: French's 2005 archives (the vintage the paper had and every scored check runs)`. A
+`--factor-vintage {2005,current}` flag keeps the old reading reproducible, and the vintage is
+recorded in the JSON. On the 2005 archives **8 of 8** printed FF/momentum factor sds reproduce ours
+at three decimals (today's files miss post-1988 HML, 0.03359 against 0.03641), so the script's gate
+constant `THREE_DP_MATCHES` moved 7 -> 8 and `tests/test_paper_consistency.py`'s fixture now loads the
+scored vintage; that count rose, it was not loosened.
+
+**2. Precision.** Table 8's loadings came from `scripts/paper_cells.json` at three significant
+figures (`-0.434` for the printed `-0.43395`). The script now reads `scripts/03_replicate.py`'s
+five-decimal transcriptions (`PAPER_TABLE8`) through a new `typed_table8()`, which returns them in
+`paper_cells.json`'s own shape and units (percent for the mean, the sd and the intercept) so every
+call site keeps working; no typed value was edited, only read. `rounding_sensitivity` now perturbs
+each loading within half a unit of its **printed** last decimal (5e-6, from `BETA_DECIMALS = 5`)
+instead of half a unit of its third significant figure (5e-4 / 5e-5), which was ~30x the paper's own
+slack.
+
+**The regenerated record** (`report/replication/analysis/paper_consistency.json`, from
+`python scripts/paper_consistency.py --json ... > $Q/.review/r12/A/pc_regen.log`), old -> new:
+
+| quantity | before (current vintage, 3 s.f.) | after (2005, five decimals) |
+|---|---|---|
+| Panel A joint R2 of the implied reversal factor | 0.9502 | **0.9434** |
+| Panel A print-rounding: share of 10,000 draws feasible | 98.25% | **99.83%** |
+| Panel A rounding p01 / p50 / p99 | 0.9315 / 0.9515 / 1.0056 | **0.9284 / 0.9446 / 0.9891** |
+| Panel B joint R2 | 0.7904 | **0.7841** |
+| Panel B print-rounding: share feasible / p99 | 82.0% / 1.204 | **84.4% / 1.176** |
+| R2 of French ST_Rev on the four (pre / post) | 0.2562 / 0.132 | **0.2592 / 0.1297** |
+| Panel A mean identity, four columns | 2.188 / 2.187 / 2.185 / 2.189 %/mo | **2.181 / 2.182 / 2.184 / 2.185 %/mo** |
+| Panel B mean identity | 2.693 / 2.654 / 2.617 / 2.652 %/mo | **2.596 / 2.564 / 2.656 / 2.602 %/mo** |
+| Table 4 mean identity | 2.267 / 2.384 / 2.392 / 2.317 %/mo | **2.284 / 2.401 / 2.379 / 2.305 %/mo** |
+| per-column required rho, Panel A | -0.952 / -0.947 / -0.932 / -0.911 | **-0.952 / -0.947 / -0.931 / -0.911** |
+| per-column four-loading variance, Panel A | 1.53 / 1.46 / 1.32 / 2.59 | **1.53 / 1.46 / 1.33 / 2.60** |
+
+The zero of the two defects is the 0.9434: it is `class_a_audit.py`'s number to four decimals, which
+is what the new `tests/test_paper_consistency_agreement.py` pins (its Panel A joint R2 equals the
+audit's to 1e-3, the audit's own value asserted at 0.9434, and the script reports the 2005 vintage in
+its `Factors:` line and in the JSON). A third assertion records that the old three-significant-figure
+transcription would miss the audit by more than 5e-3, so the test fails if the precision fix is
+reverted. The test is data-light: it skips with a reason when the factor archives are LFS pointers.
+
+`GAPS.md` section 11 is rewritten to the new output: the vintage table and its "seven of eight" (now
+eight, with the miss named as today's files'), the per-column variance ratios (1.32 -> 1.33, 2.59 ->
+2.60) and required rhos (0.932 -> 0.931), the joint table (0.950 -> 0.943, 98.2% -> 99.8%,
+0.931/0.951/1.006 -> 0.928/0.945/0.989, Panel B 0.790 -> 0.784 and its band), the rounding
+paragraph (three significant figures -> the printed five decimals; "by a margin of about one
+rounding step" -> "not narrowly"; Panel B's tail "1 in 18%" -> "1 in 15.6%"), the 95% span (94%), the
+Panel B and Table 4 rho rows (0.66/0.87/0.36/0.06 -> 0.65/0.86/0.37/0.06), and the mean-identity
+premiums above. Two paragraphs say why the numbers moved and cite note 99. **No verdict changes**:
+every gate still passes (`OK: all 16 checks reproduce`), Panel A is still feasible, still above 90%
+span, still above three times `ST_Rev`'s, and the 0.9434 is still implausible as an economic series.
+
+**The check is untouched.** `scripts/03_replicate.py` is not modified on this branch
+(`git diff --name-only` lists no driver file) and mentions `paper_consistency.py` only in a doc
+string (line 2969), so the script is not on the check's path. Confirmed by measurement: two
+consecutive `--aggregate-only` runs of the baseline command into `.private/base` and
+`.private/base_b` produce `replication_check.md` files that `cmp` reports as differing at a
+single offset - line 106, the figure path each run prints for its own out-root
+(`Plot: .private/base[_b]/figures/figure1.png`) - and `diff` calls identical once that path is
+normalised; 411.0 and one "2005 archives" paragraph in both. A third run on the committed tree
+(`.private/base_final`) repeats it.
+
+### Test count, lint, and the baseline
+
+`pytest tests/ -q` **416 passed / 10 skipped -> 418 passed / 10 skipped** (the two new tests; the
+`test_paper_consistency.py` edits do not add tests). `ruff check` clean on the whole repo. The
+baseline command run last, after every edit, prints **411.0 of 865** with the "2005 archives"
+paragraph once (`.private/base`, `.private/base_b`, `.private/base_final`).
+
+Four assertions in `tests/test_paper_consistency.py` moved with the fix, and **none was relaxed**:
+the joint-R2 test now reads the script's own `typed_table8()` inputs and pins 0.943 instead of
+0.950 (tolerance unchanged at +-0.005), the print-rounding share pins 0.998 instead of 0.982
+(unchanged +-0.04), the ST_Rev span 0.256 -> 0.259 (unchanged +-0.02), and the `factors` fixture
+loads the scored vintage. No test was deleted, no tolerance widened, and no gate constant was
+lowered: `THREE_DP_MATCHES` went 7 -> 8.
+
+### For the coordinator (files I do not own)
+
+Raised by this note and **fixed in the review's one-commit follow-up** (the coordinator asked for
+items 1-2 of `$Q/.review/r12/coord/review_A.md`): `claims/CLASS_A_AUDIT.md` section 4 now carries one
+line under its comparison table and "(fixed in R12, `REVIEW_NOTES` 102)" in findings 1 and 3, with
+the historical numbers untouched; `GAPS.md` section 8's closed-levers row for the three universes
+keeps its 291-cell figures and adds the 865-cell results (365.0 / not re-run / 361.5); the Q2 tracker
+row now quotes the measured count (1,563.8 pairs, -24.0 %); and section 11's two leftovers (the 2.19
+%/month premium, the 15/16 `OK` line) are corrected. Still open, and C's: `TBD.md` T19,
+`claims/CLAIM9_PRE1989.md` and `claims/NEAR_MISS_CENSUS.md` row 28 carry the 412.5 that note 94
+showed is 412.0 on a full build.
+
+## 103. The reversal constructions re-ranked against the factor both Table 8 panels imply (2026-11-18): 411.0 -> 411.0 (investigation)
+
+Contract R12-B. No cell moves, no option ships, no default changes: the work is
+`scripts/experiments/panel_a_rerank.py`, `tests/test_panel_a_rerank.py`, an additive
+extension of `scripts/experiments/class_a_audit.py` (Panel B's `c_req`, `s_r` and band, and the
+affine family `c(v)`, as new keys only), the page `claims/PANEL_A_RERANK.md`, `TBD.md`'s T23 and T29
+sections and INDEX rows, five lines in `GAPS.md` section 12,
+one pointer line in `claims/CLASS_A_AUDIT.md` section 6, and this section. The baseline was
+reproduced first from this worktree: **411.0 of 865**, one "2005 archives" paragraph
+(`.private/base/tables/replication_check.md`).
+
+**The control (step 0).** `python scripts/experiments/class_a_audit.py --ours .private/base/tables
+--draws 10000` on that run's tables reproduces `claims/CLASS_A_AUDIT.md` section 5 and its machine
+record: the fresh JSON is identical to the committed `analysis/class_a_audit.json` field for field,
+the two path strings aside. Section 5's rows: French `ST_Rev` `s_r` 0.02588, mean 0.806, ratio
+0.166, cosine +0.807, R2 0.259, R2 it would print 1.37 / 1.34 / 1.27 / 2.56; the scored losers-only
+series `s_r` 0.06852, mean 1.274, ratio 0.965486, cosine +0.999102, R2 0.949, R2 it would print
+0.1267 / 0.1544 / 0.1793 / 0.4979. The page printed that ratio as 0.966 where the record gives
+0.965; fixed in the review commit below.
+
+**Pre-registration.** `.review/r12/B/PREREG.md`, written after the control and the target arithmetic
+and before any candidate was built: the paper sentence (p. 813 and footnote 7, quoted), the two
+panels' targets, the 78 candidates, the five metrics, and the decision rule. The rule needs all
+three of the following **in both windows** -- a strictly smaller norm gap `|1 - |c|/|c_req||`, a
+cosine no more than 0.002 below the shipped series', and an `s_r` inside that panel's band -- before
+note 82's Table 7 test (`s < 6`, `R < R(LO)`, `M < M(LO)`) gates the 865-cell check, which would
+still be a sensitivity without p. 813's textual support. The rule as registered, quoted: "A
+candidate **beats the shipped series** `french_ew_d3_losers_only` only if, **in both windows**: (i)
+`gap` is strictly smaller than the shipped series' `gap` in that window; (ii) `cosine` is no more
+than 0.002 below the shipped series' cosine in that window; (iii) its `s_r` is inside that panel's
+feasible band." Nothing was added to it after the first candidate was scored.
+
+**Targets, both panels, French's 2005 archives, `Sigma` rescaled to Table 8's factor SDs** (the
+convention `claims/CLASS_A_AUDIT.md` section 5 uses, so its row reproduces to the last printed
+digit):
+
+| | Panel A, 306 months | Panel B, 168 months |
+|---|---|---|
+| `c_req` (market, SMB, HML, momentum) | 0.002693, 0.001665, -0.000344, -0.000382 | 0.001399, 0.000872, -0.000586, -0.000674 |
+| `\|c_req\|` | 0.0032078 | 0.0018753 |
+| `s_r` band | 0.0608 to 0.0816 | 0.0388 to 0.0566 |
+| joint R2 on the four | 0.943 | 0.784 |
+| implied premium, %/month | 2.181 / 2.182 / 2.184 / 2.185 | 2.596 / 2.564 / 2.656 / 2.602 |
+
+**Panel B is feasible**, which is what this round adds to note 99: joint R2 0.784 (0.806 on our
+measured `Sigma`), its 101-120 column needs `|rho|` 0.372, no column fails an identity, and the
+printed 0.04448 is inside the band. The post-1988 panel is a target of the same shape as Panel A,
+not a contradiction.
+
+**Results: 0 of 78 pass, measured 2026-11-18 in one run** (`.review/r12/B/panel_a_rerank.csv`: 78
+candidates x 2 windows x every metric; the page prints the tables). The shipped series ranks **7th of 78** in Panel
+A (gap 0.0345, ratio 0.9655, cosine +0.9991, `s_r` 0.06852 in band, premium 1.274 %, R2 gap mass
+0.422) and **63rd of 78** in Panel B (gap 0.6428, ratio 1.6428, cosine +0.9969, `s_r` 0.06857
+**outside** the band, R2 it would print 0.041 / 0.028 / 0.221 / 1.269 against the printed 0.02 /
+0.04 / 0.19 / 0.64).
+
+| | closer than the shipped series | keeps direction (+/-0.002) | inside the band | all three |
+|---|---|---|---|---|
+| Panel A | 6 of 78 | 12 | 22 | 4 |
+| Panel B | 62 of 78 | 2 | 25 | 0 |
+| both | 2 | 0 | 2 | **0** |
+
+The two closer in both windows are `crsp_nyseamex_ew_d4_losers_only` (Panel A gap 0.0010, cosine
+0.9989, `s_r` 0.07120 in band; Panel B gap 0.3034, cosine 0.9795, `s_r` 0.05843 above the band) and
+`crsp_nyseamex_vw_d1_losers_only` (0.0210 / 0.9793 / 0.07111; 0.6110 / 0.9445 / 0.07242).
+
+**What binds: the direction, in the second window, across two windows.** The norm is not the wall --
+it can be closed in either window, and 15 of 78 close it in both under the own-dispersion reading
+below. The band is not the wall alone -- 25 candidates reach Panel B's. What no construction does is
+shrink to Panel B's 0.0018753 *and* keep the factor's direction: only 2 of 78 are within 0.002 of
+the shipped series' post-1988 cosine (the shipped series and `french_ew_d4_losers_only`), and
+neither is in that band or closer on the earlier window's norm. The two windows also disagree about
+which construction is best: no candidate is in both top-three sets and the Spearman correlation of
+the norm gap across the windows is **-0.385**. So the contract's fourth possibility is the answer:
+the best pre-1989 construction is a different one from the best post-1988 construction, and the
+constraint that binds is the later window's direction.
+
+**The class-A lead does not survive its own test.** `claims/CLASS_A_AUDIT.md` section 6 named a
+losers-only portfolio **more** co-moving with the four factors. Widening the bottom set from three
+deciles to four moves the other way: `french_ew_d4_losers_only` has ratio 0.9337 before 1989 (gap
+0.0663 against the shipped 0.0345) and 1.4891 after, with the direction intact (cosine 0.9986 in
+both windows). The one construction that does land on Panel A's target is the NYSE/AMEX
+equal-weighted bottom-four build (`crsp_nyseamex_ew_d4_losers_only`, gap 0.0010, cosine 0.9989,
+`s_r` 0.07120 in band, R2 gap mass 0.113 against the shipped 0.422) -- and it misses Panel B on both
+the band and the direction.
+
+**Note 82's Table 7 test, run on the six new builds** (the only readings of the grid that table does
+not cover): three pass its three numeric gates and three do not -- `crsp_nyseamex_vw_d4_losers_only`
+(s 3, R 0.7061, M 0.9775, P 1.0062), `french_vw_d4_losers_only` (3, 0.8428, 1.1866, 1.2117),
+`crsp_nyseamex_ew_d4_losers_only` (5, 0.9429, 1.2907, 1.3358) pass; `french_ew_d4_losers_only` (6,
+1.3806, 1.7681, 1.8905), `crsp_all_vw_d4_losers_only` (6, 1.4522, 1.8745, 1.9964) and
+`crsp_all_ew_d4_losers_only` (6, 1.4972, 1.8980, 2.0397) do not. None can ship: `d4` is not three
+deciles, so it fails p. 813's text gate whatever its numbers.
+
+**Sensitivity, added after the rule ran** (labelled as such, not part of the rule): the band exists
+because `c` is affine in the reversal variance, so the target can be read at each candidate's own
+`s_r` instead of the printed one. 24 of 78 are then closer than the shipped series before 1989, 42
+after, 15 in both; **0 still pass all three conditions in both windows**. The caveat is that outside
+its band the affine family extrapolates a long way (the shipped series' own post-1988 cosine against
+the own-dispersion vector is 0.50), so the reading is only informative inside the band.
+
+**Tests.** Before: 416 passed, 10 skipped. After: **428 passed, 10 skipped** (the 12 new tests in
+`tests/test_panel_a_rerank.py`, all data-free: the cosine and ratio pins, the printed identity, the
+rule's three conditions and its 0.002 tolerance, the ranking order, the `d4` extension of the grid
+and its restoration). `ruff check` on the whole repo: 0 errors. The baseline check still prints
+411.0 of 865 under this branch's defaults.
+
+**What this note does not claim.** No cell is re-marked or reclassified, no option is added, no
+typed paper value, mark rule, threshold or `SCORE_LOG.md` row changes, and the score is 411.0 before
+and after. No construction was scored on the 865 cells, because none passed the first gate. The
+verdict on T23/T29 stays "measured, none passes" / "unreachable" -- only the *reason* recorded for
+T29 changes, from "it contradicts its own OLS identity" (withdrawn in note 99) to the feasibility and
+construction target above.
+
+**The coordinator's review, and the two fixes it asked for.** The result was verified
+independently (`.review/r12/coord/check_b.py`, raw factor files, none of this contract's code): the
+shipped series' pre-1989 cosine 0.99911, ratio 0.9655, `s_r` 0.06852 and post-1988 cosine 0.99688,
+ratio 1.643, `s_r` 0.06857 match the CSV above to four decimals, and the verdict stands. The two fix
+requests were my own "For the coordinator" items 1 and 3, now fixed in this section's commit, since
+the coordinator granted sections 2 and 5 of that page (A keeps section 4):
+
+1. `claims/CLASS_A_AUDIT.md` section 5's table printed the losers-only `|c|` ratio as **0.966**; its
+   own committed JSON (`analysis/class_a_audit.json`,
+   `factor_proximity.series.losers_only.norm_ratio` = 0.965486) and a fresh run both give **0.965**.
+   The row now reads 0.965, and "3.5 % short" stays (0.9655 is 3.5 %, not 3.4 %).
+2. Section 5's summary sentence and section 2's band sentence printed 0.0816 and 0.0815 as if they
+   were one number. Both now say which `Sigma` each end belongs to: 0.0816 rescaled to Table 8's
+   printed factor SDs (section 5's convention), 0.0815 on our measured `Sigma` (section 2's), a
+   difference of 0.09 of a thousandth.
+
+Item 2 of that list (`TBD.md:29-31`'s "T29-T32 are paper-side impossibilities") is routed to C by
+the coordinator, not fixed here.
+
+## 104. The ledgers brought to one state: the stale prices of notes 94-101 retired, and the check header pointed at the 865-cell prices (2026-11-18): 411.0 -> 411.0 (docs)
+
+Contract R12-C, branch `docs/r12-ledgers`. No cell moves and no default changes: the work is
+`README.md`, `TBD.md` (every section and INDEX row except T03 and T09, A's, and T23 and T29, B's),
+`GAPS.md` sections 1-7 and 10, `METHOD.md`, one sentence of the check header in
+`scripts/03_replicate.py` and the regenerated `REPLICATION_CHECK.md`. The baseline was reproduced
+first from this worktree into `.private/base` (**411.0 of 865**, 322 / 178 / 365, one "2005
+archives" paragraph) before any file was touched.
+
+**Why it exists.** Every round-10 and round-11 PR edited only the ledger lines it needed, so the
+pages had come to disagree with notes 94-101 in places. This note is the inventory, the fixes and
+the one disclosure that belongs in the check itself. Rounds 10 and 11 found no lever the paper's
+words support; nothing here is a lever either, and every number written is one a note, a claims
+page or this round's check already recorded.
+
+**The inventory** (`.review/r12/C/INVENTORY.md`, with each line number as of `2bcd80b` - the fixes
+move them - the stale text, the note that supersedes it and the fix). Twelve entries, each fixed
+here. Entry 12 was found on the final read of the branch, after the first three commits. The
+contract's third known-stale item - `GAPS.md` section 2's class-A reason - R11-B had already
+repaired before this worktree existed, so it is recorded below the table, not re-edited:
+
+| # | where | what was stale | fixed by |
+|---|---|---|---|
+| 1 | `README.md:114-115` | "No measured reading or combination of readings beats 411.0" - false as written | restated: no reading the *text supports* beats it; what does score higher - 417.5 for three formation-stage readings off together, 412.0 for the delisting codes - is measured and not adopted (notes 94, 100) |
+| 2 | `README.md:26-29` | "the project scaffold ... all `.py` files are empty placeholders ... no results are generated yet" | replaced: the pipeline is implemented and `make outputs` regenerates the check |
+| 3 | `README.md:56-58` | "the `tests/` directory ... no research tests or results are included yet" | replaced with what the suite pins |
+| 4 | `README.md` first screen | no score, no statement of what was not adopted | a Status block: 411.0 of 865, row 9 at 417.5 **not adopted** (pending the user's decision), the delisting codes at 412.0, and pointers to `report/replication/README.md` and `SCORE_LOG.md` |
+| 5 | `TBD.md:780-783` (T22) | "a fourth would have to pair readings whose signatures do not overlap, of which none remain" - backwards: the three overlapping readings are the ones that stack | the round-11 joint row recorded, 417.5 with a 32.5-point interaction over 385.0, not adopted (note 100) |
+| 6 | `TBD.md:1178` (INDEX T22) | "measured, all lose \| none left in the library" | "measured; C1-C3 lose, and three readings of one signature off together gain 6.5 (417.5), not adopted" |
+| 7 | `TBD.md:497` (T12) | "No lever in the library moves it" with no measurement behind it | sourced: the screen leaves 1984-85, 1994-95 and 2000-01 untouched at every setting 0.95 -> 0.0 while 1974-75 falls 2,661 -> 911 (note 98), and five readings put the pair count at 2,006-2,016 against 2,057, all 2.0-2.5% short (note 100) |
+| 8 | `GAPS.md:156-157` (S2) and `:75` (S3) | "rebasing scores 143.5" - a 291-cell price | 346.0 of 865, with the 291-cell figure kept as its provenance (note 100) |
+| 9 | `GAPS.md:283-291` (section 7) | "Three of them scored above the shipped total when first measured" - now five | notes 94 and 100 added: the delisting family at 412.0 and the joint row at 417.5 |
+| 10 | `GAPS.md:299` (section 7, Q6) | Transportation's "needs" cell named no measurement | note 94's attribution: SIC 47xx is 6.6% of the top-5 payoff, no top-5 pair has both legs in it, and the book is railroad and airline pairs |
+| 11 | `TBD.md:313-314` (T07), `:558` (T14), `:280-281` (T06) | note-76 prices on the 406.0 base quoted with no current price beside them | the current price added beside each: the filter off 390.5 and the literal screen 365.0 (notes 98, 100), the same-issuer rule 410.0, the short weight 390.0 and the rebased index 346.0 (note 100) |
+| 12 | `TBD.md:29-33` (the page's preamble) | "every full-check reading measured against it is listed in `claims/NEAR_MISS_CENSUS.md` section 2 (31 readings, 5 above the baseline ...)" - the census stopped at note 88 | rounds 10-11 add six readings above the baseline: the delisting codes 411.5 / 412.0 / 412.0 (note 94), Table 6's panel-decile population and one-decile-per-pair draw at 412.0 each (note 97, `claims/TABLE6_CONSTRUCTION.md` R-A and R-C), the joint convention row 417.5 (note 100) | named, with their notes, beside the census's five; every one recorded and none adopted |
+
+**Left in place, with the reason.** `GAPS.md` section 2's class-A row already carries the
+restatement the contract asks for: R11-B made it in `5b17e3c` before this worktree existed ("the
+identity argument this cell used to give is the one section 11 retracts ... every column is
+feasible alone and jointly"). It is verified against section 99 and left as it is; no second
+wording is needed and two would drift. Everything in A's and B's parts is untouched: T03, T09, T23,
+T29 and their INDEX rows, `GAPS.md` section 11, and section 8's Q5 row.
+
+**The census re-run.** `scripts/experiments/gaps_census.py --check .private/base/tables/replication_check.md`
+prints every shipped value, so section 2 is confirmed cell for cell and nothing was "fixed" to
+match: F 252.0 (310 cells, 217 / 70 / 23), D 65.5 (160, 46 / 39 / 75), C 39.0 (200, 23 / 32 / 145),
+A 9.5 (69, 5 / 9 / 55), G 19.0 (44, 14 / 10 / 20), B 4.0 (12, 3 / 2 / 7), E 4.5 (14, 2 / 5 / 7),
+H 4.5 (8, 4 / 1 / 3), I 13.0 (48, 8 / 10 / 30), total 865 / 322 / 178 / 365 / 411.0.
+
+**METHOD.md: the seven default-off options of rounds 10-11.** The table of the paper's rules had
+no row for any of them: it names `--short-weights` and `--reversal-factor` inside rows 16 and 16
+for the two older readings, and `--trigger-sigma` and `--telephone-sic` live in the page's prose
+(sections 2 and 3). So the new subsection "The default-off readings of rounds 10-11" gives one row
+each - the option, what it reproduces, its note, "default off; sensitivity" - for
+`--delist-last-px` (411.5 / 412.0 / 412.0, note 94), `--pair-decile` (14.0 and 12.0 of Table 6's
+48 cells, note 97) and `--moments` 410.5, `--quantile-method` 409.5 / 410.0, `--sign-zero` 411.0,
+`--nw-correction` 411.0 and `--ibbotson-market` 411.0 (note 95). R10-B's five are written as they
+exist today, with the open question recorded: the user has not decided whether they stay. The
+paper-rule table's numbering and its tally are unchanged.
+
+**"Rows 7-9" meant SCORE_LOG's rows, and the header no longer says it.** R11-C's proposed wording
+(section 100) said "the same-issuer rule, the near-frozen filter and the RMS sigma of rows 7-9 off
+together". `SCORE_LOG.md` row 7 is the row the two exclusions landed on, row 8 the telephone SIC
+("`--telephone-sic 481x` gives row 7's 169.5") and row 9 the sigma ("`--trigger-sigma std` gives
+row 8's 172.0"), so rows 7-9 are the three readings - but they are also the page's *table* rows 1,
+2 and 5, and the page's row 9 is the joint reading, so the phrase reads two ways. The header now
+cites the page and its own row 9, naming the three readings in the sentence, and the ambiguity is
+gone by construction.
+
+**The header sentence, and the diff.** The old sentence pointed the reader at "SCORE_LOG.md [for]
+the score without them", where the scores are 291-, 323- and 481-cell numbers. It now reads:
+
+```
+evidence, and claims/CONVENTIONS_865.md prices every convention this header
+names on all 865 cells: its row 9 - same issuer allowed, the near-frozen filter
+off, the trigger's sigma taken about the mean instead of the RMS about zero -
+gains 6.5 and is not adopted. Telephone utilities are
+```
+
+The first commit of the sentence (3 insertions, 1 deletion) said the three readings were "off
+together"; the coordinator's review (item 5) is right that row 9 does not switch the sigma off - it
+runs `--trigger-sigma std`, a standard deviation about the spread's mean instead of the RMS about
+zero - so a second commit rewords it (3 insertions, 2 deletions, again only in that sentence). The
+default-out-root run was made with `make benchmark` after the reword and `tables/replication_check.md`
+copied over `report/replication/REPLICATION_CHECK.md`; against the pre-edit baseline run the
+regenerated check differs in exactly two places: that sentence and the figure-path line, which
+carries the out-root (`.private/base` there, `results/replication` here) and differs for any two
+out-roots. Score line both times: `- Score: 411.0 of 865 compared cells`, one "2005 archives"
+paragraph in each. **No test pins the header text**: the suite is unchanged by both edits. The two
+header commits are self-contained (only `scripts/03_replicate.py` and the regenerated check), so they
+stand or fall together when the coordinator decides on the disclosure.
+
+**Tests and ruff.** Before (head of this branch, `results/` empty): 416 passed, 10 skipped. After
+the header edit, same tree state: 416 passed, 10 skipped. With the default out-root built the same
+suite reads 423 passed, 3 skipped in this worktree: the seven extra tests are the ones that skip
+without `results/replication/tables` (`test_cell_margins.py`, `test_class_a_audit.py`), and that
+directory is gitignored, so a fresh checkout of this branch is the 416 / 10 case. `ruff check`
+over the whole repo: clean before and after.
+
+**Coordinator review, round 12 (items 1, 2, 3, 5, 6, 7 and 8 applied; item 4 needs no action).**
+Seven fixes, two commits after the note's first five, and one re-run of everything:
+
+- **1, 6 (Makefile and the README's reproduce sentence).** `make benchmark` ran
+  `03_replicate.py --steps tables,table3,check` with none of the four side caches, so 138 of the 865
+  cells were absent and it could not print 411.0. It now passes `--cache-root` and the four side
+  caches through `PYTHON ?= python` and `REPL ?= data/processed/replication`, runs `figure1` too, and
+  writes the check to the default out-root `results/replication`, inside the worktree, where
+  `scripts/replication_score.py` reads it. Measured:
+  `make benchmark PYTHON=<venv>/python REPL=<cache-root>` prints
+  `{"score": 411.0, "valid": true, "full": 322, "half": 178, "miss": 365, "total_cells": 865}`, the
+  check carries `- Score: 411.0 of 865 compared cells` and one "2005 archives" paragraph, and the
+  file it writes is byte-identical to the committed `REPLICATION_CHECK.md`. The README now says which
+  target does what: `make benchmark` reproduces and scores the check, `make outputs` regenerates the
+  committed tables, figures and the pages' generated blocks but does not rerun the check.
+- **2.** The status paragraph's "four named causes" is the census's nine classes (`GAPS.md` section
+  2), as D's replication README will carry them.
+- **3.** One home per fact: the 417.5 / 412.0 sentence stays in the Status block and the later
+  paragraph now says only "every reading that scores higher is measured and not adopted".
+- **5.** The header sentence reworded, above.
+- **7.** `last_px` is 412.0 in all three places, with note 94: `TBD.md` T19's audit bullet, `T01`'s
+  (which now leads with the full-build number), `claims/CLAIM9_PRE1989.md`'s price cell and
+  `claims/NEAR_MISS_CENSUS.md` row 28. The 412.5 remains only where it is labelled as the round-6
+  script's engine and as not reproducing on a full build - `TBD.md` T09's section is A's and was left
+  alone.
+- **8.** `TBD.md`'s ID preamble now says paper-side "conditions no reading of this data closes": T29
+  unreachable rather than an identity violation (`REVIEW_NOTES` 99), T30-T32 impossible as printed.
+  T29's own rows stay B's.
+
+**Tests, ruff and the baseline after the review fixes.** `ruff check` clean repo-wide; `pytest tests/`
+423 passed, 3 skipped with the built tables and 416 passed, 10 skipped with `results/` empty; the
+contract's baseline command re-run into `.private/base_after` prints `- Score: 411.0 of 865 compared
+cells` with one "2005 archives" paragraph, and its tables are byte-identical to `.private/base`'s.
+
+**For the coordinator** - stale statements in files this contract does not give me:
+
+- `GAPS.md` section 8's closed-levers table (lines 450-486) is the one page still carrying the old
+  base. Six of its 865-cell prices were taken against the 406.0 base of their day and note 100
+  re-priced them: rebased 342.5 -> **346.0** (row 457), short value 389.5 -> **390.0** (row 458),
+  telephone 481x 401.5 -> **406.5** (row 461), waste 404.0 -> **409.0** (row 462), sigma std 405.5
+  -> **406.5** (row 463), same-issuer allow 404.5 -> **410.0** (row 464). Its closing paragraph's
+  "Three readings did when first measured" (lines 477-486) also needs note 94's delisting family
+  (412.0) and note 100's joint row (417.5), as section 7's equivalent sentence now has. The third
+  column's caption already says its scores are "on all 865 cells", which is why the omission
+  matters.
+- `GAPS.md` section 9's Q5 "Untried" sentence (lines 552-554) still lists "the delisting and merger
+  handling after 1983" as not yet tried; note 94 ran it (`--delist-last-px merge`, 411.5) and closed
+  it. The other candidate it names, the price-sign day rule, is still unrun and is the only lever
+  TBD's T09 row leaves open.
+- `scripts/03_replicate.py:2571-2579` (the `--short-weights` disclosure in the same header) still
+  cites "SCORE_LOG.md row 12" for the 183.5-of-291 comparison. The current price is 390.0 of 865
+  (note 100). It is outside the sentence this contract names, and the contract requires the
+  regenerated check to differ in that sentence and nothing else, so it is reported rather than
+  changed.
+- `TBD.md` T29 (lines 1025-1062) and its INDEX row 1185 are B's; B's R11-B pointer landed in
+  section 11 and in section 2 but not yet in T29's own "What can still be tried" item, which still
+  reads "the printed numbers violate an OLS identity or are portfolio-invariant" (line 1033) beside
+  its own corrected "Why it cannot be reproduced" paragraph (1056-1062). B's round-12 contract (T23,
+  T29) covers it.
+- `report/replication/README.md` is D's and is being rewritten as the final summary; the root
+  README's Status block points at it and assumes it will keep the score and the not-adopted
+  statement.
+
 ## 105. The final summary: `report/replication/README.md` rewritten against notes 94-101 (2026-11-18): 411.0 -> 411.0 (docs)
 
 Contract R12-D, branch `docs/r12-summary`. The page that already existed is now the campaign's final

@@ -95,8 +95,10 @@ positive semidefiniteness of the 5x5 covariance, `c' Sigma^-1 c <= v`:
 
 Neither `Sigma` choice changes the verdict. With `v` left free the system is underdetermined and
 `c` is affine in `v`, so feasibility is a quadratic in `v` and the set of admissible reversal
-variances is an interval: **s_r in [0.0608, 0.0815]**, which contains the printed 0.07228. Panel A
-is therefore feasible for a whole band of factors, not only at one point.
+variances is an interval: **s_r in [0.0608, 0.0815] with our measured `Sigma`**, [0.0608, 0.0816]
+with the `Sigma` rescaled to Table 8's printed factor SDs (section 5's convention, 0.09 of a
+thousandth higher), which contains the printed 0.07228. Panel A is therefore feasible for a whole
+band of factors, not only at one point.
 
 Perturbing every printed input within half a unit of its own last digit and re-solving gives
 **99.6 %** of 10000 draws feasible (1st / 50th / 99th percentile 0.928 / 0.946 / 0.992); each column
@@ -199,6 +201,10 @@ error. That does not make the t-statistics paper-side. It makes them a weak test
 | R2 of ST_Rev on the four | 0.2562 | 0.2586 | 0.002 | window/vintage |
 | R2 of the **scored** series on the four | not computed | **0.9493** | -- | (below) |
 
+Every figure in the left column is what the script printed **before** R12; the two defects that
+produced the 0.007 and the vintage gap were fixed in R12 (`REVIEW_NOTES` 102), and the script now
+returns **0.9434** on the same panel, i.e. this audit's number to four decimals.
+
 Three findings, all traced:
 
 1. **The 0.950 is a three-significant-figure number, not the printed one.** The script's typed
@@ -206,7 +212,8 @@ Three findings, all traced:
    figures (`-0.434` for the printed `-0.43395`, `0.452` for `0.45222`). Feeding its own values back
    reproduces 0.9509 exactly; the printed five-decimal transcriptions in `PAPER_TABLE8` give 0.9434.
    The verdict is identical, but the headline number in GAPS section 11 is 0.007 high, and it is high
-   for a reason no reader of that section can see.
+   for a reason no reader of that section can see. (Fixed in R12, `REVIEW_NOTES` 102: the script
+   reads `PAPER_TABLE8` and now prints 0.9434.)
 2. **The rounding band is wider than the print warrants.** `rounding_sensitivity` perturbs each
    loading within half a unit of its third significant figure, which is ~30x wider than the paper's
    five printed decimals. That is why it reports 98.2 % feasible with the 99th percentile at 1.006,
@@ -219,7 +226,8 @@ Three findings, all traced:
    implied reversal premium is 2.181 / 2.182 / 2.184 / 2.185 % pre-1989 and 2.596 / 2.564 / 2.656 /
    2.602 % post-1988, against the script's 2.188 / 2.187 / 2.185 / 2.189 and 2.693 / 2.654 / 2.617 /
    2.652. The agreement *within* a panel is unchanged (0.004 pp and 0.09 pp), which is the claim
-   GAPS section 11 makes, so no verdict moves -- but the levels are vintage artefacts.
+   GAPS section 11 makes, so no verdict moves -- but the levels are vintage artefacts. (Fixed in R12,
+   `REVIEW_NOTES` 102: the script reads the 2005 archives and prints the vintage.)
 
 And one gap: the script never measures the span of **the series the replication actually scores**.
 GAPS section 11 contrasts the required 95 % with French's `ST_Rev` at 26 %, and `ST_Rev` is not the
@@ -249,12 +257,14 @@ that vintage's; the cells the check scores are the 2005 archives'.
 
 ## 5. How close the series we hold are to the factor the panel implies
 
-The joint test pins the covariance pattern: `|c| = 0.003208` and `s_r` in [0.0608, 0.0816].
+The joint test pins the covariance pattern: `|c| = 0.003208` and `s_r` in [0.0608, 0.0816] on the
+`Sigma` rescaled to Table 8's printed factor SDs, the convention of this section and of every row
+below (our measured `Sigma` puts the same band at [0.0608, 0.0815], section 2).
 
 | series we hold | s_r | mean % / month | \|c\| / required | cosine | R2 on the four | R2 it would print (5 / 20 / 101-120 / all) |
 |---|---|---|---|---|---|---|
 | French `ST_Rev` | 0.02588 | 0.806 | 0.166 | +0.807 | 0.259 | 1.37 / 1.34 / 1.27 / 2.56 |
-| **losers-only (scored)** | **0.06852** | **1.274** | **0.966** | **+0.999** | **0.949** | 0.13 / 0.15 / 0.18 / 0.50 |
+| **losers-only (scored)** | **0.06852** | **1.274** | **0.965** | **+0.999** | **0.949** | 0.13 / 0.15 / 0.18 / 0.50 |
 | printed (target) | 0.07228 | 2.19 (premium) | 1.000 | +1.000 | 0.943 | 0.19 / 0.23 / 0.26 / 0.70 |
 
 The scored losers-only series sits **on** the factor the printed panel implies: its standard
@@ -298,6 +308,9 @@ scored differently; class assignment is the coordinator's call and the census ru
 It does not measure a new reversal factor. And it does not say the paper's narrative is right: the
 required factor has a 2.19 %/month premium and 7.23 % dispersion against the losers-only 1.27 % and
 6.85 %, so if the construction lead is pursued, that gap is what a candidate would have to close.
+
+The lead was pursued: `claims/PANEL_A_RERANK.md` ranks 78 constructions against this page's target
+in both Table 8 panels and none reaches it in both (`REVIEW_NOTES` 103).
 
 ## Reproducing
 
