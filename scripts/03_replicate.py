@@ -950,6 +950,39 @@ class Job:
     #: Parquet map of the permnos the wide share-class reading adds
     #: (``--share-classes wide``); None keeps the shipped share filter.
     share_classes_file: str | None = None
+    #: ``--delist-last-px`` reading (REVIEW_NOTES 94): the delisting-code classes whose
+    #: terminal row books the last available price instead of the delisting return.
+    #: ``off`` is the shipped rule, "the delisting return, or the last available price".
+    delist_last_px: str = "off"
+
+
+#: CRSP ``delactiontype`` classes behind ``--delist-last-px``.
+_DELIST_LAST_PX_CLASSES = {
+    "merge": ("MER",),
+    "nondistress": ("MER", "GEX", "GLI"),
+    "all": ("MER", "GDR", "GEX", "GLI", "LOS"),
+}
+_DELISTED: dict[tuple[str, ...], frozenset] = {}
+
+
+def _delisting_permnos(classes: tuple[str, ...]) -> frozenset:
+    """Permnos whose CRSP delisting action is one of ``classes`` (cached per call set).
+
+    Reads ``delisting.parquet`` from the WRDS API directory; only the option path uses
+    it, so a default build never opens the file.
+    """
+    key = tuple(classes)
+    if key in _DELISTED:
+        return _DELISTED[key]
+    from project.paths import WRDS_API_DIR
+
+    path = WRDS_API_DIR / "delisting.parquet"
+    if not path.exists():
+        raise SystemExit(f"--delist-last-px needs {path}")
+    frame = pd.read_parquet(path, columns=["permno", "delactiontype"])
+    keep = frame["delactiontype"].isin(classes)
+    _DELISTED[key] = frozenset(int(p) for p in frame.loc[keep, "permno"])
+    return _DELISTED[key]
 
 
 def init_worker(fallbacks: tuple[pd.Series, ...] | None = None) -> None:
@@ -1162,6 +1195,15 @@ def build_cohort(job: Job) -> tuple[int, int]:
         .eq(True)
     )
     del trd
+    if job.delist_last_px != "off":
+        # REVIEW_NOTES 94 / contract R10-A: read "using the delisting return, or the last
+        # available price" (p. 804) by delisting-code class. The selected classes book a
+        # zero return on their terminal row -- the last available price -- instead of
+        # CRSP's delisting return; every other class keeps the shipped treatment.
+        classes = _DELIST_LAST_PX_CLASSES[job.delist_last_px]
+        selected = [p for p in rets.columns if p in _delisting_permnos(classes)]
+        if selected:
+            rets[selected] = rets[selected].where(~term[selected], 0.0)
 
     coh_dir = cohort_path(job)
     coh_dir.mkdir(parents=True, exist_ok=True)
@@ -3722,6 +3764,8 @@ def formation_options(args: argparse.Namespace) -> dict:
     # Stamped only when on, so a default cache's stamp is unchanged.
     if getattr(args, "long_delisting_loss", False):
         options["long_delisting_loss"] = True
+    if getattr(args, "delist_last_px", "off") != "off":
+        options["delist_last_px"] = args.delist_last_px
     if getattr(args, "waste_sic", "industrials") != "industrials":
         options["waste_sic"] = args.waste_sic
     if getattr(args, "trigger_mult", 2.0) != 2.0:
@@ -3892,6 +3936,14 @@ def main() -> None:
              "formation end (Table 9 Panel A uses 3); default off (no size screen)",
     )
     parser.add_argument(
+        "--delist-last-px", choices=("off", *_DELIST_LAST_PX_CLASSES), default="off",
+        help="read the delisting sentence of p. 804 by delisting-code class: the chosen "
+             "classes book the last available price on their terminal row (no delisting "
+             "return), every other class keeps CRSP's return. merge = 2xx mergers, "
+             "nondistress = mergers and exchange/listing moves, all = every class; "
+             "default off, the shipped per-row rule (REVIEW_NOTES 94)",
+    )
+    parser.add_argument(
         "--long-delisting-loss", action="store_true",
         help="the robustness check of the paper's footnote 4 (RFS p. 804): an open "
              "position's long leg returns -100%% on its delisting row (the short leg "
@@ -4018,6 +4070,7 @@ def main() -> None:
                     args.trigger_sigma, args.short_weights,
                     size_deciles_top=args.size_deciles_top,
                     long_delisting_loss=args.long_delisting_loss, waste_sic=args.waste_sic,
+                    delist_last_px=args.delist_last_px,
                     trigger_mult=args.trigger_mult,
                     fresh_divergence=args.fresh_divergence,
                     extra_capitals=EXTRA_CAPITALS,

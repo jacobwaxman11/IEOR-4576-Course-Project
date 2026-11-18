@@ -361,8 +361,11 @@ Financials 1, Industrials 2, mixed sector 2); class B. Mark: cross.
    unrestricted pairs scores 394.5 on the whole check and loses two columns the paper prints
    (`GAPS.md` section 8 Q5; `claims/NEAR_MISS_CENSUS.md` section 2, row 30). Cost: 0, measured.
    Impact: -16.5 points.
-2. Two levers are named and unrun: delisting handling and the price-sign day rule. Cost: one rebuilt
-   cache each plus one check. Impact: unknown, bounded by the 7 cells (3.5 points).
+2. One lever is named and unrun: the price-sign day rule. Cost: one rebuilt cache plus one check.
+   Impact: unknown, bounded by the 7 cells (3.5 points).
+3. The delisting/merger lever is **closed** (REVIEW_NOTES 94): its 7 cells are composition statistics
+   that no trading rule can reach, and the one reading the sentence allows scores 411.5. Cost: 0,
+   measured.
 
 **What has been tried.**
 
@@ -375,6 +378,13 @@ Financials 1, Industrials 2, mixed sector 2); class B. Mark: cross.
   keep an unknown SIC after the fallbacks, so the SIC is not the cause.
 - `GAPS.md` section 10 (Q5), post-1983 test: the sector map, the ranking and the stale limit are ruled
   out.
+- 2026-11-18, `REVIEW_NOTES` 94 (contract R10-A): "delisting and merger handling after 1983" measured
+  as the new `--delist-last-px merge` reading over all 474 cohorts - a merged leg books the last
+  available price, every other class keeps CRSP's delisting return - scoring 411.5 of 865 (+0.5, one
+  marginal cell in Table 1 and one in Table 8 against one lost in Table 7 and one tipping out in
+  Table 3). Table 2 Panel B, the 7 cells this lever was named for, is **byte-identical** to the
+  default build: those cells are `composition_stats`, read from the pairs list before any trading, so
+  no delisting rule can move them. Closed as a measured negative; the option ships default off.
 
 **Why it is unsure.** The editions disagree on the target itself: the 1999 draft's Table II B has 81%
 Utilities, 4% Financials and 13% Industrials in the top 5 against the RFS's 72 / 11 / 15, and ours
@@ -392,9 +402,8 @@ median, "all" t) and 6 inside Q1's and Q2's tail columns; classes D and F. Mark:
 
 **What can still be tried.**
 
-1. One check is named and unrun: pairs and SIC 47xx in the Transportation band. Cost: one aggregate
-   pass over the shipped cache, about a minute. Impact: at most this question's 4 level cells (2.0
-   points).
+1. Nothing. The pairs-and-SIC-47xx check is **run and closed** (REVIEW_NOTES 94): SIC 47xx cannot
+   carry the level. Cost: 0, measured.
 2. Nothing else: the membership end was tried and is neutral or negative (`REVIEW_NOTES` 24).
 
 **What has been tried.**
@@ -406,6 +415,14 @@ median, "all" t) and 6 inside Q1's and Q2's tail columns; classes D and F. Mark:
 - `GAPS.md` section 8 (Q6), citing section 26: a level gap, not a tail gap - standard deviations
   3.93 / 2.93 / 2.96% against 3.89 / 2.94 / 2.87%, the mean twice the paper's in both subperiods
   (1.22% before 1989, 0.48% after), and the ten largest months only 24% of the total.
+- 2026-11-18, `REVIEW_NOTES` 94 (contract R10-A): the pair-level attribution, rebuilt from the shipped
+  panel and verified identical to the shipped Transportation book (2,806 top-5 / 2,829 top-20 / 2,829
+  all-pairs cohort-months, max difference 0.000e+00). Pairs with a 47xx leg are 6.2% of top-5 slots
+  and carry 6.6% of the top-5 payoff (12.7% of the level by daily contribution); no era has a top-5
+  pair with both legs in 47xx; the payoff share is +4.1% (1963-72), -4.5%, +27.3%, +5.2% and -32.3%
+  (1999-2002). The level sits in railroad (4011/4011, 27% of top-5 slots) and airline (4511/4511,
+  14%) pairs, and a single pair carries a median 62-84% of a cohort's top-5 payoff. The paper prints
+  no SIC range, so no rule has a quote behind it: closed as an attribution.
 
 **Why it is unsure.** It is a selection difference of about two pairs per cohort among roughly 54, and
 the paper prints nothing that identifies which two (`GAPS.md` section 8 Q6).
@@ -1068,8 +1085,9 @@ One line per condition: ID, current status, and the best remaining action.
 | T05 | claim 24, post-1988 persistence | in substance, near the line | none; the verdict turns on T25 |
 | T06 | Q1, loose pairs 1999-2002 | narrowed | needs the late-sample population (T27) |
 | T07 | Q2, frozen-quote Nasdaq 1973-82 | narrowed | needs the 2002 CRSP file (T26) |
-| T08 | Q3, Figure 1 pair rank | narrowed, unscored | needs the 2002 share-code coding (T26) || T09 | Q5, top-5/20 sector mix | narrowed | try delisting handling and the price-sign day rule |
-| T10 | Q6, Transportation levels | narrowed | check pairs and SIC 47xx in the band |
+| T08 | Q3, Figure 1 pair rank | narrowed, unscored | needs the 2002 share-code coding (T26) |
+| T09 | Q5, top-5/20 sector mix | narrowed; delisting lever closed (411.5) | try the price-sign day rule (the only lever left) |
+| T10 | Q6, Transportation levels | narrowed; 47xx lever closed (attribution) | none; needs the paper's pair list |
 | T11 | Q7, Table 2 trigger | narrowed, 2 tilde | none; formation-stage matching depth |
 | T12 | Q8, universe count and era split | narrowed | decide the share filter (T16); era split not testable |
 | T13 | Q9, 101-120 after 1988 | narrowed | close with T06 |
