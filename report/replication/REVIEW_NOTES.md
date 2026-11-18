@@ -5132,15 +5132,17 @@ worktree (`data/raw`, never staged); a run is only valid if its page prints 865 
 Round 9's brief is a smaller repository that scores the same. This contract took the 48 files under
 `scripts/` that the driver does not own - 19 in `claims/`, 12 in `experiments/`, 17 elsewhere - and
 recorded each one's purpose, first commit and today's references in `claims/SCRIPT_LEDGER_R9.md`.
-Five files and 167 lines are gone and 43 stay; nothing removed is on the scoring path, and the check
+Five files and 167 lines are gone and 43 stay, and the one `src/project` module left without a caller
+went with them on review (below); nothing removed is on the scoring path, and the check
 prints what it printed before.
 
 **The five.** Four are `argparse` front doors over one `src/project` function apiece:
 `audit_data_vintages.py` (5 lines, `vintage_audit`), `build_issuer_header.py` (13, `issuer_header`),
 `import_legacy_wrds.py` (24, `legacy_import`) and `import_wrds_ui.py` (41, `import_ui`). No page, no
 Makefile target, no workflow and no test names any of them, and the modules behind them keep their
-tests (`test_issuer_header`, `test_legacy_import`, `test_import_ui`); `vintage_audit` has no test and
-loses its last caller, which the ledger flags for whoever trims `src/`. The fifth,
+tests (`test_issuer_header`, `test_legacy_import`, `test_import_ui`); `vintage_audit` had no test and
+lost its last caller, so on the coordinator's review of PR #91 `src/project/vintage_audit.py`
+(48 lines) is deleted as well (recoverable from `2f92de8`; the ledger's "sixth retirement"). The fifth,
 `claims/table6_draws.py` (84 lines), was a second implementation of a rule the driver already owns: it
 read the same per-cohort `.npz` outputs through `table6_report.collect` and marked them with `_mark`.
 Its one reference was the section-75 line that introduced it, so that line now names
@@ -5159,4 +5161,4 @@ as section 75 now does - and leaves the call to the next round.
 worker prints `Score: 411.0 of 865`, prints the 2005-archives paragraph rather than the 544-cell
 degraded page, and its `replication_check.md` diffs clean against this round's base run. `SCORE_LOG.md`
 gains no row; `tests/replication_conformance.json`, the manifest and the caches are untouched. Net: 5
-files and 167 lines out of `scripts/`, one 143-line ledger in.
+files and 167 lines out of `scripts/`, one module and 48 lines out of `src/project/`, one ledger in.

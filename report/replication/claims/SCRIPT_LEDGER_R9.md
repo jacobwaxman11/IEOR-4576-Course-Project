@@ -98,8 +98,8 @@ The file itself and this ledger are excluded from every count; `R/` abbreviates 
 ## The five retirements: 167 lines, one convenience each
 
 Four of them are CLI wrappers: each unpacks `argparse` and calls one function of a `src/project`
-module that the tests still cover, so the module keeps its test and loses only a hand-typed front
-door. Nothing in the repo names any of the four - not a page, not a Makefile target, not a workflow,
+module. Three of those modules are still covered by tests, so they keep the test and lose only a
+hand-typed front door; the fourth, `vintage_audit`, had no test and goes with its wrapper (below). Nothing in the repo names any of the four - not a page, not a Makefile target, not a workflow,
 not a test - and the wrapper's only cost is a second, untested way to reach `import_ui`,
 `issuer_header`, `legacy_import` and `vintage_audit`.
 
@@ -118,11 +118,15 @@ Three modules have no other referent and are KEEP because the surviving pipeline
 values the claim scripts compare against; each is also named by a live page or test, so they are
 KEEP on their own evidence.
 
-## Flagged for the coordinator, not acted on
+## The sixth retirement, on coordinator review: `src/project/vintage_audit.py`
 
-`src/project/vintage_audit.py` (48 lines) loses its only caller with `scripts/audit_data_vintages.py`
-and has no test. It is `src/`, so R9-B does not touch it; whoever trims `src/` should retire it or
-give it a test. `import_ui`, `issuer_header` and `legacy_import` stay live: `tests/test_import_ui.py`,
+`src/project/vintage_audit.py` (48 lines) lost its only caller with `scripts/audit_data_vintages.py`
+and has no test. This ledger first flagged it and left it in place, because the contract kept R9-B out
+of `src/`. The coordinator's review of PR #91 asked for it to follow its wrapper under the same
+deletion rule, and it is now deleted. Evidence: before the deletion, `git grep -n vintage_audit`
+over `src scripts tests report Makefile pyproject.toml` found only this ledger and REVIEW_NOTES
+(sections 56 and 91), with no importer and no test. It can be recovered from commit `2f92de8`.
+`import_ui`, `issuer_header` and `legacy_import` stay live: `tests/test_import_ui.py`,
 `tests/test_issuer_header.py` and `tests/test_legacy_import.py` import them directly.
 
 ## Retirement candidates for a later round
