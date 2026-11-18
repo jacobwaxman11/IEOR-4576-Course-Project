@@ -280,15 +280,19 @@ reversal series, the scored reading since rows 20-21; ST_Rev printed unscored); 
 
 The readings that need only our own code have been scored on the whole check wherever a driver
 flag exists (`REVIEW_NOTES` 76 and 77); the closed-levers table under the tracker (section 8) lists
-them with the cell set each was first judged on. Three of them scored above the shipped total on the
-base they were first measured on, and round 8 closed all three: S4b on the paper's averaging
-sentence, S7 when a re-measurement as one consistent universe showed no gain (`REVIEW_NOTES` 87).
+them with the cell set each was first judged on. Three of them scored above the shipped total when
+first measured, and each was closed in its own round: the rolling recall threshold (R3, Table 9 B
+21.5 against 21.0) in round 4 on the text (`REVIEW_NOTES` 74); S4b in round 6 on the paper's
+averaging sentence (`REVIEW_NOTES` 77); and S7 in round 7, whose 417.5 had been scored on today's
+French factor files rather than the shipped 2005 archives and on `NS` side caches, and which reads
+411.0 re-measured as one consistent universe (`REVIEW_NOTES` 86 and 87). Round 8's near-miss census
+(`REVIEW_NOTES` 88) re-listed all three and found nothing new.
 The S7 row stays below because it is the one an outside reader asks about; every row needs a
 document or a file we do not hold.
 
 | idea | cells at stake | needs |
 |---|---|---|
-| the formation universe without the share-type filter (S7, `--share-classes wide`) | the whole check. First measured at 417.5 of 865 against 411.0, mostly in Tables 7 and 8 (+4.5, +4.0) against Tables 3 and 4 (-3.0 each), on a base without round 4's factor files; re-aggregated on the shipped base and as one consistent universe it reads 411.0, and its best variant, `s7all` on the SB + ADR + CE map (1,690 permnos), 415.0 (`REVIEW_NOTES` 81, 87, `claims/FULLSET_RESCORE.md` section 4) | **withdrawn in round 8**, and it was never an experiment but a decision: the variants straddle the baseline (shares of beneficial interest alone 408.0, ADRs alone 418.0), the printed counts do not corroborate the wide universe and the 1999 draft loses 5.5 points under it (`claims/S7_SUPPORT.md` sections 4 and 7) |
+| the formation universe without the share-type filter (S7, `--share-classes wide`) | the whole check. First measured at 417.5 of 865 against 411.0, mostly in Tables 7 and 8 (+4.5, +4.0) against Tables 3 and 4 (-3.0 each), on a base without round 4's factor files; re-aggregated on the shipped base and as one consistent universe it reads 411.0, and its best variant, `s7all` on the SB + ADR + CE map (1,690 permnos), 415.0 (`REVIEW_NOTES` 81, 87, `claims/FULLSET_RESCORE.md` section 4) | **withdrawn in round 7** (`REVIEW_NOTES` 87), and it was never an experiment but a decision: the variants straddle the baseline (shares of beneficial interest alone 408.0, ADRs alone 418.0), the printed counts do not corroborate the wide universe and the 1999 draft loses 5.5 points under it (`claims/S7_SUPPORT.md` sections 4 and 7) |
 | 1974-75 quote-only Nasdaq names behaving as in the paper's edition (Q2) | Table 1's and Table 3's shape cells: Q2's own 31 ✗ (top-5 and top-20: 9 in Table 1, 22 in Table 3), inside the 51 that the two tables' tails and loose bands contribute to class D's 75 ✗ | the 2002 CRSP file, or an archival quote source for 1973-82 Nasdaq: not available through WRDS (`REVIEW_NOTES` 41) |
 | 1999-2002 loose-pair population (Q1, Q9) | D, E and H, about 40 | the authors' universe list, which is not derivable from the printed aggregates |
 | which funds the 2002 CRSP carried as common stock (Q3) | Figure 1's rank; indirectly every top-5 statistic | the 2002 share-code coding: the legacy names table is back-filled with today's codes and the release notes are silent |
@@ -390,7 +394,7 @@ closed-levers table under the tracker records the convention route: the driver f
 code-only readings earlier rounds rejected on a subset have been re-scored on all 865 cells
 (`REVIEW_NOTES` 76 and 77), and the only ones above the shipped total are S4b, which the paper's own
 averaging sentence rules out, and the S7 share-class family, which was a decision rather than an
-experiment and which round 8 withdrew (section 7, `REVIEW_NOTES` 87).
+experiment and which round 7 withdrew (section 7, `REVIEW_NOTES` 87).
 
 ### Tracker
 
@@ -468,14 +472,15 @@ against 411.0, and two of them pass it (the last row).
 | the late sample as one exchange's file (Nasdaq only / NYSE + AMEX only) | the 66 late cohorts' formation profile and returns (section 4) | no single screen fits; closed |
 | the shape levers: stale limits 0.50-0.99, screens, weights, trigger depth | 291 cells | each buys tail cells with more level cells (`REVIEW_NOTES` 40) |
 | Table 5 Panel B's "all" column as a construction question | Table 5 Panel B's 36 cells (scored since row 24) | the paper's daily and monthly "all" disagree with each other; reported, not chased (Q12) |
-| the thirteen code-only readings of rounds 5-6: the 2.33-sigma trigger, fresh divergence, frozen-quote demotion, cohort weights, the fully-invested capital base, Table 2 A over every cohort, and the share-type filter (`REVIEW_NOTES` 77, `claims/FULLSET_RESCORE.md`) | 291, 323 or 481 cells | scored against 411.0: every reading loses (395.0-410.0; the gross capital base 299.0) except two. S4b, cohort weights by pairs selected, 411.5, is a tie-break the paper's Jegadeesh-Titman averaging sentence rules out and is not proposed; S7, the formation universe without the share-type filter, was 417.5 on the base it was first measured on and reads 411.0 re-measured as one consistent universe, with variants from 408.0 to 418.0 (`REVIEW_NOTES` 81, 87), and round 8 withdrew it (section 7) |
+| the thirteen code-only readings of rounds 5-6: the 2.33-sigma trigger, fresh divergence, frozen-quote demotion, cohort weights, the fully-invested capital base, Table 2 A over every cohort, and the share-type filter (`REVIEW_NOTES` 77, `claims/FULLSET_RESCORE.md`) | 291, 323 or 481 cells | scored against 411.0: every reading loses (395.0-410.0; the gross capital base 299.0) except two. S4b, cohort weights by pairs selected, 411.5, is a tie-break the paper's Jegadeesh-Titman averaging sentence rules out and is not proposed; S7, the formation universe without the share-type filter, was 417.5 on the base it was first measured on and reads 411.0 re-measured as one consistent universe, with variants from 408.0 to 418.0 (`REVIEW_NOTES` 81, 87), and round 7 withdrew it (section 7) |
 
 What this closes: none of the eleven re-scored driver flags, no factor vintage, no reversal
 construction, no Table 6 draw and no late-sample universe scores above the shipped reading on the
-whole check. Three readings did on the base they were first measured on: the rolling recall threshold inside
-Table 9 B (21.5 against 21.0) and S4b's cohort weights (411.5), both rejected on the text, and the S7
-share-class family (417.5 against 411.0 then, 411.0 re-measured as one consistent universe), which
-round 8 withdrew on the referee tests rather than on the score (section 7, `REVIEW_NOTES` 87,
+whole check. Three readings did when first measured: the rolling recall threshold inside
+Table 9 B (21.5 against 21.0, round 4) and S4b's cohort weights (411.5, round 6), both rejected on the
+text, and the S7 share-class family (417.5 then, on today's factor files and `NS` side caches; 411.0
+re-measured as one consistent universe), which round 7 withdrew on the referee tests rather than on
+the score (section 7, `REVIEW_NOTES` 87,
 `claims/S7_SUPPORT.md`). Beyond them what is left is a population question - which securities sat at
 the top of the ranking in 1974-75 and 1999-2000, and how the paper built its "all" portfolio -
 which no convention can reach.

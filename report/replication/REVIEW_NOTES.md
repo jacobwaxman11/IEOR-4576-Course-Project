@@ -857,7 +857,8 @@ Figure 1; normalize that line and both hash to
 | GAPS section 2's six superseded base-note paragraphs | one table, one row per base | every cell count, mark tally and class total kept (the check below proves it) |
 | the historical narration in `CLAIMS.md` | one line and a pointer | the claim count it replaced is kept in the sentence |
 | `METHOD.md` row 16's `REVIEW3_NOTES` | `REVIEW_NOTES` | a typo that made two citations unresolvable |
-| GAPS's three S7 status rows | withdrawn in round 8, with the base-bound 417.5 and the re-measured 411.0 | the rows still said "prepared, not landed" |
+| GAPS's three S7 status rows | withdrawn in round 7 (`REVIEW_NOTES` 87), with the 417.5 tied to today's factor files and `NS` side caches and the re-measured 411.0 | the rows still said "prepared, not landed"; the round of each closure (R3 round 4, S4b round 6, S7 round 7) was corrected on the coordinator's review of PR #92 |
+| `scripts/01_get_data.py`'s docstring pointer to `report/data_review/` | `report/archive/data_review/` | the one code-side reference to the moved folder (coordinator review) |
 
 **Size.**
 
@@ -909,7 +910,7 @@ what makes the numbers stable identifiers. `REVIEW_NOTES` citations in code comm
 `GAPS.md`, `CLAIMS.md`, `METHOD.md`, `COVERAGE.md` and the `claims/` pages: left as they are, because
 a pointer is what they hold. The `claims/` pages were read for freshness and edited only where a
 status was stale (the S7 rows above); no page was deleted. `TBD.md` is contract R9-D's, in this same
-round, and nothing here anticipates it.
+round, and nothing here anticipates it: the root README's forward reference to it was dropped on review, so that page states only what is on `main`.
 
 ## Index of archived notes (1-77)
 

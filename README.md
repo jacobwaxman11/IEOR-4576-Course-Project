@@ -108,7 +108,7 @@ after 1988. Rebuilt from CRSP with the paper's stated rules, **the paper's concl
 but its tables only partly do**. Of its 24 testable claims, 20 replicate (5 with the paper's
 numbers, 15 in direction and significance), 3 partly, and 1 does not hold as stated (the top-20
 long-book alpha is significant); the four that fall short are measured under every reading the
-paper leaves open, and are catalogued in a TBD ledger landing with this round. The abstract's
+paper leaves open. The abstract's
 "temporary mispricing" is the paper's interpretation and is not counted. The check scores 411.0
 weighted points over the 865 distinct numbers the paper prints about its results (✓ within 10% = 1,
 ~ within 25% = ½): 322 cells within 10% and 500 within 25%. No measured reading or combination of
