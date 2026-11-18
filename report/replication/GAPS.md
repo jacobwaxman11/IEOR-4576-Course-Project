@@ -72,7 +72,7 @@ the ones below. A miss at a pin locates the cause at or above that stage.
 |---|---|---|---|
 | S1 universe | which stocks can be paired | stocks 2,293 / 2,317; pairs 2,009 / 2,057; pairs opened 1,881 / 1,944 (Table 2 A's count); sectors 137 / 61 / 347 / 1,748 against 156 / 61 / 371 / 1,729; 1999 draft pairs 1,788 / 1,870 | within 1-7% on every count; Utilities 12% low, Financials 6% low (Q8, section 8) |
 | S2 formation | which pairs, in what order, with what sigma | 1999 draft trigger, ours / draft on the draft's own window, 0.0399 / 0.0399, 0.0453 / 0.0449, 0.0704 / 0.0683, 0.162 / 0.152; Table 2B 101-120 and all-pair sector weights within 0.03 on all 8 cells; size rows 7 of 8 within 10%; Figure 1 pair rank 4 / 5 | reproduces the 1999 draft; the published Table 2A trigger (0.0476 / 0.0528) and top-5/20 mix differ from the draft by more than the sample extension (section 4) |
-| S3 trading rule | when a pair opens and closes | Table 2A pairs traded 4.9 / 4.81, 19.7 / 19.3, 19.6 / 19.4, 1,881 / 1,944; round trips 2.24 / 2.02 to 1.66 / 1.62; months open 3.93 / 3.75 to 4.01 / 3.97; Figure 1 trades within 2 days | 17 ✓ / 5 ~ / 0 ✗ on Panel A's 22 cells outside the top-5 and top-20 trigger (those two are ~, Q7's, class B); the entry-only wait (160.5) and the rebased trading index (143.5) are refuted, the persistence clause is score-neutral (`METHOD.md` rows 11-13) |
+| S3 trading rule | when a pair opens and closes | Table 2A pairs traded 4.9 / 4.81, 19.7 / 19.3, 19.6 / 19.4, 1,881 / 1,944; round trips 2.24 / 2.02 to 1.66 / 1.62; months open 3.93 / 3.75 to 4.01 / 3.97; Figure 1 trades within 2 days | 17 ✓ / 5 ~ / 0 ✗ on Panel A's 22 cells outside the top-5 and top-20 trigger (those two are ~, Q7's, class B); the entry-only wait (160.5) and the rebased trading index (346.0 of 865, 143.5 on 291; `REVIEW_NOTES` 100) are refuted, the persistence clause is score-neutral (`METHOD.md` rows 11-13) |
 | S4 accounting | monthly and daily series of each portfolio | Table 1 Panel B = Table 7 long minus short to 1 bp (identity, row 17); fully invested / committed ratios 1.54-1.75 / 1.59-1.80 (recomputed 2026-11-17, `METHOD.md` row 17); Table 5 Panel B daily sd 0.496 / 0.492, 0.302 / 0.296, 0.288 / 0.277 | location and dispersion match (section 2, class F) and are scored since row 24; shape does not (class D) |
 | S5 regressions | loadings on factors | French's 2005 files - the vintage the paper had - reproduce all eight printed FF/momentum factor sd to 1% (today's revised HML misses the after-1988 cell by 7.7%; `REVIEW_NOTES` 72); Ibbotson intercepts 3 of 4 within 10% | the reversal factor is unidentified (`analysis/reversal_factor_audit.md`), and Table 8 Panel A's loadings need a reversal factor the four known factors already explain 95% of (section 11, finding 1) |
 
@@ -154,7 +154,8 @@ readings the text requires).
   0.08 / 0.03 / 0.16 / 0.73, eight cells within 0.03. Telephone (4811) and waste management (495x)
   are the two rulings and both have a classification source (`REVIEW_NOTES` 20, 24).
 - **S2.** Prices continue the formation normalization (Figure 1's day-0 levels of 1.10; rebasing
-  scores 143.5). Each stock takes its nearest neighbour and duplicate legs stand ("a matching
+  scores 346.0 of 865, against 143.5 on the 291 cells it was first priced on, `REVIEW_NOTES` 100).
+  Each stock takes its nearest neighbour and duplicate legs stand ("a matching
   partner for each stock"; one pair per stock would give at most 0.5 pairs per stock against the
   paper's 0.89). Sigma is the root mean square of the spread about zero, which gives the draft's
   trigger row exactly. The index starts at 1 on the first formation close (starting at the
@@ -279,14 +280,19 @@ reversal series, the scored reading since rows 20-21; ST_Rev printed unscored); 
 ## 7. What is left to try
 
 The readings that need only our own code have been scored on the whole check wherever a driver
-flag exists (`REVIEW_NOTES` 76 and 77); the closed-levers table under the tracker (section 8) lists
-them with the cell set each was first judged on. Three of them scored above the shipped total when
-first measured, and each was closed in its own round: the rolling recall threshold (R3, Table 9 B
-21.5 against 21.0) in round 4 on the text (`REVIEW_NOTES` 74); S4b in round 6 on the paper's
-averaging sentence (`REVIEW_NOTES` 77); and S7 in round 7, whose 417.5 had been scored on today's
-French factor files rather than the shipped 2005 archives and on `NS` side caches, and which reads
-411.0 re-measured as one consistent universe (`REVIEW_NOTES` 86 and 87). Round 8's near-miss census
-(`REVIEW_NOTES` 88) re-listed all three and found nothing new.
+flag exists (`REVIEW_NOTES` 76, 77, 94-100); the closed-levers table under the tracker (section 8)
+lists them with the cell set each was first judged on. Five of them scored above the shipped total
+when first measured, and each was closed in its own round: the rolling recall threshold (R3,
+Table 9 B 21.5 against 21.0) in round 4 on the text (`REVIEW_NOTES` 74); S4b in round 6 on the
+paper's averaging sentence (`REVIEW_NOTES` 77); S7 in round 7, whose 417.5 had been scored on
+today's French factor files rather than the shipped 2005 archives and on `NS` side caches, and
+which reads 411.0 re-measured as one consistent universe (`REVIEW_NOTES` 86 and 87); the delisting
+family in round 10, whose `nondistress` and `all` readings reach 412.0 on band-edge cells and no
+printed sentence distinguishes a merger delisting from any other (`REVIEW_NOTES` 94); and the joint
+convention row in round 11, the same-issuer rule, the near-frozen filter and the RMS sigma off
+together, 417.5 from an additive prediction of 385.0, recorded and not adopted under ship rule 3
+(`REVIEW_NOTES` 100). Round 8's near-miss census (`REVIEW_NOTES` 88) re-listed the first three and
+found nothing new; rounds 10 and 11 added the last two.
 The S7 row stays below because it is the one an outside reader asks about; every row needs a
 document or a file we do not hold.
 
@@ -296,7 +302,7 @@ document or a file we do not hold.
 | 1974-75 quote-only Nasdaq names behaving as in the paper's edition (Q2) | Table 1's and Table 3's shape cells: Q2's own 31 ✗ (top-5 and top-20: 9 in Table 1, 22 in Table 3), inside the 51 that the two tables' tails and loose bands contribute to class D's 75 ✗ | the 2002 CRSP file, or an archival quote source for 1973-82 Nasdaq: not available through WRDS (`REVIEW_NOTES` 41) |
 | 1999-2002 loose-pair population (Q1, Q9) | D, E and H, about 40 | the authors' universe list, which is not derivable from the printed aggregates |
 | which funds the 2002 CRSP carried as common stock (Q3) | Figure 1's rank; indirectly every top-5 statistic | the 2002 share-code coding: the legacy names table is back-filled with today's codes and the release notes are silent |
-| Transportation's two extra pairs per cohort (Q6) | its 4 level ✗, plus 6 tails | which of about 54 pairs per cohort differ; the sector count and the dispersion already match |
+| Transportation's two extra pairs per cohort (Q6) | its 4 level ✗, plus 6 tails | which of about 54 pairs per cohort differ; the sector count and the dispersion already match. The attribution is measured (`REVIEW_NOTES` 94): SIC 47xx carries 6.6% of the top-5 summed payoff and no top-5 pair has both legs in it, so holding it out removes payoff rather than adding it, and the top-5 book is railroad and airline pairs (4011/4011 alone 27% of the slots) |
 | the paper's own "all" portfolio (Q12) | Table 5 Panel B's "all" column, 1 ✗ and 5 ~ | the paper's daily "all" panel to be consistent with its monthly "all" - the two disagree inside the paper (`COVERAGE.md` item 4; `REVIEW_NOTES` 62) |
 
 Nothing in the first three stages is open. The remaining differences are in which securities
