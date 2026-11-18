@@ -1140,6 +1140,12 @@ lean on, and writes the record to `analysis/reversal_factor_audit.md`
    which is the scored series of SCORE_LOG rows 20-21 and the hypothesis section 3
    records.
 
+The constructions were ranked a third time since, against the covariance vector both Table 8 panels
+imply with the reversal factor's standard deviation free in a band: of 78 constructions, 2 close the
+norm gap in both panels, 2 keep the factor's direction after 1988 and 2 sit inside both bands, and
+none does all three. `claims/PANEL_A_RERANK.md` carries the targets, the rule and the tables
+(`REVIEW_NOTES` 103).
+
 ## How to update this page
 
 1. A new difference gets the next Q number, a row in the tracker (section 8), a node

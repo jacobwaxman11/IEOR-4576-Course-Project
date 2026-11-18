@@ -812,9 +812,13 @@ check / 32 tilde / 145 cross = 39.0, rate 0.20).
 1. Nothing in the pre-registered grid: 72 constructions were ranked on the paper's printed factor
    moments and none is closer than the shipped series in both subperiods (`REVIEW_NOTES` 73); 48 of the
    72 come closer to Table 7's loadings but only the shipped series keeps its Table 8 distance
-   (`REVIEW_NOTES` 82). Cost of a new construction: one regression pass over the shipped cache,
-   minutes, if the series already exists in the panels. Impact: 0.0 - the two printed signatures pull
-   toward opposite constructions (`GAPS.md` section 11, finding 5).
+   (`REVIEW_NOTES` 82); and on the third and sharpest target - the covariance vector both Table 8
+   panels imply, with the standard deviation free in a band - of 78 constructions (the 72 plus six
+   bottom-four-decile losers-only builds) only 2 close the norm gap in both panels, and both give up
+   the factor's direction in 1989-2002 (`REVIEW_NOTES` 103, `claims/PANEL_A_RERANK.md`). Cost of a new
+   construction: one regression pass over the shipped cache, minutes, if the series already exists in
+   the panels. Impact: 0.0 - the two printed signatures pull toward opposite constructions (`GAPS.md`
+   section 11, finding 5), and the third target rejects the constructions that satisfy either of them.
 2. **Table 7's market loadings are mostly the reversal column's** (`REVIEW_NOTES` 96,
    `claims/TABLE7_BETAS.md`): the market beta `theta` each printed book column requires is +0.91 to
    +2.05, all of one sign, and a single `theta` of +1.45 carries 97.5% of the summed squared mismatch,
@@ -856,6 +860,13 @@ check / 32 tilde / 145 cross = 39.0, rate 0.20).
   (each fixed by the paper's words or measured at 0.005 or less). The first version of the identity
   dropped the three `b_k beta_k` terms; the coordinator's control on our own books (one factor, eight
   columns, a known +1.2172) caught it, and the corrected values are the ones above.
+- 2026-11-18, `REVIEW_NOTES` 103 and `claims/PANEL_A_RERANK.md`: the 78 constructions re-ranked on the
+  factor both Table 8 panels imply (Panel A `|c_req|` 0.003208, `s_r` band 0.0608-0.0816; Panel B
+  0.001875, 0.0388-0.0566, both feasible). None passes: 2 close the norm in both panels, 2 keep Panel
+  B's direction, 2 sit inside both bands, and no construction does all three. The shipped series ranks
+  7th of 78 before 1989 and 63rd after; the two windows' rankings are negatively correlated
+  (Spearman -0.385), so the best pre-1989 construction is a different one from the best post-1988
+  one. Widening the bottom set to four deciles moves away from the target, not toward it.
 
 **Why it is unsure.** The paper never names the factor, and its two printed signatures disagree: the
 standard deviations want a long-only losers leg, the loading signs want a spread (`GAPS.md` section 11,
@@ -1176,13 +1187,13 @@ One line per condition: ID, current status, and the best remaining action.
 | T20 | recall readings R2-R5 | measured, not shipped | R3 +0.5 and R5's sign both contradict the text |
 | T21 | Table 6 draw readings | measured: +1.0 unsupported, 0.0 supported | none the text supports; the paper's draws are T28 |
 | T22 | combinations C1-C3 | measured, all lose | none left in the library |
-| T23 | 72 reversal constructions | measured, none passes; Table 7's loadings mostly the factor's | obtain the factor from the authors (T25); a stronger-market-beta construction would reach the small books (`REVIEW_NOTES` 96) |
+| T23 | the reversal constructions | measured, none passes on three targets (Table 8's moments, Table 7's loadings, both Table 8 panels' covariance vector) | obtain the factor from the authors (T25); a stronger-market-beta construction would reach the small books (`REVIEW_NOTES` 96), and Table 8's two panels do not want the same construction (`REVIEW_NOTES` 103) |
 | T24 | Table 4 Ibbotson block, 44 cells | needs data | export the five SBBI series from Morningstar Direct |
 | T25 | the paper's reversal factor, 200 cells | needs data | obtain the series from the authors |
 | T26 | the 2002 CRSP vintage | needs data | obtain the file; unblocks T07 and T08 |
 | T27 | the late-sample universe list | needs data | obtain the list; unblocks T06 and T13 |
 | T28 | Table 6's own draws | impossible | none; the draws are unpublished |
-| T29 | the paper's own arithmetic, 69 cells | impossible | none; it contradicts its own OLS identity |
+| T29 | the paper's own arithmetic, 69 cells | unreachable, not impossible | none; no identity is violated -- the printed columns are feasible for a band of reversal variances (`REVIEW_NOTES` 99) -- so the 35 coefficient cells are a construction target 3.5 % more co-moving with the four factors, and none of 78 constructions reaches it in both Table 8 panels (`REVIEW_NOTES` 103) |
 | T30 | Table 9 A transposed rows | impossible as printed | none; the swap is an inference, +0.5 point |
 | T31 | self-contradictions scoring no cell | impossible as printed | none; recorded as ambiguities |
 | T32 | the 1999 edition's disagreement, 12 cells | impossible on this data | none; the editions disagree |

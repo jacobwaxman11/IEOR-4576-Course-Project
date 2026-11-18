@@ -299,6 +299,9 @@ It does not measure a new reversal factor. And it does not say the paper's narra
 required factor has a 2.19 %/month premium and 7.23 % dispersion against the losers-only 1.27 % and
 6.85 %, so if the construction lead is pursued, that gap is what a candidate would have to close.
 
+The lead was pursued: `claims/PANEL_A_RERANK.md` ranks 78 constructions against this page's target
+in both Table 8 panels and none reaches it in both (`REVIEW_NOTES` 103).
+
 ## Reproducing
 
 ```bash
