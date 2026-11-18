@@ -1147,6 +1147,116 @@ stronger in market beta than any series we hold, and the two largest books stay 
 that the top-20 long book's market loading is consistent with the paper's factor (residual +0.018), so
 the loadings no longer argue against claim 16, which still fails on the level of the alpha.
 
+## 98. The large books' excess market exposure is the loose-pair tail's, and no universe reading the paper's words support removes it (2026-11-18): 411.0 -> 411.0 (investigation)
+
+Contract R11-A. The lead: R10-C (section 96) applied the full omitted-variable identity to
+Table 7 and left a book-level residual the reversal factor cannot carry - +0.10 to +0.15 in
+20-after-top-100, +0.19 to +0.29 in all pairs, against +0.015 to +0.035 in the four smallest
+books - with one hypothesis: the difference is upstream, in which pairs the formation selects.
+`claims/LARGE_BOOK_BETA.md` carries the tables; `scripts/experiments/large_book_beta.py`
+reproduces every number in one run off the shipped cache (474 cohorts, 474 months 1963-07 to
+2002-12, 2005 archives, nothing rebuilt). Baseline from this worktree: `.private/base`
+**411.0 of 865**, one "2005 archives" paragraph.
+
+**Has it been measured?** Searched `REVIEW_NOTES.md`, `REVIEW_NOTES_ARCHIVE.md`, `GAPS.md`,
+`TBD.md` and `claims/*.md` for `all-pairs`, `all pairs`, `market beta`, `share-classes`,
+`universe count`, `2057`, `Nasdaq`, `exchange`. What exists: section 81 and `S7_SUPPORT.md` on
+the share-class universe (score on all 865, Table 7 +4.5); sections 83/85/87 on the universe
+count and the pair count (2,008.9 against 2,057, -2.3%, on 865); `GAPS.md` section 4 on the
+late-sample exchange composition (formation profile and returns, not betas); `TBD.md` T12 (the
+era split, untestable against a print with no era split) and T16 (S7, withdrawn). **No note had
+ever measured a book's market beta by exchange, by size decile or by rank band**: sections 51,
+61, 73, 82 and 96 all hold the portfolio fixed and move the factor or the construction. New
+measurement, not re-scoring.
+
+**Pre-registration** (`$Q/.review/r11/A/PREREG.md`, before the first build): the paper's screen
+sentence (p. 803) quoted, the two quantities to be measured (the printed counts, the 729
+main-cache cells), the four book residuals, and the ship rule - the residual must move toward
+zero **and** the printed counts must be kept or improved - plus the prediction that the literal
+screen cannot touch a residual present in both halves.
+
+**The measurement is exact.** `large_book_beta.py` rebuilds each open position's daily leg
+payoffs and values from the CRSP daily panel with the engine's own conventions (eq. 2's
+`sum dL / sum L`; the shipped `--short-weights position` rule `sum Q_t r_t / sum Q_t`,
+`Q_t = max(Q_{t-1}(1 - r_{t-1}), 0)`) and masks positions into sub-books. `--verify` reproduces
+the cached `monthly.parquet` book rows for 24 cohorts and all six trading months each to
+**6.7e-16**, and the rank slices reproduce every number of section 96's decomposition (0.355 /
+0.404 / 0.656 / 1.137 long, 0.360 / 0.390 / 0.614 / 1.025 short). It also caught its own first
+defect: the window ended at the fifth trading month (`MonthEnd(5)`), which the verify check
+showed as a missing sixth month; the corrected run matches on six.
+
+**Where the excess sits: the loose-pair tail.** CAPM market loading, in excess of the bill, by
+rank band inside "all" (long book; the short book tracks it): **1-5 0.355, 1-20 0.404, 1-120
+0.534, 21-120 0.558, 101-120 0.656, 121-500 0.863, 501+ 1.276, all 1.137**. Contributions -
+each band's daily payoff per dollar of the whole book, which sum exactly to the book's beta -
+are **0.001 / 0.005 / 0.044 / 0.038 / 0.009 / 0.223 / 0.857** against 2.6% / 1.0% / 6.3% / 5.3%
+/ 1.1% / 20.3% / **73.3%** of the book's value-days and 9,075 / 36,039 / 220,329 / 184,291 /
+37,700 / 717,314 / **2,634,191** position-months. So ranks 501+ are three quarters of the book
+and 76% of its market exposure, while the top 120 pairs carry 4% of the beta and sit at or below
+the paper's own level (0.534 against the printed 0.586 and the implied 0.875).
+
+**By exchange** (read on the label day; Nasdaq has 348 months because CRSP carries no Nasdaq
+names in the first cohorts): long NYSE **1.049** (54.7% of value, 0.597 of the beta), AMEX
+**1.350** (5.5%, 0.099), Nasdaq **1.199** (39.8%, 0.427); short 0.958 / 1.218 / 1.080. No
+exchange carries the excess - every slice is above 1.0 on its own and every contribution is
+close to its value share.
+
+**By size** (CRSP deciles at formation, 1 = largest): long **0.989 / 1.067 / 1.115 / 1.138 /
+1.204 / 1.232 / 1.265 / 1.279 / 1.308 / 1.261** by decile, contributions 0.144 to 0.056 against
+value shares 13.8% to 5.8%. The gradient is real and small; the level is the problem - the
+largest decile alone is 0.989 against the paper's implied 0.875 for the whole book. Our all-pairs
+book's size mix (37.5% of value in the top three deciles) is also the paper's (0.40, Table 2
+Panel B), so composition is not available as an explanation.
+
+**By era** (Table 8's halves): the all-pairs book is **1.164 before 1989 and 1.089 after 1988**
+(short 1.064 / 0.947), and the tail is 1.308 / 1.218 with 71% / 87% of the book's exposure, so
+the residual is neither a pre-1989 nor a pre-1983-Nasdaq artefact. Through Table 8's own printed
+columns, with the panel's printed factor SDs and the identity, `theta` is +1.227 / +0.819 and
+the **All spread's** residual is **+0.034 / +0.007** (with the measured SDs, +0.082 / +0.047; at
+section 96's full-sample covariance, +1.268 / +0.723). **The spread matches the print; the books
+do not.** The excess is a common long-and-short exposure that cancels in the long-minus-short
+series, which is why Tables 1, 4 and 8 reproduce and Table 7's books do not. Table 8 Panel A's
+regressions are class A (`GAPS.md` section 11), so the pre-1989 comparison is weak evidence
+whatever it returns; Panel B is not class A and its All-column residual is +0.007.
+
+**The universe variants already built, read without a rebuild.** `table7_betas.py --cache-root`
+on every 474-cohort side cache carrying format-7 book rows. At the paper's `theta` = +0.724, the
+four large-book residuals: shipped **0.656 (+0.149) / 0.614 (+0.104) / 1.137 (+0.290) / 1.025
+(+0.186)**; `wide_main` 0.624 (+0.117) / 0.583 (+0.073) / 1.124 (+0.277) / 1.013 (+0.174);
+`wide_delist100` and `wide_no_leak` the same to 0.005; `allpx` identical to the shipped; and
+`wide_top3` 0.812 (+0.305) / 0.742 (+0.232) / 1.032 (+0.184) / 0.944 (+0.105). The share-class
+universe - the widest our data allows - moves the residual by **0.012 to 0.032**, an order of
+magnitude short; the size screen that does cut the all-pairs residual breaks 101-120 in the
+other direction and is Table 9 Panel A's robustness universe.
+
+**The pre-registered reading: the no-trade screen, read literally.** The paper's sentence
+(p. 803) is the extreme of our share rule (`--max-stale-share 0.95` drops a stock only when
+**more than 95%** of its formation days are near-frozen), so the reading is `--max-stale-share
+0.0`. Built in scratch (474 cohorts, 124 s at six workers, format 7):
+
+| | shipped | literal screen | printed |
+|---|---|---|---|
+| mean stocks per cohort | 2,293.1 | 1,847.5 (-19.4%) | 2,317 |
+| mean pairs per cohort | 2,008.9 | 1,607.1 (-21.9%) | 2,057 |
+| full check | **411.0 of 865** | **365.0 of 865** | |
+| the 729 main-cache cells | 350.0 | 304.0 (-46.0) | |
+| 101-120 long / short residual | +0.149 / +0.104 | **+0.225 / +0.168** | |
+| all long / short residual | +0.290 / +0.186 | **+0.312 / +0.212** | |
+
+Both runs print the "2005 archives" paragraph. The screen bites only where CRSP carries no
+volume field: measured on four formation windows, the 1974-75 universe falls 2,661 -> 911
+(-66%) at 0.0 while 1984-85, 1994-95 and 2000-01 are unchanged at every setting from 0.95 to
+0.0. **Verdict: closed** - both pre-registered conditions fail, the counts by 19-22% and the
+residuals by 0.02 to 0.08 in the wrong direction, and the reason is structural: a pre-1983-only
+screen cannot touch a residual that is 1.089 in the post-1988 half.
+
+**What happens to the score and the ledger.** Nothing: 411.0 of 865 before and after, no option,
+no default, no threshold, no typed paper value and no mark rule touched, every check printing
+its "2005 archives" paragraph. `TBD.md` T03 and T23 get one line each. The 729-cell comparison is
+the like-for-like one - the 136 side-cache cells were not rebuilt for the strict universe and are
+excluded there; the 365.0 line is reported beside it and mixes those three blocks, which is why
+it is not used for any verdict.
+
 ## Index of archived notes (1-77)
 
 Every number below is a live identifier. The text is in

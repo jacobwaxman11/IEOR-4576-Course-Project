@@ -160,6 +160,10 @@ t-statistic rows of the four columns; claim row 16 of `CLAIMS.md`. Mark: cross -
 - Round 4, `claims/TABLE7_REGRESSIONS.md` section 6: the short-side asymmetry replicates (short
   alpha -40 bp, t -2.44 for the top 5, against the paper's -44 bp, -2.74); the short book's share of
   the pair alpha is 52% / 49% against the paper's 81% / 68%.
+- 2026-11-18, `REVIEW_NOTES` 98 and `claims/LARGE_BOOK_BETA.md`: the top-20 long book measured as its
+  own rank band is 0.404 of market beta against the paper's implied 0.494, and the tail that carries
+  Table 7's residual sits in ranks 501+ (1.276 on 73.3% of the all-pairs book), so claim 16's book is
+  untouched by the residual in either direction and this row's readings stand as written.
 
 **Why it is unsure.** The pairs effect is real and the short/long asymmetry has the paper's sign;
 what fails is the size of the long alpha, and it is level-driven rather than estimator-driven. The
@@ -794,6 +798,11 @@ check / 32 tilde / 145 cross = 39.0, rate 0.20).
 - `GAPS.md` section 11 finding 5: the value-weighted bottom three deciles less the top three gets 7 of
   the 8 loading signs right and still lands at a Table 8 distance of 3.61, and overshoots the all-pairs
   market betas (1.048 / 0.977 against the printed 0.586 / 0.731).
+- 2026-11-18, `REVIEW_NOTES` 98 and `claims/LARGE_BOOK_BETA.md`: the +0.10 to +0.29 the reversal
+  column cannot carry is located by measurement - the rank-501+ book is 0.857 of the all-pairs long
+  book's 1.123 beta on 73.3% of its value while ranks 1-120 sit at 0.534 - and no universe reading the
+  paper's words support removes it (share classes 0.01-0.03, the literal no-trade screen worse on all
+  four books at -46.0 points), so a stronger `theta` construction is the only lever this row still has.
 - 2026-11-18, `REVIEW_NOTES` 96 and `claims/TABLE7_BETAS.md`: the decomposition of Table 7's market
   loading that does not assume the gap is the factor - five nested frames off the shipped cache, the
   required `theta` per column from the full omitted-variable identity (SMB +0.210, HML -0.282,

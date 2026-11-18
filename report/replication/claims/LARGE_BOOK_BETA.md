@@ -1,0 +1,317 @@
+# Where the large books' excess market exposure sits (round 11A)
+
+R10-C (`REVIEW_NOTES` 96, `TABLE7_BETAS.md`) applied the full omitted-variable identity to
+Table 7 and found a residual the reversal factor cannot carry. At the factor's market beta the
+paper's own columns imply (+0.724), the four top-5 and top-20 books land within 0.035 of the
+print, while 20-after-top-100 keeps **+0.15 / +0.10** and the all-pairs book **+0.29 / +0.19**
+of market loading. No construction the paper leaves open moves a loading by more than 0.005, so
+R10-C left one hypothesis: the difference is upstream, in **which pairs the formation selects**.
+
+This page answers where it is, by measurement. The answer is **the loose-pair tail**: ranks
+501 and beyond are 73.3% of the all-pairs book's value and carry 76% of its market exposure,
+while the top 120 pairs behave like the paper's. No exchange and no size slice concentrates
+it: every one of them is above 1.0. And no universe reading the paper's words support removes
+it: the share-class universe moves the four residuals by 0.01-0.03, and the literal no-trade
+screen moves all four the wrong way while costing 46.0 of the 865 cells.
+
+## 0. What the paper prints, and what is being compared
+
+> "Monthly risk profile for the long and short positions of the pairs portfolios formed and
+> traded according to the 'wait one day' rule discussed in the text. The returns in the bottom
+> half of the table are in excess of the 30-day Treasury bill returns. The risk adjustment
+> includes the Fama-French factors, as well as Momentum and the Reversal factors discussed in
+> the text." (Table 7's caption, p. 821)
+
+> "Monthly risk profile for portfolios of pairs formed and traded according to the 'wait one
+> day' rule discussed in the text, over the two subperiods between July 1963 and December 1988
+> (Panel A) and between January 1989 and December 2002 (Panel B)." (Table 8's caption, p. 822)
+
+> "The average number of pairs in the all-pair portfolio is 2057." (Table 1's caption, p. 807)
+
+Two different quantities are measured here and they must not be confused:
+
+* **the books** - Table 7's long and short series, which is where R10-C's residual lives;
+* **the spread** - the long-minus-short portfolio that Tables 1, 4 and 8 regress. Our spread's
+  CAPM beta matches Table 8's own implied value to +0.034 before 1989 and +0.007 after 1988, so
+  **the spread is not where the residual is**: it is a common exposure of the two books that
+  cancels when they are differenced.
+
+## 1. The measurement, and why it is exact
+
+`scripts/experiments/large_book_beta.py` reads the shipped cache's trade log, rebuilds every
+open position's daily leg payoffs and values from the CRSP daily panel with the engine's own
+conventions (eq. 2's `sum dL / sum L` for the long book; the shipped `--short-weights position`
+rule `sum Q_t r_t / sum Q_t` with `Q_t = max(Q_{t-1}(1 - r_{t-1}), 0)` for the short), and then
+computes the sub-books the cache does not keep. Nothing is rebuilt: 474 cohorts, 474 months
+1963-07 to 2002-12, French's 2005 archives.
+
+Because every position is a mask, a slice costs nothing extra, and the reconstruction is exact
+rather than approximate: `--verify` reproduces the cached `monthly.parquet` long and short book
+rows for the first 24 cohorts and all six trading months each, with a worst absolute difference
+of **6.7e-16**. As a second check, the rank slices reproduce R10-C's decomposition of Table 7
+to the last digit: top-5 long 0.355, top-20 long 0.404, 101-120 long 0.656, all long 1.137,
+and the matching short books 0.360 / 0.390 / 0.614 / 1.025.
+
+Two betas are reported for each slice. The **standalone** beta regresses the slice's own book
+series on Mkt-RF, which is what "the beta of the Nasdaq slice" means. The **contribution**
+regresses the slice's daily dollar payoff per dollar of the *whole* book, a series that sums
+across slices to the book's own return, so the contributions add up exactly to the book's beta
+and say where the exposure sits rather than where it would be if the slice were a portfolio of
+its own. Position-months are the sum over cohort-months of the mean daily open positions in the
+slice; the value share is the slice's share of the book's value-days.
+
+## 2. By era (Table 8's halves)
+
+| book | full sample (474) | before 1989 (306) | after 1988 (168) |
+|---|---|---|---|
+| all-pairs long | 1.137 | 1.164 | 1.089 |
+| all-pairs short | 1.025 | 1.064 | 0.947 |
+
+The residual is **not a pre-1989 artefact**: the all-pairs long book's market loading is 1.089
+after 1988, while the paper's own printed loadings imply 0.875 for that book once its implied
+factor (+0.724) is applied to them (`REVIEW_NOTES` 96, reading 2c).
+
+Table 8's printed columns through the identity, with the panel's own printed factor SDs
+(`beta_CAPM = b_M + sum_k b_k beta(F_k|M) + b_r theta`, `beta(F|M)` measured on the half's
+months, `theta` solved from the panel's printed loadings, R2 and SD with the printed reversal
+SD fixed):
+
+| half | theta | span | column | printed market | implied CAPM | ours | residual |
+|---|---|---|---|---|---|---|---|
+| pre | +1.227 | 0.950 | Top 5 | -0.434 | +0.014 | -0.047 | -0.061 |
+| pre | +1.227 | 0.950 | Top 20 | -0.312 | +0.040 | +0.010 | -0.030 |
+| pre | +1.227 | 0.950 | 20 after top 100 | -0.289 | +0.016 | +0.034 | +0.018 |
+| pre | +1.227 | 0.950 | All | -0.434 | +0.072 | +0.106 | **+0.034** |
+| post | +0.819 | 0.950 | Top 5 | +0.073 | +0.008 | +0.090 | +0.082 |
+| post | +0.819 | 0.950 | Top 20 | +0.048 | +0.037 | +0.036 | -0.001 |
+| post | +0.819 | 0.950 | 20 after top 100 | +0.002 | +0.036 | +0.069 | +0.033 |
+| post | +0.819 | 0.950 | All | -0.070 | +0.132 | +0.140 | **+0.007** |
+
+Read with the measured SDs instead of the printed ones, `theta` is +1.122 / +0.610 and the
+All-column residuals are +0.082 / +0.047. R10-C's own control on these panels returns
++1.268 / +0.723; the three readings differ in which sample's four-factor covariance the
+identity is solved on, and all three leave the spread inside 0.09 of the print. **Table 8 Panel A's regressions are class A** (`GAPS.md` section 11: its
+four printed FF/momentum loadings alone imply an R2 of 1.5-2.8), so the pre-1989 comparison is
+weak evidence whatever it returns; the post-1988 panel is not class A and its All-column
+residual is +0.007.
+
+## 3. By exchange
+
+Exchange is read for each leg on the cohort's label day (the last formation day). `X` is a
+delisting-day row, never a position's primary exchange, so it falls in "other" (0.4% of the
+book).
+
+| book | slice | beta (full) | before 1989 | after 1988 | contribution | position-months | value share |
+|---|---|---|---|---|---|---|---|
+| long | NYSE | 1.049 | 1.150 | 0.854 | 0.597 | 1,937,876 | 54.7% |
+| long | AMEX | 1.350 | 1.542 | 0.978 | 0.099 | 203,173 | 5.5% |
+| long | Nasdaq | 1.199 | 1.056 | 1.401 | 0.427 | 1,430,785 | 39.8% |
+| short | NYSE | 0.958 | 1.072 | 0.734 | 0.562 | 1,961,723 | 55.5% |
+| short | AMEX | 1.218 | 1.346 | 0.967 | 0.084 | 188,165 | 5.2% |
+| short | Nasdaq | 1.080 | 0.974 | 1.226 | 0.378 | 1,421,048 | 39.3% |
+
+Nasdaq legs have 348 months, not 474: the CRSP daily file carries no Nasdaq names in the first
+cohorts. Contributions sum to the book's 1.123 / 1.024 arithmetic beta.
+
+No exchange carries the excess. Each of the three is above 1.0 on its own, and each one's
+contribution is close to its value share (NYSE 54.7% of value, 53.2% of the beta; Nasdaq 39.8%
+and 38.0%; AMEX 5.5% and 8.8%). AMEX legs are the most market-exposed per dollar and the
+smallest slice. The one pattern worth stating: our Nasdaq long book is *more* exposed after
+1988 (1.401) than before (1.056), which is the direction the paper's own late-sample
+composition does not suggest; but the NYSE book alone (1.049) already exceeds the printed
+all-pairs loading of 0.586 and the paper's implied book beta of 0.875.
+
+## 4. By size
+
+CRSP size deciles at formation, 1 = largest, NYSE/AMEX breakpoints, the same kernel
+`composition_stats` uses for Table 2 Panel B.
+
+| decile | long beta | before 1989 | after 1988 | long contribution | position-months | value share |
+|---|---|---|---|---|---|---|
+| 1 (largest) | 0.989 | 0.992 | 0.983 | 0.144 | 484,275 | 13.8% |
+| 2 | 1.067 | 1.099 | 1.005 | 0.137 | 432,881 | 12.3% |
+| 3 | 1.115 | 1.181 | 0.987 | 0.128 | 404,716 | 11.4% |
+| 4 | 1.138 | 1.196 | 1.027 | 0.130 | 397,778 | 11.2% |
+| 5 | 1.204 | 1.283 | 1.051 | 0.128 | 388,331 | 10.9% |
+| 6 | 1.232 | 1.317 | 1.068 | 0.121 | 373,161 | 10.4% |
+| 7 | 1.265 | 1.318 | 1.167 | 0.112 | 345,353 | 9.5% |
+| 8 | 1.279 | 1.291 | 1.261 | 0.094 | 298,961 | 8.2% |
+| 9 | 1.308 | 1.315 | 1.301 | 0.074 | 239,476 | 6.6% |
+| 10 (smallest) | 1.261 | 1.218 | 1.357 | 0.056 | 206,902 | 5.8% |
+
+Short book, for completeness: decile 1 is 0.945 / 0.930 / 0.952 (contribution 0.143), decile 10
+1.001 / 0.925 / 1.130 (0.043), and the middle deciles run 0.99 to 1.14.
+
+Size does not carry the excess either. The gradient is real - the long book's beta rises from
+0.99 in the largest decile to 1.31 in the ninth - but **every decile is far above the print**:
+the largest 14% of the book is already at 0.99 against the paper's implied 0.875 for the whole
+book, and the contributions are almost exactly proportional to the value shares (13.8% of value
+gives 12.8% of the beta). The size composition is also right: our all-pairs book puts 13.8% of
+its value in decile 1 and 37.6% in the top three deciles against Table 2 Panel B's printed 0.40
+weight in the top three, so a composition mismatch in size is not available as an explanation.
+
+## 5. By the pair's rank inside "all"
+
+| band | long beta | before 1989 | after 1988 | long contribution | position-months | value share |
+|---|---|---|---|---|---|---|
+| 1-5 | 0.355 | 0.408 | 0.250 | 0.001 | 9,075 | 0.3% |
+| 1-20 | 0.404 | 0.486 | 0.243 | 0.005 | 36,039 | 1.0% |
+| 1-120 | 0.534 | 0.623 | 0.358 | 0.044 | 220,329 | 6.3% |
+| 21-120 | 0.558 | 0.648 | 0.382 | 0.038 | 184,291 | 5.3% |
+| 101-120 | 0.656 | 0.738 | 0.494 | 0.009 | 37,700 | 1.1% |
+| 121-500 | 0.863 | 0.973 | 0.648 | 0.223 | 717,314 | 20.3% |
+| 501+ | 1.276 | 1.308 | 1.218 | 0.857 | 2,634,191 | 73.3% |
+| all | 1.137 | 1.164 | 1.089 | 1.123 | 3,571,834 | 100% |
+
+Short book: 1-20 0.390, 21-120 0.527, 101-120 0.614, 121-500 0.782, 501+ 1.145, all 1.025,
+with contributions 0.005 / 0.036 / 0.009 / 0.204 / 0.779 / 1.024.
+
+**This is where the residual is.** Three statements, each one measured:
+
+1. **The excess grows monotonically with rank.** 0.355 in the top 5, 0.534 in the top 120,
+   0.863 in 121-500, 1.276 in 501+.
+2. **It is concentrated where the book's money is.** The 501+ band is 73.3% of the all-pairs
+   book's value and contributes 0.857 of its 1.123 arithmetic beta (76%); the top 120 pairs
+   are 6.3% of the value and 0.044 of the beta.
+3. **The top of the book behaves like the paper's.** The top-120 cumulative book is 0.534
+   against the printed all-pairs 0.586 and the paper's implied all-pairs book beta of 0.875;
+   the top-20 book is 0.404 against R10-C's arithmetic implied value of 0.494. Both are at or
+   below the paper's own level. It is the tail that is +0.4 above it.
+
+The era split says the same thing twice: the tail's beta is 1.308 before 1989 and 1.218 after,
+so the excess is not a pre-1983 Nasdaq artefact either, and its contribution is 0.809 of the
+book's 1.141 before 1989 (71%) and 0.952 of its 1.093 after 1988 (87%) - the tail carries a
+*larger* share of the book's exposure in the late sample, not a smaller one.
+
+**Arithmetic on an assumption, labelled as such.** If the paper's all-pairs book has the same
+rank mix as ours and its implied book beta of 0.875, then holding our 1-20, 21-120 and 121-500
+slices where they are, its 501+ slice would have to sit at about **0.91** against our 1.276 -
+i.e. the paper's loose pairs would have to be 0.37 less market-exposed than ours. That is not a
+measurement of their book; it is what the printed loadings require of it.
+
+## 6. What the slices say together
+
+The excess is a **common, long-and-short exposure of the loose-pair tail**, not a selection
+effect inside the book:
+
+* it is in both books (long 1.137, short 1.025, contributions 0.857 and 0.779 from 501+), so it
+  cancels in the spread - which is why Tables 1, 4 and 8 reproduce;
+* it is in every exchange and every size decile, so it is not a composition effect;
+* it is strongest where the pairs are loosest, and the loose pairs are 73% of the book.
+
+That combination explains the shape of the whole Table 7 block: the paper's printed *books* are
+0.586 / 0.731 while its printed *spread* is -0.145, and ours are 1.137 / 1.025 with a spread of
+0.112. A book-level common exposure of about +0.26 / +0.11 is what our tail adds, and it is
+invisible to the spread regressions the paper prints in Tables 1, 4 and 8.
+
+## 7. The universe variants already built (no rebuild)
+
+`table7_betas.py --cache-root` on every side cache that carries all 474 cohorts and the
+format-7 book rows. The four large books' CAPM beta, residual at the paper's `theta` = +0.724
+in brackets.
+
+| cache | reading | 101-120 long | 101-120 short | all long | all short |
+|---|---|---|---|---|---|
+| shipped `vol_common` | - | 0.656 (+0.149) | 0.614 (+0.104) | 1.137 (+0.290) | 1.025 (+0.186) |
+| `r7/A/wide_main` | share classes wide | 0.624 (+0.117) | 0.583 (+0.073) | 1.124 (+0.277) | 1.013 (+0.174) |
+| `r7/A/wide_delist100` | wide + delist at last price | 0.623 (+0.117) | 0.583 (+0.073) | 1.122 (+0.275) | 1.013 (+0.174) |
+| `r7/A/wide_no_leak` | wide, second share-class map | 0.628 (+0.121) | 0.585 (+0.075) | 1.124 (+0.277) | 1.013 (+0.174) |
+| `r7/A/wide_top3` | wide + top three size deciles | 0.812 (+0.305) | 0.742 (+0.232) | 1.032 (+0.184) | 0.944 (+0.105) |
+| `r10/coord/allpx` | every delisting at the last price | 0.656 (+0.149) | 0.614 (+0.104) | 1.137 (+0.289) | 1.025 (+0.186) |
+
+The share-class universe - the widest universe our data allows, and the one S7 measures - moves
+the four residuals by **0.012 to 0.032** toward zero, an order of magnitude short of the 0.10 to
+0.29 they have to lose, and it costs the printed pair count. The delisting readings move
+nothing. The one variant that cuts the all-pairs residual hard (+0.290 to +0.184) is the top
+three size deciles, Table 9 Panel A's robustness universe: it *raises* the 101-120 residuals
+(+0.149 to +0.305) and cannot be the main universe, because a book formed only from the largest
+30% of stocks cannot average 2,057 pairs per period.
+
+## 8. The pre-registered universe reading: the no-trade screen, read literally
+
+`PREREG.md` (this contract's scratch) fixed the reading before the build: the paper's screen
+sentence (p. 803)
+
+> "In each pairs formation period, we screen out all stocks from the CRSP daily files that have
+> one or more days with no trade."
+
+is the extreme of the share rule our universe row implements (`--max-stale-share 0.95` drops a
+stock only when **more than 95%** of its formation days are near-frozen); the literal reading is
+`--max-stale-share 0.0`.
+
+The counts, measured before the build and then again on it:
+
+| | shipped (0.95) | literal screen (0.0) | printed |
+|---|---|---|---|
+| mean stocks per cohort | 2,293.1 | **1,847.5** (-19.4%) | 2,317 |
+| mean pairs per cohort | 2,008.9 | **1,607.1** (-21.9%) | 2,057 |
+
+The pre-registered prediction - that the screen bites only where CRSP carries no volume field -
+holds on four formation windows measured here: at 0.0 the 1974-75 universe falls from 2,661 to
+911 stocks (-66%), and the 1984-85, 1994-95 and 2000-01 universes are unchanged at 1,966 /
+3,047 / 3,682 at every setting from 0.95 down to 0.0.
+
+The check, from the strict cache built in scratch (474 cohorts, format 7, 2005 archives
+paragraph present in both runs):
+
+| | shipped | literal screen |
+|---|---|---|
+| full check | **411.0 of 865** | **365.0 of 865** |
+| the 729 main-cache cells | 350.0 | 304.0 (-46.0) |
+| Table 7 | 34 / 20 / 82 = 44.0 | 29 / 21 / 86 = 39.5 |
+| Table 8 | 27 / 19 / 84 = 36.5 | 26 / 26 / 78 = 39.0 |
+| Table 3 | 58 / 44 / 37 = 80.0 | 46 / 36 / 57 = 64.0 |
+| Table 2 Panel B | 28 / 1 / 11 = 28.5 | 11 / 17 / 12 = 19.5 |
+
+The 136 side-cache cells (Tables 9A, 9B, 6) were not rebuilt for this universe and are excluded
+from the 729-cell comparison; the full-check line is reported beside it and mixes universes in
+those three blocks.
+
+And the residual, which is what the reading was built to test:
+
+| book | shipped | literal screen | change |
+|---|---|---|---|
+| 20 after top 100 long | 0.656 (+0.149) | 0.731 (+0.225) | **worse by 0.076** |
+| 20 after top 100 short | 0.614 (+0.104) | 0.678 (+0.168) | worse by 0.064 |
+| all long | 1.137 (+0.290) | 1.159 (+0.312) | worse by 0.022 |
+| all short | 1.025 (+0.186) | 1.050 (+0.212) | worse by 0.026 |
+
+**Verdict: closed.** The literal screen fails both pre-registered conditions - the counts move
+19-22% away from the printed ones and the four residuals grow - so it is neither a ship
+candidate nor a sensitivity worth carrying. The reason is the one the era split already gives:
+a screen that only changes the pre-1983 universe cannot touch a residual that is 1.089 in the
+post-1988 half, and what it removes from the early sample takes the book's best-matching pairs
+with it, which is why the residual grows rather than shrinks.
+
+## 9. Verdict and what this closes
+
+**The residual is the loose-pair tail's common market exposure.** Measured, not inferred: ranks
+501+ are 73.3% of the all-pairs book's value and 76% of its market beta; the top 120 pairs carry
+4% of the beta and sit at or below the paper's own level; every exchange and every size decile
+is above 1.0 on its own; the excess is in both books and cancels in the spread, which is why
+Tables 1, 4 and 8 reproduce while Table 7's books do not.
+
+**No reading the paper's text supports removes it.** The share-class universe - the only
+population change the paper's silence invites - moves the four residuals by 0.01-0.03 and loses
+the pair count. The literal no-trade screen makes all four worse and costs 46.0 points. The
+size screen that does cut the all-pairs residual (top three deciles) is Table 9 Panel A's
+robustness universe, breaks 101-120 in the other direction, and cannot be the main universe at
+2,057 pairs.
+
+What this does *not* say: it does not say the paper's loose pairs were less market-exposed than
+ours for a reason we can name - the identity says they must have been (section 5's arithmetic),
+not why. It also does not touch the scored set: no option, default, typed paper value or mark
+rule moves; 411.0 of 865 before and after.
+
+## 10. Reproduce
+
+    Q=/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish
+    $Q/.venv/bin/python scripts/experiments/large_book_beta.py \
+        --out $Q/.review/r11/A/slices --workers 6 --verify
+    for tag in r7wide r7wide_top3 r7wide_noleak r7wide_delist100 r10allpx; do ... done
+    $Q/.venv/bin/python scripts/experiments/table7_betas.py \
+        --cache-root $Q/.review/r11/A/cache_stale0 --json ... --report ...
+
+The slice run takes about four minutes at six threads off the shipped cache and writes only
+`--out`; the strict-screen cache took 124 s to build at six workers with
+`--max-stale-share 0.0`, and its check is `.private/stale0/tables/replication_check.md`.
