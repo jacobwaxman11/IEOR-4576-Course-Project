@@ -1035,6 +1035,87 @@ IDs: T01-T05 the claims, T06-T15 the questions, T16-T23 the levers, T24-T28 the 
 
 **The draft it replaces.** The worktree carried an uncommitted four-line draft ending in a garbled token; its four verifiable facts (the paper citation, the 411.0 of 865 score, the SCORE_LOG row 29 reference, and the .private/r9_base run with its score line and 2005-archives paragraph) were audited and correct, the page around them was incomplete, and it was rewritten. 32 conditions.
 
+## 99. Class A audited independently: the write-off's reason is retracted by the page that states it (2026-11-18): 411.0 -> 411.0 (audit)
+
+Contract R11-B. No cell moves and no option ships: the work is
+`scripts/experiments/class_a_audit.py`, `claims/CLASS_A_AUDIT.md`, the machine record
+`analysis/class_a_audit.json`, this section, one line in TBD T29, and `tests/test_class_a_audit.py`.
+The baseline was reproduced first from this worktree (411.0 of 865, one "2005 archives" paragraph),
+and the script was written without opening `scripts/paper_consistency.py` or its JSON; those were
+read only after its own numbers were fixed, so the comparison in the claims page is a comparison and
+not a copy.
+
+**The cell list, reproduced.** 69 cells, 5 / 9 / 55 = 9.5: Table 8's pre-1989 block (28 coefficient
+cells), its 24 t-statistics, its post-1988 101-120 column (7) with its 6 t-statistics, and Table 2
+Panel B's decile row (4). The typed paper values were cross-checked against the PDF text layer by
+printing: 130 Table 8 numbers and the Table 2 decile row, **no mismatches**, so there is no
+transcription typo to report. (The layer writes a minus sign as `7`: `70.43395` is `-0.43395`.)
+
+**Finding 1 is not an identity violation, and GAPS section 11 says so.** The four printed
+FF/momentum loadings carry 1.53 / 1.46 / 1.33 / 2.60 times the dependent variable's own variance,
+and the correlation each column needs with the four-factor fit is 0.952 / 0.947 / 0.931 / 0.912 --
+every one inside [-1, 1], so **every column is feasible alone**. The cross term is free to be
+negative; the multiple above one is a diagnostic, not a bound. Section 11 records exactly this
+correction ("the earlier version of this document was wrong to call it one") and then section 2's
+class-A row and T29 both keep the retracted form of the argument. That is the finding.
+
+**The joint test, and the band.** One reversal series with a covariance vector `c` and a variance
+`v` must satisfy four variance identities. With `v` at the printed 0.07228 that is a 4x4 linear
+system, exactly identified: least-squares residual 0, rank 4, condition number 103. Feasibility is
+positive semidefiniteness of the 5x5 covariance, and the implied factor's `R2` on the four is
+**0.943** under the measured covariance and 0.943 under the covariance rescaled to the printed
+factor SDs, so neither `Sigma` choice changes the verdict. Leaving `v` free makes `c` affine in `v`,
+so the feasible reversal variances form the interval **[0.0608, 0.0815]**, which contains the
+printed 0.07228: the panel is feasible for a band of factors, not at one knife-edge point.
+Perturbing every input within half a unit of its last printed digit gives 99.6 % of 10000 draws
+feasible (1st / 50th / 99th percentile 0.928 / 0.946 / 0.992).
+
+**The series we hold is the factor the panel implies.** The scored reversal series -- the
+equal-weighted bottom three prior-month deciles, whose standard deviation the check prints as
+0.06852 -- has covariance `|c|` 3.5 % short of the required vector with a **cosine of 0.999**, an
+`s_r` inside the feasible band, and a span of **0.949** against the required 0.943. French's
+`ST_Rev`, which section 11 contrasts the required 95 % with, spans 0.259 -- and `ST_Rev` is not the
+scored series. Re-running the printed loadings' own variance identity with the scored series'
+moments gives `R2` of 0.13 / 0.15 / 0.18 / 0.50 against the printed 0.19 / 0.23 / 0.26 / 0.70: a
+3.5 % shortfall in `|c|` is worth 0.20 of `R2` on the "all" column through the near-cancellation.
+So the cells are a construction target -- a losers-only portfolio about 3.5 % more co-moving with
+the four factors -- not a paper-side wall.
+
+**The other three premises.** Panel B's 101-120 column **fails no identity check**: its four
+loadings carry 0.15 of the variance against the printed `R2` of 0.19, it needs `|rho| = 0.36`, and
+the whole Panel B joint test is feasible (0.806 on our covariance, 0.784 rescaled; condition number
+9.3). The mean identity agrees with it as it does for Panel A (Panel B premium 2.596 / 2.564 / 2.656
+/ 2.602 % a month, spread 0.09 pp; Panel A 2.181 / 2.182 / 2.184 / 2.185 %, spread 0.004 pp).
+Table 2 Panel B's decile row is not portfolio-invariant in the sense of a constraint -- a constant
+row is a description -- and it carries a sharper fact: a mean gap between *mixed* pairs cannot be
+below one, so the printed 0.97 requires same-decile pairs contributing zeros to a mixed average.
+REVIEW_NOTES 34 already established that our 1.67 / 1.74 / 2.17 / 2.64 against 0.97 is a population
+fact about the pair pool (Q2 and Q5), not a formula we failed to guess. Of the 30 t-statistics, the
+standard error each implies (`coef / t`) is matched by our own six-lag Newey-West standard error to
+within a factor of 1.8 in every cell, and **three t-statistics out-mark their own coefficient** (`pre_hml` all at
+2.8 % against a cross, `pre_smb` top 20 and `pre_market` all at 24 % against crosses): a t is
+reached by a noisier series, not a better one.
+
+**The comparison with `paper_consistency.py`, and what it traced.** Its numbers reproduce except
+for three items, all traced. (1) Its Panel A joint `R2` of **0.950** is computed from
+`scripts/paper_cells.json`'s three-significant-figure loadings (`-0.434` for the printed `-0.43395`);
+feeding those values back reproduces 0.9509 exactly, while the printed five-decimal transcriptions
+give 0.9434 -- so GAPS section 11's headline is 0.007 high for a reason no reader can see, and the
+verdict is unchanged. (2) Its rounding band perturbs each loading within half a unit of its *third
+significant figure*, ~30x wider than the paper's five printed decimals, which is why 98.2 % of its
+draws are feasible with the 99th percentile at 1.006; at the printed precision the per-column test
+survives 100 % and the joint test 99.6 %. (3) It reads factors at the module default vintage
+(`current`), so its implied reversal premiums are 2.188 / 2.187 / 2.185 / 2.189 and 2.693 / 2.654 /
+2.617 / 2.652 against the 2005 archives' 2.181 / 2.182 / 2.184 / 2.185 and 2.596 / 2.564 / 2.656 /
+2.602; the within-panel agreement it claims is unaffected. And it never measures the span of the
+series the check actually scores.
+
+**Verdict per group.** Paper-side unreachable is wrong for all five groups except as it is about
+our own construction: Panel A's regressions and t-statistics, Panel B's 101-120 regression and
+t-statistics and the Table 2B row are each "unreachable, but for a different reason than GAPS
+states", and the first three are a construction lead the coordinator can price separately. No cell
+is re-marked, no class assignment changes, and no option is added.
+
 ## Index of archived notes (1-77)
 
 Every number below is a live identifier. The text is in

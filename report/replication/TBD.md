@@ -963,6 +963,15 @@ Panel B's decile row, with their 30 t-statistics; class A, 69 cells, 5 check / 9
   and about 2,057 pairs.
 - `scripts/paper_consistency.py` and `tests/test_paper_consistency.py`: 15 OK lines on the committed
   inputs (`GAPS.md` section 11, "Reproducing").
+- Round 11, `scripts/experiments/class_a_audit.py` and `claims/CLASS_A_AUDIT.md` (REVIEW_NOTES 99):
+  the premise above was re-derived independently and **does not hold** -- Panel A's columns are each
+  feasible (`|rho|` 0.912-0.952), jointly feasible for a band of reversal variances
+  `s_r` 0.0608-0.0815 around the printed 0.07228 (implied `R2` on the four factors 0.943), and the
+  scored losers-only series itself sits on that factor (cosine 0.999, span 0.949 against the required
+  0.943); Panel B's 101-120 column fails no identity check, and the decile row is a population fact
+  (REVIEW_NOTES 34) rather than arithmetic. What is left is a construction target: a losers-only
+  series about 3.5 % more co-moving with the four factors, worth 0.13-0.50 of `R2` against the
+  printed 0.19-0.70.
 
 **Why it is unsure.** The cells are printed, so they are part of the denominator; but they are
 inconsistent with the paper's own other printed statistics.
