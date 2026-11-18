@@ -162,8 +162,9 @@ The identity SE is up to 48 % *tighter* than the printed t implies and never mor
 where it is tighter, the gap is the Newey-West correction the paper states it uses (p. 822), which
 our own six-lag standard errors show is of that order.
 
-**Three t-statistics are reachable even where their coefficient is not** -- the t earns a better
-mark than the coefficient in the same column:
+**Three t-statistics score better today than the coefficient in their own column** -- the mark the
+check reads is the ratio `our t / printed t`, so a standard error the right size can carry a worse
+coefficient to a better mark:
 
 | cell | our t / printed t | our coefficient / printed | marks (t, coefficient) |
 |---|---|---|---|
@@ -173,7 +174,10 @@ mark than the coefficient in the same column:
 
 Two more t-cells land inside 25 % without out-marking their coefficient: `pre_hml` 101-120
 (-2.08 / -1.84) where the coefficient itself is a check, and `pre_all` reversal (6.29 / 7.98) where
-the coefficient is a tilde too.
+the coefficient is a tilde too. Counted over the group: **1 of 24 within 10 % and 5 of 24 within
+25 %** on the pre-1989 block, and **0 of 6 within 10 % and 0 of 6 within 25 %** on Panel B's 101-120
+column -- which is why section 6 calls no group reachable and treats this as a property of the
+standard errors.
 
 The first three are the interesting ones: a t-statistic is reached by a *noisier* series, not a
 better one, so a check on a t where the coefficient misses is scored by the compensating standard
@@ -269,12 +273,17 @@ deciles are -- a construction question (weighting, decile set, universe), not an
 
 ## 6. Verdict per cell group
 
+One convention throughout: **a group is reachable only if a reading the paper supports could reach its
+marks**, and the distance today is quoted so a reader can check it. No group below is called reachable.
+The one place a standard error is not the obstacle is three individual t-cells in section 3, where the
+t already scores better than its own coefficient.
+
 | group | cells | verdict |
 |---|---|---|
 | Panel A regressions (p. 822) | 28 | **unreachable, but for a different reason than GAPS states** -- no identity is violated; the panel is feasible for a band of factors and the scored losers-only series nearly is one. Filed as a construction lead. |
-| Panel A t-statistics | 24 | **unreachable, but for a different reason** -- they follow their coefficients through Newey-West standard errors that the identity reproduces to within one estimator choice. Five are reachable where the coefficient is not. |
+| Panel A t-statistics | 24 | **unreachable, but for a different reason** -- they follow their coefficients through Newey-West standard errors the identity reproduces to within one estimator choice: 1 of the 24 is within 10 % of its printed t and 5 of 24 within 25 %. **Three out-mark their own coefficient** (`pre_hml` all, `pre_smb` top 20, `pre_market` all), which is a fact about their standard errors, not a reading that reaches the cells. |
 | Panel B 101-120 regression | 7 | **unreachable, but for a different reason** -- it fails no identity check; it is feasible alone (`|rho| = 0.36`) and inside a feasible panel. It is class C's reversal-factor problem, not a paper-side impossibility. |
-| Panel B t-statistics | 6 | **reachable** in the sense above: our standard errors span the printed ones. |
+| Panel B t-statistics | 6 | **unreachable, but for a different reason** -- **0 of the 6 are within 10 % and 0 of 6 within 25 %** of their printed t today; what is matched is the precision (our Newey-West SE / the printed implied SE is 0.62 to 1.59), so the standard errors are not the obstacle and the coefficients are: this is class C's reversal-factor gap, not an identity. |
 | Table 2B decile row | 4 | **unreachable, but for a different reason** -- the printed row is below the floor of the statistic it names (0.97 < 1), so it is not a mean of integer gaps; and our 1.7-2.6 is the population difference REVIEW_NOTES 34 already measured. Not paper-side arithmetic. |
 
 **For the coordinator, with no option added this round.** The lead is a losers-only reversal series

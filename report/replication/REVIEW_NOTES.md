@@ -1119,11 +1119,17 @@ survives 100 % and the joint test 99.6 %. (3) It reads factors at the module def
 2.602; the within-panel agreement it claims is unaffected. And it never measures the span of the
 series the check actually scores.
 
-**Verdict per group.** Paper-side unreachable is wrong for all five groups except as it is about
-our own construction: Panel A's regressions and t-statistics, Panel B's 101-120 regression and
-t-statistics and the Table 2B row are each "unreachable, but for a different reason than GAPS
-states", and the first three are a construction lead the coordinator can price separately. No cell
-is re-marked, no class assignment changes, and no option is added.
+**Verdict per group.** All five groups are **"unreachable, but for a different reason than GAPS
+states"** -- not one of them is paper-side unreachable, which is what this audit set out to test. The
+two coefficient groups, Panel A's 28 and Panel B's 7, are the construction lead: a losers-only series
+about 3.5 % more co-moving with the four factors. The 30 t-statistics follow their coefficients
+rather than adding a constraint of their own: 1 of Panel A's 24 is within 10 % of its printed t and 5
+of 24 within 25 %, and **three out-mark their own coefficient** (`pre_hml` all at 2.8 %, `pre_smb` top
+20 and `pre_market` all at 24 %), which is a fact about the standard errors and not a reading that
+reaches the cells; the six Panel B cells are 0 of 6 within 10 % and 0 of 6 within 25 % today, with
+the same matched precision (our Newey-West SE / the printed implied SE, 0.62 to 1.59). No group is
+called reachable in this section. No cell is re-marked, no class assignment changes, and no option is
+added.
 
 ## Index of archived notes (1-77)
 

@@ -971,7 +971,9 @@ Panel B's decile row, with their 30 t-statistics; class A, 69 cells, 5 check / 9
   0.943); Panel B's 101-120 column fails no identity check, and the decile row is a population fact
   (REVIEW_NOTES 34) rather than arithmetic. What is left is a construction target: a losers-only
   series about 3.5 % more co-moving with the four factors, worth 0.13-0.50 of `R2` against the
-  printed 0.19-0.70.
+  printed 0.19-0.70. No class-A group is closed as paper-side arithmetic: the two coefficient groups
+  are that construction target, and the 30 t-statistics follow their coefficients (three of the 24
+  Panel A cells out-mark theirs; none of the six Panel B cells is within 25 % today).
 
 **Why it is unsure.** The cells are printed, so they are part of the denominator; but they are
 inconsistent with the paper's own other printed statistics.
