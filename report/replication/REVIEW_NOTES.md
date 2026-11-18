@@ -2136,16 +2136,25 @@ span, still above three times `ST_Rev`'s, and the 0.9434 is still implausible as
 (`git diff --name-only` lists no driver file) and mentions `paper_consistency.py` only in a doc
 string (line 2969), so the script is not on the check's path. Confirmed by measurement: two
 consecutive `--aggregate-only` runs of the baseline command into `.private/base` and
-`.private/base_b` produce `replication_check.md` files that `diff` shows identical apart from
-`cmp`'s single byte offset at line 106, the figure path each run prints for its own out-root
-(`Plot: .private/base[_b]/figures/figure1.png`); 411.0 and one "2005 archives" paragraph in both.
+`.private/base_b` produce `replication_check.md` files that `cmp` reports as differing at a
+single offset - line 106, the figure path each run prints for its own out-root
+(`Plot: .private/base[_b]/figures/figure1.png`) - and `diff` calls identical once that path is
+normalised; 411.0 and one "2005 archives" paragraph in both. A third run on the committed tree
+(`.private/base_final`) repeats it.
 
 ### Test count, lint, and the baseline
 
 `pytest tests/ -q` **416 passed / 10 skipped -> 418 passed / 10 skipped** (the two new tests; the
 `test_paper_consistency.py` edits do not add tests). `ruff check` clean on the whole repo. The
 baseline command run last, after every edit, prints **411.0 of 865** with the "2005 archives"
-paragraph once (`.private/base`, `.private/base_b`).
+paragraph once (`.private/base`, `.private/base_b`, `.private/base_final`).
+
+Four assertions in `tests/test_paper_consistency.py` moved with the fix, and **none was relaxed**:
+the joint-R2 test now reads the script's own `typed_table8()` inputs and pins 0.943 instead of
+0.950 (tolerance unchanged at +-0.005), the print-rounding share pins 0.998 instead of 0.982
+(unchanged +-0.04), the ST_Rev span 0.256 -> 0.259 (unchanged +-0.02), and the `factors` fixture
+loads the scored vintage. No test was deleted, no tolerance widened, and no gate constant was
+lowered: `THREE_DP_MATCHES` went 7 -> 8.
 
 ### For the coordinator (files I do not own, left untouched)
 
