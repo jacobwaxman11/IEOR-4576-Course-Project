@@ -977,7 +977,9 @@ Panel B's decile row, with their 30 t-statistics; class A, 69 cells, 5 check / 9
 inconsistent with the paper's own other printed statistics.
 
 **Why it cannot be reproduced.** Impossible as printed: an OLS identity and a portfolio-invariant row
-cannot both hold.
+cannot both hold. The identity half is withdrawn by round 11 (`REVIEW_NOTES` 99): the printed
+columns are feasible, and the reason these cells miss is a reversal construction and a pair pool,
+not the paper's arithmetic. The mark stays cross; the reason does not.
 
 ### T30 - Table 9 Panel A's transposed skewness and kurtosis rows
 
