@@ -238,8 +238,8 @@ which vintage every other number is read on:
 | post | market / SMB / HML / momentum | 0.04390 / 0.03856 / 0.03641 / 0.04926 | 0.04407 / 0.03887 / 0.03644 / 0.04937 | 0.04449 / 0.03885 / 0.03359 / 0.04941 |
 
 **8 of 8 printed standard deviations at three decimals on the 2005 archives, 7 of 8 on today's
-files**, the miss being post-1988 HML (0.03359 against 0.03641, 7.8 % low) -- the same miss
-REVIEW_NOTES 72 records. `paper_consistency.py` reads today's files, so every level it prints is
+files**, the miss being post-1988 HML (0.03359 against 0.03641, -7.7 %, the figure REVIEW_NOTES
+72's own table prints). `paper_consistency.py` reads today's files, so every level it prints is
 that vintage's; the cells the check scores are the 2005 archives'.
 
 ## 5. How close the series we hold are to the factor the panel implies
