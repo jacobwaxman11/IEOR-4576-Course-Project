@@ -11,8 +11,13 @@ import numpy as np
 DECILES = 10
 
 
-def draw_general(rng, events, panel, reps, prior, near, complete, prior_entry):
-    """Draw two stocks per opening under the near/complete screens."""
+def draw_general(rng, events, panel, reps, prior, near, complete, prior_entry,
+                 pair_decile="own"):
+    """Draw two stocks per opening under the near/complete screens.
+
+    ``pair_decile`` (CONTRACT_R10D R-C) picks the decile each pool is read from:
+    the leg's own (default), the long true leg's for both, or the short one's.
+    """
     n = len(events)
     stats = {"events": n, "no_decile": 0, "bucket_too_small": 0}
     col_of = {int(p): i for i, p in enumerate(panel.permnos)}
@@ -41,12 +46,13 @@ def draw_general(rng, events, panel, reps, prior, near, complete, prior_entry):
             ok = (bad[int(closed[i]) + 1] - bad[int(opened[i])]) == 0
         pools = []
         for pos in (pa, pb):
-            dec = int(np.searchsorted(edges, pos, side="right")) - 1
+            src = pos if pair_decile == "own" else (pa if pair_decile == "long" else pb)
+            dec = int(np.searchsorted(edges, src, side="right")) - 1
             dec = min(max(dec, 0), DECILES - 1)
             lo, hi = int(edges[dec]), int(edges[dec + 1])
             if near > 0:
-                lo = max(lo, pos - near)
-                hi = min(hi, pos + near + 1)
+                lo = max(lo, src - near)
+                hi = min(hi, src + near + 1)
             pool = np.arange(lo, hi)
             if ok is not None:
                 pool = pool[ok[cols[pool]]]

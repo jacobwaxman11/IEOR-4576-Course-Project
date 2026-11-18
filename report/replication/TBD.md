@@ -697,13 +697,21 @@ readings are alternatives to the shipped draw.
 
 **What can still be tried.**
 
-1. A draw definition not yet tried: the paper states the draw (the same prior-month return decile) but
-   not the crossing, the leg record or the breakpoint set. Four readings are measured and none beats
-   13.0 of 48. Cost: 200 replications, 623 s at six workers (`REVIEW_NOTES` 87). Impact: at most 0.5
-   point above the shipped 13.0.
+1. Nothing that the paper's words support. The twelve construction choices the bootstrap leaves open
+   are listed with their quotes in `claims/TABLE6_CONSTRUCTION.md`: five are fixed by a quoted
+   sentence (the trigger, the close, the delisting close, the capital basis, eqs. (2)-(3)), five were
+   measured before round ten, and the last two were measured in round ten (`REVIEW_NOTES` 97). The
+   measured room is +1.0 of 48 (411.0 -> 412.0, `--pool panel` or `--pair-decile long|short`), and
+   every point of it comes from readings whose level rows all cross; the best-supported untried
+   reading (`--prior-month trading`, the caption's "on the day the position is opened") scores 0.0.
+   Cost: 200 replications, 331-1,080 s per reading at 4-6 workers.
 
 **What has been tried.**
 
+- 2026-11-18, `REVIEW_NOTES` 97 and `claims/TABLE6_CONSTRUCTION.md`, at 200 replications: the panel
+  decile population 14.0 of 48 with all 16 mean and all 16 median cells crosses, one decile per pair
+  14.0 (long) and 12.0 (short), the caption's 21-trading-day decile month 13.0, against the
+  shipped 13.0 (8 / 10 / 30).
 - 2026-11-17, `REVIEW_NOTES` 75 and `claims/TABLE6_READINGS.md`: the random pair's own crossing 0.5,
   the ten nearest prior-month ranks 12.0, a full return record over the trade 13.0, all-CRSP decile
   breakpoints 13.0 of 48, against the shipped 13.0.
@@ -1080,7 +1088,7 @@ One line per condition: ID, current status, and the best remaining action.
 | T18 | Table 3 first-formation-day label | measured, rejected | none; one cell, no textual support |
 | T19 | `last_px` delisting close | measured, rejected | none; it is the paper's robustness variant |
 | T20 | recall readings R2-R5 | measured, not shipped | R3 +0.5 and R5's sign both contradict the text |
-| T21 | Table 6 draw readings | measured, none better | one untried draw definition at most, +0.5 |
+| T21 | Table 6 draw readings | measured: +1.0 unsupported, 0.0 supported | none the text supports; the paper's draws are T28 |
 | T22 | combinations C1-C3 | measured, all lose | none left in the library |
 | T23 | 72 reversal constructions | measured, none passes | obtain the factor from the authors (T25) |
 | T24 | Table 4 Ibbotson block, 44 cells | needs data | export the five SBBI series from Morningstar Direct |
