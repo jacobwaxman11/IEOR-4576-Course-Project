@@ -58,7 +58,8 @@ where the definition (not the level) is the question.
 ## 2. The groups
 
 Ten groups cover the 77 families, because a group shares one estimator: the same function
-computes every family in it, on the series the paper names for that table.
+computes every family in it, on the series the paper names for that table. Table 6 is an
+eleventh row, listed but not measured (class I, R10-D).
 
 | group | families | cells | points | crosses outside A and C | what it is |
 |---|---|---|---|---|---|
