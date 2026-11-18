@@ -807,12 +807,18 @@ but the five-source sweep (section 15) moved Table 3 by at most 6 of 135 points 
 Every number in this section is either (a) printed in the paper, or (b) computed by
 `scripts/paper_consistency.py` from the factor series the paper's own "Factor sd" column
 identifies; the machine record is `analysis/paper_consistency.json`, and
-`tests/test_paper_consistency.py` pins the headline figures so they cannot rot:
+`tests/test_paper_consistency.py` and `tests/test_paper_consistency_agreement.py` pin the
+headline figures so they cannot rot:
 
 ```bash
 python scripts/paper_consistency.py            # prints the tables, exits non-zero on drift
 python scripts/paper_consistency.py --json report/replication/analysis/paper_consistency.json
 ```
+
+The script reads **French's 2005 archives**, the vintage the paper had and every scored check
+runs, and Table 8's loadings at their **printed five decimals** - both fixed in R12 (contract
+R12-A, `REVIEW_NOTES` 102, on the audit of `REVIEW_NOTES` 99). Every figure below is the
+regenerated output, and the vintage is printed in it on the `Factors:` line.
 
 No cohort cache is needed. The factor sections need French's public zips and the
 Goyal-Welch workbook; the Table 4 Ibbotson control additionally needs the WRDS
@@ -849,15 +855,16 @@ Table 8 prints a "Factor sd" column, once per panel. Compared with the series we
 | panel | market | SMB | HML | momentum | reversal |
 |---|---|---|---|---|---|
 | pre-1989 printed | 0.04580 | 0.02923 | 0.02597 | 0.03506 | 0.07228 |
-| pre-1989 measured | 0.04595 | 0.02919 | 0.02601 | 0.03497 | 0.02588 (French `ST_Rev`) |
+| pre-1989 measured | 0.04580 | 0.02920 | 0.02610 | 0.03500 | 0.02588 (French `ST_Rev`) |
 | post-1988 printed | 0.04390 | 0.03856 | 0.03641 | 0.04926 | 0.04448 |
-| post-1988 measured | 0.04449 | 0.03885 | **0.03359** | 0.04941 | 0.04032 (French `ST_Rev`) |
+| post-1988 measured | 0.04407 | 0.03887 | 0.03644 | 0.04937 | 0.04032 (French `ST_Rev`) |
 
-Seven of the eight printed FF/momentum standard deviations reproduce ours to three
-decimals. The miss is post-1988 HML, 0.03641 printed against 0.03359 measured: close,
-but not a three-decimal match, and it is the only one. That is enough to identify the
-four Fama-French/momentum factors as the series we hold, in the vintage we hold, while
-leaving the usual small vintage differences in place.
+**All eight** printed FF/momentum standard deviations reproduce ours to three decimals on
+the 2005 archives this section reads. On today's files the same test misses one, post-1988
+HML (0.03641 printed against 0.03359 measured, -7.7 %), which is why this section used to
+report seven of eight: that was a vintage artefact of the script's old default, not a
+loose match (`REVIEW_NOTES` 99's vintage table, `REVIEW_NOTES` 102). Either way the four
+Fama-French/momentum factors are the series we hold.
 
 The reversal factor is the one series the paper prints statistics for but that we
 cannot name: its printed standard deviation is **2.8x** French's short-term reversal
@@ -892,8 +899,8 @@ That is the first thing to look at, and it is a diagnostic rather than a contrad
 |---|---|---|---|---|---|
 | top 5 | 2.259 % | 0.19 | 1.53× | 1.95× | 0.952 |
 | top 20 | 1.689 % | 0.23 | 1.46× | 2.03× | 0.947 |
-| 101-120 | 1.527 % | 0.26 | 1.32× | 1.86× | 0.932 |
-| all | 1.651 % | 0.70 | 2.59× | 3.92× | 0.911 |
+| 101-120 | 1.527 % | 0.26 | 1.33× | 1.85× | 0.931 |
+| all | 1.651 % | 0.70 | 2.60× | 3.92× | 0.911 |
 
 **The four-loading total is not a bound, and the earlier version of this document was
 wrong to call it one.** It argued that the four-factor R² is a lower bound for the
@@ -908,7 +915,7 @@ var(b_ff'f + b_rev r) = b_ff' Sigma b_ff  +  2 b_rev cov(r, b_ff'f)  +  b_rev^2 
 whose cross term is free to be negative. A column can therefore have its four loadings
 alone exceed `sigma_y^2` and still be realised, by a reversal factor strongly
 anti-correlated with them. The printed columns require exactly that: `rho` of
-**−0.952 / −0.947 / −0.932 / −0.911**, every one inside [−1, 1]. Each column is feasible
+**−0.952 / −0.947 / −0.931 / −0.911**, every one inside [−1, 1]. Each column is feasible
 on its own.
 
 Worked example, "all", pre-1989, diagonal terms:
@@ -922,7 +929,7 @@ Worked example, "all", pre-1989, diagonal terms:
                          5.672e-4      against sigma_y^2 = (0.01651)^2 = 2.726e-4
 ```
 
-The diagonal is 2.08× the total variance and the measured cross terms take it to 2.59×,
+The diagonal is 2.08× the total variance and the measured cross terms take it to 2.60×,
 so the reversal factor has to supply a large *negative* covariance with the four-factor
 fit to bring the total back to the printed 0.70.
 
@@ -940,16 +947,25 @@ exactly when the four factors do not explain more than all of its variance:
 
 | panel | R² of the implied reversal factor on Mkt-RF/SMB/HML/UMD | feasible? | cond(B) | rounding: share feasible | rounding: 1st / 50th / 99th pct | French ST_Rev's own R² |
 |---|---|---|---|---|---|---|
-| Panel A, pre-1989 | **0.950** | yes (≤ 1) | 103 | **98.2 %** | 0.931 / 0.951 / **1.006** | **0.256** |
-| Panel B, post-1988 | 0.790 | yes (≤ 1) | 9 | 82.0 % | 0.601 / 0.810 / 1.204 | 0.132 |
+| Panel A, pre-1989 | **0.943** | yes (≤ 1) | 103 | **99.8 %** | 0.928 / 0.945 / 0.989 | **0.259** |
+| Panel B, post-1988 | 0.784 | yes (≤ 1) | 9 | 84.4 % | 0.599 / 0.806 / 1.176 | 0.130 |
 
 The rounding column perturbs every input within half a unit of its own last printed digit
-— 5e-4 for a loading printed as `-0.434` but 5e-5 for one printed as `0.0357`, since
-Table 8 prints three significant figures — and re-solves the joint system each time. Panel
-A survives 98.2 % of those draws, with the 99th percentile at 1.006: feasible, and by a
-margin of about one rounding step rather than a wide one. Panel B's own joint figure sits
-lower but its tail crosses 1 in 18 % of draws, so its feasibility is thinner than Panel
-A's — the opposite of what a per-column reading would suggest.
+— 5e-6 for a loading the paper prints to five decimals (`-0.43395`), half a percent for a
+two-decimal R², 5e-6 for a five-decimal standard deviation — and re-solves the joint system
+each time. Panel A survives 99.8 % of those draws, with the 99th percentile at 0.989:
+feasible, and not narrowly. Panel B's own joint figure sits lower and its tail crosses 1 in
+15.6 % of draws, so its feasibility is thinner than Panel A's — the opposite of what a
+per-column reading would suggest.
+
+Two corrections the R12 rerun made to this block, neither moving a verdict
+(`REVIEW_NOTES` 99 and 102). The loadings used to come from `paper_cells.json`'s
+three-significant-figure transcription (`-0.434` for `-0.43395`) and the width was half a
+unit of the *third significant figure*, some thirty times the paper's own slack; at the
+print's own precision the joint R² is **0.9434**, not the 0.9502 this document carried, and
+the rounding band stops being thin. The levels also used to be today's factor files'
+rather than the 2005 archives'; the agreement *within* a panel is what the finding rests
+on, so it is unchanged.
 
 The condition number of 103 is reported and gated (the gate fails if it passes 200), so
 "not a knife-edge" is a checked statement rather than an impression. This document makes
@@ -958,12 +974,12 @@ check is out of reach.
 
 ### What the numbers do say
 
-The reversal factor that Panel A requires is one whose variance is **95 % explained** by
+The reversal factor that Panel A requires is one whose variance is **94 % explained** by
 Mkt-RF/SMB/HML/UMD. The reversal series that actually exists, French's `ST_Rev`, is
 **26 %** explained by the same four factors over the same months. Section 4 adds the mean
 identity: the same columns pin the factor's premium at 2.19 %/month with a 7.23 % monthly
 standard deviation, where `ST_Rev` averages 0.64 % with σ 2.59 %. The printed
-t-statistics (4.44 to 7.98) are not brought in as evidence here: at the 95 % collinearity
+t-statistics (4.44 to 7.98) are not brought in as evidence here: at the 94 % collinearity
 the joint test requires, the partial standard deviation of the reversal factor is about
 1.6 % rather than 7.2 %, and the printed t's are what that would produce.
 
@@ -984,10 +1000,10 @@ The same test applied where it can pass:
 
 | panel | printed R² | R² from the four loadings | required \|rho\| for reversal | verdict |
 |---|---|---|---|---|
-| Panel B top 5 | 0.02 | 0.03 | 0.66 | feasible |
-| Panel B top 20 | 0.04 | 0.07 | 0.87 | feasible |
-| Panel B 101-120 | 0.19 | 0.15 | 0.36 | feasible |
-| Panel B all | 0.64 | 0.27 | 0.06 | feasible |
+| Panel B top 5 | 0.02 | 0.03 | 0.65 | feasible |
+| Panel B top 20 | 0.04 | 0.07 | 0.86 | feasible |
+| Panel B 101-120 | 0.19 | 0.15 | 0.37 | feasible |
+| Panel B all | 0.64 | 0.26 | 0.06 | feasible |
 | Table 4 all | 0.54 | 0.38 | 0.01 | feasible |
 
 Panel B and Table 4 pass. That matters twice: it shows the test is not constructed to
@@ -996,7 +1012,7 @@ fail, and it corrects an earlier version of this document.
 **Correction.** A previous draft scored Panel B 101-120 against the wrong sample's
 standard deviation and reported a requirement of |rho| = 2.02. That came from dividing by Table 1 Panel B's *full-sample* standard
 deviation (1.440 %) where Panel B prints its own post-1988 `post_std` of **1.121 %**.
-With the correct figure the required correlation is **+0.36**, which is feasible. The
+With the correct figure the required correlation is **+0.37**, which is feasible. The
 "7 infeasible Panel B cells" do not exist, and the earlier headline count of 35 cells
 was wrong for the same reason. The script now takes every `sigma_y` from the same
 panel it scores, and `_verify` fails if Panel B stops being feasible.
@@ -1025,14 +1041,14 @@ portfolios of a panel must agree:
 
 | panel | implied reversal premium per portfolio | agreement |
 |---|---|---|
-| Table 4, full sample | 2.267 / 2.384 / 2.392 / 2.317 %/month | 0.13 pp |
-| Table 8 Panel A, pre-1989 | 2.188 / 2.187 / 2.185 / 2.189 %/month | **0.004 pp** |
-| Table 8 Panel B, post-1988 | 2.693 / 2.654 / 2.617 / 2.652 %/month | 0.08 pp |
+| Table 4, full sample | 2.284 / 2.401 / 2.379 / 2.305 %/month | 0.12 pp |
+| Table 8 Panel A, pre-1989 | 2.181 / 2.182 / 2.184 / 2.185 %/month | **0.004 pp** |
+| Table 8 Panel B, post-1988 | 2.596 / 2.564 / 2.656 / 2.602 %/month | 0.09 pp |
 
 Panel A's four portfolios agree to four thousandths of a percentage point a month on a
 quantity none of them was calibrated to. That is not a coincidence: the paper's
-reversal block is internally consistent, with a premium of about **2.19 %/month**
-pre-1989 and **2.65 %/month** post-1988, and printed standard deviations of 7.23 % and
+reversal block is internally consistent, with a premium of about **2.18 %/month**
+pre-1989 and **2.60 %/month** post-1988, and printed standard deviations of 7.23 % and
 4.45 %.
 
 French's `ST_Rev` averages 0.64 %/month with a standard deviation of 2.59 %. So the
