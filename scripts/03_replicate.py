@@ -75,13 +75,20 @@ from project.data import (
 )
 from project.evaluation import (
     PORTFOLIOS,
+    QUANTILE_METHODS,
     cohort_monthly,
     composition_stats,
     overlap_average,
     portfolio_daily,
     portfolio_legs,
     portfolio_monthly,
+    quantile,
     restrict_to_size_deciles,
+    set_moments,
+    set_nw_correction,
+    set_quantile_method,
+    set_sign_zero,
+    share_negative,
     summary_stats,
     trading_components,
     trading_stats_from_components,
@@ -95,6 +102,7 @@ from project.factors import (
     load_factors,
     load_ibbotson_factors,
     load_losers_only,
+    set_ibbotson_market,
     set_vintage,
     vintage,
 )
@@ -950,6 +958,39 @@ class Job:
     #: Parquet map of the permnos the wide share-class reading adds
     #: (``--share-classes wide``); None keeps the shipped share filter.
     share_classes_file: str | None = None
+    #: ``--delist-last-px`` reading (REVIEW_NOTES 94): the delisting-code classes whose
+    #: terminal row books the last available price instead of the delisting return.
+    #: ``off`` is the shipped rule, "the delisting return, or the last available price".
+    delist_last_px: str = "off"
+
+
+#: CRSP ``delactiontype`` classes behind ``--delist-last-px``.
+_DELIST_LAST_PX_CLASSES = {
+    "merge": ("MER",),
+    "nondistress": ("MER", "GEX", "GLI"),
+    "all": ("MER", "GDR", "GEX", "GLI", "LOS"),
+}
+_DELISTED: dict[tuple[str, ...], frozenset] = {}
+
+
+def _delisting_permnos(classes: tuple[str, ...]) -> frozenset:
+    """Permnos whose CRSP delisting action is one of ``classes`` (cached per call set).
+
+    Reads ``delisting.parquet`` from the WRDS API directory; only the option path uses
+    it, so a default build never opens the file.
+    """
+    key = tuple(classes)
+    if key in _DELISTED:
+        return _DELISTED[key]
+    from project.paths import WRDS_API_DIR
+
+    path = WRDS_API_DIR / "delisting.parquet"
+    if not path.exists():
+        raise SystemExit(f"--delist-last-px needs {path}")
+    frame = pd.read_parquet(path, columns=["permno", "delactiontype"])
+    keep = frame["delactiontype"].isin(classes)
+    _DELISTED[key] = frozenset(int(p) for p in frame.loc[keep, "permno"])
+    return _DELISTED[key]
 
 
 def init_worker(fallbacks: tuple[pd.Series, ...] | None = None) -> None:
@@ -1162,6 +1203,15 @@ def build_cohort(job: Job) -> tuple[int, int]:
         .eq(True)
     )
     del trd
+    if job.delist_last_px != "off":
+        # REVIEW_NOTES 94 / contract R10-A: read "using the delisting return, or the last
+        # available price" (p. 804) by delisting-code class. The selected classes book a
+        # zero return on their terminal row -- the last available price -- instead of
+        # CRSP's delisting return; every other class keeps the shipped treatment.
+        classes = _DELIST_LAST_PX_CLASSES[job.delist_last_px]
+        selected = [p for p in rets.columns if p in _delisting_permnos(classes)]
+        if selected:
+            rets[selected] = rets[selected].where(~term[selected], 0.0)
 
     coh_dir = cohort_path(job)
     coh_dir.mkdir(parents=True, exist_ok=True)
@@ -1669,8 +1719,8 @@ def _daily_risk_stats(series: pd.Series) -> pd.Series:
         "mean": float(s.mean()),
         "std": float(s.std(ddof=1)),
         "serial_correlation": _daily_autocorr(s),
-        **{f"var_{q}": float(s.quantile(q / 100)) for q in (1, 5, 10, 25)},
-        "share_negative": float((s < 0).mean()),
+        **{f"var_{q}": quantile(s, q / 100) for q in (1, 5, 10, 25)},
+        "share_negative": share_negative(s),
         "min": float(s.min()),
     }).reindex(DAILY_ROWS)
 
@@ -2084,7 +2134,7 @@ def write_outputs(
                 s = strategy[1][pname][T1_FI].dropna()
                 var_rows[pname] = pd.Series({
                     "serial_correlation": monthly_autocorr(s),
-                    **{f"var_{q}": float(s.quantile(q / 100)) for q in (1, 5, 10, 25)},
+                    **{f"var_{q}": quantile(s, q / 100) for q in (1, 5, 10, 25)},
                 })
                 pre, post = s[s.index <= split], s[s.index > split]
                 halves = {
@@ -3688,6 +3738,23 @@ def _share_classes_stamp(path: str | None) -> str | None:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12]
 
 
+def _estimator_options(args) -> None:
+    """Point the moment tables at the requested estimator conventions (R10-B).
+
+    Four switches, each with the shipped reading as its default, so an
+    unswitched run is byte-identical: ``--moments`` (raw Pearson moments, the
+    reading the caption's "Absolute kurtosis is reported" asks for, p. 807),
+    ``--quantile-method`` (Table 5's percentiles), ``--sign-zero`` ("< 0", the
+    printed row label) and ``--nw-correction`` (Newey-West with or without the
+    n/(n-k) factor). ``--ibbotson-market`` is the fifth, in ``project.factors``.
+    """
+    set_moments(args.moments)
+    set_quantile_method(args.quantile_method)
+    set_sign_zero(args.sign_zero)
+    set_nw_correction(args.nw_correction)
+    set_ibbotson_market(args.ibbotson_market)
+
+
 def _capital_base_options(base: str) -> None:
     """Point the tables at the requested fully-invested base (``--capital-base``).
 
@@ -3722,6 +3789,8 @@ def formation_options(args: argparse.Namespace) -> dict:
     # Stamped only when on, so a default cache's stamp is unchanged.
     if getattr(args, "long_delisting_loss", False):
         options["long_delisting_loss"] = True
+    if getattr(args, "delist_last_px", "off") != "off":
+        options["delist_last_px"] = args.delist_last_px
     if getattr(args, "waste_sic", "industrials") != "industrials":
         options["waste_sic"] = args.waste_sic
     if getattr(args, "trigger_mult", 2.0) != 2.0:
@@ -3844,6 +3913,33 @@ def main() -> None:
              "data/raw/shareclass_sb_ad.parquet, the value none the shipped filter",
     )
     parser.add_argument(
+        "--moments", choices=("raw", "sample"), default="raw",
+        help="skewness and kurtosis of the moment rows: raw Pearson central moments "
+             "(default; the caption's 'Absolute kurtosis is reported', p. 807) or the "
+             "bias-corrected spreadsheet moments (contract R10-B)",
+    )
+    parser.add_argument(
+        "--quantile-method", choices=QUANTILE_METHODS, default="linear",
+        help="interpolation of Table 5's VaR percentiles: pandas' linear default (the "
+             "shipped reading) or another numpy method (contract R10-B)",
+    )
+    parser.add_argument(
+        "--sign-zero", choices=("strict", "nonpositive"), default="strict",
+        help="the 'Observations with excess return < 0' boundary: a strictly negative "
+             "month (default, the printed label) or also a zero month (R10-B)",
+    )
+    parser.add_argument(
+        "--nw-correction", choices=("none", "df"), default="none",
+        help="Newey-West standard errors without (default) or with statsmodels' n/(n-k) "
+             "small-sample factor; the paper states neither (contract R10-B)",
+    )
+    parser.add_argument(
+        "--ibbotson-market", choices=("geometric", "excess"), default="geometric",
+        help="Table 4's Ibbotson market leg: a geometric difference like the other three "
+             "premia (default) or the arithmetic S&P 500 minus T-bill the caption's "
+             "'in excess of' reads as (contract R10-B)",
+    )
+    parser.add_argument(
         "--capital-base", choices=("book", "count", "gross", "long"), default="book",
         help="the fully-invested series Tables 1, 3, 4, 5 Panel A and 8 and Figure 4 read: "
              "the value-weighted books (default), the payoff counts sum(pi)/n_t, the "
@@ -3890,6 +3986,14 @@ def main() -> None:
         "--size-deciles-top", type=_decile_count, default=None,
         help="form pairs only among stocks in the largest N CRSP size deciles at the "
              "formation end (Table 9 Panel A uses 3); default off (no size screen)",
+    )
+    parser.add_argument(
+        "--delist-last-px", choices=("off", *_DELIST_LAST_PX_CLASSES), default="off",
+        help="read the delisting sentence of p. 804 by delisting-code class: the chosen "
+             "classes book the last available price on their terminal row (no delisting "
+             "return), every other class keeps CRSP's return. merge = 2xx mergers, "
+             "nondistress = mergers and exchange/listing moves, all = every class; "
+             "default off, the shipped per-row rule (REVIEW_NOTES 94)",
     )
     parser.add_argument(
         "--long-delisting-loss", action="store_true",
@@ -3951,6 +4055,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     _capital_base_options(args.capital_base)
+    _estimator_options(args)
     set_vintage(args.factor_vintage)
     global REVERSAL_CSV
     REVERSAL_CSV = args.reversal_csv
@@ -4018,6 +4123,7 @@ def main() -> None:
                     args.trigger_sigma, args.short_weights,
                     size_deciles_top=args.size_deciles_top,
                     long_delisting_loss=args.long_delisting_loss, waste_sic=args.waste_sic,
+                    delist_last_px=args.delist_last_px,
                     trigger_mult=args.trigger_mult,
                     fresh_divergence=args.fresh_divergence,
                     extra_capitals=EXTRA_CAPITALS,

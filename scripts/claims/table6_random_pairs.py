@@ -128,6 +128,11 @@ STAT_MODES = ("replication", "pooled")
 #: ``universe`` (shipped) ranks the formation universe on its own; ``panel``
 #: takes them from every common CRSP stock with a prior-month return.
 DECILE_MODES = ("universe", "panel")
+#: Table 6's decile matching (CONTRACT_R10D R-C): ``own`` replaces each true leg
+#: with a security from that leg's own decile (the text's "replace the actual
+#: stocks"); ``long``/``short`` draw both legs from one decile, the caption's
+#: singular "within the same last-month performance decile".
+PAIR_DECILE_MODES = ("own", "long", "short")
 #: Trading days in the "previous month" when it is read as the 21 days before the open.
 PRIOR_DAYS = 21
 DEFAULT_SEED = 20060101
@@ -582,19 +587,24 @@ def decile_range(panel: CohortPanel, code: int, col: int,
 
 def draw_legs(rng: np.random.Generator, events: pd.DataFrame, panel: CohortPanel,
               reps: int, prior: str = "calendar", near: int = 0,
-              complete: bool = False) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
+              complete: bool = False, pair_decile: str = "own",
+              ) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
     """Draw two random universe stocks per opening, one per true leg's decile.
 
     Each leg of a true pair is replaced by a stock drawn uniformly from the decile
     of the previous month's return that the leg itself occupies, from the cohort's
     formation universe, excluding the pair's two true legs and the other drawn
-    stock (rejection sampling).
+    stock (rejection sampling).  ``pair_decile`` "long"/"short" draws both legs
+    from the long (short) true leg's decile instead (CONTRACT_R10D R-C).
     """
+    if pair_decile not in PAIR_DECILE_MODES:
+        raise ValueError(f"pair_decile must be one of {PAIR_DECILE_MODES}, "
+                         f"got {pair_decile!r}")
     n = len(events)
     if near > 0 or complete:
         import t6_draws
         return t6_draws.draw_general(rng, events, panel, reps, prior, near, complete,
-                                     prior_entry)
+                                     prior_entry, pair_decile)
     stats = {"events": n, "no_decile": 0, "bucket_too_small": 0}
     col_of = {int(p): i for i, p in enumerate(panel.permnos)}
     long_ids = np.array([col_of[int(p)] for p in events["long_permno"]], dtype=np.int64)
@@ -621,12 +631,19 @@ def draw_legs(rng: np.random.Generator, events: pd.DataFrame, panel: CohortPanel
         # the true legs are excluded by position, not by column
         pos_a[i] = int(entry[2][long_ids[i]])
         pos_b[i] = int(entry[2][short_ids[i]])
+        # the pool each leg is drawn from: its own decile (shipped) or one decile
+        # for both legs (CONTRACT_R10D R-C)
+        src1, src2 = r1, r2
+        if pair_decile == "long":
+            src2 = r1
+        elif pair_decile == "short":
+            src1 = r2
         # the first draw needs one candidate left after the two true legs, the
         # second one after those plus the first draw
-        if (r1[1] - r1[0]) <= 2 or (r2[1] - r2[0]) <= 3:
+        if (src1[1] - src1[0]) <= 2 or (src2[1] - src2[0]) <= 3:
             stats["bucket_too_small"] += 1
             continue
-        lo1[i], hi1[i], lo2[i], hi2[i] = r1[0], r1[1], r2[0], r2[1]
+        lo1[i], hi1[i], lo2[i], hi2[i] = src1[0], src1[1], src2[0], src2[1]
         usable[i] = True
 
     c1 = np.full((n, reps), -1, dtype=np.int64)
@@ -698,7 +715,8 @@ def run_cohort(cache_root: Path, year: int, month: int, reps: int, seed: int,
                chunk: int = 25, close_rule: str = "true", pool: str = "formation",
                prior: str = "calendar", committed: str = "literal", near: int = 0,
                complete: bool = False, decile_breaks: str = "universe",
-               share_classes_file: str | None = None) -> dict:
+               share_classes_file: str | None = None,
+               pair_decile: str = "own") -> dict:
     """Bootstrap and true-pair series of one cohort, both panels.
 
     ``close_rule`` "true" closes each random position with the true trade it
@@ -733,7 +751,8 @@ def run_cohort(cache_root: Path, year: int, month: int, reps: int, seed: int,
         })
         rng = np.random.default_rng(np.random.SeedSequence([seed, year * 12 + month, wait]))
         c1, c2, usable, draw_stats = draw_legs(rng, events, panel, reps, prior=prior,
-                                               near=near, complete=complete)
+                                               near=near, complete=complete,
+                                               pair_decile=pair_decile)
         open_all = np.repeat(events["open_day"].to_numpy(np.int64),
                             reps).reshape(len(events), reps)
         can_trade = usable[:, None] & (c1 >= 0) & (c2 >= 0)
@@ -820,7 +839,7 @@ RUN_STAMP = "run_params.json"
 
 
 STAMP_DEFAULTS = {"near": 0, "complete_legs": False, "decile_breaks": "universe",
-                  "share_classes_map": None}
+                  "share_classes_map": None, "pair_decile": "own"}
 
 
 def stamp_key(params: dict) -> dict:
@@ -833,7 +852,8 @@ def run_params(args) -> dict:
               "pool": args.pool, "prior": args.prior_month,
               "committed": args.committed_capital, "near": int(args.draw_near),
               "complete_legs": bool(args.complete_legs),
-              "decile_breaks": args.decile_breaks}
+              "decile_breaks": args.decile_breaks,
+              "pair_decile": getattr(args, "pair_decile", "own")}
     # Stamped only when set, so a shipped run's stamp is unchanged.
     digest = share_class_stamp(getattr(args, "share_classes_file", None))
     if digest:
@@ -878,7 +898,8 @@ def run_shard(args, cohorts: list[tuple[int, int]], shard: int, shards: int) -> 
                              committed=args.committed_capital,
                              near=args.draw_near, complete=args.complete_legs,
                              decile_breaks=args.decile_breaks,
-                             share_classes_file=args.share_classes_file)
+                             share_classes_file=args.share_classes_file,
+                             pair_decile=args.pair_decile)
         tmp = path.with_suffix(".npz.tmp")
         with open(tmp, "wb") as handle:
             np.savez_compressed(handle, **payload)
@@ -905,6 +926,7 @@ def run_all(args, cohorts: list[tuple[int, int]]) -> int:
                "--committed-capital", args.committed_capital,
                "--draw-near", str(args.draw_near),
                "--decile-breaks", args.decile_breaks,
+               "--pair-decile", args.pair_decile,
                "--shard", str(shard), "--shards", str(workers)]
         if args.force:
             cmd.append("--force")
@@ -1061,6 +1083,11 @@ def main() -> int:
     parser.add_argument("--decile-breaks", choices=DECILE_MODES, default="universe",
                         help="take the decile breakpoints from the formation universe (default) "
                              "or from every common CRSP stock with a prior-month return (D4)")
+    parser.add_argument("--pair-decile", choices=PAIR_DECILE_MODES, default="own",
+                        help="match each drawn leg to its own true stock's decile (default, the "
+                             "text's 'replace the actual stocks') or draw both legs from the "
+                             "long true leg's decile or the short leg's (one decile per pair, "
+                             "the caption's singular 'the same decile'; CONTRACT_R10D R-C)")
     parser.add_argument("--share-classes-file", default=None, metavar="PARQUET",
                         help="permno map of a --share-classes wide cohort cache "
                              "(scripts/experiments/share_class_map.py): its permnos join the "
