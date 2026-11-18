@@ -825,7 +825,7 @@ def _month_edges(start: pd.Timestamp, end: pd.Timestamp):
     """First and last trading day of ``[start, end]``, or None if unknown."""
     try:
         cal = trading_calendar(start, end)
-    except Exception:
+    except Exception:  # noqa: BLE001 - an absent or unreadable calendar answers "unknown"
         return None
     if len(cal) == 0:
         return None
@@ -855,7 +855,7 @@ def _window_censored(index) -> bool:
         if head is None or tail is None:
             return False
         return bool(idx[0] == head[0] and idx[-1] == tail[-1])
-    except Exception:
+    except Exception:  # noqa: BLE001 - a series that is not month-indexed reads as uncensored
         return False
 
 
@@ -898,7 +898,7 @@ def _cached_censored_flags(cohorts: list[str]) -> list[bool] | None:
         months = pd.read_parquet(coh / dirs[-1] / "monthly.parquet",
                                  columns=["month_end"])["month_end"]
         sample_end = pd.Period(months.max(), freq="M")
-    except Exception:
+    except Exception:  # noqa: BLE001 - an unreadable cohort cache means "flags unknown"
         return None
     flags = []
     for name in cohorts:

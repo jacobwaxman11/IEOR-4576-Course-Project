@@ -25,13 +25,13 @@ VENV_PYTHON = os.environ.get(
 if os.path.realpath(sys.executable) != os.path.realpath(VENV_PYTHON):
     os.execv(VENV_PYTHON, [VENV_PYTHON, os.path.abspath(__file__), *sys.argv[1:]])
 
-import runpy  # noqa: E402  (after execv so the pinned interpreter runs the driver)
+import runpy  # after execv, so the pinned interpreter runs the driver
 
 # Static mirrors of scripts/03_replicate.py's project imports (scope attribution
 # only; the driver re-imports them itself when run below).
-from project.data import formation_universe, issuer_map, load_daily, trading_calendar  # noqa: F401,E402
-from project.evaluation import PORTFOLIOS  # noqa: F401,E402
-from project.features import normalized_prices, select_pairs, select_pairs_within_groups  # noqa: F401,E402
+from project.data import formation_universe, issuer_map, load_daily, trading_calendar  # noqa: F401
+from project.evaluation import PORTFOLIOS  # noqa: F401
+from project.features import normalized_prices, select_pairs, select_pairs_within_groups  # noqa: F401
 
 _ROOT = os.path.dirname(_SRC)
 runpy.run_path(os.path.join(_ROOT, "scripts", "03_replicate.py"), run_name="__main__")

@@ -79,9 +79,9 @@ def test_formation_options_stamp_every_value():
     }
 
 
-_BASE_OPTIONS = dict(same_issuer="exclude", max_stale_share=None, telephone_sic="4811",
-                     trigger_sigma="rms", short_weights="position", size_deciles_top=None,
-                     long_delisting_loss=False, waste_sic="industrials")
+_BASE_OPTIONS = {"same_issuer": "exclude", "max_stale_share": None, "telephone_sic": "4811",
+                 "trigger_sigma": "rms", "short_weights": "position", "size_deciles_top": None,
+                 "long_delisting_loss": False, "waste_sic": "industrials"}
 
 
 def test_long_delisting_loss_is_stamped_only_when_on(tmp_path, monkeypatch):

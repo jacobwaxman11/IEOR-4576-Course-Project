@@ -56,7 +56,7 @@ SECTOR_COUNTS = 4
 
 def _run(pdf: Path = PDF) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(SCRIPT), "--pdf", str(pdf)],
-                          cwd=ROOT, capture_output=True, text=True)
+                          cwd=ROOT, capture_output=True, text=True, check=False)
 
 
 def test_typed_targets_match_the_published_article() -> None:
