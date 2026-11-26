@@ -132,6 +132,12 @@ def excess(series: pd.Series, bill: pd.Series | pd.DataFrame) -> pd.Series:
 # --------------------------------------------------------------------------------------
 # Statistics
 # --------------------------------------------------------------------------------------
+def portfolio_regressions(portfolios: dict[str, pd.Series], factors: pd.DataFrame) -> pd.DataFrame:
+    """The pair-alpha control uses the same factor frame as its component books."""
+    return pd.DataFrame({name: regression_rows(values, factors)
+                         for name, values in portfolios.items()})
+
+
 def performance_rows(series: pd.Series) -> pd.Series:
     """Table 7's four performance rows for one book's monthly return series."""
     stats = summary_stats(series)

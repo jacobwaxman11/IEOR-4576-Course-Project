@@ -65,9 +65,12 @@ edition-1999:
 	python scripts/edition_1999.py
 
 outputs:
-	python scripts/03_replicate.py --universe vol_common --aggregate-only --steps tables,table3,figure1
-	python scripts/replication_figures.py
-	python scripts/docs_sync.py --outputs
+	$(PYTHON) scripts/03_replicate.py --universe vol_common --aggregate-only --steps tables,table3,figure1,check \
+		--cache-root $(REPL)/vol_common --table9a-cache $(REPL)/vol_common_top3 \
+		--table9b-cache $(REPL)/vol_common_recalls_r1 --table6-cache $(REPL)/vol_common_t6_book \
+		--delist-cache $(REPL)/vol_common_delist100
+	$(PYTHON) scripts/replication_figures.py
+	$(PYTHON) scripts/docs_sync.py --outputs
 
 table9a:
 	python scripts/03_replicate.py --steps tables --size-deciles-top 3 --workers 1 \

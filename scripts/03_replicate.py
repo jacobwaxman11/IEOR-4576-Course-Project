@@ -1629,6 +1629,8 @@ def table6_from_cache(cache_root: Path) -> pd.DataFrame:
             "or pass --table6-cache <dir> (--table6-cache none leaves the section out)."
         )
     params = json.loads(stamp.read_text())
+    if params.get("reps") != 200:
+        raise SystemExit("Scored Table 6 requires 200 replications (p. 819); rebuild the cache")
     if params.get("close_rule") != "true":
         raise SystemExit(
             f"{root} holds a --close {params.get('close_rule')} run; the scored Table 6 is "

@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import argparse
 import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -182,24 +181,9 @@ def sync_outputs(check: dict) -> None:
 
 
 def copy_outputs() -> None:
-    tables = ROOT / "results" / "replication" / "tables"
-    figures = ROOT / "results" / "replication" / "figures"
-    for src_dir, dst_dir in ((tables, OUTPUTS / "tables"), (figures, OUTPUTS / "figures")):
-        if not src_dir.exists():
-            raise SystemExit(f"no {src_dir} to copy; run the driver and the figure script first")
-        dst_dir.mkdir(parents=True, exist_ok=True)
-        for src in sorted(src_dir.iterdir()):
-            if src.name == "replication_check.md":
-                continue  # the check's one home is report/replication/REPLICATION_CHECK.md
-            if src.name == ".gitkeep":
-                continue
-            if src.suffix == ".parquet":
-                if src.stem == "monthly_returns":
-                    import pandas as pd
-                    pd.read_parquet(src).to_csv(dst_dir / "monthly_returns.csv", index=False)
-                continue  # every other parquet stays in results/ (git-ignored)
-            if src.is_file():
-                shutil.copy2(src, dst_dir / src.name)
+    from project.export_reports import export
+
+    export(ROOT / "results" / "replication", OUTPUTS)
 
 
 def main() -> int:
