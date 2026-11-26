@@ -208,8 +208,8 @@ def decomposition(table: pd.DataFrame, control: pd.DataFrame) -> pd.DataFrame:
     """The claim's quantity: each book's share of the pairs alpha, ours beside the paper's.
 
     Ours: the pair alpha is the control run's intercept (the shipped Table 4 regression on
-    the same months and factors), and the books' alphas sum to it up to the covariance term
-    between the legs (REVIEW_NOTES section 33). The paper's: its Table 7 intercepts and its
+    the same months and factors), and long alpha minus short alpha equals it under
+    separate book compounding. The paper's: its Table 7 intercepts and its
     Table 4 intercept, which satisfy the same identity exactly.
     """
     paper4 = rep.PAPER_TABLE4
@@ -244,9 +244,8 @@ def identity_check(books: dict[str, pd.Series], portfolio: dict[str, pd.Series])
 
     The paper's own arithmetic (REVIEW_NOTES section 33): its Table 7 books differ by its
     Table 1 Panel B mean to 1 bp in every column, which only holds if each leg is
-    compounded to a monthly return first and the two monthly returns are subtracted. Our
-    shipped portfolio series compounds the daily *difference* instead, so the gap column
-    measures that covariance term.
+    compounded to a monthly return first and the two monthly returns are subtracted.
+    The shipped portfolio uses this same order, so the gap must be numerical zero.
     """
     rows = {}
     for pname in PAPER_PORTFOLIOS:
@@ -371,9 +370,10 @@ def build(cache_root: str | None = None, universe: str = "vol_common",
     # The shipped Table 4 regresses the pair spread itself: a long-minus-short position
     # needs no bill subtracted, and ``write_risk_tables`` passes ``strategy[...]["employed"]``
     # straight to ``factor_regression``. The control must do the same or it is not one.
-    control_rows = pd.DataFrame(
-        {pname: regression_rows(s, scored[FACTORS]) for pname, s in control.items()}
-    )
+    from project.table7 import portfolio_regressions
+
+    control_rows = portfolio_regressions(control, scored[FACTORS])
+    control_st_rev = portfolio_regressions(control, st_rev[FACTORS])
     return {
         "cache": str(cohorts_dir),
         "french_dir": str(french),
@@ -385,7 +385,7 @@ def build(cache_root: str | None = None, universe: str = "vol_common",
         "control": control_rows,
         "identity": identity_check(books, control),
         "decomposition": decomposition(table, control_rows),
-        "decomposition_st_rev": decomposition(table_st_rev, control_rows),
+        "decomposition_st_rev": decomposition(table_st_rev, control_st_rev),
         "marks": paper_module.compare(table, paper7),
         "marks_st_rev": paper_module.compare(table_st_rev, paper7),
         "claim": claim_test(table),

@@ -14,21 +14,42 @@ import pandas as pd
 from project.validation import PORTFOLIOS, summarize_run
 
 
-def validate_bootstrap_sample(frames: list[dict], series: dict, reps: int, *, start="1963-02") -> dict:
-    """A Table 6 full-sample report must not silently average incomplete runs."""
+def validate_bootstrap_frames(frames: list[dict], reps: int, *, start="1963-02",
+                              allow_idle_nan=False, check_cohort_months=False) -> None:
+    """Check coverage and dimensions before averaging can hide missing inputs."""
     if start not in {"1963-02", "1963-07"}:
         raise ValueError("Unsupported full-sample first cohort")
     expected_cohorts = pd.period_range(start, "2002-12", freq="M").astype(str).tolist()
     if sorted(f["cohort"] for f in frames) != expected_cohorts:
         raise ValueError(f"Table 6 requires every cohort from {start} through 2002-12")
-    if len(series) != 16:
-        raise ValueError("Table 6 requires all 16 portfolio/capital/delay series")
+    if reps < 1:
+        raise ValueError("Table 6 requires a positive replication count")
     for frame in frames:
         n = len(frame["months"])
         if frame["random"].shape != (reps, n, 16) or frame["true"].shape != (n, 16):
             raise ValueError(f"Incomplete bootstrap dimensions: {frame['cohort']}")
-        if not np.isfinite(frame["random"]).all() or not np.isfinite(frame["true"]).all():
+        invalid = np.isinf if allow_idle_nan else lambda a: ~np.isfinite(a)
+        if invalid(frame["random"]).any() or invalid(frame["true"]).any():
             raise ValueError(f"Nonfinite bootstrap returns: {frame['cohort']}")
+        if check_cohort_months:
+            first = pd.Period(frame["cohort"], freq="M")
+            months = pd.period_range(first, min(first + 5, pd.Period("2002-12", freq="M")))
+            encoded = [m.year * 12 + m.month for m in months]
+            if list(frame["months"]) != encoded:
+                raise ValueError(f"Incomplete cohort months: {frame['cohort']}")
+
+
+def validate_bootstrap_sample(frames: list[dict], series: dict, reps: int, *, start="1963-02",
+                              allow_idle_nan=False, check_cohort_months=False) -> dict:
+    """Reject incomplete reports while optionally allowing a cohort's idle NaNs.
+
+    Main excludes idle cohorts from employed-capital averaging. Every aggregate
+    reporting month still has to exist and be finite.
+    """
+    validate_bootstrap_frames(frames, reps, start=start, allow_idle_nan=allow_idle_nan,
+                              check_cohort_months=check_cohort_months)
+    if len(series) != 16:
+        raise ValueError("Table 6 requires all 16 portfolio/capital/delay series")
     expected_months = pd.date_range("1963-07-31", "2002-12-31", freq="ME")
     for key, block in series.items():
         if len(block["reps"]) != reps:
@@ -38,6 +59,15 @@ def validate_bootstrap_sample(frames: list[dict], series: dict, reps: int, *, st
                 raise ValueError(f"Incomplete monthly bootstrap series: {key}")
     return {"cohorts": len(frames), "months": len(expected_months), "replications": reps,
             "portfolio_capital_delay_series": len(series)}
+
+
+def validate_size_screen(legs: pd.Index, universe: pd.Index, deciles: pd.Series,
+                         top: int) -> None:
+    """Table 9A: every cached leg needs eligibility and a known allowed decile."""
+    eligible = legs.isin(universe)
+    allowed = deciles.reindex(legs).between(1, top).fillna(False).to_numpy()
+    if not (eligible & allowed).all():
+        raise ValueError("Cached pair legs violate the stamped formation/size screen")
 
 
 def validate_outputs(output: Path, cache: Path, expected_cohorts: int = 479) -> dict:

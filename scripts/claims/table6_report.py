@@ -132,8 +132,13 @@ def symbol(text: str) -> str:
 
 
 def collect(out_root: Path, reps: int) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+    from project.evidence_validation import validate_bootstrap_frames, validate_bootstrap_sample
+
     frames = t6.load_cohort_outputs(out_root)
+    validation = dict(start="1963-07", allow_idle_nan=True, check_cohort_months=True)
+    validate_bootstrap_frames(frames, reps, **validation)
     series = t6.strategy_series(frames, reps)
+    validate_bootstrap_sample(frames, series, reps, **validation)
     stats = t6.summarise(series, reps)
     diffs = t6.difference_stats(series, reps)
     months = [int(np.isfinite(series[k]["true"]).sum()) for k in t6.SERIES_KEYS]

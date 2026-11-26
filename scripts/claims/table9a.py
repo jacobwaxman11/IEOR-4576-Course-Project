@@ -248,15 +248,22 @@ def check_cohort(cache_root: Path, cohort: str, top: int = 3) -> str:
     cal = trading_calendar(form_start, form_end)
     end_day = cal[-1].date()
     row = load_daily(end_day, end_day, ["permno", "cap", "exch", "common"]).set_index("permno")
-    # the driver's defaults: vol_common with the 0.95 stale-share screen
-    universe = formation_universe(form_start, form_end, universe="vol_common",
-                                  max_stale_share=0.95)
+    from project.evidence_validation import validate_size_screen
+
+    meta = json.loads((Path(cache_root) / "cohorts/cache_meta.json").read_text())
+    if meta.get("size_deciles_top") != top:
+        raise ValueError("Table 9A cache has a different size screen")
+    if meta.get("share_classes", "common") != "common":
+        raise ValueError("Table 9A eligibility audit requires the common-share universe")
+    universe = formation_universe(form_start, form_end, universe=meta["universe"],
+                                  max_stale_share=meta.get("max_stale_share"))
     caps = row["cap"].astype(float)
     brk = caps[row["exch"].isin(("N", "A")) & row["common"].eq(True)]
     deciles = size_deciles(caps, brk)
     kept = universe[deciles.reindex(universe).le(top).fillna(False).to_numpy()]
     pairs = pd.read_parquet(Path(cache_root) / "cohorts" / cohort / "pairs.parquet")
     legs = pd.Index(sorted(set(pairs["permno_1"]) | set(pairs["permno_2"])))
+    validate_size_screen(legs, universe, deciles, top)
     outside = legs[deciles.reindex(legs).gt(top).fillna(True).to_numpy()]
     return "\n".join([
         f"cohort {cohort}: formation {form_start}..{end_day}",

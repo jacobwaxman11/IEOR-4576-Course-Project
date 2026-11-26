@@ -37,6 +37,9 @@ data/processed/taq/
 data/processed/replication/
 # Pulls made through the WRDS API (licensed CRSP data) stay local.
 data/raw/wrds_api
+# Licensed downloads used by the legacy-vintage and recall audits stay local.
+data/raw/crsp_siz/
+data/raw/crsp_volume/
 # Public re-downloads (French library, Goyal-Welch); the LFS copies stay canonical.
 data/raw/public/
 
