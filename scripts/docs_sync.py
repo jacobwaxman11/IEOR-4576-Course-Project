@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import shutil
 import sys
@@ -219,6 +220,24 @@ README_MD = ROOT / "README.md"
 EVAL_SCORE = ROOT / "eval" / "score.json"
 REPLICATION_TABLES = ROOT / "results" / "replication" / "tables"
 EXTENSION_RESULTS = ROOT / "results" / "extension"
+#: The replication's own gate table; the README never prints every ``*_gate.csv``.
+README_GATE = EXTENSION_RESULTS / "gate" / "tables" / "replication_gate.csv"
+#: The comparison's one master table and its companions.
+COMPARE_TABLES = EXTENSION_RESULTS / "compare" / "tables"
+MASTER = COMPARE_TABLES / "master.csv"
+BREAKEVEN = COMPARE_TABLES / "breakeven.csv"
+ANSWER = COMPARE_TABLES / "answer.md"
+#: E3's own evaluation tables; ``selection.json`` holds the chosen configuration.
+E3_TABLES = EXTENSION_RESULTS / "e3" / "tables"
+E3_SELECTION = E3_TABLES / "selection.json"
+#: The check this run wrote, and the committed WRDS-API reading beside it.
+RUN_CHECK = REPLICATION_TABLES / "replication_check.md"
+COMMITTED_CHECK = REPLICATION / "REPLICATION_CHECK.md"
+
+#: The five E2 methods, in the order the experiment reports them.
+E2_METHODS = ("distance", "industry", "zero_crossings", "cointegration", "copula")
+#: The mark characters of a replication-check cell.
+CHECK_MARKS = "✓~✗"
 
 #: ``<!-- generated:name -->`` body ``<!-- /generated:name -->``; the body is
 #: replaced, the marker lines are kept byte for byte.
@@ -248,11 +267,13 @@ def _read_table(path: Path, **kwargs):
 
 
 def _pct(value: float) -> str:
-    return f"{100.0 * float(value):.2f}%"
+    number = float(value)
+    return "n/a" if math.isnan(number) else f"{100.0 * number:.2f}%"
 
 
 def _t(value: float) -> str:
-    return f"{float(value):.2f}"
+    number = float(value)
+    return "n/a" if math.isnan(number) else f"{number:.2f}"
 
 
 def _score_block() -> str:
@@ -297,7 +318,8 @@ def _replication_block() -> str:
     lines = ["| Exhibit | Reading | Ours | Source |", "| --- | --- | --- | --- |"]
     lines += [f"| {exhibit} | {reading} | {value} | {source} |"
               for exhibit, reading, value, source in rows]
-    return "\n".join(lines)
+    return ("Gross (S1) replication series; the capital basis is named in each reading.\n\n"
+            + "\n".join(lines))
 
 
 def _e1_block() -> str:
@@ -324,8 +346,8 @@ def _e1_block() -> str:
                         f"(t {_t(row[f't_stat | {new}'])})")
             rows.append(f"| {portfolio} | {capital} | {old_cell} | {new_cell} |")
     lines = [
-        ("E1 runs the paper's frozen rules on the new sample; one-day-wait series, mean "
-         "monthly return with the Newey-West t in parentheses."),
+        ("E1 runs the paper's frozen rules on the new sample; one-day-wait gross (S1) "
+         "series, mean monthly return with the Newey-West t in parentheses."),
         "",
         f"| Portfolio | Capital | {old} | {new} |",
         "| --- | --- | --- | --- |",
@@ -338,41 +360,367 @@ def _e1_block() -> str:
 
 
 def _gate_block() -> str:
-    paths = sorted((EXTENSION_RESULTS / "gate" / "tables").glob("*_gate.csv"))
-    if not paths:
-        raise SystemExit("README sync needs results/extension/gate/tables/*_gate.csv: run "
-                         "`python scripts/04_extend.py gate` first")
-    sections = []
-    for path in paths:
-        frame = _read_table(path)
-        top20 = frame[frame["portfolio"] == "top20"]
+    """The replication's own gate table, and only that one.
 
-        def cell(frame, factor_set: str, sample: str, period: str) -> str:
-            match = frame[(frame["factor_set"] == factor_set)
-                          & (frame["sample"] == sample) & (frame["period"] == period)]
-            if match.empty:
-                return "not covered"
-            row = match.iloc[0]
-            return f"{_pct(row['alpha'])} (t {_t(row['alpha_t'])})"
+    The gate command writes one ``*_gate.csv`` per series it gates.  A full extension run
+    leaves E1's, E2's and E3's tables beside the replication's, so a glob here would print
+    a section per series and swamp the summary; the README reports the replication's gate.
+    """
+    frame = _read_table(README_GATE)
+    if "scenario" not in frame.columns:
+        raise SystemExit(f"{README_GATE.relative_to(ROOT)} has no 'scenario' column")
+    frame = frame[frame["scenario"] == "S1"]
+    top20 = frame[frame["portfolio"] == "top20"]
+    if top20.empty:
+        raise SystemExit(f"{README_GATE.relative_to(ROOT)} has no S1 top20 rows")
 
-        lines = [
-            ("Newey-West alpha of the top-20 one-day-wait fully-invested series under each "
-             "factor set; the t-statistic is in parentheses."),
-            "",
-            "| Factor set | Full sample | Before 1989 | After 1988 |",
-            "| --- | --- | --- | --- |",
+    def cell(frame, factor_set: str, sample: str, period: str) -> str:
+        match = frame[(frame["factor_set"] == factor_set)
+                      & (frame["sample"] == sample) & (frame["period"] == period)]
+        if match.empty:
+            return "not covered"
+        row = match.iloc[0]
+        return f"{_pct(row['alpha'])} (t {_t(row['alpha_t'])})"
+
+    lines = [
+        ("Newey-West alpha of the top-20 S1 (gross of costs, wait one) fully-invested "
+         "series under each factor set; the t-statistic is in parentheses."),
+        "",
+        "| Factor set | Full sample | Before 1989 | After 1988 |",
+        "| --- | --- | --- | --- |",
+    ]
+    for factor_set, label in GATE_LABELS.items():
+        if factor_set not in set(top20["factor_set"]):
+            continue
+        lines.append(
+            f"| {label} | {cell(top20, factor_set, 'full', '1963-07..2002-12')} "
+            f"| {cell(top20, factor_set, 'subperiod', '1963-07..1988-12')} "
+            f"| {cell(top20, factor_set, 'subperiod', '1989-01..2002-12')} |"
+        )
+    lines += ["", f"Source: `{README_GATE.relative_to(ROOT)}`."]
+    return "\n".join(lines)
+
+
+def _require(frame, path: Path, columns=(), **filters):
+    """The single row matching ``filters``, or a loud failure naming the missing source."""
+    part = frame
+    for column, value in filters.items():
+        part = part[part[column] == value]
+    if part.empty:
+        wanted = ", ".join(f"{column}={value!r}" for column, value in filters.items())
+        raise SystemExit(
+            f"{path.relative_to(ROOT)} has no row for {wanted}; run the script in the "
+            "results map that writes it first")
+    row = part.iloc[0]
+    for column in columns:
+        if column not in frame.columns:
+            raise SystemExit(f"{path.relative_to(ROOT)} has no {column!r} column")
+    return row
+
+
+def _master() -> object:
+    """The comparison master table, or a failure naming the command that writes it."""
+    return _read_table(MASTER)
+
+
+def _costs_block() -> str:
+    """S1-S3 means, Newey-West t and both capital bases, replication against E1."""
+    frame = _master()
+    periods = (("replication", "1963-2002"), ("e1", "2003-2026"))
+    lines = [
+        ("Top-20, one-day wait: mean monthly return by cost scenario, with the Newey-West "
+         "t in parentheses. S1 is gross, S2 adds the bid-ask spread and commissions, S3 "
+         "also adds the borrow fee; committed and employed are the two capital bases."),
+        "",
+        ("| Scenario | Replication 1963-2002 committed | Replication 1963-2002 employed "
+         "| E1 2003-2026 committed | E1 2003-2026 employed |"),
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for scenario in ("S1", "S2", "S3"):
+        cells = []
+        for series, period in periods:
+            row = _require(frame, MASTER, series=series, period=period, scenario=scenario)
+            for capital in ("committed", "employed"):
+                cells.append(f"{_pct(row[f'mean_{capital}'])} "
+                             f"(t {_t(row[f'nw_t_{capital}'])})")
+        lines.append(f"| {scenario} | " + " | ".join(cells) + " |")
+    lines += ["", f"Source: `{MASTER.relative_to(ROOT)}`."]
+    return "\n".join(lines)
+
+
+def _breakeven_block() -> str:
+    """The break-even spread by decade against the paper's own number."""
+    frame = _read_table(BREAKEVEN)
+    part = frame[(frame["portfolio"] == "top20") & (frame["capital"] == "employed")]
+    if part.empty:
+        raise SystemExit(f"{BREAKEVEN.relative_to(ROOT)} has no top20 employed rows")
+    lines = [
+        ("Break-even effective spread by decade for the top-20 employed portfolio, in "
+         "basis points, against the paper's 81 bp."),
+        "",
+        "| Decade | Ours (bp) | Paper (bp) |",
+        "| --- | --- | --- |",
+    ]
+    for _, row in part.iterrows():
+        ours = "n/a" if row["breakeven_bp"] != row["breakeven_bp"] else f"{row['breakeven_bp']:.1f}"
+        lines.append(f"| {row['decade']} | {ours} | {float(row['paper_bp']):.0f} |")
+    lines += ["", f"Source: `{BREAKEVEN.relative_to(ROOT)}`."]
+    return "\n".join(lines)
+
+
+def _e2_method_rows(frame, method: str):
+    """One E2 method's rows: under the ``e2`` series, or the copula entry when separate."""
+    part = frame[(frame["series"] == "e2") & (frame["method"] == method)]
+    if part.empty and method == "copula":
+        part = frame[frame["series"] == "copula"]
+    return part
+
+
+def _e2_block() -> str:
+    """The five E2 methods: validate S1, test S1/S3, and the test ff5_ind gate."""
+    frame = _master()
+    lines = [
+        ("Top-20, one-day wait. The validate split (1996-2002) S1 mean is shown for "
+         "reference: E2's five rules are fixed in the config, so none is chosen on it. "
+         "The test split (2003-2026) reports S1 and S3 on "
+         "both capital bases, and the test-split ff5_ind gate alpha and Newey-West t on "
+         "the S3 employed series. S1 is gross; S3 is net of the spread, commissions and "
+         "the borrow fee. Newey-West t in parentheses on the means."),
+        "",
+        ("| Method | Validate S1 committed | Validate S1 employed | Test S1 committed "
+         "| Test S1 employed | Test S3 committed | Test S3 employed | Test S3 ff5_ind "
+         "alpha (employed) | t |"),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for method in E2_METHODS:
+        part = _e2_method_rows(frame, method)
+        if part.empty:
+            raise SystemExit(
+                f"{MASTER.relative_to(ROOT)} has no rows for E2 method {method!r}; run "
+                "`python scripts/04_extend.py compare --build` first")
+        validate = _require(part, MASTER, period="validate", scenario="S1")
+        test_s1 = _require(part, MASTER, period="test", scenario="S1")
+        test_s3 = _require(part, MASTER, period="test", scenario="S3")
+        cells = [
+            f"{_pct(validate['mean_committed'])} (t {_t(validate['nw_t_committed'])})",
+            f"{_pct(validate['mean_employed'])} (t {_t(validate['nw_t_employed'])})",
+            f"{_pct(test_s1['mean_committed'])} (t {_t(test_s1['nw_t_committed'])})",
+            f"{_pct(test_s1['mean_employed'])} (t {_t(test_s1['nw_t_employed'])})",
+            f"{_pct(test_s3['mean_committed'])} (t {_t(test_s3['nw_t_committed'])})",
+            f"{_pct(test_s3['mean_employed'])} (t {_t(test_s3['nw_t_employed'])})",
+            _pct(test_s3["gate_alpha_ff5_ind"]),
+            _t(test_s3["gate_t_ff5_ind"]),
         ]
-        for factor_set, label in GATE_LABELS.items():
-            if factor_set not in set(top20["factor_set"]):
-                continue
-            lines.append(
-                f"| {label} | {cell(top20, factor_set, 'full', '1963-07..2002-12')} "
-                f"| {cell(top20, factor_set, 'subperiod', '1963-07..1988-12')} "
-                f"| {cell(top20, factor_set, 'subperiod', '1989-01..2002-12')} |"
-            )
-        lines += ["", f"Source: `results/extension/gate/tables/{path.name}`."]
-        sections.append("\n".join(lines))
-    return "\n\n".join(sections)
+        lines.append(f"| {method} | " + " | ".join(cells) + " |")
+    lines += ["", f"Source: `{MASTER.relative_to(ROOT)}`."]
+    return "\n".join(lines)
+
+
+def _e3_block() -> str:
+    """E3's chosen configuration and its test-split comparison against distance."""
+    if not E3_SELECTION.exists():
+        raise SystemExit(
+            f"README sync needs {E3_SELECTION.relative_to(ROOT)}: run "
+            "`python scripts/04_extend.py e3` first")
+    chosen = json.loads(E3_SELECTION.read_text(encoding="utf-8")).get("chosen", {})
+    if "config" not in chosen or "model" not in chosen:
+        raise SystemExit(f"{E3_SELECTION.relative_to(ROOT)} has no chosen model/configuration")
+    config = str(chosen["config"])
+    per_model = ", ".join(f"{model} `{name}`" for model, name in chosen.items()
+                          if model not in ("model", "config"))
+    lines = [
+        (f"E3's chosen configuration, read from `{E3_SELECTION.relative_to(ROOT)}`: model "
+         f"`{chosen['model']}`, configuration `{config}`"
+         + (f"; per-model selections: {per_model}." if per_model else ".")),
+    ]
+
+    validate = _read_table(E3_TABLES / "validate_scores.csv")
+    chosen_rows = validate[validate["chosen_model"].astype(bool)]
+    other_rows = validate[~validate["chosen_model"].astype(bool)]
+    if len(chosen_rows) != 1 or other_rows.empty:
+        raise SystemExit(
+            f"{(E3_TABLES / 'validate_scores.csv').relative_to(ROOT)} needs one chosen "
+            "configuration and at least one alternative")
+    margin = (float(chosen_rows.iloc[0]["validate_top20_net_sharpe"])
+              - float(other_rows["validate_top20_net_sharpe"].max()))
+    lines.append(
+        "On the validate split, the chosen configuration's top-20 net S3 Sharpe exceeds "
+        f"the best other configuration's by {margin:.3f}.")
+
+    difference = _read_table(E3_TABLES / "difference_vs_distance.csv")
+    diff_lines = [
+        "",
+        ("Test-split (2003-2026) difference from the distance baseline, top-20 one-day "
+         "wait: mean monthly difference, Newey-West t and the stationary-bootstrap 95% "
+         "interval, gross and net S3 on both capital bases."),
+        "",
+        "| Scenario | Capital | Mean difference | NW t | Bootstrap 95% interval |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for scenario in ("gross", "net_s3"):
+        for capital in ("committed", "employed"):
+            row = _require(difference, E3_TABLES / "difference_vs_distance.csv",
+                           method=config, split="test", scenario=scenario, capital=capital)
+            interval = f"[{_pct(row['boot_ci_low'])}, {_pct(row['boot_ci_high'])}]"
+            diff_lines.append(
+                f"| {scenario} | {capital} | {_pct(row['mean_diff'])} "
+                f"| {_t(row['nw_t_diff'])} | {interval} |")
+
+    summary = _read_table(E3_TABLES / "summary_by_split.csv")
+    summary_lines = [
+        "",
+        ("Test-split (2003-2026) absolute net S3 means, top-20 one-day wait, with the "
+         "Newey-West t in parentheses: the distance baseline against E3's chosen "
+         "configuration."),
+        "",
+        "| Strategy | Committed | Employed |",
+        "| --- | --- | --- |",
+    ]
+    for label, method in (("distance", "distance"), (f"E3 `{config}`", config)):
+        row_committed = _require(summary, E3_TABLES / "summary_by_split.csv",
+                                 method=method, split="test", scenario="net_s3",
+                                 capital="committed")
+        row_employed = _require(summary, E3_TABLES / "summary_by_split.csv",
+                                method=method, split="test", scenario="net_s3",
+                                capital="employed")
+        summary_lines.append(
+            f"| {label} | {_pct(row_committed['mean'])} "
+            f"(t {_t(row_committed['nw_t'])}) | {_pct(row_employed['mean'])} "
+            f"(t {_t(row_employed['nw_t'])}) |")
+
+    rank_ic = _read_table(E3_TABLES / "rank_ic.csv")
+    ic_row = _require(rank_ic, E3_TABLES / "rank_ic.csv", method=config, split="test")
+    ic_lines = [
+        "",
+        ("Test-split (2003-2026) rank IC of E3's chosen configuration: the mean Spearman "
+         "correlation between predicted and realised pair return across cohorts, with the "
+         "Newey-West t, the cohort count and the share of cohorts with a positive IC."),
+        "",
+        "| Mean rank IC | NW t | Cohorts | Hit rate |",
+        "| --- | --- | --- | --- |",
+        (f"| {float(ic_row['mean_ic']):.4f} | {_t(ic_row['nw_t'])} "
+         f"| {int(ic_row['cohorts'])} | {float(ic_row['hit_rate']):.3f} |"),
+    ]
+    source = (f"Source: `{E3_SELECTION.relative_to(ROOT)}`, "
+              f"`{(E3_TABLES / 'validate_scores.csv').relative_to(ROOT)}`, "
+              f"`{(E3_TABLES / 'difference_vs_distance.csv').relative_to(ROOT)}`, "
+              f"`{(E3_TABLES / 'summary_by_split.csv').relative_to(ROOT)}` and "
+              f"`{(E3_TABLES / 'rank_ic.csv').relative_to(ROOT)}`.")
+    return "\n".join(lines + diff_lines + summary_lines + ic_lines + ["", source])
+
+
+def _answer_block() -> str:
+    """The comparison's answer, verbatim, with its source line."""
+    if not ANSWER.exists():
+        raise SystemExit(
+            f"README sync needs {ANSWER.relative_to(ROOT)}: run "
+            "`python scripts/04_extend.py compare --build` first")
+    body = ANSWER.read_text(encoding="utf-8").strip()
+    if not body:
+        raise SystemExit(f"{ANSWER.relative_to(ROOT)} is empty")
+    return f"{body}\n\nSource: `{ANSWER.relative_to(ROOT)}`."
+
+
+def _check_score(path: Path) -> tuple[float, int] | None:
+    """The ``- Score: X of N compared cells`` line of a replication check."""
+    for line in path.read_text(encoding="utf-8").splitlines():
+        match = re.match(r"^- Score: ([0-9.]+) of (\d+) compared cells", line)
+        if match:
+            return float(match.group(1)), int(match.group(2))
+    return None
+
+
+def _check_cells(path: Path) -> dict[tuple[str, str, str, str], str]:
+    """Every marked cell of a replication check: (exhibit, section, row, column) -> mark.
+
+    An exhibit can hold more than one table with the same row and column names (Table 7's
+    second block is the example).  The section is the nearest preceding ``###`` heading, or
+    the table's ordinal when the table has no heading, so two tables cannot overwrite each
+    other; a repeated key is an error rather than a silent last-write-wins.
+    """
+    cells: dict[tuple[str, str, str, str], str] = {}
+    exhibit = None
+    heading: str | None = None
+    header: list[str] | None = None
+    ordinal = 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            exhibit = line[3:].strip()
+            heading = None
+            header = None
+            ordinal = 0
+            continue
+        if line.startswith("### "):
+            heading = line[4:].strip()
+            header = None
+            continue
+        if exhibit is None or not line.startswith("|"):
+            header = None
+            continue
+        parts = [part.strip() for part in line.strip().strip("|").split("|")]
+        if not parts or all(re.fullmatch(r":?-+:?", part) for part in parts):
+            continue
+        if header is None:
+            header = parts
+            ordinal += 1
+            continue
+        section = heading if heading is not None else f"table {ordinal}"
+        row = parts[0]
+        for column, cell in zip(header[1:], parts[1:]):
+            if cell and cell[-1] in CHECK_MARKS:
+                key = (exhibit, section, row, column)
+                if key in cells:
+                    raise SystemExit(f"replication check repeats the cell {key}")
+                cells[key] = cell[-1]
+    return cells
+
+
+def _vintage_block() -> str:
+    """This run's score against the committed check, with any differing mark listed."""
+    if not EVAL_SCORE.exists():
+        raise SystemExit("README sync needs eval/score.json: run `make benchmark` first")
+    if not COMMITTED_CHECK.exists():
+        raise SystemExit(f"README sync needs {COMMITTED_CHECK.relative_to(ROOT)}")
+    if not RUN_CHECK.exists():
+        raise SystemExit(
+            f"README sync needs {RUN_CHECK.relative_to(ROOT)}: run `make benchmark` first")
+    score = json.loads(EVAL_SCORE.read_text(encoding="utf-8"))
+    run_score = _check_score(RUN_CHECK)
+    committed_score = _check_score(COMMITTED_CHECK)
+    if run_score is None or committed_score is None:
+        raise SystemExit("a replication check has no '- Score: X of N compared cells' line")
+    lines = [
+        (f"This run scores {float(score['score']):.1f} of {int(score['total_cells'])} "
+         f"weighted cells (✓ {int(score['full'])}, ~ {int(score['half'])}, "
+         f"✗ {int(score['miss'])}); the committed check scores "
+         f"{committed_score[0]:.1f} of {committed_score[1]}."),
+    ]
+    run_cells = _check_cells(RUN_CHECK)
+    committed_cells = _check_cells(COMMITTED_CHECK)
+    keys = sorted(set(run_cells) | set(committed_cells))
+    differing = [(key, committed_cells.get(key, "absent"), run_cells.get(key, "absent"))
+                 for key in keys
+                 if run_cells.get(key) != committed_cells.get(key)]
+    if not differing:
+        lines.append("The run reproduces the committed check cell for cell.")
+    else:
+        count = len(differing)
+        noun = "cell carries" if count == 1 else "cells carry"
+        lines += [
+            "",
+            (f"{count} {noun} a different mark from the committed check. "
+             "The marks are check-cell marks, not return estimates, so they carry no "
+             "capital basis or cost scenario:"),
+            "",
+            "| Exhibit | Section | Row | Column | Committed | This run |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ]
+        lines += [f"| {exhibit} | {section} | {row} | {column} | {committed} | {run} |"
+                  for (exhibit, section, row, column), committed, run in differing]
+    source = (f"Source: `{EVAL_SCORE.relative_to(ROOT)}`, "
+              f"`{RUN_CHECK.relative_to(ROOT)}` and "
+              f"`{COMMITTED_CHECK.relative_to(ROOT)}`.")
+    return "\n".join(lines + ["", source])
 
 
 def _block_builders():
@@ -381,6 +729,12 @@ def _block_builders():
         "replication": _replication_block,
         "e1": _e1_block,
         "gate": _gate_block,
+        "costs": _costs_block,
+        "breakeven": _breakeven_block,
+        "e2": _e2_block,
+        "e3": _e3_block,
+        "answer": _answer_block,
+        "vintage": _vintage_block,
     }
 
 

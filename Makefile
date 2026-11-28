@@ -5,13 +5,15 @@
 #   make all        - data, replicate, benchmark, outputs, extension, docs and
 #                     deck, in that order. Order-only prerequisites do not order
 #                     a parallel make, so all calls $(MAKE) once per step.
-#                     From empty that is about two hours on four workers, the
-#                     data build (about 11 min, 2.0 GB) and E3 (about 46 min)
-#                     included.
+#                     From empty on the committed LFS files it took 3 h 11 min
+#                     with WORKERS=4, the data build (12 min) and E3 (1 h 53 min)
+#                     included; no single process exceeded about 2 GB.
 #
-# Every step, what it writes and its run time measured on this node with
-# WORKERS=4 and warm OS caches (wall time and peak RSS of the largest process,
-# /usr/bin/time -v; see the PR body for the commands):
+# Every step, what it writes and its run time. Run times are from that clean
+# `make all` (2026-11-28, one DGX Spark node, WORKERS=4, timestamped log).
+# Memory is the peak RSS of the step's largest process: /usr/bin/time -v in
+# PR #124's per-step runs, E3 from a 10 s sampler during the clean run, and the
+# comparison from PR #128's run:
 #
 #   make test       - the test suite, including the paper-conformance
 #                     checks (the sample rebuild needs the CRSP daily panel
@@ -24,33 +26,37 @@
 #                     processed panel
 #   make build-data - same as `make data` (the WRDS downloader is still
 #                     available: scripts/01_get_data.py --source wrds)
+#                     [12 min, 2.0 GB]
 #   make replicate  - the whole replication: the primary cohort cache from the
 #                     processed panel, then the four side caches at $(REPL);
 #                     writes results/replication/ and $(REPL)/{vol_common,...}
-#                     [19 min, 1.5 GB: primary 1.5 min, table9a 1 min,
-#                     table9b 2 min, table6 12 min, delist100 2.5 min]
+#                     [21 min, 1.5 GB: primary 2 min, table9a 2 min,
+#                     table9b 3 min, table6 12 min, delist100 2 min]
 #   make table9a    - build the screened (top three size deciles) cohort cache
-#                     Table 9 Panel A is scored from [1.5 min]
+#                     Table 9 Panel A is scored from [2 min]
 #   make table9b    - build the recall cohort cache Table 9 Panel B is scored
-#                     from (scripts/claims/table9b_recalls.py) [2 min]
+#                     from (scripts/claims/table9b_recalls.py) [3 min]
 #   make table6     - run the random-pair bootstrap (200 replications,
 #                     subprocess workers) Table 6 is scored from; the committed
 #                     rows use the caption's value-weighted book (book-share)
-#                     [11 min, 1.2 GB]
+#                     [12 min, 1.2 GB]
 #   make delist100  - build the delisting-loss cohort cache footnote 4's two
 #                     cells are scored from (--long-delisting-loss)
-#                     [1.5 min, 1.5 GB]
+#                     [2 min, 1.5 GB]
 #   make benchmark  - fast: regenerate the check from the full cohort cache and
 #                     the four side caches, and score it (writes eval/score.json)
-#                     [2 min, 1.4 GB]
+#                     [1 min, 1.4 GB]
 #   make outputs    - regenerate report/replication/outputs/ (the committed
 #                     tables and figures) and the generated parts of the
-#                     replication pages from the check [12 s, 1.4 GB]
+#                     replication pages from the check [8 s, 1.4 GB]
 #   make extension  - build E1, E2 (all five methods, copula included), costs and
 #                     the factor gate, then E3 (ML pair ranking) and the master
 #                     comparison table; writes results/extension/ and
-#                     data/processed/extension/ [E3 about 46 min at 3 workers,
-#                     2.6 GB; the rest measured 35 min, 1.8 GB]
+#                     data/processed/extension/ [2 h 37 min: E3 1 h 53 min,
+#                     1.0 GB, of which 1 h 17 min is the walk-forward of the
+#                     chosen model on one core (a random forest in that run;
+#                     the model is chosen on the validate split, so this
+#                     varies); the comparison 44 min, 1.9 GB]
 #   make docs       - refresh the generated blocks of report/replication/ and
 #                     README.md from the results [1 s, 140 MB]
 #   make deck       - rebuild report/final_presentation.pptx and its token audit

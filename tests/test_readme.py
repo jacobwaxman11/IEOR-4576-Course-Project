@@ -17,15 +17,23 @@ and gate commands first to exercise them.
 from __future__ import annotations
 
 import fnmatch
+import importlib.util
+import json
 import re
 import subprocess
 import sys
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
+
+GENERATED_BLOCKS = {
+    "score", "replication", "e1", "gate", "costs", "breakeven", "e2", "e3",
+    "answer", "vintage",
+}
 
 LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 CODE = re.compile(r"`([^`\n]+)`")
@@ -134,7 +142,7 @@ def test_generated_blocks_name_results_map_sources() -> None:
     assert map_paths, "the results map names no results/ or eval/ output"
 
     blocks = GENERATED.findall(text)
-    assert {name for name, _ in blocks} == {"score", "replication", "e1", "gate"}
+    assert {name for name, _ in blocks} == GENERATED_BLOCKS
     for name, body in blocks:
         sources = [span.strip() for span in CODE.findall(body)
                    if span.strip().startswith(("results/", "eval/"))]
@@ -150,6 +158,7 @@ _ALLOWED_PATTERNS = (
             r"IEOR[\s-]+E?4576",
             r"Python\s+>?=?\s*\d+\.\d+(?:\.\d+)?",
             r"\b\d+(?:\.\d+)?\s?(?:GB|MB|GiB)\b",
+            r"\b\d+\s?h(?:\s+\d+\s?min)?\b",
             r"\b\d+\s?min\s+\d+\s?s\b",
             r"\b\d+(?:\.\d+)?\s?(?:s|min)\b",
             r"\b(?:19|20)\d{2}-(?:19|20)\d{2}\b",
@@ -191,8 +200,16 @@ def test_generated_blocks_are_current() -> None:
     required = [
         ROOT / "eval" / "score.json",
         ROOT / "results" / "replication" / "tables" / "table1.csv",
+        ROOT / "results" / "replication" / "tables" / "replication_check.md",
         ROOT / "results" / "extension" / "e1" / "tables" / "table1_side_by_side.csv",
-        ROOT / "results" / "extension" / "gate" / "tables" / "monthly_returns_gate.csv",
+        ROOT / "results" / "extension" / "gate" / "tables" / "replication_gate.csv",
+        ROOT / "results" / "extension" / "compare" / "tables" / "master.csv",
+        ROOT / "results" / "extension" / "compare" / "tables" / "answer.md",
+        ROOT / "results" / "extension" / "compare" / "tables" / "breakeven.csv",
+        ROOT / "results" / "extension" / "e3" / "tables" / "selection.json",
+        ROOT / "results" / "extension" / "e3" / "tables" / "difference_vs_distance.csv",
+        ROOT / "results" / "extension" / "e3" / "tables" / "summary_by_split.csv",
+        ROOT / "results" / "extension" / "e3" / "tables" / "rank_ic.csv",
     ]
     missing = [str(path.relative_to(ROOT)) for path in required if not path.exists()]
     if missing:
@@ -202,3 +219,297 @@ def test_generated_blocks_are_current() -> None:
         cwd=ROOT, capture_output=True, text=True, check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+# --------------------------------------------------------------------------------------
+# The new README blocks, on small fixtures
+# --------------------------------------------------------------------------------------
+def _docs_sync(tmp_path: Path):
+    """The script as a module, with ``ROOT`` pointed at a temporary checkout."""
+    spec = importlib.util.spec_from_file_location(
+        "docs_sync_readme_test", ROOT / "scripts" / "docs_sync.py")
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    module.ROOT = tmp_path
+    return module
+
+
+def _write_csv(path: Path, rows: list[dict]) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows).to_csv(path, index=False)
+    return path
+
+
+def _gate_rows(alpha: float, tstat: float, scenario: str = "S1") -> list[dict]:
+    return [
+        {"portfolio": "top20", "scenario": scenario, "factor_set": "replication_current",
+         "coverage": "full", "sample": "full", "period": "1963-07..2002-12",
+         "alpha": alpha, "alpha_t": tstat},
+        {"portfolio": "top20", "scenario": scenario, "factor_set": "replication_current",
+         "coverage": "full", "sample": "subperiod", "period": "1963-07..1988-12",
+         "alpha": alpha, "alpha_t": tstat},
+        {"portfolio": "top20", "scenario": scenario, "factor_set": "replication_current",
+         "coverage": "full", "sample": "subperiod", "period": "1989-01..2002-12",
+         "alpha": alpha, "alpha_t": tstat},
+    ]
+
+
+def test_gate_block_reads_only_the_replication_table(tmp_path: Path) -> None:
+    module = _docs_sync(tmp_path)
+    tables = tmp_path / "results" / "extension" / "gate" / "tables"
+    rows = _gate_rows(0.0089, 8.60) + _gate_rows(0.5000, 9.00, scenario="S2")
+    gate = _write_csv(tables / "replication_gate.csv", rows)
+    _write_csv(tables / "e1_gate.csv", _gate_rows(0.0001, 0.01))
+    module.README_GATE = gate
+    body = module._gate_block()
+    assert "0.89% (t 8.60)" in body
+    assert "50.00%" not in body
+    assert "0.01% (t 0.01)" not in body
+    assert "e1_gate.csv" not in body
+    assert "replication_gate.csv" in body
+
+
+def test_gate_block_fails_loudly_without_s1_rows(tmp_path: Path) -> None:
+    module = _docs_sync(tmp_path)
+    tables = tmp_path / "results" / "extension" / "gate" / "tables"
+    gate = _write_csv(tables / "replication_gate.csv",
+                      _gate_rows(0.0089, 8.60, scenario="S2"))
+    module.README_GATE = gate
+    with pytest.raises(SystemExit, match="S1"):
+        module._gate_block()
+
+
+def _master_rows() -> list[dict]:
+    rows = []
+    for series, period, base in (("replication", "1963-2002", 0.01),
+                                 ("e1", "2003-2026", 0.001)):
+        for offset, scenario in enumerate(("S1", "S2", "S3")):
+            value = base - 0.001 * offset
+            rows.append({
+                "series": series, "method": "-", "period": period,
+                "scenario": scenario, "mean_committed": value,
+                "nw_t_committed": 5.0 + offset, "mean_employed": value + 0.002,
+                "nw_t_employed": 6.0 + offset,
+                "gate_alpha_ff5_ind": value, "gate_t_ff5_ind": 2.0 + offset,
+                "pass": scenario == "S3" and series == "e1",
+            })
+    return rows
+
+
+def test_costs_block_names_scenarios_and_bases(tmp_path: Path) -> None:
+    module = _docs_sync(tmp_path)
+    master = _write_csv(tmp_path / "results" / "extension" / "compare" / "tables"
+                        / "master.csv", _master_rows())
+    module.MASTER = master
+    body = module._costs_block()
+    assert "S1" in body and "S2" in body and "S3" in body
+    assert "committed" in body and "employed" in body
+    assert "1.00% (t 5.00)" in body
+
+
+def test_e2_block_fails_loudly_when_a_method_is_absent(tmp_path: Path) -> None:
+    module = _docs_sync(tmp_path)
+    rows = [row for row in _master_rows() if row["series"] == "replication"]
+    rows += [
+        {"series": "e2", "method": "distance", "period": period, "scenario": scenario,
+         "mean_committed": 0.001, "nw_t_committed": 1.0, "mean_employed": 0.001,
+         "nw_t_employed": 1.0, "gate_alpha_ff5_ind": 0.001, "gate_t_ff5_ind": 1.0,
+         "pass": False}
+        for period in ("validate", "test") for scenario in ("S1", "S3")
+    ]
+    master = _write_csv(tmp_path / "results" / "extension" / "compare" / "tables"
+                        / "master.csv", rows)
+    module.MASTER = master
+    with pytest.raises(SystemExit, match="E2 method"):
+        module._e2_block()
+
+
+def test_e2_block_reads_copula_from_its_own_series(tmp_path: Path) -> None:
+    module = _docs_sync(tmp_path)
+    rows = []
+    for method in ("distance", "industry", "zero_crossings", "cointegration"):
+        for period in ("validate", "test"):
+            for scenario in ("S1", "S3"):
+                rows.append({
+                    "series": "e2", "method": method, "period": period,
+                    "scenario": scenario, "mean_committed": 0.001,
+                    "nw_t_committed": 1.0, "mean_employed": 0.001,
+                    "nw_t_employed": 1.0, "gate_alpha_ff5_ind": 0.001,
+                    "gate_t_ff5_ind": 1.0, "pass": False,
+                })
+    for period in ("validate", "test"):
+        for scenario in ("S1", "S3"):
+            rows.append({
+                "series": "copula", "method": "-", "period": period,
+                "scenario": scenario, "mean_committed": 0.002,
+                "nw_t_committed": 2.0, "mean_employed": 0.002,
+                "nw_t_employed": 2.0, "gate_alpha_ff5_ind": 0.002,
+                "gate_t_ff5_ind": 2.0, "pass": False,
+            })
+    master = _write_csv(tmp_path / "results" / "extension" / "compare" / "tables"
+                        / "master.csv", rows)
+    module.MASTER = master
+    body = module._e2_block()
+    assert body.count("| copula |") == 1
+    assert "distance" in body
+
+
+def test_e3_block_reads_the_chosen_configuration(tmp_path: Path) -> None:
+    module = _docs_sync(tmp_path)
+    tables = tmp_path / "results" / "extension" / "e3" / "tables"
+    tables.mkdir(parents=True)
+    (tables / "selection.json").write_text(json.dumps({
+        "chosen": {"model": "fixture_model", "config": "fixture_model__07"},
+    }))
+    _write_csv(tables / "difference_vs_distance.csv", [
+        {"method": "fixture_model__07", "split": "test", "scenario": scenario,
+         "capital": capital, "mean_diff": 0.001, "nw_t_diff": 2.0,
+         "boot_ci_low": 0.0, "boot_ci_high": 0.002}
+        for scenario in ("gross", "net_s3") for capital in ("committed", "employed")
+    ])
+    _write_csv(tables / "summary_by_split.csv", [
+        {"method": method, "split": "test", "scenario": "net_s3", "capital": capital,
+         "mean": 0.001, "nw_t": 1.0}
+        for method in ("distance", "fixture_model__07")
+        for capital in ("committed", "employed")
+    ])
+    _write_csv(tables / "rank_ic.csv", [
+        {"method": "fixture_model__07", "split": "test", "cohorts": 10,
+         "mean_ic": 0.02, "nw_t": 1.5, "hit_rate": 0.6},
+    ])
+    _write_csv(tables / "validate_scores.csv", [
+        {"config_name": "fixture_model__07", "validate_top20_net_sharpe": 0.5,
+         "chosen_model": True},
+        {"config_name": "other_model__00", "validate_top20_net_sharpe": 0.4,
+         "chosen_model": False},
+    ])
+    module.E3_SELECTION = tables / "selection.json"
+    module.E3_TABLES = tables
+    body = module._e3_block()
+    assert "fixture_model__07" in body
+    assert "exceeds the best other configuration's by 0.100" in body
+    assert "mlp" not in body
+
+
+def _check_text(score: float, mark: str) -> str:
+    return (
+        "# Check\n\n"
+        f"- Score: {score} of 10 compared cells (✓ = 1, ~ = ½, ✗ = 0).\n\n"
+        "## Table 1\n\n"
+        "| statistic | top5 |\n"
+        "|---|---|\n"
+        f"| mean | 1.0 / 1.0 {mark} |\n"
+    )
+
+
+def test_vintage_block_lists_differing_marks(tmp_path: Path) -> None:
+    module = _docs_sync(tmp_path)
+    eval_path = tmp_path / "eval" / "score.json"
+    eval_path.parent.mkdir(parents=True)
+    eval_path.write_text(json.dumps({"score": 9.0, "total_cells": 10, "full": 8,
+                                     "half": 2, "miss": 0}))
+    committed = tmp_path / "report" / "replication" / "REPLICATION_CHECK.md"
+    committed.parent.mkdir(parents=True)
+    committed.write_text(_check_text(10.0, "✓"))
+    run = tmp_path / "results" / "replication" / "tables" / "replication_check.md"
+    run.parent.mkdir(parents=True)
+    run.write_text(_check_text(9.0, "~"))
+    module.EVAL_SCORE = eval_path
+    module.COMMITTED_CHECK = committed
+    module.RUN_CHECK = run
+    body = module._vintage_block()
+    assert "9.0 of 10" in body
+    assert "1 cell carries a different mark" in body
+    assert "| Table 1 | table 1 | mean | top5 | ✓ | ~ |" in body
+
+
+def test_check_cells_distinguishes_two_tables_with_repeated_rows(tmp_path: Path) -> None:
+    module = _docs_sync(tmp_path)
+    path = tmp_path / "check.md"
+    path.write_text(
+        "# Check\n\n- Score: 2.0 of 2 compared cells (✓ = 1, ~ = ½, ✗ = 0).\n\n"
+        "## Table 7\n\n"
+        "| statistic | top5 |\n"
+        "|---|---|\n"
+        "| mean | 1.0 / 1.0 ✓ |\n\n"
+        "### The same block with French's ST_Rev\n\n"
+        "| statistic | top5 |\n"
+        "|---|---|\n"
+        "| mean | 2.0 / 2.0 ~ |\n"
+    )
+    cells = module._check_cells(path)
+    assert len(cells) == 2
+    assert cells[("Table 7", "table 1", "mean", "top5")] == "✓"
+    assert cells[("Table 7", "The same block with French's ST_Rev", "mean", "top5")] == "~"
+
+
+def test_check_cells_rejects_a_repeated_key(tmp_path: Path) -> None:
+    module = _docs_sync(tmp_path)
+    path = tmp_path / "check.md"
+    path.write_text(
+        "# Check\n\n- Score: 2.0 of 2 compared cells (✓ = 1, ~ = ½, ✗ = 0).\n\n"
+        "## Table 1\n\n"
+        "| statistic | top5 |\n"
+        "|---|---|\n"
+        "| mean | 1.0 / 1.0 ✓ |\n"
+        "| mean | 2.0 / 2.0 ~ |\n"
+    )
+    with pytest.raises(SystemExit, match="repeats"):
+        module._check_cells(path)
+
+
+def test_check_cells_cover_every_marked_cell_of_the_committed_check(tmp_path: Path) -> None:
+    module = _docs_sync(tmp_path)
+    path = ROOT / "report" / "replication" / "REPLICATION_CHECK.md"
+    text = path.read_text(encoding="utf-8")
+    marked = 0
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            continue
+        parts = [part.strip() for part in line.strip().strip("|").split("|")]
+        marked += sum(1 for cell in parts[1:] if cell and cell[-1] in module.CHECK_MARKS)
+    cells = module._check_cells(path)
+    assert cells
+    assert len(cells) == marked
+
+
+def test_vintage_block_reproduces_the_committed_check_against_itself(tmp_path: Path) -> None:
+    module = _docs_sync(tmp_path)
+    committed = tmp_path / "report" / "replication" / "REPLICATION_CHECK.md"
+    committed.parent.mkdir(parents=True)
+    committed.write_text(
+        (ROOT / "report" / "replication" / "REPLICATION_CHECK.md").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    score, total = module._check_score(committed)
+    eval_path = tmp_path / "eval" / "score.json"
+    eval_path.parent.mkdir(parents=True)
+    eval_path.write_text(json.dumps({"score": score, "total_cells": total, "full": 0,
+                                     "half": 0, "miss": 0}))
+    module.EVAL_SCORE = eval_path
+    module.COMMITTED_CHECK = committed
+    module.RUN_CHECK = committed
+    body = module._vintage_block()
+    assert "reproduces the committed check" in body
+    assert "cell carries a different mark" not in body
+
+
+def test_vintage_block_says_when_the_run_reproduces_the_check(tmp_path: Path) -> None:
+    module = _docs_sync(tmp_path)
+    eval_path = tmp_path / "eval" / "score.json"
+    eval_path.parent.mkdir(parents=True)
+    eval_path.write_text(json.dumps({"score": 10.0, "total_cells": 10, "full": 10,
+                                     "half": 0, "miss": 0}))
+    committed = tmp_path / "report" / "replication" / "REPLICATION_CHECK.md"
+    committed.parent.mkdir(parents=True)
+    committed.write_text(_check_text(10.0, "✓"))
+    run = tmp_path / "results" / "replication" / "tables" / "replication_check.md"
+    run.parent.mkdir(parents=True)
+    run.write_text(_check_text(10.0, "✓"))
+    module.EVAL_SCORE = eval_path
+    module.COMMITTED_CHECK = committed
+    module.RUN_CHECK = run
+    body = module._vintage_block()
+    assert "reproduces the committed check" in body
+    assert "| Exhibit |" not in body

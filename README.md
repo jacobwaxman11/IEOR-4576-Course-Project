@@ -19,8 +19,7 @@ repository's own files.
 
 <!-- previous README listed: Jared Cohen, Jacob Waxman, Eiko Reisz, and Hao Wang. -->
 
-The four names above are the previous README's list, kept here only so the team can confirm them;
-replace the placeholders with the confirmed names and university IDs.
+Replace the placeholders with each member's name and university ID.
 
 ## Summary
 
@@ -32,19 +31,21 @@ paper's conclusions replicate and its tables partly do. The full check is genera
 repository's own run:
 
 <!-- generated:score -->
-**Replication check: 411.0 of 865 weighted cells** (✓ 322, ~ 178, ✗ 365). Source: `eval/score.json`, written by `make benchmark`.
+**Replication check: 410.5 of 865 weighted cells** (✓ 319, ~ 183, ✗ 363). Source: `eval/score.json`, written by `make benchmark`.
 <!-- /generated:score -->
 
 Headline cells from the replication tables:
 
 <!-- generated:replication -->
+Gross (S1) replication series; the capital basis is named in each reading.
+
 | Exhibit | Reading | Ours | Source |
 | --- | --- | --- | --- |
-| Table 1 | top 20, one-day wait, fully invested: mean monthly excess return | 0.89% a month (Newey-West t = 9.29) | `results/replication/tables/table1.csv` |
+| Table 1 | top 20, one-day wait, fully invested: mean monthly excess return | 0.89% a month (Newey-West t = 9.28) | `results/replication/tables/table1.csv` |
 | Table 2 Panel A | top 20: pairs traded per trading period | 19.7 | `results/replication/tables/table2_panelA.csv` |
-| Table 4 | top 20: five-factor alpha, fully invested, one-day wait | 0.90% a month (t = 8.72) | `results/replication/tables/table4.csv` |
-| Table 5 Panel A | top 20: monthly serial correlation | 0.244 | `results/replication/tables/table5_var.csv` |
-| Table 8 | top 20: five-factor alpha before 1989 | 1.11% a month (t = 8.48) | `results/replication/tables/table8_subperiod.csv` |
+| Table 4 | top 20: five-factor alpha, fully invested, one-day wait | 0.90% a month (t = 8.71) | `results/replication/tables/table4.csv` |
+| Table 5 Panel A | top 20: monthly serial correlation | 0.243 | `results/replication/tables/table5_var.csv` |
+| Table 8 | top 20: five-factor alpha before 1989 | 1.11% a month (t = 8.47) | `results/replication/tables/table8_subperiod.csv` |
 | Table 8 | top 20: five-factor alpha after 1988 | 0.37% a month (t = 4.46) | `results/replication/tables/table8_subperiod.csv` |
 <!-- /generated:replication -->
 
@@ -53,46 +54,207 @@ The table-by-table reading, with the marks generated from the check, is in
 [`report/replication/GAPS.md`](report/replication/GAPS.md); each claim is adjudicated, with the
 check rows it rests on, in [`report/replication/CLAIMS.md`](report/replication/CLAIMS.md).
 
-**Extension.** E1 applies the paper's frozen rules, unchanged, to the years after its sample,
-2003-2026, and compares the new series with the replication's 1963-2002 series on the same
-footing. The factor gate then asks whether the pairs alpha survives Fama and French's five
-factors and one-month industry momentum. Both run today:
+**Extension.** The extension asks whether the paper's rule survives beyond its sample and
+after the costs a trader actually pays, and whether a better pair selection or ranking
+recovers what it loses. E1 applies the paper's frozen rules to 2003-2026; a factor gate then
+tests the pairs alpha against the five factors, momentum, reversal and industry momentum.
+The cost model nets the spread, commissions and the borrow fee out of every series; E2
+compares alternative pair selections and a copula trading rule, E3 replaces the distance
+ranking with a learned one, and one master comparison puts every series through the same
+gate and the same costs. The short answer is that the paper's profit does not survive out
+of sample once costs are charged; the comparison below reports whether a different
+selection or ranking rule clears the same bar.
+
+### E1: the paper's rules out of sample
+
+E1 holds the paper's formation, trigger, wait and portfolio rules fixed and runs them on
+2003-2026, beside the replication's 1963-2002 series on the same footing. The mean return
+shrinks in the new sample and the headline top-20 series loses significance; only the
+101-120 band keeps a smaller significant mean. The no-wait rows sit in the same file.
 
 <!-- generated:e1 -->
-E1 runs the paper's frozen rules on the new sample; one-day-wait series, mean monthly return with the Newey-West t in parentheses.
+E1 runs the paper's frozen rules on the new sample; one-day-wait gross (S1) series, mean monthly return with the Newey-West t in parentheses.
 
 | Portfolio | Capital | 1963-07..2002-12 | 2003-01..2026-03 |
 | --- | --- | --- | --- |
-| top5 | committed | 0.45% (t 6.08) | 0.14% (t 1.83) |
+| top5 | committed | 0.45% (t 6.07) | 0.14% (t 1.83) |
 | top20 | committed | 0.56% (t 9.34) | 0.07% (t 1.73) |
-| 101-120 | committed | 0.50% (t 9.48) | 0.20% (t 3.57) |
+| 101-120 | committed | 0.50% (t 9.48) | 0.19% (t 3.54) |
 | all | committed | 0.38% (t 6.30) | 0.02% (t 0.37) |
 | top5 | employed | 0.72% (t 6.45) | 0.13% (t 0.80) |
-| top20 | employed | 0.89% (t 9.29) | 0.01% (t 0.09) |
-| 101-120 | employed | 0.76% (t 9.86) | 0.25% (t 3.05) |
+| top20 | employed | 0.89% (t 9.28) | 0.01% (t 0.10) |
+| 101-120 | employed | 0.76% (t 9.85) | 0.25% (t 3.03) |
 | all | employed | 0.63% (t 7.01) | 0.00% (t 0.03) |
 
 Source: `results/extension/e1/tables/table1_side_by_side.csv` (the no-wait rows are in the same file).
 <!-- /generated:e1 -->
 
+### Factor gate
+
+The gate regresses the replication's top-20 series on the five factors with momentum and
+reversal, then adds industry momentum. The alpha survives every factor set, before and
+after 1989, so the paper's conclusion that pairs returns are not explained by conventional
+factors holds on our data.
+
 <!-- generated:gate -->
-Newey-West alpha of the top-20 one-day-wait fully-invested series under each factor set; the t-statistic is in parentheses.
+Newey-West alpha of the top-20 S1 (gross of costs, wait one) fully-invested series under each factor set; the t-statistic is in parentheses.
 
 | Factor set | Full sample | Before 1989 | After 1988 |
 | --- | --- | --- | --- |
-| Table 4 factors, today's archives | 0.89% (t 8.60) | 1.11% (t 8.44) | 0.36% (t 4.26) |
-| Table 4 factors, 2005 archives (calibration) | 0.90% (t 8.72) | 1.11% (t 8.48) | 0.37% (t 4.46) |
-| FF5 + momentum + reversal | 0.91% (t 8.95) | 1.20% (t 8.58) | 0.39% (t 5.10) |
-| FF5 + momentum + reversal + industry momentum | 0.80% (t 7.50) | 1.04% (t 6.54) | 0.39% (t 4.97) |
+| Table 4 factors, today's archives | 0.89% (t 8.60) | 1.11% (t 8.43) | 0.36% (t 4.26) |
+| Table 4 factors, 2005 archives (calibration) | 0.90% (t 8.71) | 1.11% (t 8.47) | 0.37% (t 4.46) |
+| FF5 + momentum + reversal | 0.91% (t 8.95) | 1.20% (t 8.57) | 0.39% (t 5.11) |
+| FF5 + momentum + reversal + industry momentum | 0.80% (t 7.49) | 1.04% (t 6.54) | 0.39% (t 4.97) |
 
-Source: `results/extension/gate/tables/monthly_returns_gate.csv`.
+Source: `results/extension/gate/tables/replication_gate.csv`.
 <!-- /generated:gate -->
 
-The cost model and the two remaining experiments are still being built:
+### Trading costs and break-even
 
-<!-- pending: the cost model S0-S3 (task costs) -->
-<!-- pending: E2 refined pair selection (task e2-selection) -->
-<!-- pending: E3 ML pair ranking (task e3-ml) -->
+The cost model nets the bid-ask spread, commissions and the borrow fee out of each series
+one at a time. The paper's profit does not survive the spread and commissions: the
+replication's net mean turns negative, and the break-even spread falls below the paper's
+own estimate in the later decades.
+
+<!-- generated:costs -->
+Top-20, one-day wait: mean monthly return by cost scenario, with the Newey-West t in parentheses. S1 is gross, S2 adds the bid-ask spread and commissions, S3 also adds the borrow fee; committed and employed are the two capital bases.
+
+| Scenario | Replication 1963-2002 committed | Replication 1963-2002 employed | E1 2003-2026 committed | E1 2003-2026 employed |
+| --- | --- | --- | --- | --- |
+| S1 | 0.56% (t 9.34) | 0.89% (t 9.28) | 0.07% (t 1.73) | 0.01% (t 0.10) |
+| S2 | -0.82% (t -11.32) | -1.58% (t -12.33) | -0.06% (t -1.61) | -0.24% (t -2.42) |
+| S3 | -0.83% (t -11.45) | -1.59% (t -12.44) | -0.07% (t -1.85) | -0.26% (t -2.56) |
+
+Source: `results/extension/compare/tables/master.csv`.
+<!-- /generated:costs -->
+
+<!-- generated:breakeven -->
+Break-even effective spread by decade for the top-20 employed portfolio, in basis points, against the paper's 81 bp.
+
+| Decade | Ours (bp) | Paper (bp) |
+| --- | --- | --- |
+| 1960s | 134.8 | 81 |
+| 1970s | 176.4 | 81 |
+| 1980s | 144.3 | 81 |
+| 1990s | 65.2 | 81 |
+| 2000s | 32.5 | 81 |
+| 2010s | 5.4 | 81 |
+| 2020s | -34.2 | 81 |
+
+Source: `results/extension/compare/tables/breakeven.csv`.
+<!-- /generated:breakeven -->
+
+### E2: refined pair selection
+
+E2 keeps the paper's candidate pool and simulation and changes only the pair selection:
+distance, industry, zero crossings, cointegration, and a copula trading rule. Each rule is
+fixed in the config, so all five go to the locked test. Zero crossings has the largest gross
+mean on both splits, but net of S3 costs its test-split mean is not significantly different
+from zero; every method's test-split net S3 alpha under the decision rule's factor gate is negative, and the
+copula rule's is the most negative.
+
+<!-- generated:e2 -->
+Top-20, one-day wait. The validate split (1996-2002) S1 mean is shown for reference: E2's five rules are fixed in the config, so none is chosen on it. The test split (2003-2026) reports S1 and S3 on both capital bases, and the test-split ff5_ind gate alpha and Newey-West t on the S3 employed series. S1 is gross; S3 is net of the spread, commissions and the borrow fee. Newey-West t in parentheses on the means.
+
+| Method | Validate S1 committed | Validate S1 employed | Test S1 committed | Test S1 employed | Test S3 committed | Test S3 employed | Test S3 ff5_ind alpha (employed) | t |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| distance | 0.21% (t 4.07) | 0.31% (t 3.55) | 0.07% (t 1.73) | 0.01% (t 0.10) | -0.07% (t -1.85) | -0.26% (t -2.56) | -0.18% | -2.66 |
+| industry | 0.19% (t 2.52) | 0.29% (t 2.65) | 0.11% (t 2.52) | 0.08% (t 0.66) | -0.03% (t -0.63) | -0.18% (t -1.46) | -0.12% | -1.34 |
+| zero_crossings | 0.74% (t 6.23) | 0.96% (t 5.84) | 0.30% (t 4.49) | 0.39% (t 4.13) | 0.03% (t 0.50) | -0.07% (t -0.72) | -0.06% | -0.64 |
+| cointegration | 0.32% (t 4.68) | 0.43% (t 4.42) | 0.10% (t 2.24) | 0.13% (t 1.57) | -0.05% (t -1.10) | -0.14% (t -1.67) | -0.12% | -1.19 |
+| copula | 0.15% (t 2.46) | 0.20% (t 2.00) | 0.03% (t 1.02) | -0.00% (t -0.04) | -0.10% (t -3.02) | -0.24% (t -4.11) | -0.24% | -4.38 |
+
+Source: `results/extension/compare/tables/master.csv`.
+<!-- /generated:e2 -->
+
+### E3: machine-learning pair ranking
+
+E3 keeps the candidate pairs and replaces only the ranking: a model trained on
+formation-window features scores the candidates, and the top twenty by score are traded.
+The chosen configuration is read from the selection file, never written into the README;
+the block below reports its test-split comparison with distance. The choice moves between
+data vintages: the committed LFS files and the WRDS-API reading of the same data choose
+different configurations on the same validate split, and the block prints this run's margin
+over the next-best configuration. On the locked test the learned ranking earns more than distance before costs,
+but its advantage net of S3 costs is not significant on either capital basis, its own net
+return is not significantly different from zero, and its rank IC is close to zero.
+
+<!-- generated:e3 -->
+E3's chosen configuration, read from `results/extension/e3/tables/selection.json`: model `random_forest`, configuration `random_forest__00`; per-model selections: elastic_net `elastic_net__01`, logit `logit__00`, random_forest `random_forest__00`, lightgbm `lightgbm__01`, mlp `mlp__01`.
+On the validate split, the chosen configuration's top-20 net S3 Sharpe exceeds the best other configuration's by 0.129.
+
+Test-split (2003-2026) difference from the distance baseline, top-20 one-day wait: mean monthly difference, Newey-West t and the stationary-bootstrap 95% interval, gross and net S3 on both capital bases.
+
+| Scenario | Capital | Mean difference | NW t | Bootstrap 95% interval |
+| --- | --- | --- | --- | --- |
+| gross | committed | 0.14% | 1.81 | [-0.00%, 0.32%] |
+| gross | employed | 0.25% | 2.36 | [0.05%, 0.48%] |
+| net_s3 | committed | 0.08% | 1.07 | [-0.06%, 0.25%] |
+| net_s3 | employed | 0.16% | 1.56 | [-0.03%, 0.38%] |
+
+Test-split (2003-2026) absolute net S3 means, top-20 one-day wait, with the Newey-West t in parentheses: the distance baseline against E3's chosen configuration.
+
+| Strategy | Committed | Employed |
+| --- | --- | --- |
+| distance | -0.07% (t -1.85) | -0.26% (t -2.56) |
+| E3 `random_forest__00` | 0.01% (t 0.09) | -0.10% (t -1.10) |
+
+Test-split (2003-2026) rank IC of E3's chosen configuration: the mean Spearman correlation between predicted and realised pair return across cohorts, with the Newey-West t, the cohort count and the share of cohorts with a positive IC.
+
+| Mean rank IC | NW t | Cohorts | Hit rate |
+| --- | --- | --- | --- |
+| 0.0017 | 0.26 | 279 | 0.480 |
+
+Source: `results/extension/e3/tables/selection.json`, `results/extension/e3/tables/validate_scores.csv`, `results/extension/e3/tables/difference_vs_distance.csv`, `results/extension/e3/tables/summary_by_split.csv` and `results/extension/e3/tables/rank_ic.csv`.
+<!-- /generated:e3 -->
+
+### The comparison's answer
+
+The comparison asks the proposal's question directly: does any series clear the factor gate
+and the costs together, out of sample? The generated answer below names every out-of-sample
+series and its gate alpha.
+
+<!-- generated:answer -->
+Out of sample (2003-01..2026-03), the top-20 wait-one net-of-costs (S3) alpha clears the decision rule under the ff5_ind gate (Newey-West t >= 1.96) for none of the series. It fails for e1 (alpha -0.18%/month, t = -2.66), e2 distance (alpha -0.18%/month, t = -2.66), e2 industry (alpha -0.12%/month, t = -1.34), e2 zero_crossings (alpha -0.06%/month, t = -0.64), e2 cointegration (alpha -0.12%/month, t = -1.19), e2 copula (alpha -0.24%/month, t = -4.38), e3 distance (alpha -0.18%/month, t = -2.66), e3 random_forest__00 (alpha -0.16%/month, t = -2.08). For reference, the replication's 1963-2002 net S3 series has alpha -1.50%/month (t = -12.29) under the same gate, so the paper's rule does not clear that bar in sample.
+
+Source: `results/extension/compare/tables/answer.md`.
+<!-- /generated:answer -->
+
+### The run's vintage
+
+The shipped score is read from the run's own check. The committed check is the WRDS-API
+reading the replication pages are built from; a rebuild from the committed LFS files rebuilds
+the Table 9 Panel A cache in the current format and rounds returns differently, so its marks
+can differ. The block prints this run's score and lists any cell whose mark differs.
+
+<!-- generated:vintage -->
+This run scores 410.5 of 865 weighted cells (✓ 319, ~ 183, ✗ 363); the committed check scores 411.0 of 865.
+
+11 cells carry a different mark from the committed check. The marks are check-cell marks, not return estimates, so they carry no capital basis or cost scenario:
+
+| Exhibit | Section | Row | Column | Committed | This run |
+| --- | --- | --- | --- | --- | --- |
+| Table 4 (systematic risk, one-day wait) | table 1 | ibbotson_default_premium | top20 | ~ | ✗ |
+| Table 6 (random pairs sorted on prior one-month return) | table 1 | B. Wait one day, fully invested: Median | Top 5 | ~ | ✓ |
+| Table 7 (long and short books, one-day wait) | table 1 | t: long: momentum | top5 | ✓ | ~ |
+| Table 9 Panel A (top three size deciles, one-day wait) | table 1 | committed_mean | 101-120 | ~ | ✓ |
+| Table 9 Panel A (top three size deciles, one-day wait) | table 1 | committed_mean | top20 | ✓ | ~ |
+| Table 9 Panel A (top three size deciles, one-day wait) | table 1 | committed_mean | top5 | ✓ | ~ |
+| Table 9 Panel A (top three size deciles, one-day wait) | table 1 | max | 101-120 | ✗ | ~ |
+| Table 9 Panel A (top three size deciles, one-day wait) | table 1 | max | all | ✗ | ~ |
+| Table 9 Panel A (top three size deciles, one-day wait) | table 1 | mean | top5 | ✓ | ~ |
+| Table 9 Panel A (top three size deciles, one-day wait) | table 1 | median | all | ✓ | ~ |
+| Table 9 Panel A (top three size deciles, one-day wait) | table 1 | min | top5 | ✗ | ~ |
+
+Source: `eval/score.json`, `results/replication/tables/replication_check.md` and `report/replication/REPLICATION_CHECK.md`.
+<!-- /generated:vintage -->
+
+**Capital bases.** Every generated table names its basis. **Employed** (fully invested) is
+the paper's headline: it spreads the portfolio across the pairs that are open, and it is the
+basis of the paper's own break-even cost estimate. **Committed** divides the same payoffs by
+every selected pair, open or not, so it also charges for selected pairs that never open. The
+two bases weight months differently, so their averages can rank either way (compare the two
+bases in the E1 block).
 
 ## Setup
 
@@ -123,7 +285,7 @@ What is committed, and what is not:
 
 - The CRSP exports, the French archives and the Goyal-Welch workbooks are committed through Git
   LFS (`git lfs pull`, about 4.7 GB). The daily-stock archive is split into lossless parts to fit
-  the hosting limit; reassemble it with [`data/raw/crsp/README.md`](data/raw/crsp/README.md).
+  the hosting limit; `make data` reassembles and verifies them.
 - [`data/README.md`](data/README.md) is the inventory: coverage, checksums, source URLs and the
   reacquisition queries.
 - Licensed data is never committed outside those LFS exports. `.gitignore` keeps WRDS-API pulls
@@ -132,19 +294,29 @@ What is committed, and what is not:
   (`data/raw/public`) and generated results (`results/**`, `eval/`) out of Git. Hosting the LFS
   exports grants no rights to third-party data.
 
-Re-downloading with your own WRDS credentials:
+A checkout with no WRDS credentials builds every input from the committed LFS files:
+
+```sh
+make data
+```
+
+`make data` runs `scripts/01_get_data.py --source lfs`, which unpacks the committed CRSP,
+French and Goyal-Welch archives into the git-ignored `data/raw/wrds_api/` tree, then
+`scripts/02_build_dataset.py --sic-cache`, which writes the processed panel. `make data`
+verifies and reassembles the daily-stock parts itself;
+[`data/raw/crsp/README.md`](data/raw/crsp/README.md) and [`data/README.md`](data/README.md)
+are the inventory.
+
+Re-downloading with your own WRDS credentials (the alternative):
 
 1. `python scripts/wrds_setup.py` — store the credentials once, outside the repository (a password
    prompt, then `~/.pgpass`). `project.data.wrds_connection()` reads that file and never takes a
    password argument.
-2. `python scripts/01_get_data.py` — download every input the replication and the extensions need
-   (resumable; `--only` and `--years` narrow it). WRDS pulls land in the git-ignored
-   `data/raw/wrds_api/`; public French and Goyal-Welch files land in `data/raw/public/`.
+2. `python scripts/01_get_data.py --source wrds` — download every input the replication and the
+   extensions need (resumable; `--only` and `--years` narrow it). WRDS pulls land in the
+   git-ignored `data/raw/wrds_api/`; public French and Goyal-Welch files land in
+   `data/raw/public/`.
 3. `python scripts/02_build_dataset.py` — clean and merge the analysis panel.
-
-A rebuild from the committed LFS archives alone, with no WRDS credentials, is not available yet.
-
-<!-- pending: the LFS-only build path, `--source lfs` in scripts/01_get_data.py (task lfs-inputs) -->
 
 ## Environment variables
 
@@ -163,34 +335,53 @@ checkout read a shared tree instead. They are all optional.
 
 ## Reproduce
 
-<!-- pending: one command that rebuilds everything, `make all` (task Makefile) -->
+One command rebuilds everything from the committed files:
 
-Until that target lands, run the steps below in order. Run times and peak memory were measured on
-a DGX Spark worker with four workers on 2026-11-28; treat them as approximate.
+```sh
+make all
+```
 
-1. `make benchmark` — regenerate the check from the shared cohort caches and score it: about
-   2 min 10 s, 1.4 GB peak. Writes `eval/score.json` and
-   `results/replication/tables/replication_check.md`; `report/replication/REPLICATION_CHECK.md`
-   is the committed copy of that check. A checkout whose caches live elsewhere runs
-   `make benchmark PYTHON=$PWD/.venv/bin/python REPL=/path/to/data/processed/replication`.
-2. `python scripts/04_extend.py e1 --build --workers 4` — build the new-sample cohorts
-   (resumable): about 4 min 7 s, 0.85 GB peak.
-3. `python scripts/04_extend.py e1` — aggregate E1 and write its tables and figures: about 4 s.
-4. `python scripts/04_extend.py gate` — gate the replication's monthly series on the factor
-   models: about 3 s.
-5. `make outputs` — regenerate the committed tables and figures and the pages' generated blocks
-   from the check: about 12 s, 1.4 GB peak.
-6. `make test` — the test suite: about 25 s with warm caches (minutes on a cold or loaded
-   machine), 1.5 GB peak.
+`make all` passes `PYTHON` (the interpreter), `REPL` (the replication cache root) and
+`WORKERS` (the cohort-build width, default four) to every step; set them on the command
+line, for example `make all PYTHON=... REPL=... WORKERS=...`. From empty on the committed LFS
+files it took 3 h 11 min on four workers, the data build (12 min) and E3 (1 h 53 min)
+included, with no single process above about 2 GB. The times below are the `Makefile`
+header's, measured on that run. It runs, in order:
 
-The initial sample periods, universe, parameters and random seed are recorded in
-`configs/config.yaml`.
+1. `make data` — build every pipeline input from the committed Git LFS files (no WRDS
+   account, no shared data tree), then the processed panel; writes `data/raw/` and
+   `data/processed/crsp`: 12 min, 2.0 GB.
+2. `make replicate` — the whole replication: the primary cohort cache from the processed
+   panel, then the four side caches at `$REPL`; writes `results/replication/` and the caches
+   under `$REPL`: 21 min, 1.5 GB (primary 2 min, `table9a` 2 min, `table9b` 3 min,
+   `table6` 12 min, `delist100` 2 min).
+3. `make benchmark` — regenerate the check from the full cohort cache and the four side
+   caches, and score it; writes `eval/score.json` and
+   `results/replication/tables/replication_check.md`: 1 min, 1.4 GB.
+4. `make outputs` — regenerate `report/replication/outputs/` (the committed tables and
+   figures) and the generated parts of the replication pages from the check: 8 s, 1.4 GB.
+5. `make extension` — build E1, E2 (all five methods, copula included), costs and the factor
+   gate, then E3 and the master comparison; writes `results/extension/` and
+   `data/processed/extension/`: 2 h 37 min. E3 takes 1 h 53 min and 1.0 GB; 1 h 17 min of it
+   is the walk-forward of the chosen model, which runs on one core whatever `WORKERS` is, so
+   its length depends on the model the validate split picks. The comparison takes 44 min and
+   1.9 GB.
+6. `make docs` — refresh the generated blocks of `report/replication/` and `README.md` from
+   the results: 1 s, 140 MB.
+7. `make deck` — rebuild `report/final_presentation.pptx` and its token audit
+   (`results/deck/sources.csv`): 1 s, 160 MB.
+
+`make all` from the LFS files rewrites `report/replication/outputs/` with this run's tables;
+the `vintage` block above prints the score this run reaches and lists any cell whose mark
+differs from the committed check. `make test` runs the suite separately: 40 s, 1.5 GB.
 
 ## Results map
 
 | Script / command | Output files | Exhibit |
 | --- | --- | --- |
-| `make benchmark` (`scripts/03_replicate.py --steps tables,table3,figure1,check` then `scripts/replication_score.py`) | `eval/score.json`, `results/replication/tables/replication_check.md`, `report/replication/REPLICATION_CHECK.md` (the committed copy) | the cell-by-cell check and its score |
+| `make data` (`scripts/01_get_data.py --source lfs` then `scripts/02_build_dataset.py --sic-cache`) | `data/raw/wrds_api/`, `data/processed/crsp/` | the committed inputs and the processed panel |
+| `make replicate` (`scripts/03_replicate.py --steps tables`, then `make table9a table9b table6 delist100`) | the five caches under `$REPL`: `vol_common`, `vol_common_top3`, `vol_common_recalls_r1`, `vol_common_t6_book`, `vol_common_delist100` | the cohort caches every table reads |
+| `make benchmark` (`scripts/03_replicate.py --steps tables,table3,figure1,check` then `scripts/replication_score.py`) | `eval/score.json`, `results/replication/tables/replication_check.md` (the committed `report/replication/REPLICATION_CHECK.md` is not rewritten) | the cell-by-cell check and its score |
 | `python scripts/03_replicate.py --steps tables,table3,figure1` (also run inside `make benchmark` and `make outputs`) | `results/replication/tables/*.csv`, `results/replication/tables/monthly_returns.parquet`, `results/replication/figures/figure1.png`, `results/replication/figures/figure1.json` | Tables 1-5, 7 and 8; Figure 1 |
 | `python scripts/replication_figures.py` | `results/replication/figures/figure2.png`, `results/replication/figures/figure3.png`, `results/replication/figures/figure4.png`, `results/replication/figures/figure4_rolling.csv` | Figures 2-4 |
 | `make table6` then `python scripts/claims/table6_random_pairs.py --mode report --out-root data/processed/replication/vol_common_t6_book --committed-capital book-share` | `report/replication/claims/TABLE6.md`, `report/replication/claims/TABLE6.csv` | Table 6 |
@@ -199,10 +390,13 @@ The initial sample periods, universe, parameters and random seed are recorded in
 | `make table9b` | `report/replication/claims/TABLE9B.md`, `report/replication/claims/table9b_results.csv` | Table 9 Panel B |
 | `python scripts/docs_sync.py --outputs` | `report/replication/outputs/` (committed copies of the tables and figures above) and the generated stamps in `report/replication/README.md` and `report/replication/COVERAGE.md` | every replication exhibit, as committed |
 | `python scripts/04_extend.py e1` | `results/extension/e1/tables/*.csv`, `results/extension/e1/tables/monthly_returns.parquet`, `results/extension/e1/figures/*.png` | E1: the paper's frozen rules on 2003-2026 |
-| `python scripts/04_extend.py gate` | `results/extension/gate/tables/monthly_returns_gate.csv`, `results/extension/gate/tables/monthly_returns_gate.md`, `results/extension/gate/figures/monthly_returns_rolling_alpha.png` | the FF5 and industry-momentum factor gate |
-| <!-- pending: the cost model S0-S3 (task costs) --> *pending* | — | the cost model, S0-S3 |
-| <!-- pending: E2 refined pair selection (task e2-selection) --> *pending* | — | E2, refined pair selection |
-| <!-- pending: E3 ML pair ranking (task e3-ml) --> *pending* | — | E3, ML pair ranking |
+| `python scripts/04_extend.py compare --build` (its gate step, one table per series) | `results/extension/gate/tables/replication_gate.csv`, `results/extension/gate/tables/replication_gate.md`, `results/extension/gate/figures/replication_rolling_alpha.png` | the FF5 and industry-momentum factor gate |
+| `python scripts/04_extend.py costs --cohorts-root <cache> --start <YYYY-MM> --end <YYYY-MM> --label <label>` | `results/extension/costs/tables/<label>_scenarios.csv`, `results/extension/costs/tables/<label>_scenarios.md`, `results/extension/costs/tables/<label>_monthly_returns.parquet`, `results/extension/costs/tables/<label>_cohort_returns.csv`, `results/extension/costs/tables/<label>_breakeven_by_decade.csv`, `results/extension/costs/tables/<label>_spread_sources.csv`, `results/extension/costs/tables/<label>_stress.csv`, `results/extension/costs/tables/<label>_summary.json`, `results/extension/costs/figures/<label>_gross_vs_net.png` | the S0-S3 cost scenarios and the break-even spread |
+| `python scripts/04_extend.py e2 [--methods distance,industry,zero_crossings,cointegration,copula]` | `results/extension/e2/tables/monthly_returns.parquet`, `results/extension/e2/tables/summary_by_split.csv`, `results/extension/e2/tables/difference_vs_distance.csv`, `results/extension/e2/tables/configs_tried.csv`, `results/extension/e2/figures/cumulative_top20.png` | E2's five pair-selection and trading rules, gross and net |
+| `python scripts/04_extend.py e3 [--stage ...]` | `results/extension/e3/tables/monthly_returns.parquet`, `results/extension/e3/tables/monthly_returns_net_s3.parquet`, `results/extension/e3/tables/selection.json`, `results/extension/e3/tables/validate_scores.csv`, `results/extension/e3/tables/summary_by_split.csv`, `results/extension/e3/tables/rank_ic.csv`, `results/extension/e3/tables/difference_vs_distance.csv`, `results/extension/e3/tables/turnover.csv`, `results/extension/e3/tables/dsr.csv`, `results/extension/e3/tables/cv_scores.csv`, `results/extension/e3/tables/configs_tried.csv`, `results/extension/e3/tables/feature_importance.csv`, `results/extension/e3/tables/distance_equivalence.csv`, `results/extension/e3/figures/cumulative_top20.png`, `results/extension/e3/figures/cumulative_top20_validate.png`, `results/extension/e3/figures/cumulative_top20_net_s3.png`, `results/extension/e3/figures/feature_importance.png` | E3's learned ranking against distance |
+| `python scripts/04_extend.py compare --build` | `results/extension/compare/tables/master.csv`, `results/extension/compare/tables/master.md`, `results/extension/compare/tables/answer.md`, `results/extension/compare/tables/identity.csv`, `results/extension/compare/tables/distance_agreement.csv`, `results/extension/compare/tables/s3_cross_check.csv`, `results/extension/compare/tables/breakeven.csv`, `results/extension/compare/figures/cumulative_top20_gross_vs_net.png`, `results/extension/compare/figures/e2_test_cumulative_net_s3.png`, `results/extension/compare/figures/breakeven_by_decade.png` | the master comparison, the answer and the break-even table |
+| `python scripts/docs_sync.py --readme` | `README.md`'s `<!-- generated:... -->` blocks | every number on this page, from the files above |
+| `python report/build_final_deck.py` | `report/final_presentation.pptx`, `results/deck/sources.csv` | the final presentation |
 
 ## Repository structure
 
@@ -221,7 +415,9 @@ IEOR-4576-Course-Project/
 │   └── project/
 │       ├── paths.py, data.py, features.py, models.py
 │       ├── evaluation.py, factors.py, plotting.py
-│       └── extension/       # frozen.py (E1), gate.py, and the pending experiments
+│       └── extension/       # frozen.py (E1), gate.py, costs.py, compare.py,
+│                            # selection.py (E2), copula.py, ml.py and
+│                            # ml_features.py (E3), runner.py
 ├── scripts/
 │   ├── 01_get_data.py, 02_build_dataset.py
 │   ├── 03_replicate.py, replication_figures.py, replication_score.py
@@ -240,7 +436,9 @@ IEOR-4576-Course-Project/
 ├── tests/
 └── report/
     ├── replication/         # check, claims, gaps and the committed outputs
-    └── ...
+    ├── build_final_deck.py  # renders the deck from its source
+    ├── final_deck.md        # the deck's source
+    └── final_presentation.pptx
 ```
 
 Empty directories contain `.gitkeep` so they appear in Git checkouts. The project folder is the

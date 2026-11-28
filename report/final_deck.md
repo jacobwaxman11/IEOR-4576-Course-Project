@@ -111,9 +111,9 @@ names the planned layout and the token keys the finished slide will use.
 
 ## Gaps explained
 
-> The replication earns {{score.value}} of {{score.cells}} scored cells; the misses cluster in the reversal factor, the shape of a few extreme months, and the paper's own arithmetic.
+> This run scores {{score.value}} of {{score.cells}} cells; in the committed check's census, the misses cluster in the reversal factor, the shape of a few extreme months, and the paper's own arithmetic.
 
-| Cause of the miss | Cells | Points |
+| Class of cells | Cells | Points earned |
 |---|---|---|
 | F: level, dispersion, composition | {{gaps.F.cells}} | {{gaps.F.points|num1}} |
 | D: skewness, kurtosis and extremes | {{gaps.D.cells}} | {{gaps.D.points|num1}} |
@@ -125,13 +125,15 @@ names the planned layout and the token keys the finished slide will use.
 | H: persistence | {{gaps.H.cells}} | {{gaps.H.points|num1}} |
 | I: the random-pair bootstrap | {{gaps.I.cells}} | {{gaps.I.points|num1}} |
 
-- The level block passes: {{score.full}} cells are within tolerance, {{score.half}} are partial and {{score.miss}} miss
-- Table 1 earns {{readme.t1.points}} of its cells and Table 4's regressions earn {{readme.t4.points}}
+- This run: {{score.full}} cells within tolerance, {{score.half}} partial and {{score.miss}} miss; the table is the committed WRDS-API check, where the level, dispersion and composition class earns most of its cells
+- In the committed check, Table 1 earns {{readme.t1.points}} points and Table 4's regressions {{readme.t4.points}}
 - The reversal factor is a named cause, not a residual: the paper prints neither its series nor its construction, so we use the reading its own Table 8 arithmetic implies
 - The tail-shape cells are a population problem: a handful of early Nasdaq quotes and a few months drive the skewness and kurtosis gaps
 
   [0:45] This is the honest slide, so give it time. The score is not a grade on the engine: the level,
-  dispersion and composition block passes, and most of the loss sits in named blocks.
+  dispersion and composition block earns most of its cells, and most of the loss sits in named
+  blocks. The headline score is this run's; the class table and the per-table points are the
+  committed WRDS-API check, which the README's vintage block compares with this run cell by cell.
   The reversal factor is unidentified in the paper, which prints neither the series nor its
   construction; we use the losers-only reading its own Table 8 arithmetic implies. The tail-shape
   block is a stock-population problem, not a parameter to tune. Numbers: eval/score.json for the
@@ -239,8 +241,8 @@ names the planned layout and the token keys the finished slide will use.
   leads with the difference and the bootstrap interval, not with model fit. The net S3 interval
   {{ext.e3.diff.net_s3.employed.verdict}} on employed capital and
   {{ext.e3.diff.net_s3.committed.verdict}} on committed capital. The validate choice was made by a margin of
-  {{ext.e3.validate.margin|num2}} (chosen minus best other), and it moves between data vintages: a clean
-  rebuild on another snapshot chose a different configuration on the same validate split, so the locked
+  {{ext.e3.validate.margin|num2}} (chosen minus best other), and it moves between data vintages: the committed
+  LFS files and the WRDS-API reading of the same data choose different configurations on the same validate split, so the locked
   test is one draw of a choice made by that margin.
   Then read the absolute net level and the Deflated Sharpe; rank IC is the third check. Numbers:
   results/extension/e3/tables/selection.json for the chosen configuration;
@@ -266,7 +268,7 @@ names the planned layout and the token keys the finished slide will use.
 ### Next steps
 
 - The gross-to-net gap on zero crossings is {{ext.e2.zero_crossings.test.s1.employed|pct2}} gross vs {{ext.e2.zero_crossings.test.s3.employed|pct2}} net on employed capital; that gap is the next test.
-- The chosen {{ext.e3.chosen.model}} was trained on net S3 and its test employed level is {{ext.e3.chosen.net_s3.employed.mean|pct2}}; add turnover and borrow to the target, or test an execution model.
+- The chosen {{ext.e3.chosen.model}} was trained on net S3 and its test employed level is {{ext.e3.chosen.net_s3.employed.mean|pct2}}; a cost-aware entry rule, opening a pair only when its expected convergence exceeds the spread, is the next test.
 - The 2020s break-even is {{ext.breakeven.2020s|num1}} bp; a different signal is the next test, with that break-even as the benchmark.
 
   [0:40] The answer is in the Answer card: read the three alphas and t-statistics against the gate,
