@@ -8,10 +8,13 @@ an indented line a speaker note, and ``![caption](path)`` a figure that already 
 
 Every number is a token ``{{key}}`` or ``{{key|fmt}}``. One registry (``build_registry``)
 maps each key to a source file, a selector and the script that produces that file. Sources
-are CSV tables (row and column, with optional ``where`` filters), parquet queries, JSON
-paths, markdown-table cells, YAML paths and ``scripts/paper_cells.json`` for the paper's own
-printed values. The build fails on an unknown or unresolvable token; ``--draft`` renders a
-red ``MISSING:<key>`` instead, for previews only.
+are CSV tables (row and column, with optional ``where`` filters), JSON paths, markdown-table
+cells, YAML paths and ``scripts/paper_cells.json`` for the paper's own printed values. The
+extension tokens read the tables the experiments already wrote; the builder never recomputes
+a statistic. A selector may name a ``{chosen}`` placeholder, filled from the JSON path in
+``Source.indirect`` (E3's chosen configuration), and ``Source.text`` keeps a value as text
+instead of converting it to a number. The build fails on an unknown or unresolvable token;
+``--draft`` renders a red ``MISSING:<key>`` instead, for previews only.
 
 ``results/deck/sources.csv`` is the audit trail: one row per token occurrence on a rendered
 slide, with the slide number, the resolved value, the file, the selector and the producing
@@ -22,7 +25,9 @@ back from the main deck until its result files exist; ``--draft`` renders it wit
 Layout rule. Every text frame and table cell is measured after rendering:
 ``lines = ceil(len(text) * 0.55 * size_pt / (72 * usable_width_in))`` with Arial's average
 glyph about 0.55 em, block height ``lines * 1.22 * size_pt / 72 + space_after``; the build
-fails when a block exceeds its box, or when any shape leaves the slide.
+fails when a block exceeds its box, or when any shape leaves the slide. Every slide's
+speaker notes begin with a target time ``[m:ss]``; the main slides must add up to 8:00 or
+less, and the build prints the total.
 
     python report/build_final_deck.py
     python report/build_final_deck.py --draft
@@ -93,10 +98,35 @@ T3_SECTORS = ("Utilities", "Transportation", "Financials", "Industrials")
 T8_STATS = {"pre.mean": ("pre_mean", "pct2", 100.0), "post.mean": ("post_mean", "pct2", 100.0),
             "pre.std": ("pre_std", "pct2", 100.0), "post.std": ("post_std", "pct2", 100.0)}
 GAP_CLASSES = ("F", "D", "C", "A", "G", "B", "E", "H", "I")
-EXT_E1 = "results/extension/e1_frozen/tables/monthly_returns.parquet"
-EXT_COSTS = "results/extension/costs/tables/monthly_returns.parquet"
-EXT_E2 = "results/extension/e2_selection/tables/monthly_returns.parquet"
-EXT_E3 = "results/extension/e3_ml/tables/monthly_returns.parquet"
+MASTER = "results/extension/compare/tables/master.csv"
+BREAKEVEN = "results/extension/compare/tables/breakeven.csv"
+E3_TABLES = "results/extension/e3/tables"
+SELECTION = f"{E3_TABLES}/selection.json"
+E3_DIFF = f"{E3_TABLES}/difference_vs_distance.csv"
+E3_SUMMARY = f"{E3_TABLES}/summary_by_split.csv"
+E3_RANK_IC = f"{E3_TABLES}/rank_ic.csv"
+E3_DSR = f"{E3_TABLES}/dsr.csv"
+VALIDATE_SCORES = f"{E3_TABLES}/validate_scores.csv"
+E2_METHODS = ("distance", "industry", "zero_crossings", "cointegration", "copula")
+MODEL_NAMES = {
+    "elastic_net": "elastic net",
+    "logit": "logit",
+    "random_forest": "random forest",
+    "lightgbm": "LightGBM",
+    "mlp": "MLP",
+}
+METHOD_NAMES = {
+    "distance": "distance",
+    "industry": "industry",
+    "zero_crossings": "zero crossings",
+    "cointegration": "cointegration",
+    "copula": "copula",
+}
+METRIC_NAMES = {"validation_top20_net_sharpe": "validate top-20 net S3 Sharpe"}
+E3_SCENARIOS = ("gross", "net_s3")
+EXT_SCRIPT = "scripts/04_extend.py"
+MAX_MAIN_SECONDS = 8 * 60
+TARGET_TIME = re.compile(r"^\[(\d+):([0-5]\d)\]")
 
 
 # --------------------------------------------------------------------------- shared style
@@ -147,10 +177,25 @@ class Source:
     scale: float = 1.0
     unit: str = ""
     fmt: str = "num2"
+    text: bool = False
+    indirect: tuple[str, str] | None = None
+    derive: Callable[[], tuple[Any, str, str]] | None = None
+    display: dict[str, str] | None = None
 
 
-def _csv(files, selector, script, scale=1.0, unit="", fmt="num2"):
-    return Source(files if isinstance(files, tuple) else (files,), selector, script, scale, unit, fmt)
+def _csv(files, selector, script, scale=1.0, unit="", fmt="num2", *, text=False, indirect=None):
+    return Source(files if isinstance(files, tuple) else (files,), selector, script, scale, unit,
+                  fmt, text, indirect)
+
+
+def _text(files, selector, script=EXT_SCRIPT, *, indirect=None, display=None):
+    return Source(files if isinstance(files, tuple) else (files,), selector, script,
+                  fmt="text", text=True, indirect=indirect, display=display)
+
+
+def _derived(func: Callable[[], tuple[Any, str, str]], fmt="text"):
+    """A token computed from a result table, with the file and selector kept for the audit."""
+    return Source((), "", EXT_SCRIPT, fmt=fmt, text=fmt == "text", derive=func)
 
 
 def _paper(table: str, row: str, col: str, fmt="num2", scale=1.0, unit=""):
@@ -158,9 +203,127 @@ def _paper(table: str, row: str, col: str, fmt="num2", scale=1.0, unit=""):
                   scale, unit, fmt)
 
 
-def _ext(file: str, where: str, agg="mean", fmt="pct2", column="monthly_return"):
-    return Source((file,), f"parquet where={where};column={column};agg={agg}",
-                  "scripts/04_extend.py", 100.0, "pct", fmt)
+def _master(series: str, col: str, period: str, scenario: str, method: str = "-",
+            fmt="pct2", *, indirect=None):
+    """One cell of ``compare/tables/master.csv`` (top 20, wait one)."""
+    scale = 100.0 if fmt.startswith("pct") else 1.0
+    unit = "pct" if scale != 1.0 else ""
+    return _csv(
+        MASTER,
+        f"csv row={series};col={col};"
+        f"where=method:{method},period:{period},scenario:{scenario}",
+        EXT_SCRIPT, scale, unit, fmt, indirect=indirect)
+
+
+def _e3(col: str, scenario: str, capital: str, method: str = "{chosen}",
+        fmt="pct2"):
+    """One cell of E3's test-split difference table, chosen config filled in by indirect."""
+    scale = 100.0 if fmt.startswith("pct") else 1.0
+    unit = "pct" if scale != 1.0 else ""
+    return _csv(
+        E3_DIFF,
+        f"csv row={method};col={col};"
+        f"where=baseline:distance,split:test,scenario:{scenario},"
+        f"portfolio:top20,capital:{capital}",
+        EXT_SCRIPT, scale, unit, fmt, indirect=(SELECTION, "chosen|config"))
+
+
+def _e3_summary(col: str, scenario: str, capital: str, method: str = "{chosen}",
+                fmt="pct2"):
+    scale = 100.0 if fmt.startswith("pct") else 1.0
+    unit = "pct" if scale != 1.0 else ""
+    return _csv(
+        E3_SUMMARY,
+        f"csv row={method};col={col};"
+        f"where=split:test,scenario:{scenario},portfolio:top20,capital:{capital}",
+        EXT_SCRIPT, scale, unit, fmt,
+        indirect=None if method != "{chosen}" else (SELECTION, "chosen|config"))
+
+
+def _e3_table(file: str, col: str, where: str, fmt="num2", *, chosen=True):
+    return _csv(
+        file, f"csv row={{chosen}};col={col};where={where}", EXT_SCRIPT,
+        100.0 if fmt.startswith("pct") else 1.0, "pct" if fmt.startswith("pct") else "",
+        fmt, indirect=(SELECTION, "chosen|config") if chosen else None)
+
+
+def _chosen_config() -> str:
+    return str(_json_value(ROOT / SELECTION, {"path": "chosen|config"}))
+
+
+def _compare_rows() -> pd.DataFrame:
+    """The test-split S3 rows the deck judges: E1, every E2 method, and the chosen E3 model."""
+    frame = pd.read_csv(ROOT / MASTER)
+    test_period = (frame["period"] == "test") | (
+        (frame["series"] == "e1") & (frame["period"] == "2003-2026"))
+    rows = frame[test_period & (frame["scenario"] == "S3")].copy()
+    chosen = _chosen_config()
+    keep = rows["series"].isin(["e1", "e2", "copula"]) | (
+        (rows["series"] == "e3") & (rows["method"] == chosen))
+    rows = rows[keep]
+    if (rows["series"] == "copula").any():
+        rows = rows[~((rows["series"] == "e2") & (rows["method"] == "copula"))]
+    return rows
+
+
+def _passed(value: Any) -> bool:
+    return str(value).strip().lower() in {"true", "1", "yes"}
+
+
+def _series_label(series: str, method: str) -> str:
+    if series == "e1":
+        return "E1"
+    if series == "copula":
+        return "E2 copula"
+    if series == "e2":
+        return "E2 " + METHOD_NAMES.get(method, method.replace("_", " "))
+    model = MODEL_NAMES.get(method.split("__")[0], method)
+    return "E3 " + model
+
+
+def _compare_passing() -> tuple[str, str, str]:
+    rows = _compare_rows()
+    names = [_series_label(str(series), str(method))
+             for series, method, ok in zip(rows["series"], rows["method"], rows["pass"])
+             if _passed(ok)]
+    if not names:
+        text = "none"
+    elif len(names) == 1:
+        text = names[0]
+    else:
+        text = ", ".join(names[:-1]) + " and " + names[-1]
+    return text, MASTER, "derived: test-split S3 rows whose pass is true"
+
+
+def _compare_n_series() -> tuple[str, str, str]:
+    rows = _compare_rows()
+    return str(len(rows)), MASTER, "derived: test-split S3 rows judged"
+
+
+def _e3_verdict(capital: str) -> tuple[str, str, str]:
+    frame = pd.read_csv(ROOT / E3_DIFF)
+    chosen = _chosen_config()
+    hit = frame[(frame["method"] == chosen) & (frame["baseline"] == "distance")
+                & (frame["split"] == "test") & (frame["scenario"] == "net_s3")
+                & (frame["portfolio"] == "top20") & (frame["capital"] == capital)]
+    if len(hit) != 1:
+        raise TokenError(f"{E3_DIFF}: no {capital} row for {chosen}")
+    low = float(hit.iloc[0]["boot_ci_low"])
+    high = float(hit.iloc[0]["boot_ci_high"])
+    verdict = "excludes zero" if low > 0 or high < 0 else "includes zero"
+    return verdict, E3_DIFF, f"derived: bootstrap CI {low:.6f}..{high:.6f} for {capital}"
+
+
+def _e3_margin() -> tuple[float, str, str]:
+    frame = pd.read_csv(ROOT / VALIDATE_SCORES)
+    chosen = _chosen_config()
+    hit = frame[frame["config_name"] == chosen]
+    if len(hit) != 1:
+        raise TokenError(f"{VALIDATE_SCORES}: no validate row for {chosen}")
+    others = frame[frame["config_name"] != chosen]
+    margin = float(hit.iloc[0]["validate_top20_net_sharpe"]) - float(
+        others["validate_top20_net_sharpe"].max())
+    return margin, VALIDATE_SCORES, f"derived: chosen {chosen} minus best other"
 
 
 def build_registry() -> dict[str, Source]:
@@ -172,20 +335,34 @@ def build_registry() -> dict[str, Source]:
         "cfg.formation_months": ("parameters|formation_months", "num0"),
         "cfg.trading_months": ("parameters|trading_months", "num0"),
         "cfg.entry_sigma": ("parameters|entry_standard_deviations", "num0"),
-        "cfg.overlapping_cohorts": ("parameters|overlapping_cohorts", "num0"),
+        "cfg.decision_alpha_t": ("extension|gate|alpha_t_threshold", "num2"),
+        "cfg.compare_wait": ("extension|compare|wait", "num0"),
+        "cfg.borrow_fee_bp": ("extension|costs|borrow_fee_bp_per_year", "num0"),
+        "cfg.e2_cointegration_pvalue": ("extension|e2_selection|cointegration_pvalue", "num2"),
     }
     for key, (path, fmt) in cfg.items():
         reg[key] = Source((CONFIG,), f"yaml path={path}", "scripts/03_replicate.py", fmt=fmt)
     for key, path in {
         "cfg.replication_start_year": "sample|replication_start",
         "cfg.replication_end_year": "sample|replication_end",
-        "cfg.extension_start_year": "sample|extension_start",
-        "cfg.extension_end_year": "sample|extension_end",
-        "cfg.train_end_year": "extension|splits|train|1",
-        "cfg.test_start_year": "extension|splits|test|0",
     }.items():
         reg[key] = Source((CONFIG,), f"yaml path={path};transform=year",
                           "scripts/03_replicate.py", fmt="num0")
+    for key, path in {
+        "cfg.train_start": "extension|splits|train|0",
+        "cfg.train_end": "extension|splits|train|1",
+        "cfg.validate_start": "extension|splits|validate|0",
+        "cfg.validate_end": "extension|splits|validate|1",
+        "cfg.test_start": "extension|splits|test|0",
+        "cfg.test_end": "extension|splits|test|1",
+        "cfg.decision_factor_set": "extension|compare|decision_factor_set",
+        "cfg.decision_scenario": "extension|costs|scenarios|3",
+        "cfg.compare_portfolio": "extension|compare|portfolio",
+    }.items():
+        reg[key] = _text((CONFIG,), f"yaml path={path}", "scripts/03_replicate.py")
+    reg["cfg.e3_selection_metric"] = _text(
+        (CONFIG,), "yaml path=extension|e3_ml|selection_metric",
+        "scripts/03_replicate.py", display=METRIC_NAMES)
 
     # Table 1, ours and the paper's, both waits and both capital definitions.
     for port in PORTS:
@@ -266,34 +443,86 @@ def build_registry() -> dict[str, Source]:
                                     scale, "pct", fmt)
         reg[f"paper.t8.{key}"] = _paper("Table 8 (subperiod analysis)", row, "2", fmt, 1.0, "pct")
 
-    # Extension skeletons: registered against the shared extension schema, resolved once
-    # results/extension/ exists (the files do not exist in this task, so --draft marks them).
-    for period, start, end in (("p2003_2026", "2003-01", "2026-03"),
-                               ("p1989_2002", "1989-01", "2002-12"),
-                               ("p2003_2009", "2003-01", "2009-12"),
-                               ("p2010_2026", "2010-01", "2026-03")):
-        reg[f"ext.e1.top20.{period}.mean"] = _ext(
-            EXT_E1, f"portfolio:top20,wait:1,capital:employed,start:{start},end:{end}")
-        reg[f"ext.e1.top20.{period}.t"] = _ext(
-            EXT_E1, f"portfolio:top20,wait:1,capital:employed,start:{start},end:{end}",
-            agg="nw_t", fmt="num2")
-    for scenario in ("S0", "S1", "S2", "S3"):
-        reg[f"ext.costs.{scenario.lower()}.mean"] = _ext(
-            EXT_COSTS, f"scenario:{scenario},portfolio:top20,capital:employed")
-    reg["ext.costs.breakeven_spread_bp"] = _csv(
-        "results/extension/costs/tables/breakeven.csv", "csv row=top20;col=breakeven_spread_bp",
-        "scripts/04_extend.py", fmt="num1")
-    for method in ("distance", "industry", "zero_crossings", "cointegration", "copula"):
-        reg[f"ext.e2.{method}.top20.mean"] = _ext(
-            EXT_E2, f"method:{method},portfolio:top20,capital:employed")
-        reg[f"ext.e2.{method}.top20.t"] = _ext(
-            EXT_E2, f"method:{method},portfolio:top20,capital:employed", agg="nw_t", fmt="num2")
-    for model in ("distance", "elastic_net", "random_forest", "lightgbm"):
-        reg[f"ext.e3.{model}.top20.mean"] = _ext(
-            EXT_E3, f"model:{model},portfolio:top20,capital:employed")
-    reg["ext.e3.rank_ic"] = _csv(
-        "results/extension/e3_ml/tables/model_metrics.csv", "csv row=lightgbm;col=rank_ic",
-        "scripts/04_extend.py", fmt="num2")
+    # Extension: every statistic is read from the table the experiment already wrote.
+    # E1 and the replication, top 20, wait one, both capital bases and the cost ladder.
+    for label, series, period in (("rep", "replication", "1963-2002"),
+                                  ("e1", "e1", "2003-2026")):
+        tag = f"ext.{label}.{period.replace('-', '_')}"
+        for scenario in ("S1", "S2", "S3"):
+            for cap in ("committed", "employed"):
+                reg[f"{tag}.{scenario.lower()}.{cap}"] = _master(
+                    series, f"mean_{cap}", period, scenario)
+        reg[f"{tag}.s3.alpha"] = _master(series, "gate_alpha_ff5_ind", period, "S3")
+        reg[f"{tag}.s3.t"] = _master(series, "gate_t_ff5_ind", period, "S3", fmt="num2")
+
+    # E2: five selection methods on the shared splits, top 20, wait one.
+    for method in E2_METHODS:
+        # The comparison may carry copula as E2's fifth method or as its own series;
+        # accept either label so the deck survives the comparison refresh.
+        series = "e2|copula" if method == "copula" else "e2"
+        for cap in ("committed", "employed"):
+            reg[f"ext.e2.{method}.validate.s3.{cap}"] = _master(
+                series, f"mean_{cap}", "validate", "S3", method)
+            reg[f"ext.e2.{method}.test.s1.{cap}"] = _master(
+                series, f"mean_{cap}", "test", "S1", method)
+            reg[f"ext.e2.{method}.test.s3.{cap}"] = _master(
+                series, f"mean_{cap}", "test", "S3", method)
+        reg[f"ext.e2.{method}.test.s3.alpha"] = _master(
+            series, "gate_alpha_ff5_ind", "test", "S3", method)
+        reg[f"ext.e2.{method}.test.s3.t"] = _master(
+            series, "gate_t_ff5_ind", "test", "S3", method, fmt="num2")
+
+    # Break-even effective spread by decade, top 20, employed, against the paper's 81 bp.
+    for decade in ("1960s", "1990s", "2000s", "2010s", "2020s"):
+        reg[f"ext.breakeven.{decade}"] = _csv(
+            BREAKEVEN,
+            f"csv row={decade};col=breakeven_bp;where=portfolio:top20,capital:employed",
+            EXT_SCRIPT, fmt="num1")
+    reg["ext.breakeven.paper"] = _csv(
+        BREAKEVEN,
+        "csv row=1960s;col=paper_bp;where=portfolio:top20,capital:employed",
+        EXT_SCRIPT, fmt="num0")
+
+    # E3: the chosen configuration comes from selection.json, never from the deck source.
+    reg["ext.e3.chosen.model"] = _text(
+        (SELECTION,), "json path=chosen|model", display=MODEL_NAMES)
+    for scenario in E3_SCENARIOS:
+        for cap in ("committed", "employed"):
+            tag = f"ext.e3.diff.{scenario}.{cap}"
+            reg[f"{tag}.mean"] = _e3("mean_diff", scenario, cap)
+            reg[f"{tag}.t"] = _e3("nw_t_diff", scenario, cap, fmt="num2")
+            reg[f"{tag}.low"] = _e3("boot_ci_low", scenario, cap)
+            reg[f"{tag}.high"] = _e3("boot_ci_high", scenario, cap)
+    for cap in ("committed", "employed"):
+        reg[f"ext.e3.chosen.net_s3.{cap}.mean"] = _e3_summary("mean", "net_s3", cap)
+        reg[f"ext.e3.distance.net_s3.{cap}.mean"] = _e3_summary(
+            "mean", "net_s3", cap, method="distance")
+    reg["ext.e3.rank_ic"] = _e3_table(E3_RANK_IC, "mean_ic", "split:test", fmt="num2")
+    reg["ext.e3.rank_ic.t"] = _e3_table(E3_RANK_IC, "nw_t", "split:test", fmt="num2")
+    reg["ext.e3.rank_ic.hit"] = _e3_table(E3_RANK_IC, "hit_rate", "split:test", fmt="num2")
+    reg["ext.e3.dsr.net"] = _e3_table(E3_DSR, "dsr", "split:test,scenario:net_s3", fmt="sci")
+    reg["ext.e3.dsr.gross"] = _e3_table(E3_DSR, "dsr", "split:test,scenario:gross", fmt="num2")
+
+    # Appendix: E3's chosen config in the master's test rows.
+    for scenario in ("S1", "S3"):
+        for cap in ("committed", "employed"):
+            reg[f"ext.e3.test.{scenario.lower()}.{cap}"] = _master(
+                "e3", f"mean_{cap}", "test", scenario, "{chosen}",
+                indirect=(SELECTION, "chosen|config"))
+    reg["ext.e3.test.s3.alpha"] = _master(
+        "e3", "gate_alpha_ff5_ind", "test", "S3", "{chosen}",
+        indirect=(SELECTION, "chosen|config"))
+    reg["ext.e3.test.s3.t"] = _master(
+        "e3", "gate_t_ff5_ind", "test", "S3", "{chosen}", fmt="num2",
+        indirect=(SELECTION, "chosen|config"))
+
+    # Derived comparisons: the decision itself, the bootstrap verdict and the choice margin.
+    reg["ext.compare.passing"] = _derived(_compare_passing)
+    reg["ext.compare.n_series"] = _derived(_compare_n_series)
+    for cap in ("committed", "employed"):
+        reg[f"ext.e3.diff.net_s3.{cap}.verdict"] = _derived(
+            lambda cap=cap: _e3_verdict(cap))
+    reg["ext.e3.validate.margin"] = _derived(_e3_margin, fmt="num2")
     return reg
 
 
@@ -341,11 +570,11 @@ def _csv_value(path: Path, sel: dict[str, str]) -> Any:
     row, col = sel.get("row"), sel.get("col")
     if row is None or col is None:
         raise TokenError(f"{path.name}: selector needs row and col")
-    mask = frame.iloc[:, 0].astype(str) == row
+    mask = frame.iloc[:, 0].astype(str).isin(row.split("|"))
     if "where" in sel:
         for clause in sel["where"].split(","):
             key, _, value = clause.partition(":")
-            mask &= frame[key].astype(str) == value
+            mask &= frame[key].astype(str).isin(value.split("|"))
     hits = frame[mask]
     if hits.empty:
         raise TokenError(f"{path.name}: no row {row!r} with {sel.get('where', 'no filter')}")
@@ -417,50 +646,6 @@ def _yaml_value(path: Path, sel: dict[str, str]) -> Any:
     return node
 
 
-def _parquet_value(path: Path, sel: dict[str, str]) -> float:
-    frame = pd.read_parquet(path)
-    if "where" in sel:
-        for clause in sel["where"].split(","):
-            key, _, value = clause.partition(":")
-            if key in ("start", "end"):
-                stamp = pd.Timestamp(value + ("-01" if len(value) == 7 else ""))
-                if key == "start":
-                    frame = frame[frame["month_end"] >= stamp]
-                else:
-                    frame = frame[frame["month_end"] <= stamp + pd.offsets.MonthEnd(0)]
-            else:
-                frame = frame[frame[key].astype(str) == value]
-    if frame.empty:
-        raise TokenError(f"{path.name}: parquet query selected no rows")
-    series = pd.to_numeric(frame[sel.get("column", "monthly_return")], errors="coerce").dropna()
-    agg = sel.get("agg", "mean")
-    if agg == "mean":
-        return float(series.mean())
-    if agg == "median":
-        return float(series.median())
-    if agg == "std":
-        return float(series.std())
-    if agg == "nw_t":
-        return _newey_west_t(series, lags=6)
-    raise TokenError(f"{path.name}: unknown aggregation {agg!r}")
-
-
-def _newey_west_t(series: pd.Series, lags: int = 6) -> float:
-    values = series.to_numpy(dtype=float)
-    n = len(values)
-    if n < 2:
-        raise TokenError("Newey-West t needs at least two observations")
-    mean = values.mean()
-    demeaned = values - mean
-    var = float(demeaned @ demeaned) / n
-    for lag in range(1, min(lags, n - 1) + 1):
-        weight = 1.0 - lag / (lags + 1.0)
-        var += 2.0 * weight * float(demeaned[lag:] @ demeaned[:-lag]) / n
-    if var <= 0:
-        raise TokenError("Newey-West variance is not positive")
-    return mean / math.sqrt(var / n)
-
-
 TRANSFORMS: dict[str, Callable[[Any], Any]] = {
     "year": lambda value: int(str(value)[:4]),
     "paren": lambda value: float(re.search(r"\(([-0-9.]+)\)", str(value)).group(1)),
@@ -468,9 +653,31 @@ TRANSFORMS: dict[str, Callable[[Any], Any]] = {
 
 
 def resolve_source(src: Source) -> tuple[Any, str, str]:
-    """Return (value, file, selector) for a registry entry."""
+    """Return (value, file, selector) for a registry entry.
+
+    ``Source.indirect`` fills a ``{chosen}`` placeholder in the selector from a JSON path
+    (E3's chosen configuration), and ``Source.text`` keeps the value as text rather than
+    converting it to a number.
+    """
+    if src.derive is not None:
+        value, file, selector = src.derive()
+        if src.text:
+            text = str(value)
+            if src.display:
+                text = src.display.get(text, text)
+            return text, file, selector
+        return value, file, selector
+    selector = src.selector
+    if src.indirect:
+        rel, json_path = src.indirect
+        try:
+            chosen = _json_value(ROOT / rel, {"path": json_path})
+        except (OSError, KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            raise TokenError(f"{rel}: cannot read {json_path!r}: {exc}") from exc
+        selector = selector.replace("{chosen}", str(chosen))
+        selector = f"{selector};chosen={rel}#{json_path}"
     path = _existing(src)
-    kind, sel = _segments(src.selector)
+    kind, sel = _segments(selector)
     if kind == "t1":
         value = _t1(path, sel["panel"], sel["portfolio"], sel["metric"])
     elif kind == "csv":
@@ -483,12 +690,15 @@ def resolve_source(src: Source) -> tuple[Any, str, str]:
         value = _json_value(path, sel)
     elif kind == "yaml":
         value = _yaml_value(path, sel)
-    elif kind == "parquet":
-        value = _parquet_value(path, sel)
     else:
         raise TokenError(f"unknown selector kind {kind!r}")
     if "transform" in sel:
         value = TRANSFORMS[sel["transform"]](value)
+    if src.text:
+        text = str(value)
+        if src.display:
+            text = src.display.get(text, text)
+        return text, str(path.relative_to(ROOT)), selector
     if isinstance(value, str):
         try:
             value = float(value.replace(",", ""))
@@ -496,19 +706,23 @@ def resolve_source(src: Source) -> tuple[Any, str, str]:
             raise TokenError(f"{path.name}: resolved {value!r} is not numeric") from exc
     if not isinstance(value, (int, float)):
         raise TokenError(f"{path.name}: resolved {value!r} is not numeric")
-    return float(value) * src.scale, str(path.relative_to(ROOT)), src.selector
+    return float(value) * src.scale, str(path.relative_to(ROOT)), selector
 
 
-def format_value(value: float, fmt: str) -> str:
+def format_value(value: float | str, fmt: str) -> str:
     formats = {
-        "pct2": lambda v: f"{v:.2f}%",
+        "pct2": lambda v: ("0.00%" if f"{v:.2f}" == "-0.00" else f"{v:.2f}%"),
         "pct1": lambda v: f"{v:.1f}%",
+        "num4": lambda v: f"{v:.4f}",
+        "num3": lambda v: f"{v:.3f}",
         "num2": lambda v: f"{v:.2f}",
         "num1": lambda v: f"{v:.1f}",
         "num0": lambda v: f"{v:.0f}",
         "count1": lambda v: f"{v:,.0f}" if abs(v) >= 100 else f"{v:.1f}",
         "int": lambda v: f"{v:.0f}",
         "raw": lambda v: f"{v:g}",
+        "sci": lambda v: f"{v:.2e}",
+        "text": str,
     }
     if fmt not in formats:
         raise TokenError(f"unknown format {fmt!r}")
@@ -831,14 +1045,16 @@ def render_bullets(deck: Deck, s, bullets: list[str], x: float, y: float, w: flo
 
 
 def render_images(deck: Deck, s, images: list[tuple[str, str]], x: float, y: float, w: float,
-                  h: float) -> None:
+                  h: float, draft: bool = False) -> None:
     gap = 0.20
     count = len(images)
     width = (w - gap * (count - 1)) / count
     for k, (caption, path) in enumerate(images):
         deck.add_image(s, path, x + k * (width + gap), y, width, h - 0.55)
         tf = deck.textbox(s, x + k * (width + gap), y + h - 0.50, width, 0.50)
-        base.add_par(tf, caption, 9.5, color=MUTED, italic=True, after=0)
+        segments, records = resolve_text(caption, draft)
+        deck.record(records)
+        deck.par(tf, segments, 9.5, color=MUTED, italic=True, after=0)
 
 
 def render_slide(deck: Deck, slide: Slide, draft: bool) -> None:
@@ -885,7 +1101,7 @@ def render_slide(deck: Deck, slide: Slide, draft: bool) -> None:
         render_table(deck, s, slide.table, MARGIN, 1.62, CONTENT_W, draft=draft)
         return
     if slide.images:
-        render_images(deck, s, slide.images, MARGIN, 1.62, CONTENT_W, 5.2)
+        render_images(deck, s, slide.images, MARGIN, 1.62, CONTENT_W, 5.2, draft)
         return
     render_bullets(deck, s, slide.bullets, MARGIN, 1.62, CONTENT_W, 5.3, draft=draft)
 
@@ -913,11 +1129,14 @@ def render_title(deck: Deck, slide: Slide, notes: str) -> None:
 # --------------------------------------------------------------------------- layout audit
 
 
-def _frame_height(tf, width: float) -> tuple[float, str]:
+def _frame_height(tf, width: float, draft: bool = False) -> tuple[float, str]:
     total = 0.0
     sample = ""
     for paragraph in tf.paragraphs:
         text = "".join(run.text for run in paragraph.runs)
+        if draft:
+            # A missing token is a placeholder; measure a typical value, not its long key.
+            text = re.sub(r"MISSING:[A-Za-z0-9_.\-]+", "0.00%", text)
         sizes = [run.font.size.pt for run in paragraph.runs if run.font.size]
         size = max(sizes) if sizes else 10.0
         line_h = size * 1.22 / 72.0
@@ -931,8 +1150,12 @@ def _frame_height(tf, width: float) -> tuple[float, str]:
     return total, sample
 
 
-def check_layout(prs) -> int:
-    """Fail when a text block does not fit, or a shape leaves the slide."""
+def check_layout(prs, draft: bool = False) -> int:
+    """Fail when a text block does not fit, or a shape leaves the slide.
+
+    In draft mode a ``MISSING:<key>`` placeholder is measured as a typical value so a
+    preview of a not-yet-computed cell is not rejected for its key's length.
+    """
     problems: list[str] = []
     checked = 0
     slide_w, slide_h = prs.slide_width, prs.slide_height
@@ -947,7 +1170,7 @@ def check_layout(prs) -> int:
                     height = table.rows[i].height / 914400.0
                     for j, cell in enumerate(row.cells):
                         width = table.columns[j].width / 914400.0
-                        used, sample = _frame_height(cell.text_frame, width)
+                        used, sample = _frame_height(cell.text_frame, width, draft)
                         checked += 1
                         if used > height - 0.02:
                             problems.append(
@@ -956,7 +1179,7 @@ def check_layout(prs) -> int:
             elif shape.has_text_frame and shape.text_frame.text.strip():
                 width = shape.width / 914400.0
                 height = shape.height / 914400.0
-                used, sample = _frame_height(shape.text_frame, width)
+                used, sample = _frame_height(shape.text_frame, width, draft)
                 checked += 1
                 if used > height - 0.02:
                     problems.append(
@@ -968,6 +1191,30 @@ def check_layout(prs) -> int:
 
 
 # --------------------------------------------------------------------------- build
+
+
+def slide_seconds(slide: Slide) -> int:
+    """The target time at the start of a slide's first speaker note, in seconds."""
+    if not slide.notes:
+        raise DeckError(f"slide {slide.title!r} has no speaker notes")
+    match = TARGET_TIME.match(slide.notes[0].strip())
+    if not match:
+        raise DeckError(
+            f"slide {slide.title!r} notes must begin with a target time like [0:50]")
+    return int(match.group(1)) * 60 + int(match.group(2))
+
+
+def check_target_times(slides: list[Slide]) -> int:
+    """Sum the main slides' target times and fail above 8:00; appendix is not presented."""
+    total = 0
+    for slide in slides:
+        seconds = slide_seconds(slide)
+        if not slide.title.lower().startswith("appendix"):
+            total += seconds
+    if total > MAX_MAIN_SECONDS:
+        raise DeckError(
+            f"main slides target {total // 60}:{total % 60:02d}, over the 8:00 limit")
+    return total
 
 
 def write_sources(records: list[dict[str, Any]], path: Path) -> None:
@@ -1004,6 +1251,7 @@ def _relative(path: Path) -> str:
 def build(md_path: Path = SOURCE_MD, out_path: Path = OUT, sources_path: Path = SOURCES,
           draft: bool = False) -> dict[str, Any]:
     slides = parse_source(Path(md_path).read_text(encoding="utf-8"))
+    target = check_target_times(slides)
     deck = Deck()
     main = appendix = held_back = 0
     for slide in slides:
@@ -1016,13 +1264,13 @@ def build(md_path: Path = SOURCE_MD, out_path: Path = OUT, sources_path: Path = 
             appendix += 1
         else:
             main += 1
-    if not draft and main >= 13:
-        raise DeckError(f"the main deck has {main} slides; keep it under 13")
+    if not draft and main > 11:
+        raise DeckError(f"the main deck has {main} slides; keep it to 11 or fewer")
     if draft:
         missing = sum(1 for record in deck.records if record["missing"])
     else:
         missing = 0
-    checked = check_layout(deck.prs)
+    checked = check_layout(deck.prs, draft)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     deck.prs.save(out_path)
     audit = sources_path if not draft else sources_path.with_name("sources_draft.csv")
@@ -1034,12 +1282,14 @@ def build(md_path: Path = SOURCE_MD, out_path: Path = OUT, sources_path: Path = 
         "held_back": held_back,
         "missing": missing,
         "text_blocks_checked": checked,
+        "target_seconds": target,
         "out": _relative(out_path),
         "sources": _relative(audit),
     }
     mode = "draft" if draft else "final"
     print(f"wrote {summary['out']} ({summary['slides']} slides: {main} main + {appendix} appendix; "
           f"{held_back} planned held back; {missing} missing tokens; {checked} text blocks checked)")
+    print(f"main-slide target time: {target // 60}:{target % 60:02d} of 8:00")
     print(f"wrote {summary['sources']} ({mode})")
     return summary
 

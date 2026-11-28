@@ -34,7 +34,7 @@ TITLE = """## Title
 - [Name 3] ([UNI 3])
 - [Name 4] ([UNI 4])
 
-  Notes for the title slide.
+  [0:05] Notes for the title slide.
 """
 
 NUMBERS = """## Numbers
@@ -44,17 +44,17 @@ NUMBERS = """## Numbers
 - A bullet with a formatted token {{cfg.trading_months|num0}} and the same paper mean {{paper.t1.top20.w1.employed.mean|pct2}}
 - A bullet with **bold** text
 
-  Source: configs/config.yaml and scripts/paper_cells.json.
+  [0:05] Source: configs/config.yaml and scripts/paper_cells.json.
 """
 
 MISSING = """## Extension
 
-> A planned number.
+> A not-yet-computed number.
 
 - Top 20 earns {{ext.e1.top20.p2003_2026.mean}} a month
 - The break-even spread is {{ext.costs.breakeven_spread_bp}} basis points
 
-  Source: results/extension/e1_frozen/tables/monthly_returns.parquet.
+  [0:05] Source: the extension result tables.
 """
 
 
@@ -71,9 +71,13 @@ def test_token_parser_accepts_key_and_format():
 
 def test_format_value_is_explicit_about_units():
     assert deck.format_value(12.345, "pct2") == "12.35%"
+    assert deck.format_value(-0.00001, "pct2") == "0.00%"
+    assert deck.format_value(-0.000369, "num4") == "-0.0004"
     assert deck.format_value(12.345, "num1") == "12.3"
     assert deck.format_value(1881.0, "count1") == "1,881"
     assert deck.format_value(4.9, "count1") == "4.9"
+    assert deck.format_value(1.23e-07, "sci") == "1.23e-07"
+    assert deck.format_value("mlp__00", "text") == "mlp__00"
     with pytest.raises(deck.TokenError):
         deck.format_value(1.0, "percent")
 
@@ -121,7 +125,89 @@ def test_every_token_in_the_deck_source_is_registered():
     slides = deck.parse_source(DECK.read_text(encoding="utf-8"))
     used = {match[0] for match in deck.TOKEN.findall(_slide_text(slides))}
     assert used, "the deck source has no tokens"
-    assert used <= set(deck.REGISTRY), f"unregistered tokens: {sorted(used - set(deck.REGISTRY))}"
+    assert used == set(deck.REGISTRY), (
+        f"unregistered tokens: {sorted(used - set(deck.REGISTRY))}; "
+        f"unused registry entries: {sorted(set(deck.REGISTRY) - used)}")
+
+
+def test_extension_tokens_read_tables_not_parquet():
+    for key, source in deck.REGISTRY.items():
+        assert "parquet" not in source.selector, f"{key} recomputes from a parquet"
+        assert "agg=nw_t" not in source.selector, f"{key} recomputes a Newey-West t"
+
+
+def test_text_token_keeps_a_config_value_as_text():
+    value, file, _ = deck.resolve_source(deck.REGISTRY["cfg.train_start"])
+    assert value == "1963-07"
+    assert file == "configs/config.yaml"
+
+
+def test_e3_chosen_configuration_comes_from_selection_json():
+    selection = ROOT / "results" / "extension" / "e3" / "tables" / "selection.json"
+    if not selection.is_file():
+        pytest.skip("E3 results are not present")
+    import json
+    chosen = json.loads(selection.read_text(encoding="utf-8"))["chosen"]
+    value, _, _ = deck.resolve_source(deck.REGISTRY["ext.e3.chosen.model"])
+    assert value == deck.MODEL_NAMES.get(chosen["model"], chosen["model"])
+    _, _, selector = deck.resolve_source(deck.REGISTRY["ext.e3.diff.net_s3.employed.mean"])
+    assert chosen["config"] in selector
+    assert "{chosen}" not in selector
+
+
+def test_derived_compare_tokens_agree_with_master():
+    master = ROOT / "results" / "extension" / "compare" / "tables" / "master.csv"
+    if not master.is_file():
+        pytest.skip("comparison results are not present")
+    rows = deck._compare_rows()
+    n_text, _, _ = deck.resolve_source(deck.REGISTRY["ext.compare.n_series"])
+    assert int(n_text) == len(rows)
+    names = [deck._series_label(str(series), str(method))
+             for series, method, ok in zip(rows["series"], rows["method"], rows["pass"])
+             if deck._passed(ok)]
+    expected = "none" if not names else (
+        names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1])
+    passing, _, _ = deck.resolve_source(deck.REGISTRY["ext.compare.passing"])
+    assert passing == expected
+
+
+def test_e3_verdict_tokens_match_bootstrap_intervals():
+    diff = ROOT / "results" / "extension" / "e3" / "tables" / "difference_vs_distance.csv"
+    if not diff.is_file():
+        pytest.skip("E3 results are not present")
+    import json
+    chosen = json.loads(
+        (ROOT / "results/extension/e3/tables/selection.json").read_text(encoding="utf-8")
+    )["chosen"]["config"]
+    frame = deck.pd.read_csv(diff)
+    for capital in ("committed", "employed"):
+        hit = frame[(frame["method"] == chosen) & (frame["baseline"] == "distance")
+                    & (frame["split"] == "test") & (frame["scenario"] == "net_s3")
+                    & (frame["portfolio"] == "top20") & (frame["capital"] == capital)]
+        assert len(hit) == 1
+        low = float(hit.iloc[0]["boot_ci_low"])
+        high = float(hit.iloc[0]["boot_ci_high"])
+        expected = "excludes zero" if low > 0 or high < 0 else "includes zero"
+        value, _, _ = deck.resolve_source(
+            deck.REGISTRY[f"ext.e3.diff.net_s3.{capital}.verdict"])
+        assert value == expected
+
+
+def test_e3_validate_margin_matches_validate_scores():
+    scores = ROOT / "results" / "extension" / "e3" / "tables" / "validate_scores.csv"
+    if not scores.is_file():
+        pytest.skip("E3 results are not present")
+    import json
+    chosen = json.loads(
+        (ROOT / "results/extension/e3/tables/selection.json").read_text(encoding="utf-8")
+    )["chosen"]["config"]
+    frame = deck.pd.read_csv(scores)
+    hit = frame[frame["config_name"] == chosen]
+    assert len(hit) == 1
+    expected = float(hit.iloc[0]["validate_top20_net_sharpe"]) - float(
+        frame[frame["config_name"] != chosen]["validate_top20_net_sharpe"].max())
+    value, _, _ = deck.resolve_source(deck.REGISTRY["ext.e3.validate.margin"])
+    assert value == pytest.approx(expected)
 
 
 def test_title_slide_has_four_placeholders_and_no_name():
@@ -140,13 +226,45 @@ def test_every_source_slide_has_speaker_notes():
         assert slide.notes, f"slide {slide.title!r} has no speaker notes"
 
 
-def test_main_deck_is_short_and_draft_renders_the_skeletons():
+def test_main_deck_is_short_and_has_no_skeletons():
     slides = deck.parse_source(DECK.read_text(encoding="utf-8"))
-    main = [slide for slide in slides if not slide.planned]
-    planned = [slide for slide in slides if slide.planned]
-    assert len(main) < 13
-    assert planned, "the extension skeletons must be planned slides"
-    assert len(slides) == 13
+    main = [slide for slide in slides if not slide.title.lower().startswith("appendix")]
+    appendix = [slide for slide in slides if slide.title.lower().startswith("appendix")]
+    assert len(main) == 10
+    assert len(appendix) == 4
+    assert len(slides) == 14
+    assert not any(slide.planned for slide in slides), "no skeleton may remain"
+    assert not deck.re.search(r"(?m)^<!-- planned:", DECK.read_text(encoding="utf-8"))
+    assert deck.check_target_times(slides) <= deck.MAX_MAIN_SECONDS
+
+
+def test_every_main_slide_has_a_target_time():
+    slides = deck.parse_source(DECK.read_text(encoding="utf-8"))
+    for slide in slides:
+        assert deck.slide_seconds(slide) >= 0, slide.title
+
+
+def test_target_times_must_be_present_and_fit():
+    assert deck.check_target_times(deck.parse_source(
+        "## A\n\n> Takeaway.\n\n  [0:30] Note.\n")) == 30
+    with pytest.raises(deck.DeckError):
+        deck.check_target_times(deck.parse_source(
+            "## A\n\n> Takeaway.\n\n  No target time.\n"))
+    with pytest.raises(deck.DeckError):
+        deck.check_target_times(deck.parse_source(
+            "## A\n\n> Takeaway.\n\n  [9:00] Note.\n"))
+
+
+def test_extension_slides_state_basis_and_cost_scenario():
+    slides = deck.parse_source(DECK.read_text(encoding="utf-8"))
+    extension = [slide for slide in slides
+                 if slide.title.lower().startswith(("extension", "e1", "e2", "e3",
+                                                    "conclusions"))]
+    assert len(extension) == 5
+    for slide in extension:
+        text = _slide_text([slide]).lower()
+        assert "employed" in text or "committed" in text, slide.title
+        assert "s1" in text or "s3" in text or "gross" in text, slide.title
 
 
 def test_build_writes_a_sourced_deck_and_an_audit_csv(tmp_path):
