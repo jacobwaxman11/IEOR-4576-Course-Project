@@ -891,6 +891,9 @@ def stage_features(cfg: dict, section: dict, args) -> None:
     # The simulation always runs to the sample end, so every cohort's trading window is the
     # full six months even when the build is restricted to a range of cohorts.
     print(f"features: cohorts {start}..{end}, selections {list(specs)}", flush=True)
+    # Every shard worker reads the Amihud cache.  Build it here, once, before they start,
+    # so they never race to build (and read) the same file.
+    ml_features.amihud_monthly()
     runner.run_period(start, end, specs, end_month=section["splits"]["test"][1],
                       cache_name=EXPERIMENT, workers=args.workers)
 

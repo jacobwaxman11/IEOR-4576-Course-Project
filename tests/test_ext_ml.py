@@ -818,3 +818,29 @@ def test_choosing_configurations_takes_the_best_net_sharpe():
     assert chosen["lightgbm"] == "lightgbm__00"
     assert chosen["model"] == "lightgbm"
     assert chosen["config"] == "lightgbm__00"
+
+
+def test_the_amihud_cache_is_written_whole_and_leaves_no_temporary_file(tmp_path, monkeypatch):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    pd.DataFrame({
+        "permno": [10001, 10001, 10001, 10002],
+        "dlycaldt": pd.to_datetime(["2001-01-02", "2001-01-03", "2001-02-01", "2001-01-02"]),
+        "dlyprc": [10.0, -10.0, 20.0, 5.0],
+        "dlyvol": [100.0, 100.0, 0.0, 200.0],
+        "dlyret": [0.01, -0.02, 0.03, np.nan],
+    }).to_parquet(raw / "2001.parquet", index=False)
+    cache = tmp_path / "cache" / "amihud_monthly.parquet"
+    monkeypatch.setattr(ml_features, "RAW_DAILY_DIR", raw)
+    monkeypatch.setattr(ml_features, "_amihud_cache_path", lambda: cache)
+
+    built = ml_features.amihud_monthly()
+
+    assert sorted(path.name for path in cache.parent.iterdir()) == [cache.name]
+    pd.testing.assert_frame_equal(pd.read_parquet(cache), built)
+    january = built[(built["permno"] == 10001) & (built["month"] == 2001 * 12)]
+    assert january["days"].item() == 2
+    assert january["illiq_sum"].item() == pytest.approx(0.01 / 1000 + 0.02 / 1000)
+    # The cache is read, not rebuilt, once it exists.
+    monkeypatch.setattr(ml_features, "RAW_DAILY_DIR", tmp_path / "absent")
+    pd.testing.assert_frame_equal(ml_features.amihud_monthly(), built)

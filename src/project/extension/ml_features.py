@@ -33,6 +33,7 @@ and the labels.
 
 from __future__ import annotations
 
+import os
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -313,7 +314,11 @@ def amihud_monthly(rebuild: bool = False) -> pd.DataFrame:
         raise FileNotFoundError(f"no raw daily parquet under {RAW_DAILY_DIR}")
     table = pd.concat(frames, ignore_index=True)
     path.parent.mkdir(parents=True, exist_ok=True)
-    table.to_parquet(path, index=False)
+    # Write to a file of this process's own, then rename: a reader never sees a partial
+    # parquet, and two builders cannot write into the same file.
+    temporary = path.with_name(f"{path.stem}.{os.getpid()}.tmp")
+    table.to_parquet(temporary, index=False)
+    temporary.replace(path)
     return table
 
 
