@@ -7,7 +7,7 @@ stored with Git LFS. Source attribution and original archive contents are preser
 
 | Location | Included in GitHub | Coverage / purpose |
 | --- | --- | --- |
-| `raw/french/` | 8 ZIP archives | Current factors and comparison portfolios through August 2026 |
+| `raw/french/` | 13 ZIP archives | Current factors and comparison portfolios through August 2026; FF5 (2x3) factors, 49 industry portfolios (monthly and daily) through September 2026 and the 49-industry SIC definitions, added for the extension |
 | `raw/french_legacy_202412/` | 8 ZIP archives | December 2024 legacy FIZ snapshots for sensitivity checks |
 | `metadata/` | Manifests, validation summaries and source URLs | File sizes, SHA-256 checksums, schema and date coverage for all acquired datasets |
 | `metadata/queries/` | 4 SQL exports and 3 JSON query records | Reacquisition of the seven WRDS exports with an authorized subscription |
