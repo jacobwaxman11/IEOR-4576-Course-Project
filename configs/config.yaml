@@ -138,3 +138,95 @@ extension:
     waits: [0, 1]
     capitals: [committed, employed]
     workers: 4
+
+  # One master table: every series gross and net of costs, through the same factor gate
+  # (owner: task compare). Each entry names the experiment's monthly series, the cohort
+  # cache its costs are built on, the costs label and the periods it is reported over.
+  # Optional entries are skipped with a logged notice until their experiment writes its
+  # monthly series, so adding one later is a rerun of `compare --build`, not a code change.
+  compare:
+    portfolio: top20
+    wait: 1
+    gate_factor_sets: [replication_current, ff5_ind]
+    decision_factor_set: ff5_ind
+    series:
+      - name: replication
+        label: replication
+        path: results/replication/tables/monthly_returns.parquet
+        cohorts_root: null            # $REPL/vol_common/cohorts, else the checkout's own
+        costs_label: replication
+        costs_start: "1963-07"
+        costs_end: "2002-12"
+        identity_start: "1963-07"
+        identity_end: "2002-12"
+        periods:
+          - {name: "1963-1988", start: "1963-07", end: "1988-12"}
+          - {name: "1989-2002", start: "1989-01", end: "2002-12"}
+          - {name: "1963-2002", start: "1963-07", end: "2002-12"}
+
+      - name: e1
+        label: e1
+        path: results/extension/e1/tables/monthly_returns.parquet
+        cohorts_root: data/processed/extension/e1/vol_common/cohorts
+        costs_label: e1
+        # Costs start at 2002-08 so the first extension months average six cohorts.
+        costs_start: "2002-08"
+        costs_end: "2026-03"
+        identity_start: "2003-01"
+        identity_end: "2026-03"
+        out_of_sample: "2003-2026"
+        periods:
+          - {name: "2003-2009", start: "2003-01", end: "2009-12"}
+          - {name: "2010-2026", start: "2010-01", end: "2026-03"}
+          - {name: "2003-2026", start: "2003-01", end: "2026-03"}
+
+      - name: e2
+        label: e2
+        path: results/extension/e2/tables/monthly_returns.parquet
+        cohorts_root: data/processed/extension/runner/e2
+        cache_schema: shared          # the runner writes monthly_return, not table/ret
+        methods: [distance, industry, zero_crossings, cointegration]
+        costs_start: "1963-07"
+        costs_end: "2026-03"
+        identity_start: "1963-07"
+        identity_end: "2026-03"
+        out_of_sample: test
+        periods:
+          - {name: train, start: "1963-07", end: "1995-12"}
+          - {name: validate, start: "1996-01", end: "2002-12"}
+          - {name: test, start: "2003-01", end: "2026-03"}
+
+      # E3 is being built; absent until project.extension.ml writes its series.
+      - name: e3
+        optional: true
+        label: e3
+        path: results/extension/e3/tables/monthly_returns.parquet
+        cohorts_root: data/processed/extension/runner/e3
+        cache_schema: shared
+        costs_start: "1963-07"
+        costs_end: "2026-03"
+        identity_start: "1963-07"
+        identity_end: "2026-03"
+        out_of_sample: test
+        periods:
+          - {name: train, start: "1963-07", end: "1995-12"}
+          - {name: validate, start: "1996-01", end: "2002-12"}
+          - {name: test, start: "2003-01", end: "2026-03"}
+
+      # The copula trading rule is being built; absent until project.extension.copula
+      # writes its series.
+      - name: copula
+        optional: true
+        label: copula
+        path: results/extension/copula/tables/monthly_returns.parquet
+        cohorts_root: data/processed/extension/runner/copula
+        cache_schema: shared
+        costs_start: "1963-07"
+        costs_end: "2026-03"
+        identity_start: "1963-07"
+        identity_end: "2026-03"
+        out_of_sample: test
+        periods:
+          - {name: train, start: "1963-07", end: "1995-12"}
+          - {name: validate, start: "1996-01", end: "2002-12"}
+          - {name: test, start: "2003-01", end: "2026-03"}

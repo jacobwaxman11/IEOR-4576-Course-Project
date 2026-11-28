@@ -40,6 +40,7 @@ EXPERIMENTS: dict[str, str] = {
     "runner": "project.extension.runner",
     "e2": "project.extension.selection",
     "e3": "project.extension.ml",
+    "compare": "project.extension.compare",
 }
 
 #: Config block of each experiment under ``extension:``.
@@ -50,6 +51,7 @@ CONFIG_BLOCKS: dict[str, str] = {
     "runner": "runner",
     "e2": "e2_selection",
     "e3": "e3_ml",
+    "compare": "compare",
 }
 
 
