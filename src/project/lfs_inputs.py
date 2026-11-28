@@ -281,14 +281,42 @@ def _sha256(path: Path, chunk: int = 8 << 20) -> str:
     return h.hexdigest()
 
 
+def _is_string_dtype(dtype: object) -> bool:
+    """True for a column that holds strings, whatever pandas calls the dtype.
+
+    The vendor's string columns arrive as one of: a plain ``object`` column
+    (pandas 2, pyarrow's historical default), a pandas ``StringDtype`` (python
+    or pyarrow storage; what Arrow's ``to_pandas()`` returns under pandas 3),
+    or an ``ArrowDtype`` whose pyarrow type is ``string``/``large_string``.
+    An exact ``dtype == object`` test only caught the first, which is why the
+    markers leaked through under pandas 3.
+    """
+    if dtype == object or isinstance(dtype, pd.StringDtype):
+        return True
+    if isinstance(dtype, pd.ArrowDtype):
+        arrow_type = dtype.pyarrow_dtype
+        return pa.types.is_string(arrow_type) or pa.types.is_large_string(arrow_type)
+    return False
+
+
 def _null_markers(df: pd.DataFrame) -> pd.DataFrame:
-    """The web export writes ``N/A`` or ``NA`` for a missing string."""
+    """The web export writes ``N/A`` or ``NA`` for a missing string.
+
+    Only an exact cell value of ``N/A`` or ``NA`` becomes null: ``NAN``,
+    ``na``, `` NA`` and ``NASDAQ`` stay as they are.  Empty cells are already
+    null from the CSV read (``null_values=[""]``), not from this function.
+
+    Only string columns are inspected.  Numeric and date columns are typed by
+    ``_type`` (int64, float64, date32), so they can never match a marker and
+    their values, dtypes and parquet schema are unchanged.
+    """
     for col in df.columns:
-        if df[col].dtype == object:
-            s = df[col]
-            mask = s.isin(["N/A", "NA"])
-            if mask.any():
-                df[col] = s.mask(mask)
+        s = df[col]
+        if not _is_string_dtype(s.dtype):
+            continue
+        mask = s.isin(["N/A", "NA"])
+        if mask.any():
+            df[col] = s.mask(mask)
     return df
 
 
