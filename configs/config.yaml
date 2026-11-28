@@ -105,6 +105,10 @@ extension:
     cointegration_pvalue: 0.05
     copula:
       families: [gaussian, student_t, clayton, gumbel, frank]
+      # Each stock's formation-window returns give an empirical CDF (u = rank/(n+1),
+      # linear interpolation, clipped). Rad, Low and Faff (2016) fit parametric
+      # marginals; the empirical marginal is this implementation's reading.
+      marginals: empirical
       # Rad, Low and Faff (2016): open when one cumulative mispricing index is above
       # +open and the other below -open; close when both return to zero.
       open_threshold: 0.5
