@@ -1,4 +1,4 @@
-# Initial research configuration; validate conventions during implementation.
+# Research configuration: sample, universe, the paper's frozen parameters, and the extension.
 random_seed: 4576
 
 sample:
@@ -6,8 +6,9 @@ sample:
   replication_start: "1963-07-01"
   replication_end: "2002-12-31"
   extension_start: "2003-01-01"
-  # Resolve against the downloaded dataset; record the actual last observation.
-  extension_end: latest_available
+  # Last day of the committed (Git LFS) CRSP daily stock file,
+  # data/raw/crsp/daily_stocks_1961_2026q1.csv.gz (data/metadata/daily_stock_validation.json).
+  extension_end: "2026-03-31"
 
 universe:
   source: CRSP
@@ -22,9 +23,97 @@ parameters:
   pair_counts: [5, 20, 100]
   entry_standard_deviations: 2.0
 
+# Extension settings (report/proposal_trading_simulation.md, sections 3-8).
+# Each block below belongs to exactly one task. Edit only your own block; read the shared
+# keys at the top of this section. Code reads them through project.extension.ext_config().
 extension:
-  pair_selection_candidates: [distance, correlation, cointegration]
-  regime_detection: to_be_selected
-  neural_methods: optional
-  time_scales: [day, hour, minute]
-  intraday_status: requires_separate_dataset_and_design
+  # Shared by every extension (proposal section 5). The test window is locked: run once.
+  splits:
+    train: ["1963-07", "1995-12"]
+    validate: ["1996-01", "2002-12"]
+    test: ["2003-01", "2026-03"]
+  newey_west_lags: 6
+  # The replication series every extension is compared with, on the same footing.
+  comparison:
+    wait: 1
+    portfolios: [top5, top20, "101-120", all]
+    capital: [committed, employed]
+
+  # E1: the paper's rules, unchanged, on new data (owner: task e1-frozen).
+  e1_frozen:
+    universe: vol_common
+    waits: [0, 1]
+    # Cohorts 2002-08..2002-12 are rebuilt untruncated so 2003-01..2003-05 average six cohorts.
+    first_cohort: "2002-08"
+    last_cohort: "2026-03"
+    end: "2026-03"
+    report_periods:
+      - ["1963-07", "1988-12"]
+      - ["1989-01", "2002-12"]
+      - ["2003-01", "2009-12"]
+      - ["2010-01", "2026-03"]
+    rolling_correlation_months: 24
+
+  # Explicit trading costs (owner: task costs). S0 = wait 0 gross, S1 = wait 1 gross,
+  # S2 = S1 + bid-ask spread + commissions, S3 = S2 + borrow fee on the short leg.
+  # No price impact, no short-sale ban, no recalls (decided 2026-11-28).
+  costs:
+    scenarios: [S0, S1, S2, S3]
+    # Per stock and day: CRSP closing quoted spread when bid and ask are valid,
+    # else Corwin-Schultz (2012) from daily high/low, else Roll (1984).
+    spread_sources: [crsp_quoted, corwin_schultz, roll]
+    commission_one_way_bp:
+      fixed_until: "1975-04"     # fixed commissions until May Day 1975
+      fixed_bp: 70
+      linear_to_date: "2002-12"
+      linear_to_bp: 10
+      after_bp: 5
+    borrow_fee_bp_per_year: 25   # general collateral
+    borrow_fee_day_count: 360
+    stress:
+      spread_multipliers: [1, 2, 3]
+      borrow_fee_bp_per_year: [25, 300, 1000]
+
+  # Factor gate (owner: task gate). Newey-West t with newey_west_lags.
+  gate:
+    factor_sets:
+      replication: [mkt_rf, smb, hml, mom, st_rev]
+      ff5: [mkt_rf, smb, hml, rmw, cma, mom, st_rev]
+      ff5_ind: [mkt_rf, smb, hml, rmw, cma, mom, st_rev, ind_mom]
+    # One-month industry momentum (Chen et al. 2019): French's 49 value-weighted industries,
+    # sorted on month t-1 return; long the top share, short the bottom share, equal weights.
+    industry_momentum:
+      sort_lag_months: 1
+      tail_share: 0.30
+    subperiod_breaks: ["1989-01", "2003-01", "2009-01"]
+    rolling_block_months: 60
+    alpha_t_threshold: 1.96
+
+  # E2: refined pair selection (owner: task e2-selection; runner owner: task runner).
+  e2_selection:
+    candidates: 200              # top pairs by distance per cohort
+    portfolio_size: 20
+    methods: [distance, industry, zero_crossings, cointegration, copula]
+    industry_map: data/raw/french/Siccodes49.zip
+    cointegration_pvalue: 0.05
+    copula:
+      families: [gaussian, student_t, clayton, gumbel, frank]
+      # Rad, Low and Faff (2016): open when one cumulative mispricing index is above
+      # +open and the other below -open; close when both return to zero.
+      open_threshold: 0.5
+      close_threshold: 0.0
+
+  # E3: ML pair ranking (owner: task e3-ml).
+  e3_ml:
+    candidates: 200
+    portfolio_size: 20
+    target: net_s3_6m_return
+    auxiliary_target: converged
+    models: [elastic_net, logit, random_forest, lightgbm, mlp]
+    cv_purge_months: 18
+    retrain_every_months: 12
+    selection_metric: validation_top20_net_sharpe
+
+  # Shared cohort runner for E2/E3 and the cost model (owner: task runner).
+  runner:
+    workers: 4
