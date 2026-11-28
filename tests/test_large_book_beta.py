@@ -26,15 +26,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts" / "claims"))
 
+from project.paths import WRDS_API_DIR  # noqa: E402
+
 _spec = importlib.util.spec_from_file_location(
     "large_book_beta", ROOT / "scripts" / "experiments" / "large_book_beta.py")
 large_book_beta = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(large_book_beta)
 
-COHORTS = Path(os.environ.get(
-    "GGR_SHARED_REPLICATION",
-    "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish/data/processed/replication",
-)) / "vol_common" / "cohorts"
+COHORTS = Path(os.environ.get("GGR_SHARED_REPLICATION")
+               or ROOT / "data" / "processed" / "replication") / "vol_common" / "cohorts"
 
 
 COHORT_SAMPLE = ("1963-07", "1975-01", "1990-06", "1999-12", "2002-06")
@@ -93,6 +93,8 @@ def test_a_rank_band_is_the_shipped_portfolio():
 
 def test_the_window_is_six_trading_months():
     """The cohort's window runs from its own month through the fifth month after it."""
+    if not (WRDS_API_DIR / "daily_indexes.parquet").exists():
+        pytest.skip("daily_indexes.parquet unavailable")
     _ts, calendar = large_book_beta._trade_window("1975-01")
     months = pd.Series(1, index=calendar).groupby(calendar.to_period("M")).size()
     assert len(months) == 6

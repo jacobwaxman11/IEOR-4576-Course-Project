@@ -300,6 +300,7 @@ def test_ibbotson_control_holds(paper):
 
 def test_script_exits_zero_and_reports_every_check(tmp_path):
     """The script's own gate must pass, and must check more than three things."""
+    import os
     import subprocess
 
     from project.factors import load_factors
@@ -312,7 +313,7 @@ def test_script_exits_zero_and_reports_every_check(tmp_path):
         [sys.executable, str(ROOT / "scripts" / "paper_consistency.py"),
          "--json", str(out_json)],
         capture_output=True, text=True, cwd=str(ROOT), check=False,
-        env={"PATH": "/usr/bin:/bin", "HOME": str(Path.home())},
+        env={**os.environ, "PATH": "/usr/bin:/bin", "HOME": str(Path.home())},
     )
     assert proc.returncode == 0, proc.stderr[-2000:]
     assert "OK: all" in proc.stdout

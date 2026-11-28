@@ -164,10 +164,8 @@ def test_the_corrected_identity_recovers_our_own_factor():
     loadings are ours, and the reversal factor's market beta is known (+1.2172) because one
     series produced all eight columns. Skipped where the cache is absent.
     """
-    cache_root = Path(os.environ.get(
-        "GGR_SHARED_REPLICATION",
-        "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish/data/processed/replication",
-    )) / "vol_common"
+    cache_root = Path(os.environ.get("GGR_SHARED_REPLICATION")
+                      or ROOT / "data" / "processed" / "replication") / "vol_common"
     if not (cache_root / "cohorts").is_dir():
         pytest.skip("no vol_common cohort cache")
     cache = table7_betas.load_cache("vol_common", str(cache_root))

@@ -119,9 +119,8 @@ ALL = "all"
 TRADING_DAYS_PER_MONTH = 21.0
 
 #: Shared, read-only caches.
-SHARED_ROOT = Path(
-    "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish/data/processed/replication"
-)
+SHARED_ROOT = Path(os.environ.get("GGR_SHARED_REPLICATION")
+                   or _ROOT / "data" / "processed" / "replication")
 SHIPPED_CACHE = SHARED_ROOT / "vol_common"
 RECALL_CACHE_R1 = SHARED_ROOT / "vol_common_recalls_r1"
 

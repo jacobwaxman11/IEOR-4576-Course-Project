@@ -100,15 +100,10 @@ ROW_LABELS = (
 NW_LAGS = table7_core.NW_LAGS
 T_CRIT = 1.96
 #: The shared replication cache, used when this checkout has none (read-only).
-_SHARED_REPLICATION = Path(os.environ.get(
-    "GGR_SHARED_REPLICATION",
-    "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish/data/processed/replication",
-))
+_SHARED_REPLICATION = Path(os.environ.get("GGR_SHARED_REPLICATION")
+                           or ROOT / "data" / "processed" / "replication")
 #: The shared data tree, for the pulled copies of the Git LFS factor archives.
-_SHARED_DATA_ROOT = Path(os.environ.get(
-    "GGR_SHARED_DATA_ROOT",
-    "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish/data",
-))
+_SHARED_DATA_ROOT = Path(os.environ.get("GGR_SHARED_DATA_ROOT") or ROOT / "data")
 
 
 # --------------------------------------------------------------------------------------

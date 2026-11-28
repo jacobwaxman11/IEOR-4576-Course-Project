@@ -20,6 +20,7 @@ still Git LFS pointers.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -104,7 +105,7 @@ def test_script_reports_the_2005_vintage(tmp_path):
     proc = subprocess.run(
         [sys.executable, str(SCRIPT), "--json", str(out_json)],
         capture_output=True, text=True, cwd=str(ROOT), check=False,
-        env={"PATH": "/usr/bin:/bin", "HOME": str(Path.home())},
+        env={**os.environ, "PATH": "/usr/bin:/bin", "HOME": str(Path.home())},
     )
     if proc.returncode != 0 and "public factor files" in proc.stderr:
         pytest.skip(f"public factor files unavailable: {proc.stderr[-500:]}")

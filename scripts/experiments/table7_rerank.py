@@ -45,10 +45,8 @@ import project.table7 as t7core
 from project.factors import FACTORS, load_factors
 
 #: The shared replication cache, used when this checkout has none (read-only).
-SHARED_REPLICATION = Path(os.environ.get(
-    "GGR_SHARED_REPLICATION",
-    "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish/data/processed/replication",
-))
+SHARED_REPLICATION = Path(os.environ.get("GGR_SHARED_REPLICATION")
+                          or ROOT / "data" / "processed" / "replication")
 #: The driver's module (``month_end``, ``load_summaries``, ``CACHE_FORMAT``, ``PAPER_TABLE7``).
 _spec = importlib.util.spec_from_file_location("replicate", ROOT / "scripts" / "03_replicate.py")
 rep = importlib.util.module_from_spec(_spec)

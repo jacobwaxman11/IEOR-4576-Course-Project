@@ -40,9 +40,7 @@ VERIFY = Path(__file__).resolve().parent
 ROOT = Path.cwd()
 OUT = ROOT / "eval" / "score.json"
 CHECK = ROOT / "results" / "replication" / "tables" / "replication_check.md"
-VENV_PYTHON = os.environ.get(
-    "GGR_VENV_PYTHON", "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/dream-verifier/venv/bin/python"
-)
+VENV_PYTHON = os.environ.get("GGR_VENV_PYTHON") or sys.executable
 
 REBUILD_FILES = [
     "src/project/evaluation.py",

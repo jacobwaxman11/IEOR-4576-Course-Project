@@ -42,7 +42,7 @@ asserted to add up to the printed score.
 
 Reproduce (from the worktree root; about 2 min per check at one worker, 3 min report):
 
-    Q=/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish
+    Q=$PWD  # the checkout root
     R=$Q/data/processed/replication
     SIDE="--table9a-cache $R/vol_common_top3 --table9b-cache $R/vol_common_recalls_r1 \
       --table6-cache $R/vol_common_t6_book --delist-cache $R/vol_common_delist100"
@@ -80,7 +80,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-Q = Path("/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish")
+Q = ROOT
 NS_CACHE = Q / "data" / "processed" / "replication" / "vol_common"
 #: name -> (cache root, permno map it was built with). s7's map is R6-A's default
 #: ``data/raw/shareclass_sb_ad.parquet`` of worktree r5-S; /tmp/sbmix.parquet is the

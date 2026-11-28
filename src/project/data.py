@@ -126,13 +126,12 @@ def pin_arrow_threads() -> None:
 
 
 # The processed panel is large and shared across checkouts: when the local
-# copy is absent, fall back to the pinned sibling cache by absolute path
-# (overridable with GGR_SHARED_PROCESSED for other hosts).
-_SHARED_PROCESSED = Path(os.environ.get(
-    "GGR_SHARED_PROCESSED",
-    "/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish/data/processed/crsp",
-))
-_PROCESSED_CANDIDATES = [ROOT / "data" / "processed" / "crsp", _SHARED_PROCESSED]
+# copy is absent, fall back to the shared tree named by GGR_SHARED_PROCESSED
+# (unset by default, so this checkout's own panel is the only candidate).
+_SHARED_PROCESSED = os.environ.get("GGR_SHARED_PROCESSED")
+_PROCESSED_CANDIDATES = [ROOT / "data" / "processed" / "crsp"]
+if _SHARED_PROCESSED:
+    _PROCESSED_CANDIDATES.append(Path(_SHARED_PROCESSED))
 PROCESSED_DIR = next(
     (base / "daily" for base in _PROCESSED_CANDIDATES if (base / "daily").exists()),
     _PROCESSED_CANDIDATES[0] / "daily",

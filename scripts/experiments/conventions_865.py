@@ -4,7 +4,7 @@ One row per convention of the check header: build a full 474-cohort cache with t
 convention flipped and every other option at its shipped default, run the check against
 the same four shipped side caches, and record the score and the blocks that move.
 
-    Q=/home/congge2026/orca/workspaces/IEOR4576_Final_Paper/queenfish
+    Q=$PWD  # the checkout root
     $Q/.venv/bin/python scripts/experiments/conventions_865.py --scratch <dir> --out <dir>
 
 This is a disclosure measurement, not a lever hunt: nothing here changes a default, and
