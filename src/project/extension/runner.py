@@ -59,6 +59,14 @@ own trading rule in by passing a callable with the same signature
 returns a ``CohortResult``-like object (``.trades``, ``.opened``, ``.pair_returns`` and the
 per-pair payoff tables ``portfolio_monthly`` reads).  Empty selections always go through
 ``simulate_cohort``, which returns its empty result without touching the data.
+
+``run_period`` takes the same hook as ``simulate``.  It may be ``None`` (the paper's
+``simulate_cohort``, the default), a plain callable (run in this process, like a
+plain-callable selection) or a ``"module:attribute"`` string that the shard children
+import themselves.  The hook's spec is recorded in the cache stamp: a cache built with one
+trading rule is refused under another, so a copula cache can never be resumed as a
+two-sigma cache or the reverse.  A cache stamped before this option existed counts as
+``simulate_cohort``.
 """
 
 from __future__ import annotations
@@ -106,6 +114,9 @@ CAPITALS: tuple[str, ...] = ("committed", "employed")
 
 #: The waits the replication ships (0: same-day close, 1: one-day delay).
 WAITS: tuple[int, ...] = (0, 1)
+
+#: The cache stamp of the paper's trading rule (``simulate=None`` in the API).
+DEFAULT_SIMULATE = "project.models:simulate_cohort"
 
 #: The columns a selection must return, in ``select_pairs`` order.
 PAIR_COLUMNS: tuple[str, ...] = ("rank", "permno_1", "permno_2", "distance", "sigma")
@@ -557,9 +568,62 @@ def _cohort_cached(root: Path, cache_name: str, selection: str, year: int, month
     return {int(w) for w in waits} <= set(cached.get("waits", []))
 
 
+def _simulate_spec(simulate) -> str:
+    """The cache stamp of a simulate hook: ``module:attribute``, ``None`` = the engine's rule.
+
+    A plain callable is recorded by its module and qualified name (the best stable identity
+    a process cannot import); it only ever runs in this process, so the stamp is only there
+    to stop its cache from being resumed under another rule.
+    """
+    if simulate is None:
+        return DEFAULT_SIMULATE
+    if isinstance(simulate, str):
+        module_name, _, attribute = simulate.partition(":")
+        if not module_name or not attribute:
+            raise ValueError(f"simulate must be 'module:attribute', got {simulate!r}")
+        return f"{module_name}:{attribute}"
+    module = getattr(simulate, "__module__", None)
+    name = getattr(simulate, "__qualname__", None) or getattr(simulate, "__name__", None)
+    if module and name:
+        return f"{module}:{name}"
+    raise TypeError(
+        "a plain-callable simulate needs a __module__ and a name so its cache can be "
+        "stamped; pass a 'module:attribute' string instead")
+
+
+def _resolve_simulate(simulate):
+    """A simulate hook as a callable: ``None`` stays ``None``, a string is imported."""
+    if simulate is None or callable(simulate):
+        return simulate
+    module_name, _, attribute = str(simulate).partition(":")
+    if not module_name or not attribute:
+        raise ValueError(f"simulate must be 'module:attribute', got {simulate!r}")
+    target: Any = importlib.import_module(module_name)
+    for part in attribute.split("."):
+        target = getattr(target, part)
+    if not callable(target):
+        raise TypeError(f"simulate spec {simulate!r} does not name a callable")
+    return target
+
+
+def _selection_present(root: Path, cache_name: str, selection: str) -> bool:
+    """True when the cache already holds any cohort directory for ``selection``."""
+    directory = Path(root) / cache_name / selection
+    return directory.is_dir() and any(child.is_dir() for child in directory.iterdir())
+
+
 def _stamp_meta(root: Path, cache_name: str, cfg: dict[str, Any], end: Month,
-                waits: Iterable[int]) -> None:
-    """Write (or verify) the cache's formation stamp, so two runs never mix settings."""
+                waits: Iterable[int], *, simulate=None,
+                selections: Iterable[str] = ()) -> None:
+    """Write (or verify) the cache's stamp, so two runs never mix settings or trading rules.
+
+    The shared settings are one stamp per cache name, as before.  The simulate hook is
+    recorded per selection (``"simulate": {selection: "module:attribute"}``) because one
+    cache name can hold selections built with different rules: E2's ``copula`` selection
+    trades through the copula hook while the other four trade through ``simulate_cohort``.
+    A pre-change stamp has no ``simulate`` key and counts as ``simulate_cohort``; a selection
+    with no stamp but an existing cache directory is also the paper's rule.
+    """
     path = Path(root) / cache_name / "cache_meta.json"
     want = {
         "universe": cfg["universe"],
@@ -572,14 +636,50 @@ def _stamp_meta(root: Path, cache_name: str, cfg: dict[str, Any], end: Month,
         "waits": [int(w) for w in waits],
         "capitals": list(cfg["capitals"]),
     }
-    if path.exists():
-        cached = json.loads(path.read_text())
-        if cached != want:
+    names = [str(name) for name in selections]
+    spec = _simulate_spec(simulate)
+    if not path.exists():
+        _write_json_atomically(path, {**want, "simulate": {name: spec for name in names}})
+        return
+    cached = json.loads(path.read_text())
+    shared = {key: value for key, value in cached.items() if key != "simulate"}
+    if shared != want:
+        raise SystemExit(
+            f"runner cache {cache_name!r} is stamped {shared}; this run would build "
+            f"{want}. Use another --cache-name or remove the cache.")
+    stored = cached.get("simulate")
+    if isinstance(stored, Mapping):
+        recorded = {str(name): str(value) for name, value in stored.items()}
+    elif stored is None:
+        recorded = {}
+    else:  # a single spec string: every selection in the cache used it
+        recorded = {"*": str(stored)}
+    changed = False
+    for name in names:
+        if name in recorded:
+            previous = recorded[name]
+        elif "*" in recorded:
+            previous = recorded["*"]
+        elif _selection_present(root, cache_name, name):
+            previous = DEFAULT_SIMULATE
+        else:
+            previous = None
+        if previous is not None and previous != spec:
             raise SystemExit(
-                f"runner cache {cache_name!r} is stamped {cached}; this run would build "
-                f"{want}. Use another --cache-name or remove the cache.")
-    else:
-        _write_json_atomically(path, want)
+                f"runner cache {cache_name!r} selection {name!r} is stamped with simulate "
+                f"{previous!r}; this run would use {spec!r}. Use another --cache-name or "
+                f"remove that selection's cache.")
+        if previous is None:
+            recorded[name] = spec
+            changed = True
+        elif name not in recorded and "*" not in recorded:
+            recorded[name] = previous  # backfill the implicit pre-change default
+            changed = True
+    if changed or stored is None:
+        # Backfill a pre-change stamp (no ``simulate`` key) with the explicit default, so
+        # the cache is fully stamped after the run that verified it.
+        cached["simulate"] = recorded
+        _write_json_atomically(path, cached)
 
 
 def _as_spec(name: str, selection) -> SelectionSpec:
@@ -676,7 +776,8 @@ def _shard_result(shard: _Shard) -> tuple[int, list[str]]:
 
 def _write_shards(shard_dir: Path, cohorts: list[Month], specs: list[SelectionSpec],
                   cache_root: Path, cache_name: str, end: Month, waits: tuple[int, ...],
-                  workers: int) -> list[tuple[Path, list[Month]]]:
+                  workers: int, simulate: str | None = None
+                  ) -> list[tuple[Path, list[Month]]]:
     """Deal the cohorts into small round-robin shards, each with the same selection specs."""
     shard_size = max(1, min(SHARD_COHORTS, -(-len(cohorts) // (workers * 4))))
     count = max(1, -(-len(cohorts) // shard_size))
@@ -692,6 +793,7 @@ def _write_shards(shard_dir: Path, cohorts: list[Month], specs: list[SelectionSp
             "end": [int(end[0]), int(end[1])],
             "waits": [int(w) for w in waits],
             "selections": [spec.to_dict() for spec in specs],
+            "simulate": simulate,
             "cohorts": [[int(year), int(month)] for year, month in batch],
         }
         path.write_text(json.dumps(payload) + "\n")
@@ -701,20 +803,21 @@ def _write_shards(shard_dir: Path, cohorts: list[Month], specs: list[SelectionSp
 
 def _run_shards(cache_root: Path, cache_name: str, cohorts: list[Month],
                 specs: list[SelectionSpec], end: Month, waits: tuple[int, ...],
-                workers: int) -> None:
+                workers: int, simulate: str | None = None) -> None:
     """Build ``cohorts`` in up to ``workers`` child interpreters, small shards each.
 
     The parent supervises: at most ``workers`` children at a time, each printing to its own
     log, no new child after the first failure, and a cohort counts as built only when its
     shard wrote its status file.  This is the pattern of
     ``scripts/03_replicate.py::run_jobs``; the unit here is a cohort with several
-    selections, and the children rebuild the selections from their specs.
+    selections, and the children rebuild the selections (and the simulate hook, from its
+    ``"module:attribute"`` spec) from their shard file.
     """
     workers = max(1, min(int(workers), len(cohorts)))
     started = time.perf_counter()
     shard_dir = Path(tempfile.mkdtemp(prefix="ggr-runner-"))
     pending = _write_shards(shard_dir, cohorts, specs, cache_root, cache_name, end, waits,
-                            workers)
+                            workers, simulate)
     total_shards = len(pending)
     running: list[_Shard] = []
     errors: list[str] = []
@@ -753,10 +856,13 @@ def _run_shards(cache_root: Path, cache_name: str, cohorts: list[Month],
 
 
 def _build_in_process(cache_root: Path, cache_name: str, cohorts: list[Month],
-                      named: list[tuple[str, Any]], end: Month, waits: tuple[int, ...]) -> None:
+                      named: list[tuple[str, Any]], end: Month, waits: tuple[int, ...],
+                      simulate=None) -> None:
     """Build the pending cohorts in this process (plain callables, no shard workers)."""
+    simulate = _resolve_simulate(simulate)
     for year, month in cohorts:
-        outputs = run_cohort(year, month, dict(named), end=end, waits=waits)
+        outputs = run_cohort(year, month, dict(named), end=end, waits=waits,
+                             simulate=simulate)
         for name, output in outputs.items():
             _write_selection(cache_root, cache_name, name, year, month, output)
 
@@ -769,6 +875,7 @@ def run_period(
     end_month=None,
     cache_name: str,
     workers: int | None = None,
+    simulate=None,
 ) -> pd.DataFrame:
     """Run every cohort in ``[start, end]`` under each selection, caching and resuming.
 
@@ -776,6 +883,14 @@ def run_period(
     ``selections`` maps a cache name to a :class:`SelectionSpec` (parallel subprocess
     workers) or to a plain callable (this process only; ``workers`` is then ignored).
     Cohorts whose cache already lists the requested waits are skipped.
+
+    ``simulate`` is the trading rule every selection in this call uses: ``None`` for the
+    paper's ``simulate_cohort`` (the default), a plain callable (in this process only, so it
+    forces the in-process path) or a ``"module:attribute"`` string that the shard children
+    import.  The rule is part of the cache stamp: a cache built with a different rule is
+    refused.  One call applies one rule to all its selections, so a method with its own
+    trading rule needs its own call (under the same cache name and its own selection
+    directory).
 
     Returns the cached monthly rows: ``method, cohort, wait, portfolio, capital, month_end,
     monthly_return``.
@@ -787,9 +902,10 @@ def run_period(
     named = _named_selections(selections)
     workers = cfg["workers"] if workers is None else int(workers)
     root = cache_dir("runner")
-    _stamp_meta(root, cache_name, cfg, end_month, waits)
-
     cohorts = cohort_months(start_month, end_month_arg)
+    _stamp_meta(root, cache_name, cfg, end_month, waits, simulate=simulate,
+                selections=[name for name, _ in named])
+
     pending = [
         cohort for cohort in cohorts
         if not all(_cohort_cached(root, cache_name, name, cohort[0], cohort[1], waits)
@@ -797,11 +913,15 @@ def run_period(
     ]
     if pending:
         rebuildable = all(isinstance(selection, SelectionSpec) for _, selection in named)
-        if rebuildable and workers > 1:
+        parallel = rebuildable and workers > 1 and (simulate is None
+                                                    or isinstance(simulate, str))
+        if parallel:
             specs = [_as_spec(name, selection) for name, selection in named]
-            _run_shards(root, cache_name, pending, specs, end_month, waits, workers)
+            _run_shards(root, cache_name, pending, specs, end_month, waits, workers,
+                        _simulate_spec(simulate))
         else:
-            _build_in_process(root, cache_name, pending, named, end_month, waits)
+            _build_in_process(root, cache_name, pending, named, end_month, waits,
+                              simulate=simulate)
     return load_monthly(cache_name, start_month, end_month_arg,
                         [name for name, _ in named], waits=waits, root=root)
 
@@ -946,11 +1066,13 @@ def _run_shard(path: Path) -> int:
     specs = [SelectionSpec.from_dict(item) for item in payload["selections"]]
     end = as_month(tuple(payload["end"]))
     waits = tuple(int(w) for w in payload["waits"])
+    simulate = _resolve_simulate(payload.get("simulate"))
     named = {spec.name: spec for spec in specs}
     for year, month in payload["cohorts"]:
         label = month_label((int(year), int(month)))
         try:
-            outputs = run_cohort(int(year), int(month), named, end=end, waits=waits)
+            outputs = run_cohort(int(year), int(month), named, end=end, waits=waits,
+                                 simulate=simulate)
             for name, output in outputs.items():
                 _write_selection(root, payload["cache_name"], name, int(year), int(month),
                                  output)

@@ -1,8 +1,8 @@
 """E2: refined pair selection (proposal section 7).
 
-Four selection rules run through the shared cohort runner
+Five methods run through the shared cohort runner
 (:mod:`project.extension.runner`), so the simulation is the replication engine's in every
-case and only the pair ranking changes:
+case and only the pair ranking or the trading rule changes:
 
 ============== ==========================================================================
 method         rule
@@ -14,14 +14,21 @@ zero_crossings from the top ``candidates`` distance pairs, rank by the number of
                crossings of the formation spread, most first; ties by smaller distance
 cointegration  from the top ``candidates`` distance pairs, keep the Engle-Granger pairs
                with an ADF p-value below ``cointegration_pvalue``, rank by distance
+copula         the top ``candidates`` distance pairs, ranked by distance, traded by the
+               copula rule of Rad, Low and Faff (2016) instead of the two-sigma rule
 ============== ==========================================================================
 
-``copula`` is a later task: it is a *trading* rule, not a selection, so it plugs into
-``runner.run_cohort``'s ``simulate`` hook and is deliberately not built here.
+``copula`` is a *trading* rule rather than a pair ranking, so it trades the distance
+method's top pairs through ``project.extension.copula:simulate_hook``.  One
+``run_period`` call applies one simulate hook to all its selections, so ``main`` runs the
+four selection rules in one call and ``copula`` in a second call, under the same cache
+name and with its own selection directory.  A cache stamped with one rule is never
+resumed under the other.
 
 The config values are fixed rules, not tuned here.  ``main`` logs every configuration it
 runs to ``results/extension/e2/tables/configs_tried.csv``; nothing is chosen on the locked
-test months.
+test months.  The copula families, empirical marginals and 0.5/0.0 thresholds are the
+fixed Rad-Low-Faff reading, logged as ``chosen_on = config``.
 
 Usage::
 
@@ -47,8 +54,12 @@ from project.extension import ext_config, results_dir, runner
 from project.features import select_pairs
 from project.paths import ROOT
 
-#: The methods this module implements; ``copula`` is the later trading-rule task.
-METHODS: tuple[str, ...] = ("distance", "industry", "zero_crossings", "cointegration")
+#: The methods this module implements.  ``copula`` reuses the distance pairs and swaps
+#: the trading rule, so it is built by :func:`copula_spec`, not by :func:`method_specs`.
+METHODS: tuple[str, ...] = ("distance", "industry", "zero_crossings", "cointegration", "copula")
+
+#: The copula trading rule's import path, as the runner's ``simulate`` spec.
+COPULA_SIMULATE = "project.extension.copula:simulate_hook"
 
 #: Default location of French's SIC-to-49-industry map (the data PR will ship it there).
 DEFAULT_SICCODES = ROOT / "data" / "raw" / "french" / "Siccodes49.zip"
@@ -305,6 +316,38 @@ def cointegration_factory(*, candidates: int = 200, pvalue: float = 0.05) -> Cal
     return select
 
 
+def copula(
+    prices: pd.DataFrame,
+    context: runner.SelectionContext,
+    *,
+    candidates: int = 200,
+) -> pd.DataFrame:
+    """The top ``candidates`` distance pairs, ranked by distance, for the copula rule.
+
+    Rad, Low and Faff (2016) keep the distance method's pair set and replace only the
+    trading rule, so this selection is the paper's ranking truncated to the same
+    ``candidates`` pool as the other refined methods.  The simulation itself is
+    ``project.extension.copula:simulate_hook``, which the runner applies to this list.
+    """
+    return _renumber(_pool(context, candidates))
+
+
+def copula_factory(*, candidates: int = 200) -> Callable:
+    """The spec factory for :func:`copula` with its options bound."""
+    def select(prices: pd.DataFrame, context: runner.SelectionContext) -> pd.DataFrame:
+        return copula(prices, context, candidates=candidates)
+    return select
+
+
+def copula_spec(cfg: dict | None = None) -> runner.SelectionSpec:
+    """The copula method's selection spec (it is run with the copula simulate hook)."""
+    cfg = ext_config("e2") if cfg is None else cfg
+    return runner.SelectionSpec(
+        "copula", "project.extension.selection:copula_factory",
+        {"candidates": int(cfg["candidates"])},
+    )
+
+
 def industry_factory(*, candidates: int = 200, siccodes=None) -> Callable:
     """The spec factory for :func:`industry` with its options bound."""
     def select(prices: pd.DataFrame, context: runner.SelectionContext) -> pd.DataFrame:
@@ -322,7 +365,9 @@ def method_specs(methods=None, cfg: dict | None = None) -> dict[str, runner.Sele
     specs: dict[str, runner.SelectionSpec] = {}
     for name in requested:
         if name == "copula":
-            continue  # a trading rule, plugged in later through runner's simulate hook
+            # A trading rule, not a pair ranking: it needs its own run_period call with
+            # the copula simulate hook, so :func:`copula_spec` builds it.
+            continue
         if name == "distance":
             specs[name] = runner.SelectionSpec(
                 name, "project.extension.selection:distance_factory")
@@ -478,6 +523,27 @@ def write_configs_tried(path: Path, cfg: dict, methods) -> pd.DataFrame:
             rows.append({"method": method, "parameter": "cointegration_pvalue",
                          "value": float(cfg["cointegration_pvalue"]), "chosen_on": "config",
                          "note": "fixed rule; no alternative tried"})
+        elif method == "copula":
+            copula_cfg = cfg.get("copula") or {}
+            rows.append({"method": method, "parameter": "candidates",
+                         "value": int(cfg["candidates"]), "chosen_on": "config",
+                         "note": "the distance method's top pairs; no alternative tried"})
+            rows.append({"method": method, "parameter": "families",
+                         "value": ",".join(str(f) for f in copula_cfg.get("families", [])),
+                         "chosen_on": "config",
+                         "note": "Rad, Low and Faff (2016): five families, best AIC"})
+            rows.append({"method": method, "parameter": "marginals",
+                         "value": str(copula_cfg.get("marginals", "empirical")),
+                         "chosen_on": "config",
+                         "note": "Rad, Low and Faff (2016); empirical marginal"})
+            rows.append({"method": method, "parameter": "open_threshold",
+                         "value": float(copula_cfg.get("open_threshold", 0.5)),
+                         "chosen_on": "config",
+                         "note": "Rad, Low and Faff (2016): fixed reading"})
+            rows.append({"method": method, "parameter": "close_threshold",
+                         "value": float(copula_cfg.get("close_threshold", 0.0)),
+                         "chosen_on": "config",
+                         "note": "Rad, Low and Faff (2016): fixed reading"})
     frame = pd.DataFrame(rows)
     frame.to_csv(path, index=False)
     return frame
@@ -537,24 +603,45 @@ def main(argv: list[str] | None = None) -> int:
     section = ext_config()
     requested = (args.methods.split(",") if args.methods
                  else list(cfg.get("methods", METHODS)))
-    methods = [name.strip() for name in requested if name.strip() and name.strip() != "copula"]
-    specs = method_specs(methods, cfg)
-    if not specs:
+    methods = [name.strip() for name in requested if name.strip()]
+    unknown = [name for name in methods if name not in METHODS]
+    if unknown:
+        print(f"unknown E2 method(s) {unknown}; known: {', '.join(METHODS)}",
+              file=sys.stderr)
+        return 2
+    specs = method_specs(methods, cfg)  # the pair rankings; copula trades separately
+    copula = copula_spec(cfg) if "copula" in methods else None
+    if not specs and copula is None:
         print("no methods to run", file=sys.stderr)
         return 2
 
-    if args.no_run:
-        rows = runner.load_monthly(args.cache_name, args.start, args.end,
-                                   list(specs), waits=runner.settings()["waits"])
-    else:
-        rows = runner.run_period(args.start, args.end, specs, end_month=args.end,
-                                 cache_name=args.cache_name, workers=args.workers)
+    waits = runner.settings()["waits"]
+
+    def run(spec_map, simulate=None) -> pd.DataFrame:
+        """One run_period call (or a cache read), all selections under one simulate rule."""
+        if args.no_run:
+            return runner.load_monthly(args.cache_name, args.start, args.end,
+                                       list(spec_map), waits=waits)
+        return runner.run_period(args.start, args.end, spec_map, end_month=args.end,
+                                 cache_name=args.cache_name, workers=args.workers,
+                                 simulate=simulate)
+
+    # One run_period call applies one simulate hook to all its selections, so the four
+    # pair rankings run together and the copula rule runs in its own call, same cache name.
+    frames = []
+    if specs:
+        frames.append(run(specs))
+    if copula is not None:
+        frames.append(run({"copula": copula}, simulate=COPULA_SIMULATE))
+    rows = pd.concat(frames, ignore_index=True) if len(frames) > 1 else frames[0]
     monthly = runner.aggregate(rows, end_month=args.end)
 
     tables = results_dir("e2", "tables")
     figures = results_dir("e2", "figures")
     monthly.to_parquet(tables / "monthly_returns.parquet")
-    summaries = runner.load_summaries(args.cache_name, args.start, args.end, list(specs))
+    all_specs = {**specs, **({"copula": copula} if copula is not None else {})}
+    summaries = runner.load_summaries(args.cache_name, args.start, args.end,
+                                      list(all_specs))
     nw_lags = int(section.get("newey_west_lags", 6))
     table = summarize(monthly, summaries, section["splits"], nw_lags=nw_lags)
     table.to_csv(tables / "summary_by_split.csv", index=False)
