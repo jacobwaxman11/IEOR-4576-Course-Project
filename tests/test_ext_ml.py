@@ -701,6 +701,23 @@ def test_the_net_series_subtracts_the_overlap_averaged_drag(tmp_path, monkeypatc
     np.testing.assert_allclose(net.to_numpy(), [0.04, 0.02])
 
 
+def test_the_net_series_uses_the_drag_of_its_own_capital_basis(tmp_path, monkeypatch):
+    """A committed series nets the committed drag, not the employed one."""
+    monkeypatch.setattr(ml, "drags_root", lambda: tmp_path)
+    months = pd.to_datetime(["2021-01-31", "2021-02-28"])
+    drags = pd.concat([
+        pd.DataFrame({"cohort": "2021-01", "portfolio": "top20", "capital": capital,
+                      "component": "spread", "month_end": months, "drag": values})
+        for capital, values in (("committed", [0.001, 0.002]), ("employed", [0.01, 0.02]))
+    ], ignore_index=True)
+    ml._write_frame(drags, ml.drag_path("elastic_net__00", (2021, 1)))
+    gross = pd.Series([0.05, 0.04], index=months)
+    committed = ml.net_series(gross, "elastic_net__00", [(2021, 1)], capital="committed")
+    employed = ml.net_series(gross, "elastic_net__00", [(2021, 1)], capital="employed")
+    np.testing.assert_allclose(committed.to_numpy(), [0.049, 0.038])
+    np.testing.assert_allclose(employed.to_numpy(), [0.04, 0.02])
+
+
 def test_sharpe_and_split_masks():
     """Sharpe is annualised mean/sd; the split mask is a month-string filter."""
     series = pd.Series([0.01, 0.02, 0.01], index=pd.to_datetime(

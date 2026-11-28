@@ -834,9 +834,15 @@ def drag_series(name: str, cohorts, *, portfolio: str = "top20",
     return overlap_average(frames) if frames else pd.Series(dtype=float)
 
 
-def net_series(gross: pd.Series, name: str, cohorts) -> pd.Series:
-    """A gross monthly series minus its S3 drag (zero where the drag is missing)."""
-    drag = drag_series(name, cohorts)
+def net_series(gross: pd.Series, name: str, cohorts, *,
+               capital: str = "employed") -> pd.Series:
+    """A gross monthly series minus its S3 drag (zero where the drag is missing).
+
+    ``capital`` must be the capital basis of ``gross``: the cost model divides the same
+    dollars by the selected-pair count (committed) or by the open book (employed), so the
+    two bases have different drags.
+    """
+    drag = drag_series(name, cohorts, capital=capital)
     if gross.empty or drag.empty:
         return gross
     return gross - drag.reindex(gross.index).fillna(0.0)
@@ -1232,7 +1238,7 @@ def stage_evaluate(cfg: dict, section: dict, args) -> None:
                     if gross.empty:
                         continue
                     series = gross if scenario == "gross" else net_series(
-                        gross, method, all_cohorts)
+                        gross, method, all_cohorts, capital=capital)
                     series = _split_mask(series, low, high)
                     if series.empty:
                         continue
@@ -1282,8 +1288,8 @@ def stage_evaluate(cfg: dict, section: dict, args) -> None:
                     if left.empty or right.empty:
                         continue
                     if scenario == "net_s3":
-                        left = net_series(left, method, all_cohorts)
-                        right = net_series(right, DISTANCE, all_cohorts)
+                        left = net_series(left, method, all_cohorts, capital=capital)
+                        right = net_series(right, DISTANCE, all_cohorts, capital=capital)
                     joined = pd.concat([left, right], axis=1, join="inner").dropna()
                     joined = _split_mask(joined, low, high)
                     if len(joined) < 3:
