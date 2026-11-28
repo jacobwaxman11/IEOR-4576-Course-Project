@@ -1,7 +1,14 @@
-"""Download every input the replication and extensions need.
+"""Build every input the replication and extensions need.
 
-    .venv/bin/python scripts/01_get_data.py         (everything, resumable)
-    .venv/bin/python scripts/01_get_data.py --only daily_stocks --years 1961-1965
+    .venv/bin/python scripts/01_get_data.py                  (from the committed LFS files)
+    .venv/bin/python scripts/01_get_data.py --source wrds     (download from WRDS)
+
+The default ``--source lfs`` assembles the daily archive from its committed
+parts, verifies every checksum, and builds every input from the CSV exports and
+the Goyal-Welch workbook, with no WRDS account and no shared data tree (see
+``project.lfs_inputs``).  ``--source wrds`` is the original downloader:
+
+    .venv/bin/python scripts/01_get_data.py --source wrds --only daily_stocks --years 1961-1965
 
 WRDS tables come through one connection (one Duo push) via
 ``project.data.wrds_connection`` and are streamed with server-side COPY, then
@@ -345,7 +352,21 @@ def main():
     ap.add_argument("--years", help="daily panel years, e.g. 1961-2026 (default: start..today)")
     ap.add_argument("--timeout", default="60min", help="server statement_timeout")
     ap.add_argument("--force", action="store_true", help="re-download existing outputs")
+    ap.add_argument("--source", choices=("lfs", "wrds"), default="lfs",
+                    help="lfs: build from the committed files (default); "
+                         "wrds: download from WRDS (--only/--years apply)")
     args = ap.parse_args()
+
+    if args.source == "lfs":
+        from project.lfs_inputs import build_all
+
+        steps = build_all(force=args.force)
+        print("\nBuilt from the committed LFS files:")
+        for step in steps:
+            detail = ", ".join(f"{k}={v}" for k, v in step.items()
+                               if k not in ("step", "seconds"))
+            print(f"  {step['step']:20s} {step['seconds']:7.1f}s  {detail}")
+        return
 
     only = set(args.only.split(",")) if args.only else set(names)
     unknown = only - set(names)

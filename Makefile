@@ -6,8 +6,11 @@
 #   make conformance-full - rebuild all 474 cohorts and require the shipped
 #                     full-sample check to be reproduced (a few minutes)
 #   make build      - raw WRDS-API parquet -> processed yearly panels
-#   make build-data - pull the licensed CRSP source data (once; credentials
-#                     stay in ~/.pgpass via scripts/wrds_setup.py)
+#   make data       - build every pipeline input from the committed Git LFS
+#                     files (no WRDS account, no shared data tree), then the
+#                     processed panel
+#   make build-data - same as `make data` (the WRDS downloader is still
+#                     available: scripts/01_get_data.py --source wrds)
 #   make table9a    - build the screened (top three size deciles) cohort cache
 #                     Table 9 Panel A is scored from (about 6 minutes)
 #   make table9b    - build the recall cohort cache Table 9 Panel B is scored
@@ -36,7 +39,7 @@ export PATH := $(CURDIR)/.venv/bin:$(PATH)
 PYTHON ?= python
 REPL ?= data/processed/replication
 
-.PHONY: test conformance-full build build-data benchmark edition-1999 verify-targets table9a table9b table6 delist100 outputs
+.PHONY: test conformance-full build data build-data benchmark edition-1999 verify-targets table9a table9b table6 delist100 outputs
 
 test:
 	python -m pytest tests/ -q
@@ -47,9 +50,14 @@ conformance-full:
 build:
 	python scripts/02_build_dataset.py
 
-build-data:
-	python scripts/01_get_data.py
-	python scripts/02_build_dataset.py
+# Build everything from the committed files.  The two overrides point the
+# shared-cache fallbacks at a path that cannot exist, so project.paths and
+# project.data resolve this checkout's own data tree on any host.
+data:
+	GGR_SHARED_DATA_RAW=/nonexistent/data GGR_SHARED_PROCESSED=/nonexistent/data $(PYTHON) scripts/01_get_data.py --source lfs
+	GGR_SHARED_DATA_RAW=/nonexistent/data GGR_SHARED_PROCESSED=/nonexistent/data $(PYTHON) scripts/02_build_dataset.py --sic-cache
+
+build-data: data
 
 benchmark:
 	$(PYTHON) scripts/03_replicate.py --universe vol_common --aggregate-only --workers 1 \

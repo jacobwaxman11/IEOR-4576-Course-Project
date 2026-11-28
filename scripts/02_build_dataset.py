@@ -4,6 +4,7 @@ Usage:
     .venv/bin/python scripts/02_build_dataset.py              (all years)
     .venv/bin/python scripts/02_build_dataset.py --years 1963-2002
     .venv/bin/python scripts/02_build_dataset.py --force      (rebuild)
+    .venv/bin/python scripts/02_build_dataset.py --sic-cache  (also write the SIC fallback cache)
 """
 
 from __future__ import annotations
@@ -33,8 +34,14 @@ def main() -> None:
                         help="year or range to build, default 1961-2026")
     parser.add_argument("--force", action="store_true",
                         help="rebuild years whose parquet already exists")
+    parser.add_argument("--sic-cache", action="store_true",
+                        help="also write the panel-derived SIC fallback cache the cohort build reads")
     args = parser.parse_args()
     build_daily_panel(years=args.years, force=args.force)
+    if args.sic_cache:
+        from project.lfs_inputs import build_sic_fallback
+
+        build_sic_fallback()
 
 
 if __name__ == "__main__":
