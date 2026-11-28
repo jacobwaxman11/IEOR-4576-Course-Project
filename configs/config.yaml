@@ -115,15 +115,52 @@ extension:
       close_threshold: 0.0
 
   # E3: ML pair ranking (owner: task e3-ml).
+  # Models rank the top `candidates` distance pairs of every cohort; the top
+  # `portfolio_size` by score are handed to the shared runner unchanged, so the only
+  # difference from the distance baseline is the ordering.
   e3_ml:
-    candidates: 200
+    candidates: 200              # the paper's top pairs by distance, per cohort
     portfolio_size: 20
+    # The label: each pair's six-month return per $1 of committed capital, net of the S3
+    # trading costs (spread + commissions + borrow) of the merged cost model, from the
+    # same trades.  `gross_6m_return` stays available as --target for the pre-cost run.
     target: net_s3_6m_return
-    auxiliary_target: converged
+    auxiliary_target: converged  # the logit's label: a trade of the pair closed at convergence
     models: [elastic_net, logit, random_forest, lightgbm, mlp]
-    cv_purge_months: 18
-    retrain_every_months: 12
+    # The grid is deliberately small and fixed here, before the run: every configuration
+    # is logged with its CV scores in results/extension/e3/tables/configs_tried.csv, and
+    # the one per model is chosen on the validate split's top-20 net Sharpe.
+    grid:
+      # alpha is the penalty on standardised features (1e-4 is nearly OLS, 1e-3 light).
+      elastic_net:
+        - {alpha: 0.0001, l1_ratio: 0.5}
+        - {alpha: 0.001, l1_ratio: 0.5}
+      # C is the inverse penalty: 0.1 regularises, 1.0 is close to unpenalised.
+      logit:
+        - {C: 0.1}
+        - {C: 1.0}
+      # Depth caps overfitting on 30k-150k rows; the leaf floor keeps splits meaningful.
+      random_forest:
+        - {n_estimators: 300, max_depth: 8, min_samples_leaf: 50}
+        - {n_estimators: 300, max_depth: 14, min_samples_leaf: 20}
+      # Leaves and the learning rate trade capacity for shrinkage.
+      lightgbm:
+        - {n_estimators: 300, num_leaves: 15, learning_rate: 0.05, min_child_samples: 50}
+        - {n_estimators: 300, num_leaves: 31, learning_rate: 0.05, min_child_samples: 100}
+      # A small network on a CPU: alpha is weight decay.
+      mlp:
+        - {hidden_layer_sizes: [32, 16], alpha: 0.001}
+        - {hidden_layer_sizes: [32, 16], alpha: 0.01}
+    cv_folds: 5
+    cv_purge_months: 18          # gap between a fold's training label window and its block
+    retrain_every_months: 12     # walk-forward refit cadence
+    min_train_cohorts: 36        # the first cohort a model may rank
     selection_metric: validation_top20_net_sharpe
+    # Politis-Romano stationary bootstrap of the monthly difference against distance.
+    bootstrap:
+      draws: 10000
+      expected_block_months: 6
+      seed: 4576
 
   # Shared cohort runner for E2/E3 and the cost model (owner: task runner).
   # The formation and engine settings are the shipped replication's values, so the
