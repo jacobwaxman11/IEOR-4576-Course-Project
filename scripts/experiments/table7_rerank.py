@@ -48,10 +48,8 @@ from project.factors import FACTORS, load_factors
 SHARED_REPLICATION = Path(os.environ.get("GGR_SHARED_REPLICATION")
                           or ROOT / "data" / "processed" / "replication")
 #: The driver's module (``month_end``, ``load_summaries``, ``CACHE_FORMAT``, ``PAPER_TABLE7``).
-_spec = importlib.util.spec_from_file_location("replicate", ROOT / "scripts" / "03_replicate.py")
-rep = importlib.util.module_from_spec(_spec)
-sys.modules.setdefault("replicate", rep)
-_spec.loader.exec_module(rep)
+import project.replicate as rep
+
 #: The pre-registered grid of ``claims/REVERSAL_SUBPERIODS.md`` and its distance code.
 _spec = importlib.util.spec_from_file_location(
     "reversal_subperiods", ROOT / "scripts" / "experiments" / "reversal_subperiods.py")

@@ -25,7 +25,6 @@ Pure table arithmetic: no network, no WRDS, no cohort cache access.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import sys
 from pathlib import Path
 
@@ -39,12 +38,9 @@ TABLES = ROOT / "results" / "replication" / "tables"
 def _driver():
     """The replicate driver as a module, for the paper tables and the portfolios."""
     sys.path.insert(0, str(ROOT / "src"))
-    spec = importlib.util.spec_from_file_location(
-        "repl03", ROOT / "scripts" / "03_replicate.py")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["repl03"] = module
-    spec.loader.exec_module(module)
-    return module
+    import project.replicate
+
+    return project.replicate
 
 
 def _grade(ours: float, paper: float) -> tuple[str, float]:

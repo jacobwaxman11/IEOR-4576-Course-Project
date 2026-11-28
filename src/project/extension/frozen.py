@@ -37,7 +37,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import os
 import sys
@@ -77,17 +76,12 @@ _DRIVER = None
 # The replication driver, read-only
 # --------------------------------------------------------------------------------------
 def driver():
-    """``scripts/03_replicate.py`` imported read-only: the one copy of the engine."""
+    """``project.replicate`` imported read-only: the one copy of the engine."""
     global _DRIVER
     if _DRIVER is None:
-        path = ROOT / "scripts" / "03_replicate.py"
-        spec = importlib.util.spec_from_file_location("_e1_replicate_driver", path)
-        if spec is None or spec.loader is None:
-            raise SystemExit(f"cannot import the replication driver at {path}")
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[spec.name] = module
-        spec.loader.exec_module(module)
-        _DRIVER = module
+        import project.replicate
+
+        _DRIVER = project.replicate
     return _DRIVER
 
 

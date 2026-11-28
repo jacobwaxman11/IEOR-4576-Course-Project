@@ -27,7 +27,6 @@ cache in this checkout, ``GGR_SHARED_REPLICATION`` names the replication directo
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import os
 import sys
 from pathlib import Path
@@ -38,6 +37,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+import project.replicate as rep
 from project.evaluation import summary_stats
 from project.factors import (
     FACTORS,
@@ -50,11 +50,6 @@ from project.factors import (
     load_factors,
     load_losers_only,
 )
-
-spec = importlib.util.spec_from_file_location("replicate", ROOT / "scripts" / "03_replicate.py")
-rep = importlib.util.module_from_spec(spec)
-sys.modules["replicate"] = rep
-spec.loader.exec_module(rep)
 
 PORTFOLIOS = ("top5", "top20", "101-120", "all")
 LAGS = (0, 6, 12)

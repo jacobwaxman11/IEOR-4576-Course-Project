@@ -28,14 +28,12 @@ the same method only in a private checkout.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "03_replicate.py"
 PDF = ROOT / "pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf"
 
 NUM = re.compile(r"(?<![\d.])[-+]?\d+\.\d+|(?<![\d.])[-+]?\d+%")
@@ -122,12 +120,10 @@ def block(lines: list[str], header: str, stop_prefix: str) -> list[str]:
 
 
 def constants():
-    spec = importlib.util.spec_from_file_location("repl03", SCRIPT)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules["repl03"] = mod
     sys.path.insert(0, str(ROOT / "src"))
-    spec.loader.exec_module(mod)
-    return mod
+    import project.replicate
+
+    return project.replicate
 
 
 def report(name: str, typed, parsed, rows: int, cols: int | tuple[int, ...]) -> int:

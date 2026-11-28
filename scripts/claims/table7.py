@@ -35,7 +35,6 @@ writes it.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import os
 import sys
@@ -47,6 +46,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+import project.replicate as rep
 import project.table7 as table7_core
 from project.factors import (
     FACTORS,
@@ -55,11 +55,6 @@ from project.factors import (
     vintage,
     vintage_dir,
 )
-
-_spec = importlib.util.spec_from_file_location("replicate", ROOT / "scripts" / "03_replicate.py")
-rep = importlib.util.module_from_spec(_spec)
-sys.modules.setdefault("replicate", rep)  # its dataclasses look their module up while it loads
-_spec.loader.exec_module(rep)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import table7_paper as paper_module

@@ -1,7 +1,6 @@
 """Tests for the replication driver: output folders, cache stamp and the replication check."""
 
 import argparse
-import importlib.util
 import json
 import os
 import sys
@@ -15,10 +14,7 @@ import pytest
 from project import sectors
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("replicate", ROOT / "scripts" / "03_replicate.py")
-rep = importlib.util.module_from_spec(_spec)
-sys.modules["replicate"] = rep
-_spec.loader.exec_module(rep)
+import project.replicate as rep
 
 
 def test_primary_universe_writes_to_repo_result_folders():

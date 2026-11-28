@@ -22,7 +22,6 @@ with ``git lfs pull`` and ``data/raw/wrds_api/monthly_stocks.parquet``).
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import sys
 from pathlib import Path
 
@@ -32,13 +31,9 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+import project.replicate as rep
 from project.factors import load_factors, load_losers_only, set_vintage
 from project.paths import WRDS_API_DIR
-
-_spec = importlib.util.spec_from_file_location("replicate", ROOT / "scripts" / "03_replicate.py")
-rep = importlib.util.module_from_spec(_spec)
-sys.modules["replicate"] = rep  # its dataclasses look their module up while it loads
-_spec.loader.exec_module(rep)
 
 KNOWN = ["market", "smb", "hml", "momentum"]
 PORTFOLIOS = ["top5", "top20", "101-120", "all"]

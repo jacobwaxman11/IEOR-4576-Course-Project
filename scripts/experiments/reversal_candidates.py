@@ -62,7 +62,7 @@ def _load(name: str, path: Path):
     return module
 
 
-rep = _load("replicate", ROOT / "scripts" / "03_replicate.py")
+rep = importlib.import_module("project.replicate")
 audit = _load("audit_reversal_factor", ROOT / "scripts" / "audit_reversal_factor.py")
 
 TABLES = ROOT / "results" / "replication" / "tables"

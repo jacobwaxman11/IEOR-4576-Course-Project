@@ -6,7 +6,6 @@ Writes nothing.
     python scripts/experiments/table2a_conventions.py
 """
 
-import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -17,12 +16,8 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+import project.replicate as rep
 from project.evaluation import TRADING_DAYS_PER_MONTH, trading_stats_from_components
-
-_spec = importlib.util.spec_from_file_location("replicate", ROOT / "scripts" / "03_replicate.py")
-rep = importlib.util.module_from_spec(_spec)
-sys.modules["replicate"] = rep
-_spec.loader.exec_module(rep)
 
 PORTFOLIOS = ("top5", "top20", "101-120", "all")
 POINTS = {"✓": 1.0, "~": 0.5, "✗": 0.0}

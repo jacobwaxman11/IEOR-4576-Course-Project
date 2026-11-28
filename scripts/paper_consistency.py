@@ -116,13 +116,9 @@ def _replicate_module():
     The same import ``scripts/experiments/class_a_audit.py`` makes, and for the same
     reason: the check's own five-decimal transcriptions live there.
     """
-    import importlib.util
+    import project.replicate
 
-    spec = importlib.util.spec_from_file_location("replicate", ROOT / "scripts" / "03_replicate.py")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules.setdefault("replicate", module)
-    spec.loader.exec_module(module)
-    return module
+    return project.replicate
 
 
 #: Table 8 rows the paper prints in percent rather than as a loading or an R^2.

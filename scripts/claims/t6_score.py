@@ -27,12 +27,13 @@ from pathlib import Path
 import pandas as pd
 
 _ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(_ROOT / "src"))
 sys.path.insert(0, str(_ROOT / "scripts"))
 sys.path.insert(0, str(_ROOT / "scripts" / "claims"))
 
 import table6_report
 
-driver = importlib.import_module("03_replicate")
+driver = importlib.import_module("project.replicate")
 
 #: The shipped check this scorer's implied total is measured from (main, PRs #90-#93).
 BASELINE_TOTAL = 411.0

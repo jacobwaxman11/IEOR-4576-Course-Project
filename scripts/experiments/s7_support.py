@@ -68,7 +68,6 @@ No WRDS connection, no cohort build, no write under ``data/``.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import re
 import sys
@@ -131,11 +130,8 @@ EDGES = (0.10, 0.25)
 
 
 def _driver():
-    spec = importlib.util.spec_from_file_location("repl03_s7d", ROOT / "scripts" / "03_replicate.py")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["repl03_s7d"] = module
-    spec.loader.exec_module(module)
-    return module
+    import project.replicate
+    return project.replicate
 
 
 def _number(text: str) -> tuple[float, float] | None:
