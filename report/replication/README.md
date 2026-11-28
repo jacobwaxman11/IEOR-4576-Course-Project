@@ -238,8 +238,9 @@ names for its own out-root.) `python` is the checkout's virtualenv -- `make` put
     python scripts/replication_figures.py                    # Figures 2-4 against the paper's
     make outputs                                             # regenerate report/replication/outputs/ and the stamps
 
-Parsing the paper's numbers requires the published article at the repository root; it is not
-redistributed here and the tests that need it are skipped without it.
+Parsing the paper's numbers requires the published article at the repository root; it is
+copyrighted, so the public repository does not include it, and the tests that need it skip
+without it.
 
 ## The pages of this folder
 
