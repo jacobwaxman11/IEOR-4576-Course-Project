@@ -93,6 +93,10 @@ extension:
     alpha_t_threshold: 1.96
 
   # E2: refined pair selection (owner: task e2-selection; runner owner: task runner).
+  # The three refinements re-rank the top `candidates` distance pairs with rules fixed
+  # here: no value was chosen on the test months (results/extension/e2/tables/
+  # configs_tried.csv logs each one). `copula` is a trading rule, not a selection, so it
+  # plugs into the runner's simulate hook in its own later task.
   e2_selection:
     candidates: 200              # top pairs by distance per cohort
     portfolio_size: 20
@@ -118,5 +122,15 @@ extension:
     selection_metric: validation_top20_net_sharpe
 
   # Shared cohort runner for E2/E3 and the cost model (owner: task runner).
+  # The formation and engine settings are the shipped replication's values, so the
+  # distance selection reproduces the staged cohorts; the identity check proves it.
   runner:
+    universe: vol_common
+    max_stale_share: 0.95        # the replication's near-frozen-quote screen
+    same_issuer: exclude         # one security per issuer (CRSP permco)
+    trigger_sigma: rms           # formation spread s.d. estimator
+    trigger_mult: 2.0            # open at 2 sigma
+    short_weights: position      # eq. (3) on the position's own return
+    waits: [0, 1]
+    capitals: [committed, employed]
     workers: 4
