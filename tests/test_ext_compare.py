@@ -8,6 +8,8 @@ copy must pass it to ``1e-12``.
 
 from __future__ import annotations
 
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -187,6 +189,67 @@ def test_a_missing_required_series_is_an_error(tmp_path, monkeypatch):
                 "path": "results/extension/e1/tables/monthly_returns.parquet"}]
     with pytest.raises(FileNotFoundError):
         compare.select_present(entries)
+
+
+# --------------------------------------------------------------------------------------
+# E3's chosen configuration
+# --------------------------------------------------------------------------------------
+def _e3_entry(tmp_path, selection: dict | None) -> dict:
+    """An E3 entry whose series exists, with or without its selection file."""
+    series = tmp_path / "results/extension/e3/tables/monthly_returns.parquet"
+    series.parent.mkdir(parents=True, exist_ok=True)
+    series.write_bytes(b"placeholder")
+    if selection is not None:
+        (series.parent / "selection.json").write_text(json.dumps(selection))
+    return {
+        "name": "e3", "label": "e3", "optional": True,
+        "path": "results/extension/e3/tables/monthly_returns.parquet",
+        "methods": ["distance"],
+        "chosen_from": "results/extension/e3/tables/selection.json",
+    }
+
+
+def test_the_chosen_configuration_is_read_from_the_selection_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(compare, "ROOT", tmp_path)
+    entry = _e3_entry(tmp_path, {"chosen": {"model": "lightgbm",
+                                            "config": "lightgbm__01"}})
+    assert compare.selected_method(entry) == "lightgbm__01"
+    # The baseline first, then the configuration the rerun chose; no hard-coded name.
+    assert compare._methods(entry, pd.DataFrame()) == ["distance", "lightgbm__01"]
+    assert [item["name"] for item in compare.select_present([entry])] == ["e3"]
+
+
+def test_a_missing_selection_file_skips_e3_with_a_notice(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(compare, "ROOT", tmp_path)
+    entry = _e3_entry(tmp_path, None)
+    assert compare.selected_method(entry) is None
+    assert compare.select_present([entry]) == []
+    assert "no chosen configuration" in capsys.readouterr().out
+
+
+def test_the_s3_cross_check_reports_the_maximum_difference(tmp_path, monkeypatch):
+    monkeypatch.setattr(compare, "ROOT", tmp_path)
+    values = 0.008 + 0.001 * np.cos(np.arange(len(MONTHS)))
+    own = _frame(MONTHS, values, capital="employed")
+    own["method"] = "lightgbm__01"
+    path = tmp_path / "results/extension/e3/tables/monthly_returns_net_s3.parquet"
+    path.parent.mkdir(parents=True)
+    own.to_parquet(path, index=False)
+    entry = {"name": "e3", "label": "e3",
+             "net_s3_cross_check":
+                 "results/extension/e3/tables/monthly_returns_net_s3.parquet"}
+    model = _costs_frame(MONTHS, {"S3": values})
+    rows = compare.s3_cross_check([entry], {("e3", "lightgbm__01"): model})
+    assert len(rows) == 1
+    assert rows["passed"].all()
+    assert rows["max_abs_diff"].max() == pytest.approx(0.0, abs=1e-15)
+
+    perturbed = values.copy()
+    perturbed[3] += 1e-5
+    model = _costs_frame(MONTHS, {"S3": perturbed})
+    rows = compare.s3_cross_check([entry], {("e3", "lightgbm__01"): model})
+    assert not rows["passed"].any()
+    assert rows["max_abs_diff"].max() == pytest.approx(1e-5, rel=1e-6)
 
 
 # --------------------------------------------------------------------------------------
