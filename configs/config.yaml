@@ -77,6 +77,9 @@ extension:
   # Factor gate (owner: task gate). Newey-West t with newey_west_lags.
   gate:
     factor_sets:
+      # Table 4's construction on today's archives (202608), covering extension series.
+      replication_current: [mkt_rf, smb, hml, mom, st_rev]
+      # Table 4's identity set: French's 2005 archives, exact to the shipped table.
       replication: [mkt_rf, smb, hml, mom, st_rev]
       ff5: [mkt_rf, smb, hml, rmw, cma, mom, st_rev]
       ff5_ind: [mkt_rf, smb, hml, rmw, cma, mom, st_rev, ind_mom]
