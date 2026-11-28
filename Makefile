@@ -1,8 +1,21 @@
 # Replication pipeline (Gatev, Goetzmann and Rouwenhorst 2006).
 #
+# One command rebuilds everything:
+#
+#   make all        - data, replicate, benchmark, outputs, extension, docs and
+#                     deck, in that order. Order-only prerequisites do not order
+#                     a parallel make, so all calls $(MAKE) once per step.
+#                     From empty that is about two hours on four workers, the
+#                     data build (about 11 min, 2.0 GB) and E3 (about 46 min)
+#                     included.
+#
+# Every step, what it writes and its run time measured on this node with
+# WORKERS=4 and warm OS caches (wall time and peak RSS of the largest process,
+# /usr/bin/time -v; see the PR body for the commands):
+#
 #   make test       - the test suite, including the paper-conformance
 #                     checks (the sample rebuild needs the CRSP daily panel
-#                     and is skipped when it is absent)
+#                     and is skipped when it is absent) [40 s, 1.5 GB]
 #   make conformance-full - rebuild all 474 cohorts and require the shipped
 #                     full-sample check to be reproduced (a few minutes)
 #   make build      - raw WRDS-API parquet -> processed yearly panels
@@ -11,38 +24,58 @@
 #                     processed panel
 #   make build-data - same as `make data` (the WRDS downloader is still
 #                     available: scripts/01_get_data.py --source wrds)
+#   make replicate  - the whole replication: the primary cohort cache from the
+#                     processed panel, then the four side caches at $(REPL);
+#                     writes results/replication/ and $(REPL)/{vol_common,...}
+#                     [19 min, 1.5 GB: primary 1.5 min, table9a 1 min,
+#                     table9b 2 min, table6 12 min, delist100 2.5 min]
 #   make table9a    - build the screened (top three size deciles) cohort cache
-#                     Table 9 Panel A is scored from (about 6 minutes)
+#                     Table 9 Panel A is scored from [1.5 min]
 #   make table9b    - build the recall cohort cache Table 9 Panel B is scored
-#                     from (scripts/claims/table9b_recalls.py, about 2 minutes)
-#   make table6     - run the random-pair bootstrap (200 replications, eight
+#                     from (scripts/claims/table9b_recalls.py) [2 min]
+#   make table6     - run the random-pair bootstrap (200 replications,
 #                     subprocess workers) Table 6 is scored from; the committed
 #                     rows use the caption's value-weighted book (book-share)
+#                     [11 min, 1.2 GB]
 #   make delist100  - build the delisting-loss cohort cache footnote 4's two
-#                     cells are scored from (--long-delisting-loss, about 25 minutes)
+#                     cells are scored from (--long-delisting-loss)
+#                     [1.5 min, 1.5 GB]
 #   make benchmark  - fast: regenerate the check from the full cohort cache and
-#                     the four side caches, and score it (writes eval/score.json);
-#                     PYTHON= and REPL= pick the interpreter and the cache root
-#   make outputs   - regenerate report/replication/outputs/ (the committed
+#                     the four side caches, and score it (writes eval/score.json)
+#                     [2 min, 1.4 GB]
+#   make outputs    - regenerate report/replication/outputs/ (the committed
 #                     tables and figures) and the generated parts of the
-#                     replication pages from the check
+#                     replication pages from the check [12 s, 1.4 GB]
+#   make extension  - build E1, E2 (all five methods, copula included), costs and
+#                     the factor gate, then E3 (ML pair ranking) and the master
+#                     comparison table; writes results/extension/ and
+#                     data/processed/extension/ [E3 about 46 min at 3 workers,
+#                     2.6 GB; the rest measured 35 min, 1.8 GB]
+#   make docs       - refresh the generated blocks of report/replication/ and
+#                     README.md from the results [1 s, 140 MB]
+#   make deck       - rebuild report/final_presentation.pptx and its token audit
+#                     (results/deck/sources.csv) [1 s, 160 MB]
 #   make edition-1999 - score the cohort cache against the 1999 NBER draft's
 #                     Tables I-II (second opinion; see report/replication/EDITION_1999.md)
+#   make verify-targets - re-read the paper's numbers from the PDF and check the
+#                     targets typed into the driver
 #
 # The venv is pinned on PATH so recipes call its interpreter directly.
 
 export PATH := $(CURDIR)/.venv/bin:$(PATH)
 
-# The interpreter and the shared cache root, so the targets can run against a
-# checkout whose .venv and caches live elsewhere: make benchmark \
-#   PYTHON=/path/.venv/bin/python REPL=/path/data/processed/replication
+# The interpreter, the shared cache root and the cohort-build width, so the
+# targets can run against a checkout whose .venv and caches live elsewhere:
+#   make all PYTHON=/path/.venv/bin/python REPL=/path/data/processed/replication \
+#     WORKERS=4
 PYTHON ?= python
 REPL ?= data/processed/replication
+WORKERS ?= 4
 
 .PHONY: test conformance-full build data build-data benchmark edition-1999 verify-targets table9a table9b table6 delist100 outputs
 
 test:
-	python -m pytest tests/ -q
+	$(PYTHON) -m pytest tests/ -q
 
 conformance-full:
 	REPLICATION_FULL=1 REPLICATION_WORKERS=$${REPLICATION_WORKERS:-4} python -m pytest -q -m conformance_full tests/test_replication_conformance.py
@@ -73,29 +106,63 @@ edition-1999:
 	python scripts/edition_1999.py
 
 outputs:
-	python scripts/03_replicate.py --universe vol_common --aggregate-only --steps tables,table3,figure1
-	python scripts/replication_figures.py
-	python scripts/docs_sync.py --outputs
+	$(PYTHON) scripts/03_replicate.py --universe vol_common --aggregate-only \
+		--steps tables,table3,figure1 --cache-root $(REPL)/vol_common
+	$(PYTHON) scripts/replication_figures.py
+	$(PYTHON) scripts/docs_sync.py --outputs
 
 table9a:
-	python scripts/03_replicate.py --steps tables --size-deciles-top 3 --workers 1 \
-		--cache-root data/processed/replication/vol_common_top3 \
-		--out-root data/processed/replication/vol_common_top3_out
+	$(PYTHON) scripts/03_replicate.py --steps tables --size-deciles-top 3 --workers $(WORKERS) \
+		--cache-root $(REPL)/vol_common_top3 \
+		--out-root $(REPL)/vol_common_top3_out
 
 table9b:
-	python scripts/claims/table9b_recalls.py run --workers 8 --reading R1 \
-		--cache-root data/processed/replication/vol_common \
-		--out-root data/processed/replication/vol_common_recalls_r1
+	$(PYTHON) scripts/claims/table9b_recalls.py run --workers $(WORKERS) --reading R1 \
+		--cache-root $(REPL)/vol_common \
+		--out-root $(REPL)/vol_common_recalls_r1
 
 table6:
-	python scripts/claims/table6_random_pairs.py --mode run --reps 200 \
-		--committed-capital book-share --workers 8 \
-		--out-root data/processed/replication/vol_common_t6_book
+	$(PYTHON) scripts/claims/table6_random_pairs.py --mode run --reps 200 \
+		--committed-capital book-share --workers $(WORKERS) \
+		--cache-root $(REPL)/vol_common \
+		--out-root $(REPL)/vol_common_t6_book
 
 delist100:
-	python scripts/03_replicate.py --steps tables --long-delisting-loss --workers 1 \
-		--cache-root data/processed/replication/vol_common_delist100 \
-		--out-root data/processed/replication/vol_common_delist100_out
+	$(PYTHON) scripts/03_replicate.py --steps tables --long-delisting-loss --workers $(WORKERS) \
+		--cache-root $(REPL)/vol_common_delist100 \
+		--out-root $(REPL)/vol_common_delist100_out
 
 verify-targets:
 	python scripts/verify_paper_targets.py
+
+# The full chain (README: "one command to rebuild everything"). Every target
+# below is parameterised by PYTHON, REPL and WORKERS; the recipe calls $(MAKE)
+# once per step so a parallel make cannot reorder them. `replicate` only builds
+# the caches; the scored check belongs to `benchmark`, which runs after them.
+.PHONY: replicate extension docs deck all
+
+replicate:
+	$(PYTHON) scripts/03_replicate.py --universe vol_common --workers $(WORKERS) \
+		--cache-root $(REPL)/vol_common --steps tables
+	$(MAKE) --no-print-directory table9a table9b table6 delist100 \
+		PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
+
+extension:
+	$(PYTHON) scripts/04_extend.py e3 --workers $(WORKERS)
+	REPL=$(REPL) $(PYTHON) scripts/04_extend.py compare --build --workers $(WORKERS)
+
+docs:
+	$(PYTHON) scripts/docs_sync.py --outputs
+	$(PYTHON) scripts/docs_sync.py --readme
+
+deck:
+	$(PYTHON) report/build_final_deck.py
+
+all:
+	+$(MAKE) --no-print-directory data PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
+	+$(MAKE) --no-print-directory replicate PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
+	+$(MAKE) --no-print-directory benchmark PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
+	+$(MAKE) --no-print-directory outputs PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
+	+$(MAKE) --no-print-directory extension PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
+	+$(MAKE) --no-print-directory docs PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
+	+$(MAKE) --no-print-directory deck PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
