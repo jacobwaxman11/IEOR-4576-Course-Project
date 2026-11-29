@@ -37,6 +37,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from project.paths import ROOT as CHECKOUT_ROOT
+
 ROOT = Path.cwd()
 VERIFY = ROOT / "scripts"
 OUT = ROOT / "eval" / "score.json"
@@ -53,6 +55,27 @@ REBUILD_FILES = [
 ]
 CELL = re.compile(r"^\s*(.+?)\s+/\s+(-?[0-9.]+(?:e[+-]?[0-9]+)?%?)\s+(✓|~|✗)\s*$")
 POINTS = {"✓": 1.0, "~": 0.5, "✗": 0.0}
+
+#: Where a full rebuild's scratch tree lives inside the checkout by default:
+#: ``eval/`` is git-ignored, so the rebuilt cache and out trees (about 136 MB,
+#: see ``REBUILD_MIN_FREE_BYTES``) are never committed, and they stay on the
+#: checkout's filesystem instead of the system temp directory.
+SCRATCH_SUBDIR = Path("eval") / "score_wrapper"
+
+#: Cohort workers a full rebuild uses unless ``--workers`` says otherwise: the
+#: same default ``make benchmark`` uses (``WORKERS ?= 4`` in the Makefile).
+DEFAULT_WORKERS = 4
+
+#: The reason a rebuild happens, as printed on the one line before it starts.
+REBUILD_REASON = "formation/engine code changed since the pinned cohort cache"
+
+#: Free space a full rebuild needs before it starts.  Measured, not guessed: the
+#: complete 474-cohort replication cache it rebuilds measures 132,389,644 bytes
+#: (136M; ``du -sb "$GGR_SHARED_REPLICATION/vol_common"``), and the report
+#: tables it writes add well under 1M (an existing full results tree measures
+#: 320,433 bytes).  The threshold is 1.5x that measurement, leaving room for the
+#: out tree and filesystem slack: 132,389,644 * 1.5 = 198,584,466 bytes.
+REBUILD_MIN_FREE_BYTES = 198_584_466
 
 
 def write(fields: dict) -> int:
@@ -198,16 +221,54 @@ def parse_and_score(check_md: Path) -> dict:
             "total_cells": full + half + miss, "mode": "check_md"}
 
 
+def default_scratch_root() -> Path:
+    """The in-checkout, git-ignored directory a rebuild's scratch tree lives in."""
+    return CHECKOUT_ROOT / SCRATCH_SUBDIR
+
+
+def free_bytes(path: Path) -> int:
+    """Free bytes on the filesystem that will hold ``path``.
+
+    ``path`` need not exist yet (the scratch root is created lazily), so this
+    walks up to the nearest existing ancestor: that is the filesystem the
+    rebuild's cache and out trees are written to.
+    """
+    probe = path
+    while not probe.exists() and probe != probe.parent:
+        probe = probe.parent
+    return shutil.disk_usage(probe).free
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.parse_args(argv)
+    parser.add_argument(
+        "--workers", type=int, default=DEFAULT_WORKERS, metavar="N",
+        help=f"cohort workers for a full rebuild (default {DEFAULT_WORKERS}, "
+             "the same default `make benchmark` uses)")
+    parser.add_argument(
+        "--scratch-root", default=None, metavar="DIR",
+        help="directory holding a rebuild's cache and out trees, removed afterwards "
+             "(default: eval/score_wrapper under the checkout root, which is git-ignored)")
+    opts = parser.parse_args(argv)
     if not (ROOT / "scripts" / "03_replicate.py").exists():
         return write({"fail_class": "no_workspace", "error": f"no driver at {ROOT}"})
     if formation_changed():
-        scratch = Path(tempfile.mkdtemp(prefix="dream-replicate-"))
+        scratch_root = (Path(opts.scratch_root).resolve() if opts.scratch_root
+                        else default_scratch_root())
+        free = free_bytes(scratch_root)
+        if free < REBUILD_MIN_FREE_BYTES:
+            return write({
+                "fail_class": "insufficient_space",
+                "error": f"a full rebuild needs {REBUILD_MIN_FREE_BYTES} free bytes on "
+                         f"the filesystem holding {scratch_root}, which has {free}; "
+                         "point --scratch-root at a filesystem with room"})
+        scratch_root.mkdir(parents=True, exist_ok=True)
+        scratch = Path(tempfile.mkdtemp(prefix="rebuild-", dir=scratch_root))
         try:
+            print(f"score_wrapper: rebuild ({REBUILD_REASON}): --workers {opts.workers}, "
+                  f"scratch {scratch}", flush=True)
             args = ["--universe", "vol_common", "--start", "1963-07", "--end", "2002-12",
-                    "--wait", "0,1", "--workers", "12",
+                    "--wait", "0,1", "--workers", str(opts.workers),
                     "--cache-root", str(scratch / "cache"),
                     "--out-root", str(scratch / "out"),
                     "--steps", "tables,table3,check"]
