@@ -735,6 +735,192 @@ def sync_readme_blocks(*, check: bool = False) -> list[str]:
     return changed
 
 
+# --------------------------------------------------------------------------------------
+# report pages' generated blocks (GAPS.md)
+# --------------------------------------------------------------------------------------
+GAPS_MD = REPLICATION / "GAPS.md"
+GAP_TAILS = REPLICATION_TABLES / "gap_attribution_tails.csv"
+GAP_PAIRS = REPLICATION_TABLES / "gap_attribution_pairs.csv"
+
+#: The tail metrics the paper prints as returns or dispersions rather than as moments.
+_PCT_METRICS = frozenset({"maximum", "minimum", "standard deviation",
+                          "share negative", "January 1975 return"})
+
+
+def _gap_table(path: Path):
+    """A gap-attribution table, with the command that writes it when it is absent."""
+    import pandas as pd
+
+    if not path.exists():
+        raise SystemExit(f"GAPS.md sync needs {path.relative_to(ROOT)}: "
+                         "run `make benchmark` first")
+    return pd.read_csv(path)
+
+
+def _gap_metric(value, metric: str) -> str:
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return "—"
+    if metric in _PCT_METRICS:
+        return f"{100.0 * float(value):.2f}%"
+    return f"{float(value):.3f}"
+
+
+def _gap_share(value) -> str:
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return "—"
+    return f"{100.0 * float(value):.0f}%"
+
+
+def _gap_text(value) -> str:
+    return "" if value is None or (isinstance(value, float) and math.isnan(value)) else str(value)
+
+
+def _gap_tails_block() -> str:
+    frame = _gap_table(GAP_TAILS)
+    levels = frame[frame["kind"] == "level"]
+    lines = [
+        ("The Table 1 distribution rows are the fully-invested monthly series; every "
+         "moment below is `project.evaluation.summary_stats` on that series, the "
+         "function the check itself uses."),
+        "",
+    ]
+    if not levels.empty:
+        labels = {"top20": "top-20", "all": "all-column"}
+        named = "; ".join(
+            f"our {labels[row.portfolio]} return is "
+            f"{_gap_metric(row.ours, row.metric)} against the paper's printed "
+            f"{_gap_metric(row.paper, row.metric)}"
+            for row in levels.itertuples())
+        lines += [f"In January 1975 {named}.", ""]
+    lines += ["| cell | ours | with the explanation | paper | gap closed |",
+              "| --- | --- | --- | --- | --- |"]
+    for row in frame[frame["kind"] != "level"].itertuples():
+        label = f"{'top-20' if row.portfolio == 'top20' else row.portfolio} {row.metric}"
+        explanation = _gap_text(row.explanation)
+        if explanation:
+            label += f" ({explanation})"
+        lines.append(f"| {label} | {_gap_metric(row.ours, row.metric)} | "
+                     f"{_gap_metric(row.explained, row.metric)} | "
+                     f"{_gap_metric(row.paper, row.metric)} | {_gap_share(row.gap_closed)} |")
+    lines += ["",
+              ("Source: `results/replication/tables/gap_attribution_tails.csv`, written "
+               "by `make benchmark`; paper values are Table 1 Panels A-B (p. 807) and "
+               "Figure 2's digitised January 1975 bar "
+               "(`report/replication/reference/figure2_bars.csv`).")]
+    return "\n".join(lines)
+
+
+def _gap_pairs_block() -> str:
+    frame = _gap_table(GAP_PAIRS)
+    eras = frame[frame["kind"] == "era"]
+    windows = frame[frame["kind"] == "window"]
+    decomposition = frame[frame["kind"] == "decomposition"]
+    traded = frame[frame["kind"] == "pairs_traded"].iloc[0]
+    documented = frame[frame["kind"] == "documented"]
+    whole = windows[windows["group"] == "whole sample"].iloc[0]
+    pairs_ratio = float(decomposition[decomposition["term"] == "ln(pairs ratio)"]["value"].iloc[0])
+    lines = [
+        ("Per cohort from the cache's `summary.json`: the formation universe size "
+         "(`stocks`) and the pair count (`pairs`), averaged within each era. The paper "
+         "prints no era split, so the last column compares each mean with the "
+         "whole-sample 2,057 for orientation only."),
+        "",
+        "| era | cohorts | stocks per cohort | pairs per cohort | pairs vs 2,057 |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for row in eras.itertuples():
+        lines.append(f"| {row.group} | {int(row.n_cohorts)} | "
+                     f"{row.stocks_per_cohort:,.2f} | {row.pairs_per_cohort:,.2f} | "
+                     f"{row.pct_vs_paper:+.1f}% |")
+    lines += [
+        "",
+        ("The exact decomposition of the whole-sample gap, against the paper's 2,317 "
+         "stocks and 2,057 pairs:"),
+        "",
+        (f"`ln({whole.pairs_per_cohort:,.2f} / {whole.paper_reference:,.0f}) = "
+         f"ln({whole.stocks_per_cohort:,.2f} / 2,317) + "
+         f"ln({whole.pairs_per_cohort / whole.stocks_per_cohort:.9f} / "
+         f"{whole.paper_reference / 2317.0:.9f}) = {pairs_ratio:.6f}`"),
+        "",
+        "| term | value |",
+        "| --- | --- |",
+    ]
+    for row in decomposition.itertuples():
+        value = float(row.value)
+        shown = "0.000000" if row.term == "residual" and abs(value) < 5e-13 else f"{value:.6f}"
+        lines.append(f"| {row.term} | {shown} |")
+    lines += [
+        "",
+        "The edition windows the docs compare:",
+        "",
+        "| window | cohorts | pairs per cohort | reference | gap |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for row in windows.itertuples():
+        lines.append(f"| {row.group} | {int(row.n_cohorts)} | "
+                     f"{row.pairs_per_cohort:,.2f} | {row.paper_reference:,.0f} | "
+                     f"{row.pct_vs_paper:+.1f}% |")
+    lines += [
+        "",
+        (f"Pairs traded (the all portfolio's pairs opened under the one-day wait): "
+         f"{traded.pairs_per_cohort:,.2f} against the paper's "
+         f"{traded.paper_reference:,.2f} ({traded.pct_vs_paper:+.1f}%)."),
+        "",
+        ("Measured levers, as documented (each needs a cache rebuild or a CRSP edition "
+         "we do not hold, so none is recomputed here):"),
+        "",
+        "| lever | count | source |",
+        "| --- | --- | --- |",
+    ]
+    for row in documented.itertuples():
+        lines.append(f"| {row.term} | {row.value} | {row.source} |")
+    lines += ["",
+              ("Source: `$REPL/vol_common/cohorts/*/summary.json` and "
+               "`results/replication/tables/gap_attribution_pairs.csv`, written by "
+               "`make benchmark`.")]
+    return "\n".join(lines)
+
+
+def _page_block_builders():
+    return {
+        "gap-tails": _gap_tails_block,
+        "gap-pairs": _gap_pairs_block,
+    }
+
+
+def sync_page_blocks(path, builders, check: bool = False) -> list[str]:
+    """Rewrite one report page's generated blocks; return the names that changed.
+
+    The sibling of :func:`sync_readme_blocks` for pages outside README.md. With
+    ``check`` nothing is written, so a caller can fail when the page is stale.
+    """
+    path = Path(path)
+    if not path.exists():
+        raise SystemExit(f"{path} not found")
+    text = path.read_text(encoding="utf-8")
+    present = set(re.findall(r"<!-- generated:([\w-]+) -->", text))
+    missing = sorted(set(builders) - present)
+    if missing:
+        raise SystemExit(f"{path.name} has no generated block(s) {missing}; "
+                         "add the marker lines")
+    changed: list[str] = []
+
+    def replace(match: re.Match) -> str:
+        name = match.group("name")
+        if name not in builders:
+            raise SystemExit(f"{path.name} has an unknown generated block {name!r}; "
+                             f"known: {', '.join(builders)}")
+        body = builders[name]()
+        if body != match.group("body"):
+            changed.append(name)
+        return match.group(1) + body + match.group(4)
+
+    new_text = GENERATED_BLOCK.sub(replace, text)
+    if not check and changed:
+        path.write_text(new_text, encoding="utf-8")
+    return changed
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     # Kept for the Makefile's ``make outputs`` step, which spelled this refresh
@@ -744,10 +930,8 @@ def main() -> int:
     parser.add_argument("--readme", action="store_true",
                         help="rewrite README.md's <!-- generated:... --> blocks from repo files")
     parser.add_argument("--check", action="store_true",
-                        help="with --readme: write nothing and exit 1 if a block would change")
+                        help="write nothing and exit 1 if a generated block would change")
     args = parser.parse_args()
-    if args.check and not args.readme:
-        parser.error("--check requires --readme")
     if args.readme:
         changed = sync_readme_blocks(check=args.check)
         if args.check:
@@ -758,10 +942,19 @@ def main() -> int:
             return 0
         print(f"README.md: updated {', '.join(changed)}" if changed else "README.md: unchanged")
         return 0
+    if args.check:
+        changed = sync_page_blocks(GAPS_MD, _page_block_builders(), check=True)
+        if changed:
+            print(f"GAPS.md would change: {', '.join(changed)}")
+            return 1
+        print("GAPS.md is up to date")
+        return 0
     check = read_check()
     sync_readme(check)
     sync_coverage(check)
+    changed = sync_page_blocks(GAPS_MD, _page_block_builders())
     print(f"docs_sync: stamp {_stamp_lines(check)}")
+    print(f"GAPS.md: updated {', '.join(changed)}" if changed else "GAPS.md: unchanged")
     return 0
 
 

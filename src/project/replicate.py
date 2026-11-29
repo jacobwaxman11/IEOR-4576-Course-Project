@@ -106,6 +106,7 @@ from project.features import (
     select_pairs,
     select_pairs_within_groups,
 )
+from project.gap_attribution import write_gap_attribution
 from project.models import simulate_cohort
 from project.paths import ROOT
 from project.plotting import plot_pair_trading_period, position_indicator
@@ -4230,6 +4231,11 @@ def main() -> None:
                                        table9a, table9b, table6=table6, delist100=delist100,
                                        reversal_factor=args.reversal_factor)
         print(f"Replication check written to {path}")
+        gap_tails, gap_pairs = write_gap_attribution(
+            out_dir,
+            Path(args.cohorts_root) if args.cohorts_root else cohort_dir(args.universe),
+            PAPER_TABLE1, PAPER_UNIVERSE)
+        print(f"Gap attribution written to {gap_tails} and {gap_pairs}")
 
 
 if __name__ == "__main__":
