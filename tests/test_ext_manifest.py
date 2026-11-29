@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 
 import numpy as np
@@ -79,25 +80,63 @@ def test_file_identity_follows_the_content(tmp_path):
     path = tmp_path / "input.csv"
     path.write_text("a,b\n1,2\n")
     first = manifest.file_identity(path)
-    assert first["mode"] == "full" and first["size"] == 8
+    assert first["mode"] == "sha256" and first["size"] == 8
     path.write_text("a,b\n1,3\n")  # same size, different content
     second = manifest.file_identity(path)
     assert second["size"] == first["size"] and second["sha256"] != first["sha256"]
 
 
-def test_a_large_file_is_identified_by_its_size_and_both_ends(tmp_path, monkeypatch):
-    monkeypatch.setattr(manifest, "CONTENT_HASH_LIMIT", 64)
-    monkeypatch.setattr(manifest, "EDGE_BYTES", 16)
-    manifest._content_digest.cache_clear()
+def _rewrite_interior_byte(path, offset: int, *, keep_mtime: bool) -> None:
+    """Change one byte in the middle of ``path`` in place, size unchanged."""
+    before = path.stat()
+    with open(path, "r+b") as handle:
+        handle.seek(offset)
+        old = handle.read(1)
+        handle.seek(offset)
+        handle.write(bytes([old[0] ^ 0xFF]))
+    if keep_mtime:
+        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+
+
+def test_an_interior_change_of_a_large_file_changes_its_identity(tmp_path):
+    # #144: the old identity read only the first and last MiB of a file over 64 MiB, so a
+    # same-size change in the middle was invisible.  A 66 MiB file (over the old limit;
+    # sparse, so cheap) with one byte flipped at 33 MiB, outside both edge MiB, must now
+    # get a new digest, in the same process.  On the old code this test fails.
     path = tmp_path / "panel.parquet"
-    body = bytearray(b"x" * 200)
-    path.write_bytes(bytes(body))
-    base = manifest.file_identity(path)
-    assert base["mode"] == "edges"
-    body[-1:] = b"y"  # the footer changes
-    path.write_bytes(bytes(body))
-    assert manifest.file_identity(path)["sha256"] != base["sha256"]
-    manifest._content_digest.cache_clear()
+    size = 66 * 1024 * 1024
+    with open(path, "wb") as handle:
+        handle.truncate(size)
+    first = manifest.file_identity(path)
+    _rewrite_interior_byte(path, size // 2, keep_mtime=False)
+    second = manifest.file_identity(path)
+    assert second["size"] == first["size"] == size
+    assert second["sha256"] != first["sha256"]
+
+
+def test_the_memo_never_serves_an_old_digest_when_mtime_is_put_back(tmp_path):
+    # A writer that restores mtime (``os.utime``) still moves ctime, which is in the memo key.
+    path = tmp_path / "panel.parquet"
+    path.write_bytes(b"x" * 4096)
+    mtime_before = path.stat().st_mtime_ns
+    first = manifest.file_identity(path)
+    _rewrite_interior_byte(path, 2048, keep_mtime=True)
+    assert path.stat().st_mtime_ns == mtime_before  # same size and same mtime as before
+    second = manifest.file_identity(path)
+    assert second["sha256"] != first["sha256"]
+
+
+def test_an_interior_change_invalidates_a_manifest_built_on_the_file(tmp_path, monkeypatch):
+    monkeypatch.delenv(manifest.FORCE_ENV, raising=False)
+    panel = tmp_path / "data" / "1990.parquet"
+    panel.parent.mkdir()
+    panel.write_bytes(b"\x00" * (2 * 1024 * 1024))
+    stored = tmp_path / "manifest.json"
+    manifest.write(stored, manifest.build("costs", inputs=manifest.files_identity(panel.parent)))
+    _rewrite_interior_byte(panel, 1024 * 1024, keep_mtime=True)
+    wanted = manifest.build("costs", inputs=manifest.files_identity(panel.parent))
+    assert manifest.differences(manifest.read(stored), wanted) == ["inputs"]
+    assert not manifest.is_current(stored, wanted)
 
 
 def test_files_identity_records_missing_inputs_and_sorts_paths(tmp_path):

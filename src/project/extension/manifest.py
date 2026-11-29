@@ -22,12 +22,14 @@ an uncommitted edit counts, and a commit that does not touch those files invalid
 Code a manifest does not name is not tracked.  :func:`force_rebuild` (``GGR_FORCE_REBUILD=1``)
 is the explicit rebuild path for such a change.
 
-A file is identified by its size and its content: the sha256 of the whole file when it is at
-most :data:`CONTENT_HASH_LIMIT` bytes, otherwise of its first and last :data:`EDGE_BYTES`
-(``mode: "edges"``).  A parquet file keeps its schema and per-column statistics in a footer
-at its end, so a changed table almost always changes its last bytes, and the identity costs
-milliseconds rather than a full read of a multi-GB panel.  Identities are memoised per
-process on ``(path, size, mtime_ns)``.
+A file is identified by its size and the sha256 of its whole content (``mode: "sha256"``).
+There is no sampled or partial mode: a digest that skips any byte cannot prove that a
+same-size file is unchanged (#144), so it would let a stale artifact be reused.  Hashing in
+full is cheap next to the builds it guards: on a DGX Spark node, the 5.67 GB of daily
+panels the runner and the cost model read (the processed returns and the raw quotes) hash
+in about 10 s.  Digests are memoised per process on ``(path, size, mtime_ns, ctime_ns,
+inode)``.  A write that keeps the size still changes ``ctime``, which a user cannot set
+back, so the memo never serves a digest of an older content.
 """
 
 from __future__ import annotations
@@ -49,11 +51,9 @@ import pandas as pd
 from project.paths import ROOT
 
 #: Bump when the manifest layout itself changes; every stored manifest then counts as stale.
-SCHEMA_VERSION = 1
-#: Files up to this size are hashed whole; larger ones by their first and last bytes.
-CONTENT_HASH_LIMIT = 64 * 1024 * 1024
-#: Bytes read from each end of a file above :data:`CONTENT_HASH_LIMIT`.
-EDGE_BYTES = 1024 * 1024
+SCHEMA_VERSION = 2  # 2: files are always hashed in full (#144)
+#: Bytes read per step while hashing a file.
+_READ_BLOCK = 1 << 20
 #: The environment switch that makes every manifest check fail, forcing a rebuild.
 FORCE_ENV = "GGR_FORCE_REBUILD"
 
@@ -115,29 +115,24 @@ def digest(value: Any) -> str:
 # --------------------------------------------------------------------------------------
 # Files and code
 # --------------------------------------------------------------------------------------
-@lru_cache(maxsize=4096)
-def _content_digest(path: str, size: int, mtime_ns: int) -> tuple[str, str]:
-    """``(mode, sha256)`` of one file; memoised on its path, size and modification time."""
-    del mtime_ns  # part of the memo key only
+@lru_cache(maxsize=8192)
+def _content_digest(path: str, size: int, mtime_ns: int, ctime_ns: int, inode: int) -> str:
+    """The sha256 of one file's whole content; memoised on its path and stat identity."""
+    del size, mtime_ns, ctime_ns, inode  # part of the memo key only
     sha = hashlib.sha256()
     with open(path, "rb") as handle:
-        if size <= CONTENT_HASH_LIMIT:
-            for block in iter(lambda: handle.read(1 << 20), b""):
-                sha.update(block)
-            return "full", sha.hexdigest()
-        sha.update(str(size).encode("ascii"))
-        sha.update(handle.read(EDGE_BYTES))
-        handle.seek(size - EDGE_BYTES)
-        sha.update(handle.read(EDGE_BYTES))
-        return "edges", sha.hexdigest()
+        for block in iter(lambda: handle.read(_READ_BLOCK), b""):
+            sha.update(block)
+    return sha.hexdigest()
 
 
 def file_identity(path: str | Path) -> dict[str, Any]:
-    """``{"path", "size", "mode", "sha256"}`` of one existing file."""
+    """``{"path", "size", "mode", "sha256"}`` of one existing file, hashed in full."""
     resolved = Path(path).resolve()
     stat = resolved.stat()
-    mode, sha = _content_digest(str(resolved), int(stat.st_size), int(stat.st_mtime_ns))
-    return {"path": _display_path(resolved), "size": int(stat.st_size), "mode": mode,
+    sha = _content_digest(str(resolved), int(stat.st_size), int(stat.st_mtime_ns),
+                          int(stat.st_ctime_ns), int(stat.st_ino))
+    return {"path": _display_path(resolved), "size": int(stat.st_size), "mode": "sha256",
             "sha256": sha}
 
 
