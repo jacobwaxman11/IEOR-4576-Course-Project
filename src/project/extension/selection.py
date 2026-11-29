@@ -61,11 +61,8 @@ METHODS: tuple[str, ...] = ("distance", "industry", "zero_crossings", "cointegra
 #: The copula trading rule's import path, as the runner's ``simulate`` spec.
 COPULA_SIMULATE = "project.extension.copula:simulate_hook"
 
-#: Default location of French's SIC-to-49-industry map (the data PR will ship it there).
+#: Default location of French's SIC-to-49-industry map, committed with the repository.
 DEFAULT_SICCODES = ROOT / "data" / "raw" / "french" / "Siccodes49.zip"
-
-#: Where the map lives until that PR lands: the shared French extension folder.
-_SHARED_SICCODES = Path.home() / "ggr-shared" / "french_ext" / "Siccodes49.zip"
 
 _HEADER = r"^\s*(\d{1,2})\s+(\S+)\s{2,}"
 _RANGE = r"^\s+(\d{3,4})\s*-\s*(\d{3,4})\b"
@@ -75,20 +72,24 @@ _RANGE = r"^\s+(\d{3,4})\s*-\s*(\d{3,4})\b"
 # Siccodes49
 # --------------------------------------------------------------------------------------
 def default_siccodes_path() -> Path:
-    """``data/raw/french/Siccodes49.zip``, or the shared copy until the data PR lands."""
-    if DEFAULT_SICCODES.exists():
-        return DEFAULT_SICCODES
-    return _SHARED_SICCODES
+    """The committed map, ``data/raw/french/Siccodes49.zip`` (no fallback)."""
+    return DEFAULT_SICCODES
 
 
 def industry_map_path(value=None) -> Path:
-    """Resolve the configured industry map, falling back to :func:`default_siccodes_path`."""
-    if value is None:
-        return default_siccodes_path()
-    path = Path(str(value))
+    """Resolve the configured industry map, raising when the file is missing.
+
+    ``value`` is the configured path; a relative one resolves against ``ROOT``.
+    ``None`` selects :func:`default_siccodes_path`.  A path that does not exist is
+    an error naming that path, configured or default: a typo in the config must
+    never silently select a different map.
+    """
+    path = default_siccodes_path() if value is None else Path(str(value))
     if not path.is_absolute():
         path = ROOT / path
-    return path if path.exists() else default_siccodes_path()
+    if not path.exists():
+        raise FileNotFoundError(f"SIC map not found: {path}")
+    return path
 
 
 def _read_zip_text(path: Path) -> str:
@@ -112,6 +113,8 @@ def parse_siccodes49(path=None) -> pd.DataFrame:
     import re
 
     path = Path(default_siccodes_path() if path is None else path)
+    if not path.exists():
+        raise FileNotFoundError(f"SIC map not found: {path}")
     text = _read_zip_text(path)
     header_re, range_re = re.compile(_HEADER), re.compile(_RANGE)
     rows: list[tuple[int, str, int, int]] = []
@@ -198,8 +201,8 @@ def industry(
 ) -> pd.DataFrame:
     """Keep pairs whose two legs share a Fama-French 49 industry; rank by distance.
 
-    ``siccodes`` is the ``Siccodes49.zip`` path (default: the configured map, else the
-    shared copy).  A leg with a missing or unmapped SIC code never matches: the pair is
+    ``siccodes`` is the ``Siccodes49.zip`` path (default: the committed map; a missing
+    file raises).  A leg with a missing or unmapped SIC code never matches: the pair is
     dropped, not assigned to French's "Other" industry.
     """
     pool = _pool(context, candidates)

@@ -169,8 +169,8 @@ def test_industry_never_matches_an_unmapped_pair():
     assert list(out.columns) == list(runner.PAIR_COLUMNS)
 
 
-def test_industry_map_falls_back_to_the_shared_copy():
-    """A configured path that does not exist yet resolves to the shared French file."""
+def test_a_relative_industry_map_resolves_to_the_committed_file():
+    """A configured relative path resolves against the checkout to the committed map."""
     path = selection.industry_map_path("data/raw/french/Siccodes49.zip")
     assert path.exists()
     assert selection.default_siccodes_path().exists()

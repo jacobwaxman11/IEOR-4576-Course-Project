@@ -155,3 +155,101 @@ def test_path_constants_name_the_checkout_trees() -> None:
     assert paths.REPLICATION_DIR == paths.ROOT / "data" / "processed" / "replication"
     assert paths.EXTENSION_DIR == paths.ROOT / "data" / "processed" / "extension"
     assert paths.RESULTS_DIR == paths.ROOT / "results"
+
+
+# --------------------------------------------------------------------------------------
+# One tree: no path outside the checkout, and no home-directory fallback
+# --------------------------------------------------------------------------------------
+#: The literal that names the shared tree, assembled from parts so that this test file
+#: passes the repository-wide scan it performs (the tests above assemble the ``GGR_*``
+#: names for the same reason).
+SHARED_TREE = "ggr" + "-shared"
+
+#: The only home-directory reads allowed in ``src/``, each named with its reason.  Both
+#: are credential or command-line paths, never data: ``~/.pgpass`` is libpq's credentials
+#: file (``PGPASSFILE``), and ``compare.py``/``gate.py`` expand a path the user typed on
+#: the command line.
+ALLOWED_HOME = {
+    "src/project/data.py": "the libpq credentials file (~/.pgpass / PGPASSFILE)",
+    "src/project/extension/compare.py": "expanduser() on a command-line path",
+    "src/project/extension/gate.py": "expanduser() on a command-line path",
+}
+
+#: Archived scripts are kept for the record and are not run, so the rule does not apply.
+ARCHIVED_SCRIPT = re.compile(r"^scripts/archive")
+
+
+def _home_path_calls(tree: ast.AST) -> list[tuple[int, str]]:
+    """Every ``(line, spelling)`` that builds a path from the user's home directory."""
+    found: list[tuple[int, str]] = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+            continue
+        if node.func.attr == "expanduser":
+            found.append((node.lineno, "expanduser()"))
+        elif (node.func.attr == "home" and isinstance(node.func.value, ast.Name)
+              and node.func.value.id == "Path"):
+            found.append((node.lineno, "Path.home()"))
+    return found
+
+
+def _outside_checkout_hits(root: Path, *, skip_archived: bool) -> list[str]:
+    """Every reference to the shared tree, or home-built path, under ``root``."""
+    bad: list[str] = []
+    for path in _python_files(root):
+        rel = path.relative_to(ROOT).as_posix()
+        if skip_archived and ARCHIVED_SCRIPT.match(rel):
+            continue
+        text = path.read_text(encoding="utf-8")
+        if SHARED_TREE in text:
+            bad.append(f"{rel} names {SHARED_TREE}")
+        allowed = rel in ALLOWED_HOME
+        for line, spelling in _home_path_calls(ast.parse(text, filename=str(path))):
+            if not allowed:
+                bad.append(f"{rel}:{line} builds a path with {spelling}")
+    return bad
+
+
+def test_no_module_reaches_outside_the_checkout() -> None:
+    """A module resolves data through ``project.paths``, never a home directory."""
+    bad = _outside_checkout_hits(ROOT / "src", skip_archived=False)
+    assert not bad, (
+        "modules still reach outside the checkout:\n" + "\n".join(bad))
+
+
+def test_no_script_reaches_outside_the_checkout() -> None:
+    """A script resolves data through ``project.paths`` too (archived scripts aside)."""
+    bad = _outside_checkout_hits(ROOT / "scripts", skip_archived=True)
+    assert not bad, (
+        "scripts still reach outside the checkout:\n" + "\n".join(bad))
+
+
+def test_the_allowed_home_directory_uses_are_still_used() -> None:
+    """An allowlist entry that no longer matches its file is stale: remove it."""
+    for rel in ALLOWED_HOME:
+        path = ROOT / rel
+        assert path.is_file(), f"allowlisted file is gone: {rel}"
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        assert _home_path_calls(tree), f"{rel} no longer reads the home directory"
+
+
+def test_no_shared_tree_reference_outside_the_source() -> None:
+    """Tests, the Makefile and the README must not document or use the shared tree."""
+    bad = [path.relative_to(ROOT).as_posix()
+           for path in _python_files(ROOT / "tests")
+           if SHARED_TREE in path.read_text(encoding="utf-8")]
+    for name in ("Makefile", "README.md"):
+        if SHARED_TREE in (ROOT / name).read_text(encoding="utf-8"):
+            bad.append(name)
+    assert not bad, f"{SHARED_TREE} is still referenced:\n" + "\n".join(bad)
+
+
+def test_the_home_path_scanner_sees_a_violation() -> None:
+    """The guard is only worth something if it fires; pin both spellings."""
+    source = (
+        "from pathlib import Path\n"
+        "a = Path.home() / 'data'\n"
+        "b = Path('~').expanduser()\n"
+    )
+    found = _home_path_calls(ast.parse(source))
+    assert {spelling for _line, spelling in found} == {"Path.home()", "expanduser()"}
