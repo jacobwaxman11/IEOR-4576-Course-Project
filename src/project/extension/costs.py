@@ -236,15 +236,16 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import numba
 import numpy as np
 import pandas as pd
 
-from project.data import RAW_DAILY_DIR, load_daily, trading_calendar
-from project.evaluation import cohort_monthly, summary_stats
+from project.data import PROCESSED_DIR, RAW_DAILY_DIR, trading_calendar
+from project.evaluation import summary_stats
 from project.extension import ext_config, results_dir
 from project.node_limits import MAX_CORES, cap_workers
 from project.paths import REPLICATION_DIR, ROOT
@@ -417,37 +418,102 @@ def roll_spread(returns) -> np.ndarray:
 # --------------------------------------------------------------------------------------
 # Panel access
 # --------------------------------------------------------------------------------------
+_QUOTE_COLUMNS = ["permno", "date", "dlyprc", "dlybid", "dlyask", "dlyhigh", "dlylow"]
+_QUOTE_RAW_COLUMNS = ["permno", "dlycaldt", "dlyprc", "dlybid", "dlyask", "dlyhigh", "dlylow"]
+# Consecutive cohorts share almost all of their roughly fifteen-month quote window.
+# Three years are the most such a window can touch; this is per shard worker.
+_QUOTE_YEAR_CACHE: OrderedDict[tuple, pd.DataFrame] = OrderedDict()
+_QUOTE_YEAR_CACHE_SIZE = 3
+
+
+def _empty_quote_frame() -> pd.DataFrame:
+    """An empty quote frame with the scan implementation's output dtypes."""
+    return pd.DataFrame({
+        "permno": pd.Series(dtype="int64"),
+        "date": pd.Series(dtype="datetime64[ns]"),
+        "dlyprc": pd.Series(dtype="float64"),
+        "dlybid": pd.Series(dtype="float64"),
+        "dlyask": pd.Series(dtype="float64"),
+        "dlyhigh": pd.Series(dtype="float64"),
+        "dlylow": pd.Series(dtype="float64"),
+    })
+
+
+def _quote_year_frame(path: Path, year: int) -> pd.DataFrame:
+    """One raw year's quote columns, cached by file identity in this process."""
+    stat = path.stat()
+    key = (str(path.resolve()), year, stat.st_size, stat.st_mtime_ns)
+    hit = _QUOTE_YEAR_CACHE.get(key)
+    if hit is not None:
+        _QUOTE_YEAR_CACHE.move_to_end(key)
+        return hit
+    import pyarrow.parquet as pq
+
+    frame = pq.read_table(path, columns=_QUOTE_RAW_COLUMNS).to_pandas(self_destruct=True)
+    frame = frame.rename(columns={"dlycaldt": "date"})
+    frame["date"] = frame["date"].astype("datetime64[ns]")
+    frame = frame.loc[:, _QUOTE_COLUMNS]
+    for stale_key in [k for k in _QUOTE_YEAR_CACHE if k[:2] == key[:2]]:
+        _QUOTE_YEAR_CACHE.pop(stale_key, None)
+    _QUOTE_YEAR_CACHE[key] = frame
+    while len(_QUOTE_YEAR_CACHE) > _QUOTE_YEAR_CACHE_SIZE:
+        _QUOTE_YEAR_CACHE.popitem(last=False)
+    return frame
+
+
 def read_quotes(start, end, permnos) -> pd.DataFrame:
     """CRSP quote and range columns for ``permnos`` over ``[start, end]``.
 
-    Only the years the window touches are opened, only seven columns are materialised,
-    and the permno list is pushed into the parquet filter -- never the whole daily panel.
+    Only the years the window touches are opened.  Their seven columns are cached
+    per worker because adjacent monthly cohorts re-read almost the same window.
     """
-    import pyarrow.dataset as ds
-
-    columns = ["permno", "date", "dlyprc", "dlybid", "dlyask", "dlyhigh", "dlylow"]
-    wanted = sorted({int(p) for p in permnos})
+    wanted = pd.Index(sorted({int(p) for p in permnos}))
     start_ts, end_ts = pd.Timestamp(start), pd.Timestamp(end)
     files = [
         RAW_DAILY_DIR / f"{year}.parquet"
         for year in range(start_ts.year, end_ts.year + 1)
     ]
     files = [path for path in files if path.exists()]
-    if not wanted or not files:
-        return pd.DataFrame(columns=columns)
-    dataset = ds.dataset(files, format="parquet")
-    flt = (
-        (ds.field("dlycaldt") >= start_ts.date())
-        & (ds.field("dlycaldt") <= end_ts.date())
-        & ds.field("permno").isin(wanted)
-    )
-    frame = dataset.to_table(
-        filter=flt,
-        columns=["permno", "dlycaldt", "dlyprc", "dlybid", "dlyask", "dlyhigh", "dlylow"],
-        use_threads=False,
-    ).to_pandas(self_destruct=True)
-    frame = frame.rename(columns={"dlycaldt": "date"})
-    frame["date"] = pd.to_datetime(frame["date"])
+    if wanted.empty or not files:
+        return _empty_quote_frame()
+    pieces = []
+    for path in files:
+        frame = _quote_year_frame(path, int(path.stem))
+        rows = frame.loc[
+            frame["permno"].isin(wanted)
+            & frame["date"].between(start_ts, end_ts, inclusive="both")
+        ]
+        if not rows.empty:
+            pieces.append(rows)
+    if not pieces:
+        return _empty_quote_frame()
+    return pd.concat(pieces, ignore_index=True, copy=False)
+
+
+_RETURN_COLUMNS = ["permno", "date", "ret"]
+_RETURN_YEAR_CACHE: OrderedDict[tuple, pd.DataFrame] = OrderedDict()
+_RETURN_YEAR_CACHE_SIZE = 3
+
+
+def _return_year_frame(year: int) -> pd.DataFrame:
+    """One processed year's return columns, sorted once and cached per worker."""
+    path = PROCESSED_DIR / f"{year}.parquet"
+    stat = path.stat()
+    key = (str(path.resolve()), year, stat.st_size, stat.st_mtime_ns)
+    hit = _RETURN_YEAR_CACHE.get(key)
+    if hit is not None:
+        _RETURN_YEAR_CACHE.move_to_end(key)
+        return hit
+    import pyarrow.parquet as pq
+
+    frame = pq.read_table(path, columns=_RETURN_COLUMNS).to_pandas(self_destruct=True)
+    frame["date"] = frame["date"].astype("datetime64[ns]")
+    frame = frame.sort_values(["date", "permno"], kind="stable").reset_index(drop=True)
+    for stale_key in [k for k in _RETURN_YEAR_CACHE if k[:2] == key[:2]]:
+        _RETURN_YEAR_CACHE.pop(stale_key, None)
+    _RETURN_YEAR_CACHE[key] = frame
+    while len(_RETURN_YEAR_CACHE) > _RETURN_YEAR_CACHE_SIZE:
+        _RETURN_YEAR_CACHE.popitem(last=False)
     return frame
 
 
@@ -457,7 +523,25 @@ def read_returns(start, end, permnos) -> pd.DataFrame:
     ``project.data.load_daily`` on the processed panel: the same ``ret`` column
     ``simulate_cohort`` reads, with the permno pushdown filter.
     """
-    return load_daily(start, end, ["permno", "date", "ret"], permnos=permnos)
+    start_ts, end_ts = pd.Timestamp(start), pd.Timestamp(end)
+    wanted = pd.Index(sorted({int(p) for p in permnos}))
+    if wanted.empty:
+        return pd.DataFrame(columns=_RETURN_COLUMNS)
+    pieces = []
+    for year in range(start_ts.year, end_ts.year + 1):
+        path = PROCESSED_DIR / f"{year}.parquet"
+        if not path.exists():
+            continue
+        frame = _return_year_frame(year)
+        rows = frame.loc[
+            frame["permno"].isin(wanted)
+            & frame["date"].between(start_ts, end_ts, inclusive="both")
+        ]
+        if not rows.empty:
+            pieces.append(rows)
+    if not pieces:
+        return pd.DataFrame(columns=_RETURN_COLUMNS)
+    return pd.concat(pieces, ignore_index=True, copy=False)
 
 
 # --------------------------------------------------------------------------------------
@@ -465,10 +549,16 @@ def read_returns(start, end, permnos) -> pd.DataFrame:
 # --------------------------------------------------------------------------------------
 def _wide(frame: pd.DataFrame, dates, permnos, column: str) -> np.ndarray:
     """``frame`` as a (len(dates) x len(permnos)) float array, NaN where absent."""
+    dates = pd.DatetimeIndex(dates)
+    permnos = list(permnos)
+    wide = np.full((len(dates), len(permnos)), np.nan)
     if frame.empty:
-        return np.full((len(dates), len(permnos)), np.nan)
-    wide = frame.pivot(index="date", columns="permno", values=column)
-    return wide.reindex(index=pd.DatetimeIndex(dates), columns=list(permnos)).to_numpy(float)
+        return wide
+    rows = dates.get_indexer(frame["date"])
+    cols = pd.Index(permnos).get_indexer(frame["permno"])
+    keep = (rows >= 0) & (cols >= 0)
+    wide[rows[keep], cols[keep]] = frame[column].to_numpy(dtype=float)[keep]
+    return wide
 
 
 def spread_panel(quotes: pd.DataFrame, formation_returns: pd.DataFrame, dates,
@@ -602,6 +692,39 @@ COST_KEYS = ("spread_long", "spread_short", "commission_long", "commission_short
 VALUE_KEYS = ("long_start", "long_end", "short_start", "short_end", "short_position_start")
 
 
+@numba.njit(cache=True, error_model="numpy")
+def _book_paths_kernel(open_day, close_day, long_col, short_col, returns,
+                       long_start, long_end, short_start, short_end, position):
+    """Fill the five per-trade value arrays in the reference recurrence's order.
+
+    Each trade's path is independent and short (one six-month cohort at most), but
+    the Python loop used to pay interpreter and small-array overhead for every
+    trade-day.  The scalar operations here are deliberately the same ones, in the
+    same order, so the reconstructed payoffs stay bit-identical.
+    """
+    n_trades = open_day.shape[0]
+    for k in range(n_trades):
+        long_value = 1.0
+        short_value = 1.0
+        position_value = 1.0
+        for t in range(open_day[k] + 1, close_day[k] + 1):
+            rl = returns[t, long_col[k]]
+            rs = returns[t, short_col[k]]
+            if not np.isfinite(rl):
+                rl = 0.0
+            if not np.isfinite(rs):
+                rs = 0.0
+            long_start[k, t] = long_value
+            short_start[k, t] = short_value
+            position[k, t] = position_value
+            long_value *= 1.0 + rl
+            short_value *= 1.0 + rs
+            long_end[k, t] = long_value
+            short_end[k, t] = short_value
+            q = position_value * (1.0 - rs)
+            position_value = max(0.0, q)
+
+
 def book_paths(trades: pd.DataFrame, returns: np.ndarray, n_days: int) -> dict[str, np.ndarray]:
     """The engine's per-trade leg values on every day of the trading calendar.
 
@@ -632,28 +755,12 @@ def book_paths(trades: pd.DataFrame, returns: np.ndarray, n_days: int) -> dict[s
         )
     if open_day.min() < 0 or close_day.max() >= n_days:
         raise ValueError("open_day/close_day fall outside the trading calendar")
-    returns = np.where(np.isfinite(returns), returns, 0.0)
     values = {key: np.zeros(shape) for key in VALUE_KEYS}
-    long_start, long_end = values["long_start"], values["long_end"]
-    short_start, short_end = values["short_start"], values["short_end"]
-    position = values["short_position_start"]
-    for k in range(n_trades):
-        first = int(open_day[k]) + 1
-        last = int(close_day[k]) + 1
-        long_values = np.cumprod(1.0 + returns[first:last, long_col[k]])
-        short_returns = returns[first:last, short_col[k]]
-        short_values = np.cumprod(1.0 + short_returns)
-        long_start[k, first:last] = np.concatenate(([1.0], long_values[:-1]))
-        long_end[k, first:last] = long_values
-        short_start[k, first:last] = np.concatenate(([1.0], short_values[:-1]))
-        short_end[k, first:last] = short_values
-        # Q <- max(Q (1 - r_short), 0), stored at the start of the day it is charged on.
-        q = np.empty(last - first)
-        value = 1.0
-        for index in range(last - first):
-            q[index] = value
-            value = max(value * (1.0 - short_returns[index]), 0.0)
-        position[k, first:last] = q
+    _book_paths_kernel(
+        open_day, close_day, long_col, short_col, np.asarray(returns, dtype=float),
+        values["long_start"], values["long_end"], values["short_start"],
+        values["short_end"], values["short_position_start"],
+    )
     return values
 
 
@@ -848,6 +955,39 @@ def _gross_months(series: dict, cal, capital: str) -> set:
     return set(periods[np.asarray(series["live"], dtype=bool)])
 
 
+def _compound_monthly(values, index) -> pd.Series:
+    """``cohort_monthly`` without building a pandas groupby for every scenario.
+
+    Rows are multiplied in input order within each calendar month and the months
+    are returned in sorted order, exactly as ``groupby(...).prod()`` does.  The
+    series here are only one cohort long but are compounded dozens of times (the
+    scenarios and the stress grid), where the groupby fixed cost dominates.
+    """
+    index = pd.DatetimeIndex(index)
+    products: dict[pd.Period, float] = {}
+    has_value: dict[pd.Period, bool] = {}
+    periods = (index.year.to_numpy() * 12 + index.month.to_numpy() - 1).astype(np.int64)
+    for value, period in zip(np.asarray(values, dtype=float), periods):
+        if np.isnan(value):
+            continue
+        period = int(period)
+        if period not in products:
+            products[period] = 1.0
+            has_value[period] = False
+        products[period] *= 1.0 + value
+        has_value[period] = True
+    keys = sorted(period for period in products if has_value[period])
+    month_ends = [
+        pd.Period(year=key // 12, month=key % 12 + 1, freq="M").to_timestamp(how="end").normalize()
+        for key in keys
+    ]
+    return pd.Series(
+        [products[period] - 1.0 for period in keys],
+        index=pd.DatetimeIndex(month_ends),
+        dtype=float,
+    )
+
+
 def scenario_monthly(series: dict, cal, capital: str, spread_scale: float = 1.0,
                      commission_scale: float = 1.0, borrow_scale: float = 1.0) -> pd.Series:
     """One portfolio's monthly net return under a cost scenario, from its daily series.
@@ -880,11 +1020,9 @@ def scenario_monthly(series: dict, cal, capital: str, spread_scale: float = 1.0,
                 extra_values.append(amount)
             else:
                 daily[source_day] += amount
-        return cohort_monthly(
-            pd.Series(
-                np.concatenate([daily, np.asarray(extra_values, dtype=float)]),
-                index=index.append(pd.DatetimeIndex(extra_index)),
-            )
+        return _compound_monthly(
+            np.concatenate([daily, np.asarray(extra_values, dtype=float)]),
+            index.append(pd.DatetimeIndex(extra_index)),
         )
     live = np.asarray(series["live"], dtype=bool)
     long_daily = (
@@ -906,13 +1044,11 @@ def scenario_monthly(series: dict, cal, capital: str, spread_scale: float = 1.0,
             extra_values.append(amount)
         else:
             short_daily[source_day] += amount
-    long_month = cohort_monthly(pd.Series(np.where(live, long_daily, np.nan), index=index))
-    short_month = cohort_monthly(
-        pd.Series(
-            np.concatenate([np.where(live, short_daily, np.nan),
-                            np.asarray(extra_values, dtype=float)]),
-            index=index.append(pd.DatetimeIndex(extra_index)),
-        )
+    long_month = _compound_monthly(np.where(live, long_daily, np.nan), index)
+    short_month = _compound_monthly(
+        np.concatenate([np.where(live, short_daily, np.nan),
+                        np.asarray(extra_values, dtype=float)]),
+        index.append(pd.DatetimeIndex(extra_index)),
     )
     return long_month - short_month
 
@@ -1244,10 +1380,15 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
 
     form_start = start - pd.DateOffset(months=12)
     form_end = start - pd.DateOffset(days=1)
-    formation = read_returns(form_start, form_end, permnos)
+    # Formation and trading are contiguous windows over mostly the same yearly
+    # files.  One scan feeds both; the split and pivots below are unchanged.
+    panel_returns = read_returns(form_start, cal[-1], permnos)
     formation_cal = trading_calendar(form_start, form_end)
-    formation = formation[formation["date"].isin(formation_cal)]
-    trading = read_returns(cal[0], cal[-1], permnos)
+    formation = panel_returns[
+        (panel_returns["date"] <= pd.Timestamp(form_end))
+        & panel_returns["date"].isin(formation_cal)
+    ]
+    trading = panel_returns[panel_returns["date"] >= pd.Timestamp(cal[0])]
     quotes = read_quotes(extended[0], cal[-1], permnos)
 
     spread_ext, source_ext = spread_panel(

@@ -471,3 +471,57 @@ def test_the_e3_net_series_is_the_cost_models_s3(tmp_path, monkeypatch):
         common = net.index.intersection(s3.index)
         assert len(common) == len(s3.index)
         assert (net.reindex(common) - s3.reindex(common)).abs().max() < 1e-15
+
+
+def test_book_paths_numba_kernel_matches_reference_recurrence():
+    """Randomized reference-vs-optimized check, including missing returns."""
+
+    def reference(trades, returns, n_days):
+        n_trades = len(trades)
+        out = {key: np.zeros((n_trades, n_days)) for key in costs.VALUE_KEYS}
+        clean = np.where(np.isfinite(returns), returns, 0.0)
+        for k, trade in trades.iterrows():
+            first, last = int(trade.open_day) + 1, int(trade.close_day) + 1
+            lv = np.cumprod(1.0 + clean[first:last, int(trade.long_col)])
+            sr = clean[first:last, int(trade.short_col)]
+            sv = np.cumprod(1.0 + sr)
+            out["long_start"][k, first:last] = np.concatenate(([1.0], lv[:-1]))
+            out["long_end"][k, first:last] = lv
+            out["short_start"][k, first:last] = np.concatenate(([1.0], sv[:-1]))
+            out["short_end"][k, first:last] = sv
+            q = 1.0
+            for offset, r in enumerate(sr):
+                out["short_position_start"][k, first + offset] = q
+                q = max(q * (1.0 - r), 0.0)
+        return out
+
+    rng = np.random.default_rng(11)
+    n_days, n_stocks, n_trades = 30, 6, 20
+    returns = rng.normal(0.0, 0.02, (n_days, n_stocks))
+    returns[rng.random(returns.shape) < 0.1] = np.nan
+    opens = rng.integers(0, 15, n_trades)
+    closes = np.minimum(n_days - 1, opens + rng.integers(1, 10, n_trades))
+    trades = pd.DataFrame({
+        "open_day": opens,
+        "close_day": closes,
+        "long_col": rng.integers(0, n_stocks, n_trades),
+        "short_col": rng.integers(0, n_stocks, n_trades),
+    })
+    got = costs.book_paths(trades, returns, n_days)
+    expected = reference(trades, returns, n_days)
+    for key in costs.VALUE_KEYS:
+        assert np.array_equal(got[key], expected[key], equal_nan=True), key
+
+
+def test_fast_cost_monthly_compounding_matches_groupby_reference():
+    from project.evaluation import cohort_monthly
+
+    rng = np.random.default_rng(13)
+    index = pd.bdate_range("2001-11-01", periods=45).append(
+        pd.DatetimeIndex(["2001-12-31"]))
+    values = rng.normal(0.0, 0.01, len(index))
+    values[rng.random(len(index)) < 0.2] = np.nan
+    reference = cohort_monthly(pd.Series(values, index=index))
+    got = costs._compound_monthly(values, index)
+    assert got.index.equals(reference.index)
+    assert np.array_equal(got.to_numpy(), reference.to_numpy(), equal_nan=True)

@@ -70,12 +70,20 @@ for _var in (
 ):
     os.environ.setdefault(_var, "1")
 
+from collections import OrderedDict
+
 import numpy as np
 import pandas as pd
 
 from project.claims import data_path
 from project.claims import t6_engine as eng
-from project.data import formation_columns, formation_universe, load_daily, trading_calendar
+from project.data import (
+    PROCESSED_DIR,
+    formation_columns,
+    formation_universe,
+    load_daily,
+    trading_calendar,
+)
 from project.evaluation import overlap_average, portfolio_monthly, summary_stats
 from project.features import normalized_prices
 from project.models import CohortResult
@@ -293,6 +301,37 @@ def monthly_series(result, ranks, capital: str, committed: str = "literal"):
     return portfolio_monthly(result, ranks, capital, SHORT_WEIGHTS)
 
 
+def vector_monthly_block(books: dict[str, np.ndarray], ranks: list[int],
+                         month_of_day: np.ndarray,
+                         committed: str) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+    """Both capital series of one portfolio for every replication in ``books``."""
+    keys, employed, book_committed = eng.book_months(books, ranks, month_of_day)
+    if committed == "book-share":
+        committed_months = book_committed
+    else:
+        literal_keys, committed_months = eng.payoff_months(books, ranks, month_of_day)
+        if not np.array_equal(literal_keys, keys):
+            raise AssertionError("literal and book month keys differ")
+    return keys, {"employed": employed, "committed": committed_months}
+
+
+def vector_monthly_series(books: dict[str, np.ndarray], ranks: list[int],
+                          month_of_day: np.ndarray, capital: str,
+                          committed: str) -> tuple[np.ndarray, np.ndarray]:
+    """One portfolio's monthly series for every replication in ``books``.
+
+    This is the same arithmetic ``monthly_series`` applies one replication at a
+    time, kept in the replication-vectorised ``t6_engine`` layer so a bootstrap
+    chunk is aggregated once instead of through 200 pandas frames.
+    """
+    keys, employed, book_committed = eng.book_months(books, ranks, month_of_day)
+    if capital == "employed":
+        return keys, employed
+    if committed == "book-share":
+        return keys, book_committed
+    return eng.payoff_months(books, ranks, month_of_day)
+
+
 # ---------------------------------------------------------------------------
 # Control: rebuild the true-pair series from the cached trade log
 # ---------------------------------------------------------------------------
@@ -396,6 +435,61 @@ def monthly_frame() -> pd.DataFrame:
     return _MONTHLY
 
 
+#: Per-worker processed panel years.  A cohort reads its formation and trading
+#: windows, and adjacent cohorts share almost all of both.
+_T6_YEAR_CACHE: OrderedDict[tuple, pd.DataFrame] = OrderedDict()
+_T6_YEAR_CACHE_SIZE = 3
+_T6_COLUMNS = list(dict.fromkeys([
+    "permno", "date", "ret", "terminal", "common",
+    *formation_columns(UNIVERSE, MAX_STALE_SHARE),
+]))
+
+
+def _t6_year_frame(year: int) -> pd.DataFrame:
+    path = PROCESSED_DIR / f"{year}.parquet"
+    stat = path.stat()
+    key = (str(path.resolve()), year, stat.st_size, stat.st_mtime_ns)
+    hit = _T6_YEAR_CACHE.get(key)
+    if hit is not None:
+        _T6_YEAR_CACHE.move_to_end(key)
+        return hit
+    import pyarrow.parquet as pq
+
+    frame = pq.read_table(path, columns=_T6_COLUMNS).to_pandas(self_destruct=True)
+    frame["date"] = frame["date"].astype("datetime64[ns]")
+    frame = frame.sort_values(["date", "permno"], kind="stable").reset_index(drop=True)
+    for stale_key in [k for k in _T6_YEAR_CACHE if k[:2] == key[:2]]:
+        _T6_YEAR_CACHE.pop(stale_key, None)
+    _T6_YEAR_CACHE[key] = frame
+    while len(_T6_YEAR_CACHE) > _T6_YEAR_CACHE_SIZE:
+        _T6_YEAR_CACHE.popitem(last=False)
+    return frame
+
+
+def load_t6_panel(start, end, columns: list[str], permnos=None) -> pd.DataFrame:
+    """The processed panel window with ``load_daily``'s ordering and schema."""
+    start_ts, end_ts = pd.Timestamp(start), pd.Timestamp(end)
+    years = [year for year in range(start_ts.year, end_ts.year + 1)
+             if (PROCESSED_DIR / f"{year}.parquet").exists()]
+    if not years:
+        return pd.DataFrame(columns=columns)
+    wanted = None if permnos is None else pd.Index(sorted({int(p) for p in permnos}))
+    if wanted is not None and wanted.empty:
+        return pd.DataFrame(columns=columns)
+    pieces = []
+    for year in years:
+        frame = _t6_year_frame(year)
+        mask = frame["date"].between(start_ts, end_ts, inclusive="both")
+        if wanted is not None:
+            mask &= frame["permno"].isin(wanted)
+        rows = frame.loc[mask]
+        if not rows.empty:
+            pieces.append(rows)
+    if not pieces:
+        return pd.DataFrame(columns=columns)
+    return pd.concat(pieces, ignore_index=True, copy=False).loc[:, columns]
+
+
 @dataclass
 class CohortPanel:
     """Everything one cohort needs to draw and trade random pairs."""
@@ -446,8 +540,8 @@ def cohort_panel(cache_root: Path, year: int, month: int, pool: str = "formation
         # screen and no stale-quote screen. Levels start at 1 because a stock the
         # screen excludes has no formation normalization; the primary close rule
         # (close with the true trade) never reads them.
-        trd = load_daily(dates[0], dates[-1],
-                         ["permno", "date", "ret", "terminal", "common"])
+        trd = load_t6_panel(dates[0], dates[-1],
+                            ["permno", "date", "ret", "terminal", "common"])
         keep = trd["common"].eq(True)
         if extra is not None:
             keep |= trd["permno"].isin(set(extra.tolist()))
@@ -457,8 +551,8 @@ def cohort_panel(cache_root: Path, year: int, month: int, pool: str = "formation
     else:
         form_start = month_start(*shift_month(year, month, -12))
         form_end = month_end(*shift_month(year, month, -1))
-        panel = load_daily(form_start, form_end,
-                           [*formation_columns(UNIVERSE, MAX_STALE_SHARE), "date"])
+        panel = load_t6_panel(form_start, form_end,
+                              [*formation_columns(UNIVERSE, MAX_STALE_SHARE), "date"])
         universe = formation_universe(form_start, form_end, universe=UNIVERSE,
                                       max_stale_share=MAX_STALE_SHARE, panel=panel,
                                       extra_permnos=extra)
@@ -468,8 +562,8 @@ def cohort_panel(cache_root: Path, year: int, month: int, pool: str = "formation
         ).iloc[-1].reindex(universe)
         del form, panel
         permnos = np.asarray(universe, dtype=np.int64)
-        trd = load_daily(dates[0], dates[-1], ["permno", "date", "ret", "terminal"],
-                         permnos=[int(p) for p in permnos])
+        trd = load_t6_panel(dates[0], dates[-1], ["permno", "date", "ret", "terminal"],
+                            permnos=[int(p) for p in permnos])
     returns = (trd.pivot(index="date", columns="permno", values="ret")
                .reindex(index=dates, columns=permnos))
     terminal = (trd.pivot(index="date", columns="permno", values="terminal")
@@ -683,22 +777,21 @@ def true_pair_series(cache_root: Path, panel: CohortPanel, wait: int,
     n_pairs = len(pd.read_parquet(coh / "pairs.parquet"))
     keep = all_trades[all_trades["rank"] <= N_RANKS].reset_index(drop=True)
     pos = {int(p): i for i, p in enumerate(panel.permnos)}
-    vals = eng.account(
+    books = eng.account_rank_books(
         keep["open_day"].to_numpy(np.int64), keep["close_day"].to_numpy(np.int64),
         np.array([pos[int(p)] for p in keep["long_permno"]], dtype=np.int64),
         np.array([pos[int(p)] for p in keep["short_permno"]], dtype=np.int64),
-        panel.returns)
-    books = eng.rank_books(vals, keep["rank"].to_numpy(np.int64), n_pairs, 1)
-    result = result_from_books({k: v[:, :, 0] for k, v in books.items()},
-                               keep.assign(payoff=np.nan), n_pairs, panel.dates)
-    index = pd.DatetimeIndex([month_timestamp(int(k)) for k in np.unique(panel.month_of_day)])
-    block = np.full((len(index), len(SERIES)), np.nan)
-    for j, (w, portfolio, capital) in enumerate(SERIES):
-        if w != wait:
-            continue
-        lo, hi = PORTFOLIOS[portfolio]
-        monthly = monthly_series(result, list(range(lo, hi + 1)), capital, committed)
-        block[:, j] = monthly.reindex(index).to_numpy()
+        panel.returns, keep["rank"].to_numpy(np.int64), n_pairs, 1)
+    months = np.unique(panel.month_of_day)
+    block = np.full((len(months), len(SERIES)), np.nan)
+    for portfolio, (lo, hi) in PORTFOLIOS.items():
+        keys, values = vector_monthly_block(
+            books, list(range(lo, hi + 1)), panel.month_of_day, committed)
+        if not np.array_equal(keys, months):
+            raise AssertionError("vector month keys differ from the trading calendar")
+        for capital in CAPITALS:
+            j = SERIES.index((wait, portfolio, capital))
+            block[:, j] = values[capital][:, 0]
     return block, len(keep)
 
 
@@ -724,7 +817,6 @@ def run_cohort(cache_root: Path, year: int, month: int, reps: int, seed: int,
     panel = cohort_panel(cache_root, year, month, pool=pool, prior=prior,
                          decile_breaks=decile_breaks, share_classes_file=share_classes_file)
     months = np.unique(panel.month_of_day)
-    month_index = pd.DatetimeIndex([month_timestamp(int(k)) for k in months])
     random = np.full((reps, months.size, len(SERIES)), np.nan)
     true = np.full((months.size, len(SERIES)), np.nan)
     stats: dict = {"cohort": f"{year:04d}-{month:02d}", "universe": int(panel.permnos.size),
@@ -768,55 +860,41 @@ def run_cohort(cache_root: Path, year: int, month: int, reps: int, seed: int,
             ids_s = np.where(can_trade[:, start:stop], c2[:, start:stop], 0)
             live = can_trade[:, start:stop].ravel()
             opens = open_all[:, start:stop].ravel()
-            pl = eng.prices_from_returns(panel.returns[:, ids_l.ravel()],
-                                        panel.levels[ids_l.ravel()])
-            ps = eng.prices_from_returns(panel.returns[:, ids_s.ravel()],
-                                        panel.levels[ids_s.ravel()])
             if close_rule in ("own", "own-rebase"):
+                pl = eng.prices_from_returns(panel.returns[:, ids_l.ravel()],
+                                            panel.levels[ids_l.ravel()])
+                ps = eng.prices_from_returns(panel.returns[:, ids_s.ravel()],
+                                            panel.levels[ids_s.ravel()])
                 if close_rule == "own-rebase":
                     base_l = pl[opens, np.arange(pl.shape[1])]
                     base_s = ps[opens, np.arange(ps.shape[1])]
                     pl = pl / np.where(base_l == 0, 1.0, base_l)[None, :]
                     ps = ps / np.where(base_s == 0, 1.0, base_s)[None, :]
-                close, reason = eng.resolve_closes(
+                close, _reason = eng.resolve_closes(
                     opens, pl, ps, panel.terminal[:, ids_l.ravel()],
                     panel.terminal[:, ids_s.ravel()], panel.last_valid[ids_l.ravel()],
                     panel.last_valid[ids_s.ravel()], wait=wait)
             else:
-                forced, forced_reason = eng.forced_closes(
+                forced, _forced_reason = eng.forced_closes(
                     opens, panel.terminal[:, ids_l.ravel()], panel.terminal[:, ids_s.ravel()],
                     panel.last_valid[ids_l.ravel()], panel.last_valid[ids_s.ravel()])
                 true_close = np.repeat(trades["close_day"].to_numpy(np.int64), c)
                 close = np.minimum(forced, true_close)
-                reason = np.where(forced < true_close, forced_reason, eng.CONVERGED)
                 cut = int((live & (forced < true_close)).sum())
                 stats["waits"][str(wait)]["forced_before_true_close"] = (
                     stats["waits"][str(wait)].get("forced_before_true_close", 0) + cut)
             close = np.where(live, close, opens)
-            vals = eng.account(opens, close, ids_l.ravel(), ids_s.ravel(), panel.returns)
-            books = eng.rank_books(vals, events["rank"].to_numpy(np.int64), N_RANKS, c)
-            for rep in range(c):
-                sl = np.arange(rep, len(events) * c, c)
-                log = pd.DataFrame({
-                    "rank": events["rank"].to_numpy(),
-                    "open_day": opens[sl],
-                    "close_day": close[sl],
-                    "reason": reason[sl],
-                    "long_permno": panel.permnos[ids_l.ravel()[sl]],
-                    "short_permno": panel.permnos[ids_s.ravel()[sl]],
-                    "payoff": np.nan,
-                })
-                log["open_date"] = panel.dates.to_numpy()[log["open_day"].to_numpy()]
-                log["close_date"] = panel.dates.to_numpy()[log["close_day"].to_numpy()]
-                result = result_from_books({k: v[:, :, rep] for k, v in books.items()}, log,
-                                           N_RANKS, panel.dates)
-                for j, (w, portfolio, capital) in enumerate(SERIES):
-                    if w != wait:
-                        continue
-                    lo, hi = PORTFOLIOS[portfolio]
-                    monthly = monthly_series(result, list(range(lo, hi + 1)), capital,
-                                             committed)
-                    random[start + rep, :, j] = monthly.reindex(month_index).to_numpy()
+            books = eng.account_rank_books(
+                opens, close, ids_l.ravel(), ids_s.ravel(), panel.returns,
+                events["rank"].to_numpy(np.int64), N_RANKS, c)
+            for portfolio, (lo, hi) in PORTFOLIOS.items():
+                keys, values = vector_monthly_block(
+                    books, list(range(lo, hi + 1)), panel.month_of_day, committed)
+                if not np.array_equal(keys, months):
+                    raise AssertionError("vector month keys differ from the trading calendar")
+                for capital in CAPITALS:
+                    j = SERIES.index((wait, portfolio, capital))
+                    random[start:stop, :, j] = values[capital].T
     return {"months": months, "random": random, "true": true,
             "stats": np.array(json.dumps(stats))}
 

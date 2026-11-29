@@ -37,10 +37,92 @@ shipped ``monthly.parquet`` exactly.
 
 from __future__ import annotations
 
+import numba
 import numpy as np
 
 #: Trade close reasons, in the kernel's order.
 CONVERGED, END, DELISTED = 1, 2, 3
+
+
+@numba.njit(cache=True, error_model="numpy")
+def _account_kernel(open_days, close_days, long_ids, short_ids, returns,
+                    pay, lpay, lval, spay, sval, qval):
+    """Fill the six accounting arrays exactly as the reference day loop does.
+
+    The positions are independent, so this is the same scalar arithmetic as the
+    numpy loop below, without allocating a dozen temporary ``(N,)`` arrays on
+    every day.  Keeping the order of operations unchanged matters: the control
+    cohorts are pinned to the shipped cache at exactly zero difference.
+    """
+    T = returns.shape[0]
+    N = open_days.shape[0]
+    L = np.ones(N)
+    S = np.ones(N)
+    Q = np.ones(N)
+    for t in range(T):
+        for j in range(N):
+            if t <= open_days[j] or t > close_days[j]:
+                continue
+            rl = returns[t, long_ids[j]]
+            rs = returns[t, short_ids[j]]
+            if np.isnan(rl):
+                rl = 0.0
+            if np.isnan(rs):
+                rs = 0.0
+            nl = L[j] * (1.0 + rl)
+            ns = S[j] * (1.0 + rs)
+            pay[t, j] = (nl - L[j]) - (ns - S[j])
+            lpay[t, j] = nl - L[j]
+            lval[t, j] = L[j]
+            spay[t, j] = ns - S[j]
+            sval[t, j] = S[j]
+            qval[t, j] = Q[j]
+            L[j] = nl
+            S[j] = ns
+            q = Q[j] * (1.0 - rs)
+            Q[j] = max(0.0, q)
+
+
+@numba.njit(cache=True, error_model="numpy")
+def _account_books_kernel(open_days, close_days, long_ids, short_ids, returns,
+                          trade_rank, n_reps, pay, lpay, lval, spay, sval, qval):
+    """Account positions directly into their rank books.
+
+    The flattened position order is ``trade * n_reps + rep`` and the day is the
+    outer loop, exactly the order ``rank_books`` feeds to ``np.add.at``.  Active
+    positions are added in that same order, so overlapping openings of one rank
+    round identically while the six trade-level arrays never have to exist.
+    """
+    T = returns.shape[0]
+    N = open_days.shape[0]
+    L = np.ones(N)
+    S = np.ones(N)
+    Q = np.ones(N)
+    for t in range(T):
+        for j in range(N):
+            if t <= open_days[j] or t > close_days[j]:
+                continue
+            rl = returns[t, long_ids[j]]
+            rs = returns[t, short_ids[j]]
+            if np.isnan(rl):
+                rl = 0.0
+            if np.isnan(rs):
+                rs = 0.0
+            nl = L[j] * (1.0 + rl)
+            ns = S[j] * (1.0 + rs)
+            trade = j // n_reps
+            rep = j - trade * n_reps
+            rank = trade_rank[trade] - 1
+            pay[t, rank, rep] += (nl - L[j]) - (ns - S[j])
+            lpay[t, rank, rep] += nl - L[j]
+            lval[t, rank, rep] += L[j]
+            spay[t, rank, rep] += ns - S[j]
+            sval[t, rank, rep] += S[j]
+            qval[t, rank, rep] += Q[j]
+            L[j] = nl
+            S[j] = ns
+            q = Q[j] * (1.0 - rs)
+            Q[j] = max(0.0, q)
 
 
 def prices_from_returns(returns: np.ndarray, levels: np.ndarray) -> np.ndarray:
@@ -179,28 +261,10 @@ def account(
     out = {k: np.zeros((T, N)) for k in ("pay", "lpay", "lval", "spay", "sval", "qval")}
     if N == 0:
         return out
-    L = np.ones(N)
-    S = np.ones(N)
-    Q = np.ones(N)
-    for t in range(T):
-        m = (t > open_f) & (t <= close_f)
-        if not m.any():
-            continue
-        # a missing return counts as no price change (METHOD.md); the arrays
-        # the engine returns already have NaN replaced, this one may not
-        rl = np.nan_to_num(returns[t, long_f], nan=0.0)
-        rs = np.nan_to_num(returns[t, short_f], nan=0.0)
-        nl = L * (1.0 + rl)
-        ns = S * (1.0 + rs)
-        out["pay"][t] = np.where(m, (nl - L) - (ns - S), 0.0)
-        out["lpay"][t] = np.where(m, nl - L, 0.0)
-        out["lval"][t] = np.where(m, L, 0.0)
-        out["spay"][t] = np.where(m, ns - S, 0.0)
-        out["sval"][t] = np.where(m, S, 0.0)
-        out["qval"][t] = np.where(m, Q, 0.0)
-        L = np.where(m, nl, L)
-        S = np.where(m, ns, S)
-        Q = np.where(m, np.maximum(Q * (1.0 - rs), 0.0), Q)
+    _account_kernel(
+        open_f, close_f, long_f, short_f, np.asarray(returns, dtype=float),
+        out["pay"], out["lpay"], out["lval"], out["spay"], out["sval"], out["qval"],
+    )
     return out
 
 
@@ -239,6 +303,102 @@ def rank_books(
         flat = np.zeros(T * n_ranks * n_reps)
         np.add.at(flat, base, values.ravel())
         out[key] = flat.reshape(T, n_ranks, n_reps)
+    return out
+
+
+@numba.njit(cache=True, error_model="numpy")
+def _account_books_fast_kernel(open_days, close_days, long_ids, short_ids, returns,
+                               trade_rank, n_reps, pay, lpay, lval, spay, sval, qval):
+    """Position-major version used when each rank's trades cannot overlap.
+
+    It visits only the days a position is open instead of scanning every position
+    on every day.  The additions into a rank book are still position order; the
+    caller uses the day-major kernel whenever intervals of one rank overlap.
+    """
+    N = open_days.shape[0]
+    for j in range(N):
+        L = 1.0
+        S = 1.0
+        Q = 1.0
+        trade = j // n_reps
+        rep = j - trade * n_reps
+        rank = trade_rank[trade] - 1
+        for t in range(open_days[j] + 1, close_days[j] + 1):
+            rl = returns[t, long_ids[j]]
+            rs = returns[t, short_ids[j]]
+            if np.isnan(rl):
+                rl = 0.0
+            if np.isnan(rs):
+                rs = 0.0
+            nl = L * (1.0 + rl)
+            ns = S * (1.0 + rs)
+            pay[t, rank, rep] += (nl - L) - (ns - S)
+            lpay[t, rank, rep] += nl - L
+            lval[t, rank, rep] += L
+            spay[t, rank, rep] += ns - S
+            sval[t, rank, rep] += S
+            qval[t, rank, rep] += Q
+            L = nl
+            S = ns
+            q = Q * (1.0 - rs)
+            Q = max(0.0, q)
+
+
+def account_rank_books(
+    open_days: np.ndarray,
+    close_days: np.ndarray,
+    long_ids: np.ndarray,
+    short_ids: np.ndarray,
+    returns: np.ndarray,
+    trade_rank: np.ndarray,
+    n_ranks: int,
+    n_reps: int,
+) -> dict[str, np.ndarray]:
+    """``account`` plus ``rank_books`` in one pass, with identical arithmetic.
+
+    ``long_ids`` / ``short_ids`` use the bootstrap's flattened
+    ``(n_trades, n_reps)`` position layout.  The return is exactly the
+    ``(days, ranks, replications)`` dictionary that
+    ``rank_books(account(...), ...)`` builds.
+    """
+    long_f = np.asarray(long_ids, dtype=np.int64).ravel()
+    short_f = np.asarray(short_ids, dtype=np.int64).ravel()
+    open_f = np.asarray(open_days, dtype=np.int64).ravel()
+    close_f = np.asarray(close_days, dtype=np.int64).ravel()
+    if not (long_f.size == short_f.size == open_f.size == close_f.size):
+        raise ValueError("open/close/leg arrays must have the same number of positions")
+    rr = np.asarray(trade_rank, dtype=np.int64)
+    if long_f.size != rr.size * n_reps:
+        raise ValueError(f"trade axis {long_f.size} != {rr.size} trades x {n_reps} replications")
+    if rr.size and (rr.min() < 1 or rr.max() > n_ranks):
+        raise ValueError(f"trade ranks must lie in 1..{n_ranks}")
+    T = returns.shape[0]
+    out = {k: np.zeros((T, n_ranks, n_reps))
+           for k in ("pay", "lpay", "lval", "spay", "sval", "qval")}
+    if long_f.size:
+        # Bootstrap positions of one rank inherit the non-overlapping trade log of
+        # that pair.  Verify it cheaply; if a custom input does overlap, keep the
+        # day-major kernel whose addition order is exactly rank_books'.
+        open_t = open_f[::n_reps] if n_reps else open_f
+        close_t = close_f[::n_reps] if n_reps else close_f
+        overlap = False
+        order = sorted(range(len(rr)), key=lambda i: (int(rr[i]), int(open_t[i])))
+        last_rank = -1
+        last_close = -1
+        for i in order:
+            rank_i = int(rr[i])
+            if rank_i != last_rank:
+                last_rank, last_close = rank_i, -1
+            if int(open_t[i]) < last_close:
+                overlap = True
+                break
+            last_close = max(last_close, int(close_t[i]))
+        kernel = _account_books_kernel if overlap else _account_books_fast_kernel
+        kernel(
+            open_f, close_f, long_f, short_f, np.asarray(returns, dtype=float), rr,
+            int(n_reps), out["pay"], out["lpay"], out["lval"], out["spay"],
+            out["sval"], out["qval"],
+        )
     return out
 
 
@@ -291,6 +451,26 @@ def vw_returns(
     excess = np.where(n_open > 0, long_ret - short_ret, np.nan)
     committed = np.nan_to_num(excess) * n_open / n_selected
     return excess, committed
+
+
+def payoff_months(
+    books: dict[str, np.ndarray],
+    ranks: np.ndarray | list,
+    month_of_day: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Monthly committed returns of the literal ``sum_p pi_p,t / N`` reading.
+
+    This is the payoff-sum half of ``evaluation.portfolio_monthly`` on a result
+    with a non-empty trade log, vectorised over the same replication axis as
+    :func:`book_months`.
+    """
+    idx = np.asarray(list(ranks), dtype=np.int64) - 1
+    if idx.size and (idx.min() < 0 or idx.max() >= books["pay"].shape[1]):
+        raise ValueError("rank out of range for the books")
+    if idx.size == 0:
+        return np.asarray(month_of_day), np.full((len(np.unique(month_of_day)), 0), np.nan)
+    daily = books["pay"][:, idx, :].sum(axis=1) / idx.size
+    return monthly_returns(daily, month_of_day)
 
 
 def book_months(

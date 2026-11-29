@@ -347,3 +347,63 @@ def test_share_class_map_is_off_by_default_and_stamped_when_set(tmp_path):
     t6.check_run_stamp(tmp_path / "run", shipped)
     with pytest.raises(SystemExit, match="use a new --out-root"):
         t6.check_run_stamp(tmp_path / "run", wide)
+
+
+@pytest.mark.parametrize("overlap", [False, True])
+def test_account_rank_books_matches_account_plus_rank_books(overlap):
+    """The fused kernel is bit-exact in both its fast and overlap-safe branches."""
+    rng = np.random.default_rng(42)
+    T, S, n_trades, reps, ranks = 8, 4, 2, 2, 2
+    returns = rng.normal(0.0, 0.01, (T, S))
+    returns[2, 1] = np.nan
+    if overlap:
+        open_days = np.array([0, 1])
+        close_days = np.array([3, 4])
+    else:
+        open_days = np.array([0, 3])
+        close_days = np.array([2, 5])
+    trade_rank = np.array([1, 1])
+    open_rep = np.repeat(open_days, reps)
+    close_rep = np.repeat(close_days, reps)
+    long_ids = rng.integers(0, S, (n_trades, reps))
+    short_ids = rng.integers(0, S, (n_trades, reps))
+    reference = eng.rank_books(
+        eng.account(open_rep, close_rep, long_ids, short_ids, returns),
+        trade_rank, ranks, reps,
+    )
+    got = eng.account_rank_books(
+        open_rep, close_rep, long_ids, short_ids, returns, trade_rank, ranks, reps,
+    )
+    for key in reference:
+        assert np.array_equal(got[key], reference[key], equal_nan=True), key
+
+
+def test_vector_monthly_block_matches_portfolio_monthly_for_committed_readings():
+    """Both committed-capital readings remain the reference engine's arithmetic."""
+    rng = np.random.default_rng(19)
+    days = pd.bdate_range("2020-01-01", periods=10)
+    month_of_day = np.array([d.year * 12 + d.month for d in days])
+    shape = (len(days), 2, 2)
+    books = {key: rng.normal(0.0, 0.002, shape)
+             for key in ("pay", "lpay", "spay")}
+    for key in ("lval", "sval", "qval"):
+        books[key] = rng.random(shape) * 0.1 + 0.5
+    trades = pd.DataFrame({
+        "rank": [1], "open_day": [0], "close_day": [1], "reason": [1],
+        "long_permno": [1], "short_permno": [2], "payoff": [np.nan],
+        "open_date": [days[0]], "close_date": [days[1]],
+    })
+    for committed in ("literal", "book-share"):
+        keys, both = t6.vector_monthly_block(books, [1, 2], month_of_day, committed)
+        index = pd.DatetimeIndex([t6.month_timestamp(int(key)) for key in keys])
+        for capital in ("employed", "committed"):
+            for rep in range(2):
+                result = t6.result_from_books(
+                    {key: value[:, :, rep] for key, value in books.items()},
+                    trades, 2, days,
+                )
+                reference = t6.monthly_series(result, [1, 2], capital, committed)
+                got = pd.Series(both[capital][:, rep], index=index).reindex(reference.index)
+                assert np.array_equal(
+                    got.to_numpy(), reference.to_numpy(), equal_nan=True,
+                ), (committed, capital, rep)
