@@ -308,6 +308,22 @@ def test_a_forced_features_labels_select_run_completes(stage_fakes, monkeypatch)
     """A forced features -> labels -> select run in one process completes (issue review)."""
     monkeypatch.setenv("GGR_FORCE_REBUILD", "1")
     monkeypatch.setattr(ml_features, "amihud_monthly", lambda: None)
+    # The fixture points every cohort at one absent file; this test's fake candidate
+    # selection writes a real table per cohort, so give each cohort its own path.
+    features = stage_fakes.tmp_path / "cache" / "features"
+    monkeypatch.setattr(ml_features, "feature_path",
+                        lambda month: features / f"{ml.month_label(month)}.parquet")
+
+    def features_stage(start, end, specs, **keywords):
+        # A real candidate selection writes one feature table per cohort it builds.
+        del specs, keywords
+        table = pd.DataFrame({"rank": [1], "permno_1": [10001], "permno_2": [20001],
+                              "sigma": [0.05], "distance": [0.1]})
+        for month in ml.cohort_list(start, end):
+            ml_features.write_features(month, table)
+        return []
+
+    monkeypatch.setattr(runner, "run_period", features_stage)
 
     def labels_stage(cohorts, selections, *, workers=4, write_labels=True,
                      cache_name=ml.EXPERIMENT):

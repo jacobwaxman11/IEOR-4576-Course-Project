@@ -147,7 +147,11 @@ WAITS: tuple[int, ...] = (0, 1)
 DEFAULT_SIMULATE = "project.models:simulate_cohort"
 
 #: Modules whose source a selection's cache depends on, beyond its factory and simulate hook.
+#: ``project.data`` is here because ``run_cohort`` calls its ``formation_universe``,
+#: ``formation_columns``, ``load_daily``, ``trading_calendar`` and ``issuer_map``: editing
+#: the universe, the day rule or the loader changes every cohort a selection builds.
 SHARED_CODE_MODULES: tuple[str, ...] = (
+    "project.data",
     "project.features",
     "project.evaluation",
     "project.extension.runner",

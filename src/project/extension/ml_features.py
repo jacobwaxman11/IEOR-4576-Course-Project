@@ -61,7 +61,7 @@ from project.extension.selection import (
     sic_industry,
     zero_crossing_counts,
 )
-from project.factors import FRENCH_DIR, _french_text, load_factors
+from project.factors import FRENCH_DIR, _french_text, load_factor_files, load_factors
 
 #: The feature columns a model may read, in table order.
 FEATURE_COLUMNS: tuple[str, ...] = (
@@ -516,6 +516,40 @@ def candidate_features(prices: pd.DataFrame, context: runner.SelectionContext,
     return table.loc[:, ["rank", "permno_1", "permno_2", "sigma", *FEATURE_COLUMNS]]
 
 
+def candidate_feature_dependencies(siccodes=None) -> dict:
+    """What the candidate-feature tables are computed from: ``{"code", "files"}``.
+
+    ``code`` is :func:`project.extension.manifest.code_identity` of every project module
+    :func:`candidate_features` executes, and ``files`` is
+    :func:`project.extension.manifest.files_identity` of every data file it reads: the
+    monthly archives :func:`project.factors.load_factors` reads, the daily archive
+    :func:`load_daily_market` reads, and the SIC map
+    :func:`project.extension.selection.industry_map_path` resolves for ``siccodes``.
+
+    The modules were found by tracing one call of :func:`candidate_features` on the
+    synthetic cohort with ``sys.setprofile`` (``test_ext_feature_provenance`` repeats that
+    trace): ``spread_statistics`` here, ``zero_crossing_counts`` and the SIC map in
+    ``selection``, ``size_deciles`` in ``evaluation`` and ``load_factors`` in ``factors``.
+    ``siccodes`` is the same value the selection factory receives, so the map recorded is
+    the map that is actually read.  The Amihud cache's raw inputs stay in
+    :func:`amihud_manifest`, which the feature manifest already carries.
+    """
+    modules = (
+        "project.evaluation",
+        "project.extension.ml_features",
+        "project.extension.selection",
+        "project.factors",
+    )
+    return {
+        "code": manifest.code_identity(modules),
+        "files": manifest.files_identity([
+            *load_factor_files(),
+            FRENCH_DIR / DAILY_FACTORS_FILE,
+            industry_map_path(siccodes),
+        ]),
+    }
+
+
 def feature_path(month) -> Path:
     """``cache_dir("e3")/features/YYYY-MM.parquet``."""
     label = runner.month_label((int(month[0]), int(month[1])))
@@ -535,13 +569,24 @@ def write_features(month, table: pd.DataFrame) -> Path:
 
 
 def load_features(cohorts=None) -> pd.DataFrame:
-    """Every cached cohort's feature table, or the ones in ``cohorts`` (``YYYY-MM``)."""
+    """Every cached cohort's feature table, or the ones in ``cohorts``.
+
+    ``cohorts`` are ``YYYY-MM`` labels or ``(year, month)`` pairs.  An explicit list is a
+    request: a cohort without a feature table raises ``FileNotFoundError`` instead of
+    silently shortening the panel.  With ``cohorts=None`` every cached table is read.
+    """
     root = cache_dir("e3") / "features"
-    labels = (sorted(path.stem for path in root.glob("*.parquet"))
-              if cohorts is None else list(cohorts))
+    if cohorts is None:
+        labels = sorted(path.stem for path in root.glob("*.parquet"))
+    else:
+        labels = [runner.month_label(runner.as_month(month)) for month in cohorts]
     frames = []
     for label in labels:
         path = root / f"{label}.parquet"
+        if cohorts is not None and not path.exists():
+            raise FileNotFoundError(
+                f"feature table {path} is missing for cohort {label}; rebuild the feature "
+                "cache")
         if path.exists():
             frames.append(pd.read_parquet(path))
     if not frames:

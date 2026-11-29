@@ -266,27 +266,31 @@ def drags_manifest_path(name: str) -> Path:
     return drags_root() / name / "manifest.json"
 
 
-def _features_inputs_digest() -> str:
+def _features_inputs_digest(siccodes=None) -> str:
     """The parts of the feature cache that decide what a feature table contains.
 
     Carried in the ``e3_candidates`` selection's spec, so the runner rebuilds the cohorts
-    (and rewrites the features) when the E3 configuration, the feature code or the Amihud
-    inputs change.
+    (and rewrites the features) when the E3 configuration, any module the feature code
+    executes, any factor or SIC input it reads, or the Amihud inputs change.
     """
+    dependencies = ml_features.candidate_feature_dependencies(siccodes)
     return manifest.digest({
         "config": ext_config(EXPERIMENT),
-        "code": manifest.code_identity(["project.extension.ml_features"]),
+        "code": dependencies["code"],
+        "files": dependencies["files"],
         "amihud": _amihud_manifest_digest(),
     })
 
 
 def features_manifest(cache_name: str = EXPERIMENT) -> dict:
     """What the feature tables in ``cache_dir("e3")/features`` were built from."""
+    dependencies = ml_features.candidate_feature_dependencies()
     return manifest.build(
         "e3-features",
         config=ext_config(EXPERIMENT),
         runner=_runner_manifest_digest(cache_name, CANDIDATE_SELECTION),
-        code=manifest.code_identity(["project.extension.ml_features"]),
+        code=dependencies["code"],
+        files=dependencies["files"],
         amihud=_amihud_manifest_digest(),
     )
 
@@ -338,23 +342,95 @@ def _clear_runner_selection(cache_name: str, selection: str) -> None:
         shutil.rmtree(directory)
 
 
-def _prepare_features_cache(cache_name: str = EXPERIMENT) -> bool:
-    """Clear a stale feature cache and its upstream, so the runner rebuilds it."""
+def _feature_cohort_label(month) -> str:
+    """``YYYY-MM`` for a cohort given as a label or a ``(year, month)`` pair."""
+    return runner.month_label(runner.as_month(month))
+
+
+def _feature_file_problem(month) -> str | None:
+    """``None`` when a cohort's feature table exists and its parquet metadata reads."""
+    path = ml_features.feature_path(runner.as_month(month))
+    if not path.exists():
+        return "missing"
+    try:
+        import pyarrow.parquet as pq
+
+        metadata = pq.ParquetFile(path).metadata
+        if metadata is None:  # pragma: no cover - a parquet file always has a footer
+            return "unreadable (no parquet metadata)"
+    except (OSError, ValueError) as error:
+        return f"unreadable ({error})"
+    return None
+
+
+def _prepare_features_cache(cache_name: str = EXPERIMENT, cohorts=None) -> bool:
+    """Clear a stale feature cache, or only the requested cohorts that lack a table.
+
+    ``cohorts`` is the range the caller is about to build (months or ``YYYY-MM`` labels).
+    When the manifest is current, every requested cohort must have a readable feature table:
+    the runner directory of a cohort that does not is deleted, so the runner rebuilds
+    exactly that cohort, and the names are printed.  With ``cohorts=None`` the manifest alone
+    decides, as before.  Returns True when something must be rebuilt.
+    """
     path = features_manifest_path()
     wanted = features_manifest(cache_name)
     reason = _rebuild_reason(path, wanted)
-    if reason is None:
-        print("E3 feature cache: reused", flush=True)
-        return False
-    print(f"E3 feature cache: {reason}; rebuilding", flush=True)
-    _clear_parquet(features_root())
-    _clear_runner_selection(cache_name, CANDIDATE_SELECTION)
-    return True
+    if reason is not None:
+        print(f"E3 feature cache: {reason}; rebuilding", flush=True)
+        _clear_parquet(features_root())
+        _clear_runner_selection(cache_name, CANDIDATE_SELECTION)
+        return True
+    incomplete: list[str] = []
+    for month in cohorts or []:
+        if _feature_file_problem(month) is None:
+            continue
+        label = _feature_cohort_label(month)
+        incomplete.append(label)
+        directory = cache_dir("runner") / cache_name / CANDIDATE_SELECTION / label
+        if directory.is_dir():
+            shutil.rmtree(directory)
+        feature = ml_features.feature_path(runner.as_month(month))
+        if feature.exists():
+            feature.unlink()
+    if incomplete:
+        print("E3 feature cache: manifest current but feature tables missing for "
+              f"{', '.join(incomplete)}; deleted those runner cohorts", flush=True)
+        return True
+    print("E3 feature cache: reused", flush=True)
+    return False
+
+
+def _require_feature_files(cohorts) -> None:
+    """Raise when the runner finished without a readable feature table for a cohort."""
+    problems = []
+    for month in cohorts:
+        problem = _feature_file_problem(month)
+        if problem is not None:
+            problems.append(f"{_feature_cohort_label(month)} ({problem})")
+    if problems:
+        raise RuntimeError("the feature cache is incomplete after the runner: "
+                           + ", ".join(problems))
 
 
 def _write_features_manifest(cache_name: str = EXPERIMENT) -> None:
     """Record what the feature cache now holds (after the runner has written it)."""
     manifest.write(features_manifest_path(), features_manifest(cache_name))
+
+
+def candidate_spec(cfg: dict, *, siccodes=None) -> runner.SelectionSpec:
+    """The ``e3_candidates`` runner selection :func:`stage_features` builds.
+
+    The spec carries :func:`_features_inputs_digest`, so the runner's manifest (and the
+    labels, drags and predictions built on it) changes whenever a feature dependency does.
+    """
+    params: dict = {"candidates": int(cfg.get("candidates", 200))}
+    params["features"] = _features_inputs_digest(siccodes)
+    if siccodes is not None:
+        params["siccodes"] = str(siccodes)
+    return runner.SelectionSpec(
+        CANDIDATE_SELECTION,
+        "project.extension.ml_features:candidate_selection_factory",
+        params)
 
 
 # --------------------------------------------------------------------------------------
@@ -1175,17 +1251,14 @@ def stage_features(cfg: dict, section: dict, args) -> None:
     """Build the candidate features, labels' trades and the distance baseline."""
     start = args.start or section["splits"]["train"][0]
     end = args.end or section["splits"]["test"][1]
+    cohorts = cohort_list(start, end)
     # Every shard worker reads the Amihud cache.  Build it here, once, before they start,
     # so they never race to build (and read) the same file, and before the feature manifest
     # is computed (it carries the Amihud cache's digest).
     ml_features.amihud_monthly()
-    _prepare_features_cache(EXPERIMENT)
+    _prepare_features_cache(EXPERIMENT, cohorts)
     specs = {
-        CANDIDATE_SELECTION: runner.SelectionSpec(
-            CANDIDATE_SELECTION,
-            "project.extension.ml_features:candidate_selection_factory",
-            {"candidates": int(cfg.get("candidates", 200)),
-             "features": _features_inputs_digest()}),
+        CANDIDATE_SELECTION: candidate_spec(cfg),
         DISTANCE: runner.SelectionSpec(
             DISTANCE, "project.extension.selection:distance_factory"),
     }
@@ -1194,6 +1267,10 @@ def stage_features(cfg: dict, section: dict, args) -> None:
     print(f"features: cohorts {start}..{end}, selections {list(specs)}", flush=True)
     runner.run_period(start, end, specs, end_month=section["splits"]["test"][1],
                       cache_name=EXPERIMENT, workers=args.workers)
+    # A feature table is a side effect of the candidate selection, not part of the runner
+    # cohort's completeness contract, so a cohort the runner considers cached can lack one.
+    # Fail loudly rather than leave a truncated panel for the models.
+    _require_feature_files(cohorts)
     _write_features_manifest(EXPERIMENT)
 
 

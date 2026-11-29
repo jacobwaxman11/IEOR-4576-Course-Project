@@ -292,7 +292,8 @@ def test_write_and_load_features_round_trip(tmp_path, monkeypatch):
     assert loaded["cohort"].unique().tolist() == ["2021-01"]
     assert list(loaded.columns) == ["cohort", "rank", "permno_1", "permno_2", "sigma",
                                     *ml_features.FEATURE_COLUMNS]
-    assert ml_features.load_features(["1999-01"]).empty
+    with pytest.raises(FileNotFoundError):
+        ml_features.load_features(["1999-01"])
 
 
 def test_the_candidate_selection_keeps_the_paper_ranking(tmp_path, monkeypatch):
