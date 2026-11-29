@@ -57,6 +57,25 @@ Every run proves that each net series' gross S1 leg is the source series:
   compared with the cost model's S3 series for the same method and months.  The maximum
   difference is reported; it should be zero because both subtract the same cost drags.
 
+The S3 cross-check is a wiring check over shared drags, not evidence that the economic
+cost accounting is right; it proves the two paths agree, nothing more.
+
+Every check is a release gate
+-----------------------------
+A check applies when its inputs are present: the identity check always; the distance
+agreement whenever both E1's series and E2's ``distance`` series are present; and the S3
+cross-check for every present entry that declares ``net_s3_cross_check``.  An applicable
+check whose input is absent -- E3 present but its net-S3 file missing, a declared method
+with no row -- is a failure, not a notice.  Only an entry marked ``optional: true`` that is
+itself absent makes its checks not applicable, and that is printed as such.  Every row of
+every applicable check must pass.
+
+On any failure this module writes the check CSVs and ``checks.json`` (so the failure can
+be read), prints each failing row, removes the ``master.csv``, ``master.md``, ``answer.md``,
+``breakeven.csv`` and comparison figures an earlier run left behind (so nothing downstream
+reads a stale table as current), and returns 1 before building the master.  The final
+summary line counts the rows of each check that passed.
+
 Outputs (``results/extension/compare``)
 ---------------------------------------
 ``tables/master.csv`` and ``tables/master.md``
@@ -67,6 +86,8 @@ Outputs (``results/extension/compare``)
 ``tables/identity.csv``, ``tables/distance_agreement.csv`` and ``tables/s3_cross_check.csv``
     The identity checks, in full: the gross S1 legs, E1 against E2's distance, and E3's
     own net S3 series against the cost model's.
+``tables/checks.json``
+    Each check, applicable or not, its row count, whether it passed and why not.
 ``tables/breakeven.csv``
     The break-even effective spread by decade, joining the replication's and E1's cost
     tables against the paper's 81 bp.
@@ -74,6 +95,27 @@ Outputs (``results/extension/compare``)
     Cumulative top-20 gross against net S3 with the 1963-2002 replication and the
     2003-2026 E1 segment spliced; test-period cumulative net S3 by E2 method against
     ``distance``; and the break-even spread by decade.
+
+Costs and gate reuse
+--------------------
+``--build`` does not reuse a cost or gate output merely because its file exists.  Each
+output has a manifest beside it (``results/extension/costs/tables/<label>_manifest.json``
+and the gate's equivalent, written only after the module returned 0) recording the config
+block, the shared statistical settings (:func:`project.extension.statistics_settings`: the
+Newey-West lags every statistic uses), the label's window and cohort root, the cohort-cache
+files the model reads, the raw-quote and processed-return panel files it reads (through
+:mod:`project.data`, each identified by the sha256 of its whole content), and the code it
+imports, including :mod:`project.extension.cost_views`, which relabels a runner cache into the
+replication schema before costs are computed (via :func:`project.extension.manifest.build`).
+The gate's manifest also records the gate config and factor sets, the same shared statistical
+settings, the upstream costs manifest's digest, the factor archives and the portfolios gated.  A module reruns when its manifest is absent, differs
+or ``GGR_FORCE_REBUILD=1`` is set, and one printed line names the changed parts; otherwise
+it is reused and that is printed.
+
+``_e1_complete`` and ``_runner_complete`` still decide E1's and E3's caches by
+``summary.json`` files alone; E2 is different: ``selection.main`` is always called and the
+runner's own fingerprint check decides which cohorts to rebuild, so a current cache only
+aggregates.  E1's and E3's behaviour is unchanged.
 
 Usage
 -----
@@ -96,7 +138,15 @@ import numpy as np
 import pandas as pd
 
 from project.evaluation import summary_stats
-from project.extension import cache_dir, ext_config, results_dir
+from project.extension import (
+    cache_dir,
+    cost_views,
+    ext_config,
+    manifest,
+    newey_west_lags,
+    results_dir,
+    statistics_settings,
+)
 from project.factors import factor_regression, factor_tstats
 from project.paths import ROOT
 
@@ -344,35 +394,13 @@ def _runner_complete(entry: dict, methods: list[str]) -> bool:
 def _costs_view(entry: dict, method: str, source_root: Path) -> Path:
     """A read-through copy of a runner cache in the replication cache's schema.
 
-    The runner writes the shared monthly schema (``monthly_return``); the cost model reads
-    the replication cache's ``table``/``sector``/``ret`` columns.  The view symlinks the
-    pairs, trades and summaries and relabels ``monthly.parquet`` column for column, so no
-    return is recomputed.  The identity check is what proves it changed nothing.
+    Built by :func:`project.extension.cost_views.runner_view`, a separate module so the
+    costs manifest can fingerprint the transformation without fingerprinting this one.
     """
     root = cache_dir(EXPERIMENT) / "views" / _costs_label(entry, method)
     if not source_root.is_dir():
         raise FileNotFoundError(f"no cohort cache at {_display(source_root)}")
-    for cohort_dir in sorted(source_root.iterdir()):
-        if not cohort_dir.is_dir():
-            continue
-        out = root / cohort_dir.name
-        out.mkdir(parents=True, exist_ok=True)
-        for name in ("pairs.parquet", "w0_trades.parquet", "w1_trades.parquet",
-                     "summary.json"):
-            target = cohort_dir / name
-            if not target.exists():
-                continue
-            link = out / name
-            if link.is_symlink() or link.exists():
-                link.unlink()
-            link.symlink_to(target.resolve())
-        monthly = pd.read_parquet(cohort_dir / "monthly.parquet")
-        if "table" not in monthly.columns:
-            monthly = monthly.rename(columns={"monthly_return": "ret"})
-            monthly.insert(0, "table", "t1")
-            monthly.insert(1, "sector", "")
-        monthly.to_parquet(out / "monthly.parquet")
-    return root
+    return cost_views.runner_view(source_root, root)
 
 
 def _costs_cohorts_root(entry: dict, method: str) -> Path:
@@ -393,6 +421,148 @@ def _series_portfolios(path: Path) -> list[str]:
     frame = pd.read_parquet(path, columns=["portfolio"])
     present = {str(name) for name in frame["portfolio"].dropna().unique()}
     return [name for name in PORTFOLIOS if name in present]
+
+
+# --------------------------------------------------------------------------------------
+# Manifests: what a cost or gate output was built from
+# --------------------------------------------------------------------------------------
+#: The cohort-cache files the cost model reads for one cohort.
+COHORT_FILES = ("pairs.parquet", "w0_trades.parquet", "w1_trades.parquet",
+                "monthly.parquet", "summary.json")
+
+
+def _costs_manifest_path(label: str) -> Path:
+    """``results/extension/costs/tables/<label>_manifest.json``."""
+    return results_dir("costs", "tables") / f"{label}_manifest.json"
+
+
+def _gate_manifest_path(label: str) -> Path:
+    """``results/extension/gate/tables/<label>_manifest.json``."""
+    return results_dir("gate", "tables") / f"{label}_manifest.json"
+
+
+def _panel_inputs(start: str, end: str) -> list[Path]:
+    """The raw quote, processed return and calendar files the cost model reads.
+
+    The cost model opens the raw daily quotes and the processed panel one year at a time,
+    from the first cohort's formation window (one year before ``start``) to the last
+    cohort's trading window (which can end in the year after ``end``).  The paths come
+    from :mod:`project.data`, so a shared tree named in the environment is followed.
+    """
+    from project import data
+
+    first, last = int(str(start)[:4]), int(str(end)[:4])
+    # One year before ``start`` covers the 12-month formation window and the extra quote
+    # day a January cohort reaches back for; one year after ``end`` covers a trading window
+    # that closes in the next calendar year.
+    quotes = [data.RAW_DAILY_DIR / f"{year}.parquet"
+              for year in range(first - 1, last + 2)]
+    returns = [data.PROCESSED_DIR / f"{year}.parquet"
+               for year in range(first - 1, last + 2)]
+    return [data.DAILY_INDEX_FILE, *quotes, *returns]
+
+
+def _costs_manifest(entry: dict, method: str, label: str, root: Path) -> dict:
+    """The manifest a costs label would be written with today.
+
+    Parts: the costs config, the label's window and cohort root, the cohort-cache files
+    the model reads, the raw/processed panel files and the code it imports.
+    """
+    from project.extension import costs as costs_module
+
+    start, end = str(entry["costs_start"]), str(entry["costs_end"])
+    cohorts = costs_module.list_cohorts(root, start, end)
+    cohort_files = [root / cohort / name for cohort in cohorts for name in COHORT_FILES]
+    return manifest.build(
+        "costs",
+        config=ext_config("costs"),
+        label=label,
+        start=start,
+        end=end,
+        cohorts_root=root,
+        cohort_files=manifest.files_identity(cohort_files),
+        panel_files=manifest.files_identity(_panel_inputs(start, end)),
+        statistics=statistics_settings(),
+        code=manifest.code_identity(["project.extension.costs", "project.extension.cost_views",
+                                     "project.data", "project.evaluation", "project.table7"]),
+    )
+
+
+def _factor_files(factor_sets: dict) -> list[Path]:
+    """The French archives the gate's configured factor sets read."""
+    from project import factors
+    from project.extension import gate as gate_module
+
+    files: list[Path] = []
+    for name, columns in factor_sets.items():
+        columns = list(columns)
+        if name == "replication":
+            files += [factors.VINTAGE_2005_DIR / filename
+                      for filename in factors.FACTOR_FILES_2005]
+            # The scored reversal column is French's ST_Rev archive whatever the vintage,
+            # and the losers-only series reads today's prior-return deciles.
+            files.append(factors.FRENCH_DIR / "F-F_ST_Reversal_Factor_CSV.zip")
+            files.append(factors.FRENCH_DIR / factors.LOSERS_FILE)
+        elif name == "replication_current":
+            files += [factors.FRENCH_DIR / filename for filename in factors.FACTOR_FILES]
+            files.append(factors.FRENCH_DIR / factors.LOSERS_FILE)
+        else:
+            files.append(factors.FRENCH_DIR / gate_module.FF5_FILE)
+            files += [factors.FRENCH_DIR / filename for filename in factors.FACTOR_FILES]
+            if "ind_mom" in columns:
+                files.append(factors.FRENCH_DIR / gate_module.INDUSTRY_FILE)
+    return sorted(set(files))
+
+
+def _gate_manifest(label: str, portfolios: list[str]) -> dict:
+    """The manifest a gate label would be written with today.
+
+    Parts: the gate config and factor sets, the upstream costs manifest's digest, the
+    factor archives, the portfolios gated and the code the gate imports.
+    """
+    config = ext_config("gate")
+    factor_sets = config.get("factor_sets", {})
+    upstream = manifest.read(_costs_manifest_path(label))
+    return manifest.build(
+        "gate",
+        config=config,
+        factor_sets=factor_sets,
+        costs_manifest=(upstream or {}).get("digest"),
+        factor_files=manifest.files_identity(_factor_files(factor_sets)),
+        portfolios=list(portfolios),
+        statistics=statistics_settings(),
+        code=manifest.code_identity(["project.extension.gate", "project.factors"]),
+    )
+
+
+def _stale_parts(path: Path, wanted: dict) -> list[str]:
+    """The parts in which the stored manifest differs from ``wanted`` (``["output"]`` if
+    the artifact itself is absent, ``["absent"]`` if there is no manifest)."""
+    changes = manifest.differences(manifest.read(path), wanted)
+    if manifest.force_rebuild() and not changes:
+        changes = ["forced"]
+    return changes
+
+
+def _reuse_or_rebuild(kind: str, label: str, output: Path, manifest_path: Path,
+                      wanted: dict, build) -> int | None:
+    """Reuse ``output`` when its manifest is current, else call ``build`` and write it.
+
+    Returns the module's nonzero status when it ran and failed, else ``None``.  One line
+    names what changed, so a rebuild is never silent.
+    """
+    changes = _stale_parts(manifest_path, wanted)
+    if not output.exists():
+        changes = ["output", *[part for part in changes if part != "output"]]
+    if not changes:
+        print(f"{kind} {label}: reused (manifest current)", flush=True)
+        return None
+    print(f"{kind} {label}: rebuilding (changed: {', '.join(changes)})", flush=True)
+    status = build()
+    if status:
+        return status
+    manifest.write(manifest_path, wanted)
+    return None
 
 
 def build_inputs(entries: list[dict], workers: int) -> int:
@@ -423,21 +593,15 @@ def build_inputs(entries: list[dict], workers: int) -> int:
             if status:
                 return status
         elif name == "e2":
-            methods = [str(method) for method in entry.get("methods", [])]
-            if not _runner_complete(entry, methods):
-                print("running E2 (refined selections, 1963-2026) ...", flush=True)
-                status = selection.main([
-                    "--start", str(entry["costs_start"]), "--end", str(entry["costs_end"]),
-                    "--workers", str(workers)])
-                if status:
-                    return status
-            elif not path.exists():
-                print("aggregating the existing E2 cache ...", flush=True)
-                status = selection.main([
-                    "--start", str(entry["costs_start"]), "--end", str(entry["costs_end"]),
-                    "--no-run"])
-                if status:
-                    return status
+            # Always let the runner decide what to rebuild: it fingerprints every cohort
+            # cache, so a current cache only aggregates.  Deciding here by summary.json
+            # files alone would short-circuit that check.
+            print("running E2 (the runner rebuilds only stale cohorts) ...", flush=True)
+            status = selection.main([
+                "--start", str(entry["costs_start"]), "--end", str(entry["costs_end"]),
+                "--workers", str(workers)])
+            if status:
+                return status
         elif name == "e3" and not _runner_complete(entry, _methods(entry, pd.DataFrame())):
             print("error: E3's runner cache is incomplete; run "
                   "`python scripts/04_extend.py e3 --workers N` first (compare does not "
@@ -456,15 +620,22 @@ def build_inputs(entries: list[dict], workers: int) -> int:
             continue
         for method in methods_by_entry[entry["name"]]:
             label = _costs_label(entry, method)
-            if _costs_path(label).exists():
-                continue
-            root = _costs_cohorts_root(entry, method)
-            print(f"costs {label}: {_display(root)} ...", flush=True)
-            status = costs.main([
-                "--cohorts-root", str(root),
-                "--start", str(entry["costs_start"]),
-                "--end", str(entry["costs_end"]),
-                "--label", label])
+            # The manifest identifies the source cache; the run adapts the runner's
+            # schema into a read-through view, rebuilt here only when costs are rebuilt.
+            source_root = _cohorts_root(entry, method)
+            wanted = _costs_manifest(entry, method, label, source_root)
+
+            def build_costs(entry=entry, method=method, label=label) -> int:
+                root = _costs_cohorts_root(entry, method)
+                print(f"  cohorts {_display(root)}", flush=True)
+                return costs.main([
+                    "--cohorts-root", str(root),
+                    "--start", str(entry["costs_start"]),
+                    "--end", str(entry["costs_end"]),
+                    "--label", label])
+
+            status = _reuse_or_rebuild("costs", label, _costs_path(label),
+                                       _costs_manifest_path(label), wanted, build_costs)
             if status:
                 return status
 
@@ -473,12 +644,16 @@ def build_inputs(entries: list[dict], workers: int) -> int:
             continue
         for method in methods_by_entry[entry["name"]]:
             label = _costs_label(entry, method)
-            if _gate_path(label).exists():
-                continue
-            print(f"gate {label} ...", flush=True)
-            portfolios = _series_portfolios(_costs_path(label))
-            status = gate.main(["--series", str(_costs_path(label)), "--label", label,
-                                "--portfolios", ",".join(portfolios)])
+            series = _costs_path(label)
+            portfolios = _series_portfolios(series)
+            wanted = _gate_manifest(label, portfolios)
+
+            def build_gate(label=label, series=series, portfolios=portfolios) -> int:
+                return gate.main(["--series", str(series), "--label", label,
+                                  "--portfolios", ",".join(portfolios)])
+
+            status = _reuse_or_rebuild("gate", label, _gate_path(label),
+                                       _gate_manifest_path(label), wanted, build_gate)
             if status:
                 return status
     return 0
@@ -536,55 +711,76 @@ def identity_checks(entries: list[dict], sources: dict, costs: dict,
         "missing_months", "max_abs_diff", "passed"])
 
 
-def s3_cross_check(entries: list[dict], costs: dict,
-                   tolerance: float = IDENTITY_TOLERANCE) -> pd.DataFrame:
-    """An experiment's own net S3 series against the cost model's, on the same trades.
+CROSS_CHECK_COLUMNS = ["series", "method", "portfolio", "capital", "n_months",
+                       "max_abs_diff", "passed"]
+DISTANCE_COLUMNS = ["series", "method", "portfolio", "capital", "start", "end", "n_months",
+                    "max_abs_diff", "passed"]
+
+
+def _cross_rows(entry: dict, costs: dict,
+                tolerance: float = IDENTITY_TOLERANCE) -> tuple[list[dict], list[str],
+                                                               set[str]]:
+    """One entry's net S3 cross-check rows, the structural problems and the methods seen.
 
     E3 writes ``monthly_returns_net_s3.parquet`` from the runner's trades; the cost model
     recomputes S3 from the same cohort cache.  Both subtract the same drags, so the series
     must agree month for month.  Only the ``(portfolio, capital)`` pairs the file carries
-    are compared; the maximum difference is reported.
+    are compared; the maximum difference is reported.  A file that is absent or carries no
+    method row is a problem, not a silent skip: the check cannot be proven.
     """
-    columns = ["series", "method", "portfolio", "capital", "n_months", "max_abs_diff",
-               "passed"]
-    rows = []
+    path = _resolve(entry["net_s3_cross_check"])
+    if not path.exists():
+        return [], [f"{entry['name']}: {_display(path)} is absent"], set()
+    frame = pd.read_parquet(path)
+    if frame.empty or "method" not in frame.columns:
+        return [], [f"{entry['name']}: {_display(path)} has no method rows"], set()
+    problems: list[str] = []
+    rows: list[dict] = []
+    seen: set[str] = set()
+    for method in sorted(str(name) for name in frame["method"].dropna().unique()):
+        seen.add(method)
+        cost_frame = costs.get((entry["name"], method))
+        if cost_frame is None:
+            problems.append(f"{entry['name']}: method {method!r} has no cost series")
+            continue
+        keys = frame[["portfolio", "capital"]].drop_duplicates()
+        for portfolio, capital in keys.itertuples(index=False):
+            own = _series_from(frame, method=method, wait=DEFAULT_WAIT,
+                               portfolio=str(portfolio), capital=str(capital))
+            model = _series_from(cost_frame, scenario="S3", wait=DEFAULT_WAIT,
+                                 portfolio=str(portfolio), capital=str(capital))
+            common = own.index.intersection(model.index)
+            if len(common):
+                difference = (own.reindex(common) - model.reindex(common)).abs()
+                max_difference = float(difference.max())
+            else:
+                max_difference = float("nan")
+            passed = bool(
+                len(common) == len(own.index) == len(model.index)
+                and np.isfinite(max_difference) and max_difference <= tolerance)
+            rows.append({
+                "series": entry["name"], "method": method,
+                "portfolio": str(portfolio), "capital": str(capital),
+                "n_months": len(common), "max_abs_diff": max_difference,
+                "passed": passed,
+            })
+    return rows, problems, seen
+
+
+def s3_cross_check(entries: list[dict], costs: dict,
+                   tolerance: float = IDENTITY_TOLERANCE) -> pd.DataFrame:
+    """An experiment's own net S3 series against the cost model's, on the same trades.
+
+    The rows of every entry that declares ``net_s3_cross_check``; an absent or empty file
+    contributes no row (the release gate in :func:`assemble` reports it as a failure).
+    """
+    rows: list[dict] = []
     for entry in entries:
-        value = entry.get("net_s3_cross_check")
-        if not value:
+        if not entry.get("net_s3_cross_check"):
             continue
-        path = _resolve(value)
-        if not path.exists():
-            print(f"notice: optional S3 cross-check {_display(path)} is absent; skipped")
-            continue
-        frame = pd.read_parquet(path)
-        if frame.empty or "method" not in frame.columns:
-            continue
-        for method in sorted(str(name) for name in frame["method"].dropna().unique()):
-            cost_frame = costs.get((entry["name"], method))
-            if cost_frame is None:
-                continue
-            keys = frame[["portfolio", "capital"]].drop_duplicates()
-            for portfolio, capital in keys.itertuples(index=False):
-                own = _series_from(frame, method=method, wait=DEFAULT_WAIT,
-                                   portfolio=str(portfolio), capital=str(capital))
-                model = _series_from(cost_frame, scenario="S3", wait=DEFAULT_WAIT,
-                                     portfolio=str(portfolio), capital=str(capital))
-                common = own.index.intersection(model.index)
-                if len(common):
-                    difference = (own.reindex(common) - model.reindex(common)).abs()
-                    max_difference = float(difference.max())
-                else:
-                    max_difference = float("nan")
-                passed = bool(
-                    len(common) == len(own.index) == len(model.index)
-                    and np.isfinite(max_difference) and max_difference <= tolerance)
-                rows.append({
-                    "series": entry["name"], "method": method,
-                    "portfolio": str(portfolio), "capital": str(capital),
-                    "n_months": len(common), "max_abs_diff": max_difference,
-                    "passed": passed,
-                })
-    return pd.DataFrame(rows, columns=columns)
+        part, _problems, _seen = _cross_rows(entry, costs, tolerance)
+        rows.extend(part)
+    return pd.DataFrame(rows, columns=CROSS_CHECK_COLUMNS)
 
 
 def distance_agreement(sources: dict, *, start: str = "2003-01", end: str = "2026-03",
@@ -592,10 +788,8 @@ def distance_agreement(sources: dict, *, start: str = "2003-01", end: str = "202
     """E1's and E2's ``distance`` top-20 series against each other, both capital bases."""
     e1 = sources.get(("e1", "-"))
     e2 = sources.get(("e2", "distance"))
-    columns = ["series", "method", "portfolio", "capital", "start", "end", "n_months",
-               "max_abs_diff", "passed"]
     if e1 is None or e2 is None:
-        return pd.DataFrame(columns=columns)
+        return pd.DataFrame(columns=DISTANCE_COLUMNS)
     rows = []
     for capital in CAPITALS:
         left = _window(_series_from(e1, wait=DEFAULT_WAIT, portfolio=DEFAULT_PORTFOLIO,
@@ -613,7 +807,7 @@ def distance_agreement(sources: dict, *, start: str = "2003-01", end: str = "202
             "n_months": len(common), "max_abs_diff": max_difference,
             "passed": bool(np.isfinite(max_difference) and max_difference <= tolerance),
         })
-    return pd.DataFrame(rows, columns=columns)
+    return pd.DataFrame(rows, columns=DISTANCE_COLUMNS)
 
 
 def _identity_summary(identity: pd.DataFrame) -> pd.DataFrame:
@@ -628,6 +822,183 @@ def _identity_summary(identity: pd.DataFrame) -> pd.DataFrame:
         str(int(low)) if int(low) == int(high) else f"{int(low)}-{int(high)}"
         for low, high in zip(grouped["min_months"], grouped["max_months"])]
     return grouped
+
+
+# --------------------------------------------------------------------------------------
+# Release gates
+# --------------------------------------------------------------------------------------
+#: The check CSVs, in report order, and the artifact each check proves.
+CHECK_CSVS = {
+    "identity": "identity.csv",
+    "distance_agreement": "distance_agreement.csv",
+    "s3_cross_check": "s3_cross_check.csv",
+}
+#: The master-table artifacts a failed check must not leave behind from an earlier run.
+STALE_OUTPUTS = ("master.csv", "master.md", "answer.md", "breakeven.csv")
+#: The comparison figures a failed check must not leave behind either.
+STALE_FIGURES = ("cumulative_top20_gross_vs_net.png", "e2_test_cumulative_net_s3.png",
+                 "breakeven_by_decade.png")
+
+
+def _check(name: str, rows: pd.DataFrame, *, applicable: bool = True,
+           reason: str | None = None) -> dict:
+    """One integrity check's outcome: its rows, whether it applies, and why not.
+
+    An applicable check passes only when it has rows, every row passes and no structural
+    problem (an absent input, a declared method with no row) was found.  A check that does
+    not apply is ``passed = None``, never ``False``: absent is not the same as failed.
+    """
+    failed_rows = int((~rows["passed"].astype(bool)).sum()) if applicable and len(rows) else 0
+    if applicable and reason is None and not len(rows):
+        reason = "no rows"
+    passed = bool(applicable and len(rows) and failed_rows == 0 and reason is None)
+    return {"name": name, "applicable": bool(applicable), "rows": len(rows),
+            "failed_rows": failed_rows, "passed": passed if applicable else None,
+            "reason": reason, "csv": CHECK_CSVS[name], "frame": rows}
+
+
+def _identity_gate(entries: list[dict], sources: dict, methods_by_entry: dict[str, list[str]],
+                   costs: dict) -> dict:
+    """The gross S1 identity: always applicable, every declared series must be provable."""
+    problems = []
+    for entry in entries:
+        name = entry["name"]
+        for method in methods_by_entry.get(name, []):
+            source = sources.get((name, method))
+            if (name, method) not in costs:
+                problems.append(f"{name}/{method}: costs series is absent")
+            elif source is None or source.empty:
+                problems.append(f"{name}/{method}: series has no row")
+    rows = identity_checks(entries, sources, costs)
+    return _check("identity", rows, reason="; ".join(problems) if problems else None)
+
+
+def _distance_gate(entries: list[dict], sources: dict) -> dict:
+    """E1 against E2's distance selection: applicable when both series are present."""
+    names = {entry["name"] for entry in entries}
+    e1 = sources.get(("e1", "-"))
+    e2 = sources.get(("e2", "distance"))
+    if "e1" not in names or e1 is None or e1.empty:
+        return _check("distance_agreement", pd.DataFrame(columns=DISTANCE_COLUMNS),
+                      applicable=False, reason="E1's series is absent")
+    if "e2" not in names or e2 is None or e2.empty:
+        return _check("distance_agreement", pd.DataFrame(columns=DISTANCE_COLUMNS),
+                      applicable=False, reason="E2's distance series is absent")
+    return _check("distance_agreement", distance_agreement(sources))
+
+
+def _cross_gate(entries: list[dict], costs: dict,
+                methods_by_entry: dict[str, list[str]]) -> dict:
+    """Each declared net S3 cross-check: applicable for every present entry that has one."""
+    declaring = [entry for entry in entries if entry.get("net_s3_cross_check")]
+    if not declaring:
+        return _check("s3_cross_check", pd.DataFrame(columns=CROSS_CHECK_COLUMNS),
+                      applicable=False, reason="no present entry declares one")
+    rows: list[dict] = []
+    problems: list[str] = []
+    for entry in declaring:
+        part, entry_problems, seen = _cross_rows(entry, costs)
+        rows.extend(part)
+        problems.extend(entry_problems)
+        for method in methods_by_entry.get(entry["name"], []):
+            if method not in seen:
+                problems.append(f"{entry['name']}: declared method {method!r} has no row")
+    frame = pd.DataFrame(rows, columns=CROSS_CHECK_COLUMNS)
+    return _check("s3_cross_check", frame, reason="; ".join(problems) if problems else None)
+
+
+def integrity_checks(entries: list[dict], sources: dict, methods_by_entry: dict[str, list[str]],
+                     costs: dict) -> list[dict]:
+    """Every declared integrity check, applicable or not, in report order."""
+    return [
+        _identity_gate(entries, sources, methods_by_entry, costs),
+        _distance_gate(entries, sources),
+        _cross_gate(entries, costs, methods_by_entry),
+    ]
+
+
+def _check_frames(checks: list[dict]) -> dict[str, pd.DataFrame]:
+    """The row frame of each check by name."""
+    return {check["name"]: check["frame"] for check in checks}
+
+
+def _write_check_csvs(tables: Path, checks: list[dict]) -> None:
+    """Write every check CSV, so a failure can be read after the run."""
+    for check in checks:
+        check["frame"].to_csv(tables / check["csv"], index=False)
+
+
+def _print_check_status(checks: list[dict]) -> None:
+    """One line per check: its row count and pass, or why it does not apply."""
+    for check in checks:
+        if not check["applicable"]:
+            print(f"{check['name']}: not applicable ({check['reason']})")
+        elif check["passed"]:
+            print(f"{check['name']}: {check['rows']} rows, all pass")
+        elif check["failed_rows"]:
+            print(f"{check['name']}: {check['failed_rows']} of {check['rows']} rows FAIL")
+        else:
+            print(f"{check['name']}: FAIL ({check['reason']})")
+
+
+def _print_failed_rows(checks: list[dict]) -> None:
+    """Every failing row, one line each, so the failure can be pasted."""
+    for check in checks:
+        if not check["applicable"]:
+            continue
+        frame = check["frame"]
+        if frame.empty:
+            continue
+        failed = frame[~frame["passed"].astype(bool)]
+        for _, row in failed.iterrows():
+            cells = ", ".join(f"{column}={row[column]}"
+                              for column in frame.columns if column != "passed")
+            print(f"  {check['name']}: {cells}")
+
+
+def _checks_json(checks: list[dict]) -> dict:
+    """``checks.json``: each check, applicable or not, its row count and whether it passed."""
+    failures = []
+    for check in checks:
+        if check["applicable"] and not check["passed"]:
+            detail = (f"{check['failed_rows']} of {check['rows']} rows failed"
+                      if check["failed_rows"] else check["reason"])
+            failures.append(f"{check['name']}: {detail}")
+    return {
+        "passed": all(check["passed"] for check in checks if check["applicable"]),
+        "checks": [{key: value for key, value in check.items() if key != "frame"}
+                   for check in checks],
+        "failures": failures,
+    }
+
+
+def _checks_summary(checks: list[dict]) -> str:
+    """How many rows of each check passed, for the final summary line."""
+    parts = []
+    for check in checks:
+        if not check["applicable"]:
+            parts.append(f"{check['name']} n/a")
+        else:
+            parts.append(f"{check['name']} {check['rows'] - check['failed_rows']}"
+                         f"/{check['rows']} rows pass")
+    return "checks: " + ", ".join(parts)
+
+
+def _remove_stale_outputs(tables: Path, figures: Path) -> None:
+    """Remove the master, answer, break-even and figure artifacts of an earlier run."""
+    removed = []
+    for name in STALE_OUTPUTS:
+        path = tables / name
+        if path.exists():
+            path.unlink()
+            removed.append(_display(path))
+    for name in STALE_FIGURES:
+        path = figures / name
+        if path.exists():
+            path.unlink()
+            removed.append(_display(path))
+    if removed:
+        print("removed stale outputs: " + ", ".join(removed))
 
 
 # --------------------------------------------------------------------------------------
@@ -817,7 +1188,7 @@ def _master_markdown(master: pd.DataFrame, identity: pd.DataFrame, distance: pd.
         "Top-20 portfolio, one-day wait.  S1 is gross, S2 adds the bid-ask spread and",
         "commissions, S3 also adds the borrow fee.  Means and alphas are monthly decimals;",
         "the report shows means and alphas in percent per month.  Newey-West t-statistics",
-        f"use {int(ext_config().get('newey_west_lags', 6))} lags; Sharpe ratios are annualised.",
+        f"use {newey_west_lags()} lags; Sharpe ratios are annualised.",
         f"`pass` is true only for S3 when the {decision_factor_set} alpha t-statistic is at",
         f"least {threshold:.2f} (the decision rule: factors and costs both survived).",
         "The gate alphas are on the employed capital base.",
@@ -993,7 +1364,11 @@ def _read_csv_if_present(path: Path) -> pd.DataFrame:
 # Assembly and entry point
 # --------------------------------------------------------------------------------------
 def _load_inputs(entries: list[dict]) -> tuple[dict, dict, dict]:
-    """Read every series and every costs table that the config says is present."""
+    """Read every series and every costs table that the config says is present.
+
+    A missing costs table is not raised here: it is an absent input of the identity check,
+    which the release gates turn into a failure with the check CSVs written.
+    """
     sources: dict[tuple[str, str], pd.DataFrame] = {}
     methods_by_entry: dict[str, list[str]] = {}
     for entry in entries:
@@ -1010,12 +1385,8 @@ def _load_inputs(entries: list[dict]) -> tuple[dict, dict, dict]:
             label = _costs_label(entry, method)
             path = _costs_path(label)
             if not path.exists():
-                if entry.get("optional"):
-                    print(f"notice: optional costs {label!r} are absent; skipped")
-                    continue
-                raise FileNotFoundError(
-                    f"costs {_display(path)} are absent; run "
-                    "`python scripts/04_extend.py compare --build`")
+                print(f"notice: costs {label!r} are absent ({_display(path)})")
+                continue
             costs[(entry["name"], method)] = pd.read_parquet(path)
     return sources, methods_by_entry, costs
 
@@ -1060,32 +1431,31 @@ def assemble(entries: list[dict]) -> int:
     except FileNotFoundError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
-    if not costs:
-        print("error: no cost series to compare", file=sys.stderr)
-        return 2
 
     tables = results_dir(EXPERIMENT, "tables")
     figures = results_dir(EXPERIMENT, "figures")
 
-    identity = identity_checks(present, sources, costs)
-    identity.to_csv(tables / "identity.csv", index=False)
-    distance = distance_agreement(sources)
-    if not distance.empty:
-        distance.to_csv(tables / "distance_agreement.csv", index=False)
-    cross = s3_cross_check(present, costs)
-    if not cross.empty:
-        cross.to_csv(tables / "s3_cross_check.csv", index=False)
+    checks = integrity_checks(present, sources, methods_by_entry, costs)
+    frames = _check_frames(checks)
+    identity = frames["identity"]
+    distance = frames["distance_agreement"]
+    cross = frames["s3_cross_check"]
+    _write_check_csvs(tables, checks)
+    (tables / "checks.json").write_text(json.dumps(_checks_json(checks), indent=2) + "\n")
     _print_identity(identity, distance, cross)
-    failed = identity[~identity["passed"]]
-    if len(failed):
-        print(f"\nerror: {len(failed)} identity checks failed (see identity.csv); the net "
-              "series do not come from the source series", file=sys.stderr)
+    _print_check_status(checks)
+    failed = [check for check in checks if check["applicable"] and not check["passed"]]
+    if failed:
+        print("\nerror: integrity checks failed (see checks.json); the comparison is not "
+              "released:", file=sys.stderr)
+        _print_failed_rows(failed)
+        _remove_stale_outputs(tables, figures)
         return 1
 
     factor_sets = [str(name) for name in config.get("gate_factor_sets", [])]
     factors = _factor_frames(factor_sets)
     threshold = float(ext_config("gate")["alpha_t_threshold"])
-    lags = int(ext_config().get("newey_west_lags", 6))
+    lags = newey_west_lags()
     decision_factor_set = str(config.get("decision_factor_set", "ff5_ind"))
     master = assemble_master(
         present, methods_by_entry, costs, factors,
@@ -1122,7 +1492,8 @@ def assemble(entries: list[dict]) -> int:
     for _, row in passed.iterrows():
         print(f"    {row['series']:<12} {row['method']:<15} {row['period']:<12} "
               f"t = {row[f'gate_t_{decision_factor_set}']:.2f}")
-    print(f"  identity: {len(identity)} rows, all pass")
+    print(f"  {_checks_summary(checks)}")
+    print(f"  checks: {_display(tables / 'checks.json')}")
     print(f"  break-even: {_display(tables / 'breakeven.csv')}")
     print(f"  answer: {_display(tables / 'answer.md')}")
     print(f"  figures: {_display(figures)}")

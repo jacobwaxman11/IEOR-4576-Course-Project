@@ -69,6 +69,25 @@ def ext_config(name: str | None = None) -> dict:
     return section[CONFIG_BLOCKS[name]]
 
 
+#: The paper's six Newey-West lags (GGR 2006, Table 1): the default of
+#: ``extension.newey_west_lags``.
+DEFAULT_NEWEY_WEST_LAGS = 6
+
+
+def newey_west_lags() -> int:
+    """The Newey-West lag count every extension statistic uses (``extension.newey_west_lags``).
+
+    The one reader of the shared setting, so the cost model, the gate and the comparison
+    cannot disagree on it, and the manifests can record it (:func:`statistics_settings`).
+    """
+    return int(ext_config().get("newey_west_lags", DEFAULT_NEWEY_WEST_LAGS))
+
+
+def statistics_settings() -> dict:
+    """The shared statistical settings an extension artifact depends on (a manifest part)."""
+    return {"newey_west_lags": newey_west_lags()}
+
+
 def results_dir(name: str, kind: str) -> Path:
     """``results/extension/<name>/<kind>`` (kind: ``tables`` or ``figures``), created."""
     if name not in EXPERIMENTS:

@@ -58,7 +58,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from project.extension import ext_config, results_dir
+from project.extension import ext_config, newey_west_lags, results_dir
 from project.factors import (
     FRENCH_DIR,
     VINTAGE_2005_DIR,
@@ -330,7 +330,7 @@ def gate_series(series: pd.Series, factors: pd.DataFrame, *, factor_set: str, la
                 config: dict, vintages: dict | None = None) -> pd.DataFrame:
     """Gate one monthly series: full sample, subperiods and non-overlapping blocks.
 
-    ``config`` is ``ext_config("gate")``; ``lags`` is ``ext_config()["newey_west_lags"]``.
+    ``config`` is ``ext_config("gate")``; ``lags`` is :func:`project.extension.newey_west_lags`.
     The samples cover only the months the series and the factor set share; when the factor
     set ends first every row carries ``coverage = "partial: factors end YYYY-MM"`` and no
     subperiod or block starts after the factor set's last month.
@@ -431,7 +431,7 @@ def gate_frame(frame: pd.DataFrame, *, wait: int = 1, capital: str = "employed",
     subset["month_end"] = pd.to_datetime(subset["month_end"])
 
     config = ext_config("gate")
-    lags = int(ext_config()["newey_west_lags"])
+    lags = newey_west_lags()
     key_columns = [name for name in KEY_COLUMNS if name in frame.columns]
     if key_columns:
         groups = list(subset.groupby(key_columns, dropna=False, sort=True))
@@ -497,7 +497,7 @@ def render_markdown(table: pd.DataFrame, *, label: str, series_path: str | Path,
                     capital: str, portfolios: tuple[str, ...]) -> str:
     """The human-readable gate report written beside the CSV."""
     config = ext_config("gate")
-    lags = int(ext_config()["newey_west_lags"])
+    lags = newey_west_lags()
     lines = [
         f"# Factor gate: {label}",
         "",
