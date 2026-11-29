@@ -29,6 +29,17 @@ The feature build rides on the shared cohort runner: the selection
 the runner simulates exactly the candidates the features describe, and writes the feature
 table as a side effect of the one cohort load.  One load therefore serves both the features
 and the labels.
+
+Rebuilding
+----------
+The Amihud cache (``cache_dir("e3")/amihud_monthly.parquet``) carries a manifest of the raw
+daily files it was built from and of this module's source.  When the manifest is absent or
+differs, :func:`amihud_monthly` rebuilds the table and writes both files atomically; a
+current cache is read as it is.  The feature tables themselves are guarded by
+:mod:`project.extension.ml`'s feature manifest, which includes this cache's manifest digest.
+``GGR_FORCE_REBUILD=1`` (``project.extension.manifest.force_rebuild``) rebuilds the Amihud
+cache.  Code outside this module is not tracked: after changing it, set
+``GGR_FORCE_REBUILD=1`` once.
 """
 
 from __future__ import annotations
@@ -44,7 +55,7 @@ from statsmodels.tsa.stattools import coint
 
 from project.data import RAW_DAILY_DIR
 from project.evaluation import size_deciles
-from project.extension import cache_dir, runner
+from project.extension import cache_dir, manifest, runner
 from project.extension.selection import (
     industry_map_path,
     sic_industry,
@@ -278,6 +289,35 @@ def _amihud_cache_path() -> Path:
     return cache_dir("e3") / "amihud_monthly.parquet"
 
 
+def amihud_manifest_path() -> Path:
+    """The manifest of the Amihud cache, beside the table it describes."""
+    return _amihud_cache_path().with_name("amihud_monthly.manifest.json")
+
+
+def _amihud_sources() -> list[Path]:
+    """The raw daily files the Amihud table is built from (the per-year parquet files)."""
+    return sorted(path for path in RAW_DAILY_DIR.glob("*.parquet") if path.stem.isdigit())
+
+
+def amihud_manifest() -> dict:
+    """What the cached Amihud table was built from: its raw inputs and this module's source."""
+    return manifest.build(
+        "e3-amihud",
+        inputs=manifest.files_identity(_amihud_sources()),
+        code=manifest.code_identity(["project.extension.ml_features"]),
+    )
+
+
+def _amihud_rebuild_reason(path: Path, wanted: dict) -> str | None:
+    """``None`` when the cached table is current, else a line naming what changed."""
+    if manifest.force_rebuild():
+        return "forced"
+    changed = manifest.differences(manifest.read(path), wanted)
+    if not changed:
+        return None
+    return "manifest absent" if changed == ["absent"] else "changed: " + ", ".join(changed)
+
+
 def amihud_monthly(rebuild: bool = False) -> pd.DataFrame:
     """Monthly sums of the daily Amihud ratio per PERMNO, cached under ``cache_dir("e3")``.
 
@@ -285,14 +325,20 @@ def amihud_monthly(rebuild: bool = False) -> pd.DataFrame:
     month, so a formation-window mean is ``sum(illiq_sum) / sum(days)`` without re-reading
     the 4 GB raw panel.  Columns: ``permno``, ``month`` (see :func:`month_index`),
     ``illiq_sum``, ``days``.  Built once, from ``project.data.RAW_DAILY_DIR``.
+
+    The table's manifest records the raw daily inputs and this module's source.  A cache
+    whose manifest is absent or differs is rebuilt; ``rebuild`` (and
+    ``GGR_FORCE_REBUILD=1``) forces it.  The table and its manifest are written atomically.
     """
     path = _amihud_cache_path()
-    if path.exists() and not rebuild:
-        return pd.read_parquet(path)
+    wanted = amihud_manifest()
+    reason = "forced" if rebuild else _amihud_rebuild_reason(amihud_manifest_path(), wanted)
+    if path.exists():
+        if reason is None:
+            return pd.read_parquet(path)
+        print(f"Amihud cache: {reason}; rebuilding", flush=True)
     frames: list[pd.DataFrame] = []
-    for source in sorted(RAW_DAILY_DIR.glob("*.parquet")):
-        if not source.stem.isdigit():
-            continue
+    for source in _amihud_sources():
         raw = pd.read_parquet(
             source, columns=["permno", "dlycaldt", "dlyprc", "dlyvol", "dlyret"])
         dollar = raw["dlyprc"].abs() * raw["dlyvol"]
@@ -319,6 +365,7 @@ def amihud_monthly(rebuild: bool = False) -> pd.DataFrame:
     temporary = path.with_name(f"{path.stem}.{os.getpid()}.tmp")
     table.to_parquet(temporary, index=False)
     temporary.replace(path)
+    manifest.write(amihud_manifest_path(), wanted)
     return table
 
 
@@ -506,13 +553,16 @@ def load_features(cohorts=None) -> pd.DataFrame:
 # The runner selection that builds the features
 # --------------------------------------------------------------------------------------
 def candidate_selection_factory(*, candidates: int = 200, siccodes=None,
-                                write: bool = True):
+                                write: bool = True, features: str = ""):
     """The runner selection: the paper's top ``candidates`` pairs, features written as it runs.
 
     The pairs returned are the paper's ranking untouched, so the runner simulates exactly the
     candidates the features describe; the feature table is a side effect of the one cohort
-    load the runner already pays for.
+    load the runner already pays for.  ``features`` is the caller's provenance digest (the
+    feature inputs the cache was built from); it is not a selection parameter and is ignored
+    here, so the spec can carry it without a wrapper in another module.
     """
+    del features
 
     def select(prices: pd.DataFrame, context: runner.SelectionContext) -> pd.DataFrame:
         pool = context.candidates.head(int(candidates)).copy()

@@ -836,11 +836,13 @@ def test_the_amihud_cache_is_written_whole_and_leaves_no_temporary_file(tmp_path
 
     built = ml_features.amihud_monthly()
 
-    assert sorted(path.name for path in cache.parent.iterdir()) == [cache.name]
+    assert sorted(path.name for path in cache.parent.iterdir()) == sorted(
+        [cache.name, ml_features.amihud_manifest_path().name])
     pd.testing.assert_frame_equal(pd.read_parquet(cache), built)
     january = built[(built["permno"] == 10001) & (built["month"] == 2001 * 12)]
     assert january["days"].item() == 2
     assert january["illiq_sum"].item() == pytest.approx(0.01 / 1000 + 0.02 / 1000)
-    # The cache is read, not rebuilt, once it exists.
-    monkeypatch.setattr(ml_features, "RAW_DAILY_DIR", tmp_path / "absent")
+    # The cache is read, not rebuilt, once it is current.
+    before = cache.stat().st_mtime_ns
     pd.testing.assert_frame_equal(ml_features.amihud_monthly(), built)
+    assert cache.stat().st_mtime_ns == before

@@ -51,6 +51,31 @@ YYYY-MM/``: ``pairs.parquet``, ``w{wait}_trades.parquet``, ``monthly.parquet`` a
 a cohort whose summary lists the requested waits.  ``aggregate`` then averages the six
 overlapping cohorts into the shared monthly schema plus a ``method`` column.
 
+Rebuilding
+----------
+Every selection of a cache name has a manifest of its own beside the shared
+``cache_meta.json`` stamp (``<cache_name>/<selection>/manifest.json``).  It records the
+selection's ``factory`` and ``params``, the simulate hook and the configuration it reads at
+run time (the copula thresholds and families), the source of the modules that build it (the
+factory's module, the hook's module or ``project.models``, ``project.features``,
+``project.evaluation`` and this module), the identity of the whole processed daily panel,
+the trading-calendar index, the security header the ``same_issuer`` exclusion reads and any
+selection parameter that names an existing file, and the shared settings with the sample
+end.  The ``inputs`` part is independent of the cohort range, so resuming a cache over
+another range reuses it.
+
+``run_period`` checks every selection's manifest before deciding what is pending.  When a
+manifest is absent (an old cache) or differs, it prints one line naming the changed parts,
+deletes **only that selection's** cohort directories under ``<cache_name>/<selection>/`` and
+rebuilds the requested cohorts; the other selections of the same cache name are untouched.
+The manifest is written only after every requested cohort of that selection is cached, so an
+interrupted run is rebuilt next time.  An identical rerun reuses everything and prints that
+it did.
+
+``GGR_FORCE_REBUILD=1`` (``project.extension.manifest.force_rebuild``) makes every check
+fail, so every selection is rebuilt.  Code outside the modules a manifest names is not
+tracked: after changing it, set ``GGR_FORCE_REBUILD=1`` once.
+
 The simulation hook
 -------------------
 ``simulate`` defaults to ``project.models.simulate_cohort``.  A later copula task plugs its
@@ -91,6 +116,9 @@ import numpy as np
 import pandas as pd
 
 from project.data import (
+    DAILY_INDEX_FILE,
+    PROCESSED_DIR,
+    SECURITY_HEADER_FILE,
     formation_columns,
     formation_universe,
     issuer_map,
@@ -104,7 +132,7 @@ from project.evaluation import (
     portfolio_monthly,
     trading_components,
 )
-from project.extension import cache_dir, ext_config
+from project.extension import cache_dir, ext_config, manifest
 from project.features import normalized_prices, select_pairs
 from project.models import CohortResult, simulate_cohort
 from project.paths import ROOT
@@ -117,6 +145,18 @@ WAITS: tuple[int, ...] = (0, 1)
 
 #: The cache stamp of the paper's trading rule (``simulate=None`` in the API).
 DEFAULT_SIMULATE = "project.models:simulate_cohort"
+
+#: Modules whose source a selection's cache depends on, beyond its factory and simulate hook.
+SHARED_CODE_MODULES: tuple[str, ...] = (
+    "project.features",
+    "project.evaluation",
+    "project.extension.runner",
+)
+
+#: The configuration block each simulate hook reads at run time: module -> (block, key).
+SIMULATE_CONFIG: dict[str, tuple[str, str]] = {
+    "project.extension.copula": ("e2", "copula"),
+}
 
 #: The columns a selection must return, in ``select_pairs`` order.
 PAIR_COLUMNS: tuple[str, ...] = ("rank", "permno_1", "permno_2", "distance", "sigma")
@@ -625,17 +665,7 @@ def _stamp_meta(root: Path, cache_name: str, cfg: dict[str, Any], end: Month,
     with no stamp but an existing cache directory is also the paper's rule.
     """
     path = Path(root) / cache_name / "cache_meta.json"
-    want = {
-        "universe": cfg["universe"],
-        "max_stale_share": cfg["max_stale_share"],
-        "same_issuer": cfg["same_issuer"],
-        "trigger_sigma": cfg["trigger_sigma"],
-        "trigger_mult": cfg["trigger_mult"],
-        "short_weights": cfg["short_weights"],
-        "end": month_label(end),
-        "waits": [int(w) for w in waits],
-        "capitals": list(cfg["capitals"]),
-    }
+    want = _settings_part(cfg, end, waits)
     names = [str(name) for name in selections]
     spec = _simulate_spec(simulate)
     if not path.exists():
@@ -687,6 +717,145 @@ def _as_spec(name: str, selection) -> SelectionSpec:
     if isinstance(selection, SelectionSpec):
         return SelectionSpec(name=name, factory=selection.factory, params=selection.params)
     return SelectionSpec(name=name, factory="", params={})
+
+
+# --------------------------------------------------------------------------------------
+# Manifests: what a selection's cached cohorts were built from
+# --------------------------------------------------------------------------------------
+def _selection_identity(selection) -> dict[str, Any]:
+    """The selection's ``factory`` and ``params`` (a plain callable by module:qualname)."""
+    if isinstance(selection, SelectionSpec):
+        return {"factory": str(selection.factory), "params": dict(selection.params)}
+    module = getattr(selection, "__module__", "") or ""
+    name = getattr(selection, "__qualname__", "") or getattr(selection, "__name__", "") or ""
+    return {"factory": f"{module}:{name}" if module and name else "", "params": {}}
+
+
+def _code_modules(identity: Mapping[str, Any], simulate_spec: str) -> list[str]:
+    """The importable modules whose source the selection's cache depends on."""
+    modules = set(SHARED_CODE_MODULES)
+    factory = str(identity.get("factory") or "")
+    if ":" in factory:
+        modules.add(factory.partition(":")[0])
+    if ":" in simulate_spec:
+        modules.add(simulate_spec.partition(":")[0])
+    return sorted(module for module in modules if module)
+
+
+def _simulate_config(simulate_spec: str) -> dict[str, Any]:
+    """The configuration a simulate hook reads at run time (the copula rule's block)."""
+    entry = SIMULATE_CONFIG.get(str(simulate_spec).partition(":")[0])
+    if entry is None:
+        return {}
+    block, key = entry
+    return {f"{block}.{key}": (ext_config(block) or {}).get(key)}
+
+
+def _settings_part(cfg: Mapping[str, Any], end: Month, waits: Iterable[int]) -> dict[str, Any]:
+    """The shared settings and the sample end, as one manifest part."""
+    return {
+        "universe": cfg["universe"],
+        "max_stale_share": cfg["max_stale_share"],
+        "same_issuer": cfg["same_issuer"],
+        "trigger_sigma": cfg["trigger_sigma"],
+        "trigger_mult": cfg["trigger_mult"],
+        "short_weights": cfg["short_weights"],
+        "end": month_label(end),
+        "waits": [int(w) for w in waits],
+        "capitals": list(cfg["capitals"]),
+    }
+
+
+def _input_files(identity: Mapping[str, Any]) -> list[Path]:
+    """Every file a selection can read, independent of the cohort range of this call.
+
+    The whole processed daily panel (a run may read any year of it), the trading-calendar
+    index, the security header the ``same_issuer`` exclusion reads, and any selection
+    parameter that names an existing file (the industry SIC map).  A range-dependent list
+    would rebuild the whole selection whenever the same cache is resumed over another range.
+    """
+    paths = sorted(PROCESSED_DIR.glob("*.parquet"))
+    paths.extend([DAILY_INDEX_FILE, SECURITY_HEADER_FILE])
+    for value in identity["params"].values():
+        if not isinstance(value, str) or not value:
+            continue
+        path = Path(value)
+        try:
+            if path.is_file():
+                paths.append(path)
+        except OSError:  # a digest string long enough to break stat() is not a path
+            continue
+    return paths
+
+
+def _manifest_path(root: Path, cache_name: str, selection: str) -> Path:
+    """``<root>/<cache_name>/<selection>/manifest.json``: the selection's own manifest."""
+    return Path(root) / cache_name / selection / "manifest.json"
+
+
+def selection_manifest(
+    selection,
+    *,
+    cfg: Mapping[str, Any],
+    end_month: Month,
+    waits: Iterable[int],
+    simulate_spec: str,
+) -> dict[str, Any]:
+    """The manifest a selection's cache must have to be reused for this run.
+
+    The ``inputs`` part is the whole processed panel and the files the selection reads, not
+    just the years of the requested cohorts: resuming the same cache over another range
+    must reuse it, not rebuild it.
+    """
+    identity = _selection_identity(selection)
+    return manifest.build(
+        "runner-selection",
+        spec=identity,
+        simulate={"hook": str(simulate_spec), "config": _simulate_config(simulate_spec)},
+        code=manifest.code_identity(_code_modules(identity, simulate_spec)),
+        inputs=manifest.files_identity(_input_files(identity)),
+        settings=_settings_part(cfg, end_month, waits),
+    )
+
+
+def _rebuild_reason(path: Path, wanted: Mapping[str, Any]) -> str | None:
+    """``None`` when the cache is current, else a one-line reason naming what changed."""
+    if manifest.force_rebuild():
+        return "forced"
+    changed = manifest.differences(manifest.read(path), wanted)
+    if not changed:
+        return None
+    if changed == ["absent"]:
+        return "manifest absent"
+    return "changed: " + ", ".join(changed)
+
+
+def _clear_selection(root: Path, cache_name: str, selection: str) -> None:
+    """Delete one selection's cached cohorts (and its manifest), and nothing else."""
+    directory = Path(root) / cache_name / selection
+    if directory.is_dir():
+        shutil.rmtree(directory)
+
+
+def _check_selection_manifests(
+    root: Path,
+    cache_name: str,
+    named: Sequence[tuple[str, Any]],
+    wanted: Mapping[str, Mapping[str, Any]],
+) -> set[str]:
+    """Clear every stale selection and return the names that must be rebuilt."""
+    stale: set[str] = set()
+    for name, _ in named:
+        path = _manifest_path(root, cache_name, name)
+        reason = _rebuild_reason(path, wanted[name])
+        if reason is None:
+            print(f"runner cache {cache_name!r} selection {name!r}: reused", flush=True)
+            continue
+        print(f"runner cache {cache_name!r} selection {name!r}: {reason}; rebuilding",
+              flush=True)
+        _clear_selection(root, cache_name, name)
+        stale.add(name)
+    return stale
 
 
 # --------------------------------------------------------------------------------------
@@ -905,6 +1074,13 @@ def run_period(
     cohorts = cohort_months(start_month, end_month_arg)
     _stamp_meta(root, cache_name, cfg, end_month, waits, simulate=simulate,
                 selections=[name for name, _ in named])
+    simulate_spec = _simulate_spec(simulate)
+    wanted = {
+        name: selection_manifest(selection, cfg=cfg, end_month=end_month, waits=waits,
+                                 simulate_spec=simulate_spec)
+        for name, selection in named
+    }
+    stale = _check_selection_manifests(root, cache_name, named, wanted)
 
     pending = [
         cohort for cohort in cohorts
@@ -918,10 +1094,15 @@ def run_period(
         if parallel:
             specs = [_as_spec(name, selection) for name, selection in named]
             _run_shards(root, cache_name, pending, specs, end_month, waits, workers,
-                        _simulate_spec(simulate))
+                        simulate_spec)
         else:
             _build_in_process(root, cache_name, pending, named, end_month, waits,
                               simulate=simulate)
+    for name, _ in named:
+        if name in stale and cohorts and all(
+                _cohort_cached(root, cache_name, name, cohort[0], cohort[1], waits)
+                for cohort in cohorts):
+            manifest.write(_manifest_path(root, cache_name, name), wanted[name])
     return load_monthly(cache_name, start_month, end_month_arg,
                         [name for name, _ in named], waits=waits, root=root)
 

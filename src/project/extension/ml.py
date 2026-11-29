@@ -42,6 +42,20 @@ Newey-West t), top-20 mean/t/Sharpe on committed and employed capital, the diffe
 the distance baseline with a stationary-bootstrap (Politis-Romano) 95% CI, turnover, and the
 Deflated Sharpe Ratio (Bailey and Lopez de Prado 2014) over the configurations tried.
 
+Caches and rebuilding
+---------------------
+The feature, label, drag and prediction caches each carry a manifest
+(:mod:`project.extension.manifest`) recording what they were built from: the E3
+configuration block, the upstream runner selection's manifest, the cost configuration and
+the source of the modules that build them (and, for features, the Amihud cache's manifest).
+A cache whose manifest is absent or differs is deleted and rebuilt from scratch, and
+nothing in it is reused; a current one is read as it is.  The feature cache also clears its
+upstream ``e3_candidates`` runner selection, so the runner rebuilds the feature tables
+instead of skipping the cohorts.  ``GGR_FORCE_REBUILD=1`` makes every check fail and
+rebuilds every cache.  Code outside the modules a manifest names (``project.extension.ml``,
+``ml_features``, ``costs``) is not tracked: after changing it, set ``GGR_FORCE_REBUILD=1``
+once.
+
 Usage::
 
     python scripts/04_extend.py e3 --stage all --workers 4
@@ -56,6 +70,7 @@ import contextlib
 import itertools
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -68,7 +83,7 @@ import pandas as pd
 from scipy import stats
 
 from project.evaluation import overlap_average, summary_stats
-from project.extension import cache_dir, ext_config, ml_features, results_dir, runner
+from project.extension import cache_dir, ext_config, manifest, ml_features, results_dir, runner
 from project.extension.ml_features import FEATURE_COLUMNS
 from project.paths import ROOT
 
@@ -199,6 +214,128 @@ def _empty_pairs() -> pd.DataFrame:
 
 
 # --------------------------------------------------------------------------------------
+# Manifests: what each cache was built from
+# --------------------------------------------------------------------------------------
+def _manifest_digest(path: Path) -> str | None:
+    """The digest of the stored manifest at ``path``, or ``None`` when there is none."""
+    stored = manifest.read(path)
+    return None if stored is None else stored.get("digest")
+
+
+def _runner_manifest_digest(cache_name: str, selection: str) -> str | None:
+    """The digest of the runner cache manifest an E3 cache was built from."""
+    return _manifest_digest(cache_dir("runner") / cache_name / selection / "manifest.json")
+
+
+def _amihud_manifest_digest() -> str | None:
+    """The digest of the Amihud cache manifest the feature tables were built from."""
+    return _manifest_digest(ml_features.amihud_manifest_path())
+
+
+def features_manifest_path() -> Path:
+    return features_root() / "manifest.json"
+
+
+def labels_manifest_path() -> Path:
+    return labels_root() / "manifest.json"
+
+
+def drags_manifest_path(name: str) -> Path:
+    return drags_root() / name / "manifest.json"
+
+
+def _features_inputs_digest() -> str:
+    """The parts of the feature cache that decide what a feature table contains.
+
+    Carried in the ``e3_candidates`` selection's spec, so the runner rebuilds the cohorts
+    (and rewrites the features) when the E3 configuration, the feature code or the Amihud
+    inputs change.
+    """
+    return manifest.digest({
+        "config": ext_config(EXPERIMENT),
+        "code": manifest.code_identity(["project.extension.ml_features"]),
+        "amihud": _amihud_manifest_digest(),
+    })
+
+
+def features_manifest(cache_name: str = EXPERIMENT) -> dict:
+    """What the feature tables in ``cache_dir("e3")/features`` were built from."""
+    return manifest.build(
+        "e3-features",
+        config=ext_config(EXPERIMENT),
+        runner=_runner_manifest_digest(cache_name, CANDIDATE_SELECTION),
+        code=manifest.code_identity(["project.extension.ml_features"]),
+        amihud=_amihud_manifest_digest(),
+    )
+
+
+def labels_manifest(cache_name: str = EXPERIMENT) -> dict:
+    """What the label files in ``cache_dir("e3")/labels`` were built from."""
+    return manifest.build(
+        "e3-labels",
+        config=ext_config(EXPERIMENT),
+        runner=_runner_manifest_digest(cache_name, CANDIDATE_SELECTION),
+        costs=ext_config("costs"),
+        code=manifest.code_identity(["project.extension.costs", "project.extension.ml"]),
+    )
+
+
+def drags_manifest(name: str, cache_name: str = EXPERIMENT) -> dict:
+    """What one selection's cost-drag files were built from."""
+    return manifest.build(
+        "e3-drags",
+        config=ext_config(EXPERIMENT),
+        runner=_runner_manifest_digest(cache_name, name),
+        costs=ext_config("costs"),
+        code=manifest.code_identity(["project.extension.costs", "project.extension.ml"]),
+    )
+
+
+def _rebuild_reason(path: Path, wanted: dict) -> str | None:
+    """``None`` when the cache is current, else a line naming what changed."""
+    if manifest.force_rebuild():
+        return "forced"
+    changed = manifest.differences(manifest.read(path), wanted)
+    if not changed:
+        return None
+    return "manifest absent" if changed == ["absent"] else "changed: " + ", ".join(changed)
+
+
+def _clear_parquet(directory: Path) -> None:
+    """Delete one cache directory's parquet files (and nothing outside it)."""
+    directory = Path(directory)
+    if directory.is_dir():
+        for path in directory.glob("*.parquet"):
+            path.unlink()
+
+
+def _clear_runner_selection(cache_name: str, selection: str) -> None:
+    """Delete one runner selection's cache, so the runner rebuilds the features."""
+    directory = cache_dir("runner") / cache_name / selection
+    if directory.is_dir():
+        shutil.rmtree(directory)
+
+
+def _prepare_features_cache(cache_name: str = EXPERIMENT) -> bool:
+    """Clear a stale feature cache and its upstream, so the runner rebuilds it."""
+    path = features_manifest_path()
+    wanted = features_manifest(cache_name)
+    reason = _rebuild_reason(path, wanted)
+    if reason is None:
+        print("E3 feature cache: reused", flush=True)
+        return False
+    print(f"E3 feature cache: {reason}; rebuilding", flush=True)
+    _clear_parquet(features_root())
+    _clear_runner_selection(cache_name, CANDIDATE_SELECTION)
+    return True
+
+
+def _write_features_manifest(cache_name: str = EXPERIMENT) -> None:
+    """Record what the feature cache now holds (after the runner has written it)."""
+    manifest.write(features_manifest_path(), features_manifest(cache_name))
+
+
+# --------------------------------------------------------------------------------------
 # Targets
 # --------------------------------------------------------------------------------------
 def costs_available() -> bool:
@@ -303,9 +440,51 @@ def build_labels_and_drags(cohorts, selections, *, workers: int = 4,
 
     ``cache_name`` is the runner cache the trades were simulated into: the main ``e3``
     cache for the full period, ``e3_validate`` for the validate-window simulation.
+
+    The label cache and each selection's drag cache have a manifest; a stale one is cleared
+    (only its own directory) and its cohorts are rebuilt, and the manifest is written once
+    every requested cohort of it is cached.  A current cache is reused, and a cohort whose
+    file is missing is rebuilt without clearing the rest.
     """
-    tasks = [(month, name) for name in selections for month in cohorts]
+    cohorts = list(cohorts)
+    selections = list(selections)
+    if not cohorts or not selections:
+        return
+
+    wanted_labels = None
+    stale_labels = False
+    if write_labels and CANDIDATE_SELECTION in selections:
+        wanted_labels = labels_manifest(cache_name)
+        reason = _rebuild_reason(labels_manifest_path(), wanted_labels)
+        if reason is not None:
+            print(f"E3 label cache: {reason}; rebuilding", flush=True)
+            _clear_parquet(labels_root())
+            stale_labels = True
+
+    wanted_drags: dict[str, dict] = {}
+    stale_drags: set[str] = set()
+    for name in selections:
+        wanted_drags[name] = drags_manifest(name, cache_name)
+        reason = _rebuild_reason(drags_manifest_path(name), wanted_drags[name])
+        if reason is not None:
+            print(f"E3 drag cache {name!r}: {reason}; rebuilding", flush=True)
+            _clear_parquet(drags_root() / name)
+            stale_drags.add(name)
+
+    needed: set[str] = set(stale_drags)
+    if wanted_labels is not None and (
+            stale_labels
+            or any(not (labels_root() / f"{month_label(month)}.parquet").exists()
+                   for month in cohorts)):
+        needed.add(CANDIDATE_SELECTION)
+    for name in selections:
+        if name not in needed and any(
+                not drag_path(name, month).exists() for month in cohorts):
+            needed.add(name)
+
+    tasks = [(month, name) for name in selections if name in needed for month in cohorts]
     if not tasks:
+        print("E3 labels and drags: reused", flush=True)
         return
     shard_dir = Path(tempfile.mkdtemp(prefix="ggr-e3-labels-"))
     batches = _deal(tasks, workers)
@@ -319,9 +498,15 @@ def build_labels_and_drags(cohorts, selections, *, workers: int = 4,
         }) + "\n")
         payloads.append((path, batch))
     _supervise(payloads, workers, "labels")
-    import shutil
-
     shutil.rmtree(shard_dir, ignore_errors=True)
+
+    if stale_labels and wanted_labels is not None and all(
+            (labels_root() / f"{month_label(month)}.parquet").exists() for month in cohorts):
+        manifest.write(labels_manifest_path(), wanted_labels)
+    for name in sorted(stale_drags):
+        if all(drag_path(name, month).exists() for month in cohorts):
+            manifest.write(drags_manifest_path(name), wanted_drags[name])
+
 
 
 def _deal(tasks, workers: int) -> list[list]:
@@ -661,14 +846,23 @@ def top_label_mean(frame: pd.DataFrame, label: str, portfolio_size: int) -> floa
 
 
 def _prediction_stamp(name: str, model: str, params: dict, target: str, cohorts) -> dict:
-    """What a prediction file was produced from, so a stale file is never reused."""
+    """What a prediction file was produced from, so a stale file is never reused.
+
+    Besides the configuration, target and cohorts, it records the feature, label and drag
+    caches the predictions were computed on: a rebuilt upstream cache invalidates them.
+    """
     return {"name": name, "model": model, "params": params, "target": target,
-            "cohorts": [month_label(cohort) for cohort in cohorts]}
+            "cohorts": [month_label(cohort) for cohort in cohorts],
+            "features": _manifest_digest(features_manifest_path()),
+            "labels": _manifest_digest(labels_manifest_path()),
+            "drags": _manifest_digest(drags_manifest_path(name))}
 
 
 def cached_predictions(name: str, model: str, params: dict, target: str, cohorts,
                        scope: str) -> pd.DataFrame | None:
     """The cached predictions of a configuration, or ``None`` if they must be rebuilt."""
+    if manifest.force_rebuild():
+        return None
     frame_path = predictions_root() / name / f"{scope}.parquet"
     stamp_path = predictions_root() / name / f"{scope}.json"
     if not frame_path.exists() or not stamp_path.exists():
@@ -701,14 +895,17 @@ def write_selections(name: str, scored: pd.DataFrame, portfolio_size: int) -> No
         _write_frame(top, selection_path(name, parse_month(cohort)))
 
 
-def model_selection_factory(*, name: str, portfolio_size: int = 20):
+def model_selection_factory(*, name: str, portfolio_size: int = 20,
+                            selection: str = ""):
     """The runner selection: the model's top-``portfolio_size`` pairs of this cohort.
 
     The scores are precomputed by :func:`write_selections`; a cohort before the first
     predictable month has no file and returns the empty selection, so the runner reports no
     portfolio for it and the overlap average uses the cohorts the model could rank.
+    ``selection`` is the digest of those selection files, carried by :func:`model_spec` so
+    the runner's manifest changes when they do; the factory reads the files themselves.
     """
-    del portfolio_size  # the file already holds exactly the selected pairs
+    del portfolio_size, selection  # the file already holds exactly the selected pairs
 
     def select(prices, context) -> pd.DataFrame:
         path = selection_path(name, (context.year, context.month))
@@ -720,9 +917,17 @@ def model_selection_factory(*, name: str, portfolio_size: int = 20):
 
 
 def model_spec(name: str) -> runner.SelectionSpec:
-    """The subprocess-rebuildable spec of one model selection."""
-    return runner.SelectionSpec(name, "project.extension.ml:model_selection_factory",
-                                {"name": name})
+    """The subprocess-rebuildable spec of one model selection.
+
+    The spec carries the digest of the selection files under ``selection_dir(name)``, so a
+    new model, a retrained score or a changed selection under the same name changes the
+    runner's manifest and rebuilds that selection's cache.
+    """
+    params: dict = {"name": name}
+    directory = selection_dir(name)
+    if directory.exists():
+        params["selection"] = manifest.digest(manifest.files_identity(directory))
+    return runner.SelectionSpec(name, "project.extension.ml:model_selection_factory", params)
 
 
 # --------------------------------------------------------------------------------------
@@ -880,22 +1085,26 @@ def stage_features(cfg: dict, section: dict, args) -> None:
     """Build the candidate features, labels' trades and the distance baseline."""
     start = args.start or section["splits"]["train"][0]
     end = args.end or section["splits"]["test"][1]
+    # Every shard worker reads the Amihud cache.  Build it here, once, before they start,
+    # so they never race to build (and read) the same file, and before the feature manifest
+    # is computed (it carries the Amihud cache's digest).
+    ml_features.amihud_monthly()
+    _prepare_features_cache(EXPERIMENT)
     specs = {
         CANDIDATE_SELECTION: runner.SelectionSpec(
             CANDIDATE_SELECTION,
             "project.extension.ml_features:candidate_selection_factory",
-            {"candidates": int(cfg.get("candidates", 200))}),
+            {"candidates": int(cfg.get("candidates", 200)),
+             "features": _features_inputs_digest()}),
         DISTANCE: runner.SelectionSpec(
             DISTANCE, "project.extension.selection:distance_factory"),
     }
     # The simulation always runs to the sample end, so every cohort's trading window is the
     # full six months even when the build is restricted to a range of cohorts.
     print(f"features: cohorts {start}..{end}, selections {list(specs)}", flush=True)
-    # Every shard worker reads the Amihud cache.  Build it here, once, before they start,
-    # so they never race to build (and read) the same file.
-    ml_features.amihud_monthly()
     runner.run_period(start, end, specs, end_month=section["splits"]["test"][1],
                       cache_name=EXPERIMENT, workers=args.workers)
+    _write_features_manifest(EXPERIMENT)
 
 
 def stage_labels(cfg: dict, section: dict, args) -> None:
