@@ -13,9 +13,9 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "scripts"))
+sys.path.insert(0, str(REPO / "src"))
 
-import score_wrapper
+from project import score_wrapper
 
 CHECK = REPO / "report" / "replication" / "REPLICATION_CHECK.md"
 

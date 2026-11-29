@@ -22,12 +22,7 @@ DECILE_SETS = {"d3": ((0, 1, 2), (7, 8, 9)), "d2": ((0, 1), (8, 9)), "d1": ((0,)
 LEGS = ("losers_only", "losers_minus_winners", "winners_minus_losers", "winners_only")
 def load_audit():
     """The audit module: Table 8's system and the implied-covariance arithmetic."""
-    path = ROOT / "scripts" / "audit_reversal_factor.py"
-    spec = importlib.util.spec_from_file_location("audit_reversal_factor", path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+    return importlib.import_module("project.reversal_audit")
 
 
 def french_deciles(french_dir: Path) -> dict[str, pd.DataFrame]:
