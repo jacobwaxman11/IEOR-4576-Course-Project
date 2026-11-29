@@ -143,6 +143,12 @@ def test_sensitivity_flags_on_the_command_line(monkeypatch):
         seen.update(vars(args))
         raise SystemExit(0)
 
+    # The driver stops at guard_factor_inputs, before it parses the formation
+    # options, when the French factor archives are missing or still Git LFS
+    # pointers.  That guard is about the data, not about argv, so report the
+    # files as readable: this test then runs the same in a checkout with or
+    # without them, and test_lfs_guard.py keeps the guard's own coverage.
+    monkeypatch.setattr(rep, "factor_problem_files", lambda paths=None: [])
     monkeypatch.setattr(rep, "formation_options", stop)
     for argv, want in ((["x"], ("industrials", False)),
                        (["x", "--waste-sic", "utilities", "--long-delisting-loss"], ("utilities", True))):
