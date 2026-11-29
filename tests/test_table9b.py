@@ -6,10 +6,8 @@ paper's Panel B out of the PDF and checks the typed targets against it.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import shutil
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -18,11 +16,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PDF = ROOT / "pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf"
-_spec = importlib.util.spec_from_file_location("pdftxt", ROOT / "scripts" / "claims" / "pdftxt.py")
-pdftxt = importlib.util.module_from_spec(_spec)
-sys.modules["pdftxt"] = pdftxt
-_spec.loader.exec_module(pdftxt)
-
+from project.claims import data_path, pdftxt
 from project.models import simulate_cohort
 from project.recalls import adjusted_volume, high_volume_days, volume_thresholds
 
@@ -136,7 +130,7 @@ def test_paper_targets_are_the_pdf_text():
     """table9b_paper.json's Panel B cells equal what pdftxt reads off the PDF."""
     lines = pdftxt.paper_lines(str(PDF))
     parsed = pdftxt.panel_b_values(lines)
-    typed = json.loads((ROOT / "scripts" / "claims" / "table9b_paper.json").read_text())
+    typed = json.loads(data_path("table9b_paper.json").read_text())
     typed = typed["table9_panel_b"]
     for portfolio, stats in parsed.items():
         for key, value in stats.items():

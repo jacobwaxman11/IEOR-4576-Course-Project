@@ -9,9 +9,10 @@ import pytest
 from project.recalls import adjusted_volume
 from project.specification import validate_cache_identity
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/claims"))
-import table7
-from table9b_recalls import VolumeSource, volume_wide
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from project.claims import table7
+from project.claims.table9b_recalls import VolumeSource, volume_wide
 
 
 def test_observed_volume_needs_valid_adjustment():

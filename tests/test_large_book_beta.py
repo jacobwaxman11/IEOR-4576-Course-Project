@@ -24,9 +24,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "scripts" / "claims"))
 
-from project.paths import WRDS_API_DIR  # noqa: E402
+from project.paths import WRDS_API_DIR
 
 _spec = importlib.util.spec_from_file_location(
     "large_book_beta", ROOT / "scripts" / "experiments" / "large_book_beta.py")

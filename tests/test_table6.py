@@ -6,7 +6,6 @@ crossing, a delisting, a stock's last row, the end of the trading period), the
 rank scatter, the portfolio and monthly aggregation, and the decile draw.
 """
 
-import importlib.util
 import json
 import sys
 from datetime import date
@@ -19,23 +18,11 @@ from numpy.testing import assert_allclose
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "scripts" / "claims"))
 
-import t6_engine as eng
-
+from project.claims import t6_engine as eng
+from project.claims import table6_random_pairs as t6
 from project.evaluation import cohort_monthly
 
-
-def _driver():
-    path = ROOT / "scripts" / "claims" / "table6_random_pairs.py"
-    spec = importlib.util.spec_from_file_location("table6_random_pairs", path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["table6_random_pairs"] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-t6 = _driver()
 DATES = pd.bdate_range("2020-01-01", periods=8)
 
 
@@ -253,7 +240,7 @@ def test_month_codes_round_trip():
 
 
 def test_paper_targets_match_the_pdf():
-    import table6_report as report
+    from project.claims import table6_report as report
 
     targets = report.json.loads(report.TARGETS.read_text())
     if not report.PDF.exists():
@@ -272,7 +259,7 @@ def test_table1_baseline_is_the_pdf_table1():
     import shutil
     import subprocess
 
-    import table6_report as report
+    from project.claims import table6_report as report
 
     pdf = Path(__file__).resolve().parents[1] / report.json.loads(
         report.TARGETS.read_text())["source"]["pdf"]

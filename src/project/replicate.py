@@ -1628,8 +1628,7 @@ def table6_from_cache(cache_root: Path) -> pd.DataFrame:
             f"{root} holds a --close {params.get('close_rule')} run; the scored Table 6 is "
             "the primary reading, --close true (REVIEW_NOTES section 54)"
         )
-    sys.path.insert(0, str(ROOT / "scripts" / "claims"))
-    import table6_report
+    from project.claims import table6_report
 
     stats, _diffs, _meta = table6_report.collect(root, int(params["reps"]))
     frame = pd.DataFrame(index=list(PAPER_TABLE6), columns=list(TABLE6_PORTS), dtype=float)
