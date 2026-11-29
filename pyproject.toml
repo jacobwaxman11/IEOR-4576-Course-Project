@@ -27,6 +27,13 @@ dev = ["pytest", "ruff", "jupyter", "python-pptx>=1.0"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# The paper targets (*.json) and the Table 6 report template (*.md) are data the
+# claims modules read through project.claims.data_path, not documentation, so a
+# built wheel must carry them: without this table the wheel holds the 15 claims
+# modules and none of their five data files (#159).
+[tool.setuptools.package-data]
+"project.claims" = ["data/*.json", "data/*.md"]
+
 [tool.ruff]
 line-length = 100
 
