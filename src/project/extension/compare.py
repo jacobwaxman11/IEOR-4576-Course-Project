@@ -569,8 +569,14 @@ def _reuse_or_rebuild(kind: str, label: str, output: Path, manifest_path: Path,
 
 
 def build_inputs(entries: list[dict], workers: int,
-                 replication_root: Path | None = None) -> int:
-    """Create every missing input, in the task's order, through the owning modules."""
+                 replication_root: Path | None = None, *,
+                 only: list[str] | None = None) -> int:
+    """Create every missing input, in the task's order, through the owning modules.
+
+    ``only`` restricts the builds (the experiment, its costs and its gate) to the named
+    series, so ``make all`` can cost each series as soon as that series exists instead
+    of after the last one.  The replication's series must exist either way.
+    """
     replication = _replication_entry(entries)
     if replication is None or not _series_path(replication).exists():
         print("error: the replication's monthly series is absent; run "
@@ -582,6 +588,13 @@ def build_inputs(entries: list[dict], workers: int,
 
     root_args = ([] if replication_root is None
                  else ["--replication-root", str(replication_root)])
+    if only is not None:
+        unknown = sorted(set(only) - {entry["name"] for entry in entries})
+        if unknown:
+            print(f"error: unknown series {unknown}; known: "
+                  f"{', '.join(entry['name'] for entry in entries)}", file=sys.stderr)
+            return 2
+        entries = [entry for entry in entries if entry["name"] in only]
 
     for entry in entries:
         name = entry["name"]
@@ -1536,13 +1549,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--replication-root", type=Path, default=REPLICATION_DIR,
                         help="replication cache root holding vol_common and the side caches "
                              f"(default: {REPLICATION_DIR.relative_to(ROOT)})")
+    parser.add_argument("--only", default=None,
+                        help="with --build: build only these comma-separated series' inputs "
+                             "(experiment, costs, gate) and stop before the master table")
     args = parser.parse_args(argv)
 
     workers = cap_workers(args.workers)
     entries = _entries()
+    only = ([name.strip() for name in args.only.split(",") if name.strip()]
+            if args.only else None)
+    if only is not None and not args.build:
+        print("error: --only needs --build", file=sys.stderr)
+        return 2
     if args.build:
-        status = build_inputs(entries, workers, args.replication_root)
-        if status:
+        status = build_inputs(entries, workers, args.replication_root, only=only)
+        if status or only is not None:
             return status
     return assemble(entries)
 

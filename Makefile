@@ -199,11 +199,108 @@ docs: check-env
 deck: check-env
 	$(PYTHON) report/build_final_deck.py
 
+# `make all` runs the chain as a dependency graph, JOBS steps at a time: steps that
+# do not depend on each other run together.  data -> the base replication cache
+# (vol_common) -> Tables 9B and 6; Table 9A, delist100, E2 and E3 need only the data.
+# benchmark (and outputs) needs every replication cache; E1 and each series' costs
+# follow it; the master table needs every series' costs, and docs and the deck come
+# last.  Each step still shards its cohorts over
+# WORKERS children, so the peak is about JOBS x WORKERS shards: keep it inside the
+# node's memory (JOBS=2 WORKERS=4 is 8 shards of about 0.6 GB).  The stamps only order
+# one run: `all` deletes them first, so every step re-runs and its own manifests decide
+# what to rebuild, exactly as the sequential chain did.
+JOBS ?= 2
+STAMPS := results/.make
+STEP = @mkdir -p $(STAMPS) && touch $@
+
 all: check-env
-	+$(MAKE) --no-print-directory data PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
-	+$(MAKE) --no-print-directory replicate PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
+	rm -rf $(STAMPS)
+	+$(MAKE) --no-print-directory -j$(JOBS) --output-sync=line $(STAMPS)/deck \
+		PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
+
+$(STAMPS)/data:
+	$(PYTHON) scripts/01_get_data.py --source lfs
+	$(PYTHON) scripts/02_build_dataset.py --sic-cache
+	$(STEP)
+
+$(STAMPS)/repl-base: $(STAMPS)/data
+	$(PYTHON) scripts/03_replicate.py --universe vol_common --workers $(WORKERS) \
+		--cache-root $(REPL)/vol_common --steps tables
+	$(STEP)
+
+$(STAMPS)/table9a: $(STAMPS)/data
+	$(PYTHON) scripts/03_replicate.py --steps tables --size-deciles-top 3 --workers $(WORKERS) \
+		--cache-root $(REPL)/vol_common_top3 \
+		--out-root $(REPL)/vol_common_top3_out
+	$(STEP)
+
+$(STAMPS)/delist100: $(STAMPS)/data
+	$(PYTHON) scripts/03_replicate.py --steps tables --long-delisting-loss --workers $(WORKERS) \
+		--cache-root $(REPL)/vol_common_delist100 \
+		--out-root $(REPL)/vol_common_delist100_out
+	$(STEP)
+
+$(STAMPS)/table9b: $(STAMPS)/repl-base
+	$(PYTHON) scripts/claims/table9b_recalls.py run --workers $(WORKERS) --reading R1 \
+		--cache-root $(REPL)/vol_common \
+		--out-root $(REPL)/vol_common_recalls_r1
+	$(STEP)
+
+$(STAMPS)/table6: $(STAMPS)/repl-base
+	$(PYTHON) scripts/claims/table6_random_pairs.py --mode run --reps 200 \
+		--committed-capital book-share --workers $(WORKERS) \
+		--cache-root $(REPL)/vol_common \
+		--out-root $(REPL)/vol_common_t6_book
+	$(STEP)
+
+$(STAMPS)/benchmark: $(STAMPS)/repl-base $(STAMPS)/table9a $(STAMPS)/table9b \
+		$(STAMPS)/table6 $(STAMPS)/delist100
 	+$(MAKE) --no-print-directory benchmark PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
 	+$(MAKE) --no-print-directory outputs PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
-	+$(MAKE) --no-print-directory extension PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
+	$(STEP)
+
+# E1 cross-checks the replication's published tables, which benchmark and outputs
+# rewrite, so it starts after them; so does the replication's costs step.
+$(STAMPS)/e1: $(STAMPS)/benchmark
+	$(PYTHON) scripts/04_extend.py e1 --build --workers $(WORKERS) --replication-root $(REPL)
+	$(STEP)
+
+$(STAMPS)/e2: $(STAMPS)/data
+	$(PYTHON) scripts/04_extend.py e2 --workers $(WORKERS)
+	$(STEP)
+
+$(STAMPS)/e3: $(STAMPS)/data
+	$(PYTHON) scripts/04_extend.py e3 --workers $(WORKERS)
+	$(STEP)
+
+# Each series is costed and gated as soon as it exists (compare --build --only), so
+# only E3's costs wait for E3; the final compare reuses them all by manifest.
+COMPARE_ONLY = $(PYTHON) scripts/04_extend.py compare --build --workers $(WORKERS) \
+	--replication-root $(REPL) --only
+
+$(STAMPS)/costs-replication: $(STAMPS)/benchmark
+	$(COMPARE_ONLY) replication
+	$(STEP)
+
+$(STAMPS)/costs-e1: $(STAMPS)/e1
+	$(COMPARE_ONLY) e1
+	$(STEP)
+
+$(STAMPS)/costs-e2: $(STAMPS)/e2 $(STAMPS)/benchmark
+	$(COMPARE_ONLY) e2
+	$(STEP)
+
+$(STAMPS)/costs-e3: $(STAMPS)/e3 $(STAMPS)/benchmark
+	$(COMPARE_ONLY) e3
+	$(STEP)
+
+$(STAMPS)/compare: $(STAMPS)/costs-replication $(STAMPS)/costs-e1 $(STAMPS)/costs-e2 \
+		$(STAMPS)/costs-e3
+	$(PYTHON) scripts/04_extend.py compare --build --workers $(WORKERS) \
+		--replication-root $(REPL)
+	$(STEP)
+
+$(STAMPS)/deck: $(STAMPS)/benchmark $(STAMPS)/compare
 	+$(MAKE) --no-print-directory docs PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
 	+$(MAKE) --no-print-directory deck PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
+	$(STEP)
