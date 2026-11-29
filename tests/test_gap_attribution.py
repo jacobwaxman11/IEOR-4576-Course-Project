@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import importlib.util
 import math
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -37,7 +36,7 @@ from project.gap_attribution import (
     pair_attribution,
     tail_attribution,
 )
-from project.paths import ROOT
+from project.paths import REPLICATION_DIR, ROOT
 
 REPLICATION_TABLES = ROOT / "results" / "replication" / "tables"
 TAILS = REPLICATION_TABLES / "gap_attribution_tails.csv"
@@ -51,8 +50,7 @@ def _series(values: list[float], start: str = "2000-01-31") -> pd.Series:
 
 
 def _replication_root() -> Path:
-    env = os.environ.get("REPL") or os.environ.get("GGR_SHARED_REPLICATION")
-    return Path(env) if env else ROOT / "data" / "processed" / "replication"
+    return REPLICATION_DIR
 
 
 def _cohorts_root() -> Path:

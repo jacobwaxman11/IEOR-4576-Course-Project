@@ -36,7 +36,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -54,7 +53,7 @@ from project.factors import (
     vintage,
     vintage_dir,
 )
-from project.paths import ROOT
+from project.paths import DATA_DIR, REPLICATION_DIR
 
 #: The paper's Table 7, parsed from the PDF and checked against it by ``table7_paper``.
 paper7 = paper_module.load()
@@ -90,11 +89,10 @@ ROW_LABELS = (
 )
 NW_LAGS = table7_core.NW_LAGS
 T_CRIT = 1.96
-#: The shared replication cache, used when this checkout has none (read-only).
-_SHARED_REPLICATION = Path(os.environ.get("GGR_SHARED_REPLICATION")
-                           or ROOT / "data" / "processed" / "replication")
-#: The shared data tree, for the pulled copies of the Git LFS factor archives.
-_SHARED_DATA_ROOT = Path(os.environ.get("GGR_SHARED_DATA_ROOT") or ROOT / "data")
+#: The shipped replication cache, used when this checkout has none (read-only).
+_SHARED_REPLICATION = REPLICATION_DIR
+#: The data tree, for the pulled copies of the Git LFS factor archives.
+_SHARED_DATA_ROOT = DATA_DIR
 
 
 # --------------------------------------------------------------------------------------
@@ -149,10 +147,10 @@ def french_dir_or_none(explicit: str | None = None) -> Path:
     The directory is ``project.factors.vintage_dir()``: ``data/raw/french_vintage_2005`` for the
     paper's 2005 files (committed whole, never LFS), ``data/raw/french`` for today's.
     ``data/raw/french`` is Git LFS: in a fresh checkout every archive is a 130-byte
-    pointer. The shared tree keeps the pulled copies under the gitignored
-    ``data/raw/public/french`` (the same local download cache that feeds the panel), so a
-    worktree that has not run ``git lfs pull`` (no ``git-lfs`` binary on this host) reads
-    them from there. The choice is printed with the numbers it produced.
+    pointer. The gitignored ``data/raw/public/french`` keeps the pulled copies (the same
+    local download cache that feeds the panel), so a worktree that has not run
+    ``git lfs pull`` (no ``git-lfs`` binary on this host) reads them from there. The
+    choice is printed with the numbers it produced.
     """
     if explicit:
         return Path(explicit)
@@ -309,8 +307,9 @@ def resolve_cache(cache_root: str | None, universe: str) -> Path:
     """The universe cache to read; ``--cache-root`` redirects it, as the driver does.
 
     A checkout with no local cohort cache (a fresh ``git archive`` copy, or a worktree
-    that shares the panel) reads the shared tree, the way ``project.data.PROCESSED_DIR``
-    falls back for the panel. Read-only either way: this script never writes a cache.
+    whose ``data/`` is a symlink to a shared tree) reads the checkout's own replication
+    tree, ``project.paths.REPLICATION_DIR``. Read-only either way: this script never
+    writes a cache.
     """
     if cache_root:
         rep.CACHE_ROOT_OVERRIDE = Path(cache_root).resolve()

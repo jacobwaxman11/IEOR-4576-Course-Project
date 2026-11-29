@@ -109,7 +109,6 @@ def test_an_explicit_input_panel_is_stamped_by_its_provenance(tmp_path, monkeypa
     panel = tmp_path / "siz"
     panel.mkdir()
     (panel / "source.json").write_text('{"return_convention": "SIZ"}')
-    monkeypatch.setenv("GGR_PROCESSED_DIR", str(panel))
     monkeypatch.setattr(data, "PROCESSED_DIR", panel)
     other = rep.formation_options(argparse.Namespace(**_BASE_OPTIONS))
     assert other["processed_source"]["return_convention"] == "SIZ"

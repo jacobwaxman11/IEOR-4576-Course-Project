@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from project.paths import ROOT, WRDS_API_DIR
+from project.paths import PROCESSED_PANEL_DIR, ROOT, WRDS_API_DIR
 
 WRDS_HOST = "wrds-pgdata.wharton.upenn.edu"
 WRDS_PORT = 9737
@@ -125,31 +125,25 @@ def pin_arrow_threads() -> None:
         pass
 
 
-# The processed panel is large and shared across checkouts: when the local
-# copy is absent, fall back to the shared tree named by GGR_SHARED_PROCESSED
-# (unset by default, so this checkout's own panel is the only candidate).
-_SHARED_PROCESSED = os.environ.get("GGR_SHARED_PROCESSED")
-_PROCESSED_CANDIDATES = [ROOT / "data" / "processed" / "crsp"]
-if _SHARED_PROCESSED:
-    _PROCESSED_CANDIDATES.append(Path(_SHARED_PROCESSED))
-PROCESSED_DIR = next(
-    (base / "daily" for base in _PROCESSED_CANDIDATES if (base / "daily").exists()),
-    _PROCESSED_CANDIDATES[0] / "daily",
-)
-# An explicit experiment input overrides the local default, unlike the shared
-# checkout fallback. Children inherit it, so every cohort reads the same vintage.
-if os.environ.get("GGR_PROCESSED_DIR"):
-    PROCESSED_DIR = Path(os.environ["GGR_PROCESSED_DIR"]).resolve()
+#: The panel ``load_daily`` reads. It is this checkout's own processed tree, or
+#: the tree a run points it at directly (tests do that to stage a panel).
+PROCESSED_DIR = PROCESSED_PANEL_DIR
+_DEFAULT_PROCESSED_DIR = PROCESSED_PANEL_DIR
 
 
 def processed_source_identity() -> dict | None:
-    """Stamp explicitly selected panels by their acquisition manifest, not a path alone."""
-    if not os.environ.get("GGR_PROCESSED_DIR"):
-        return None  # Existing CIZ cache stamps remain readable.
+    """Stamp a panel that ``PROCESSED_DIR`` moves off the default, by its manifest.
+
+    A path alone does not identify a data vintage, so a run against another panel
+    is stamped with the sha256 of its ``source.json`` and its return convention.
+    The default panel returns ``None``: existing CIZ cache stamps remain readable.
+    """
+    if Path(PROCESSED_DIR) == _DEFAULT_PROCESSED_DIR:
+        return None
     import hashlib
     import json
 
-    path = PROCESSED_DIR / "source.json"
+    path = Path(PROCESSED_DIR) / "source.json"
     if not path.exists():
         raise FileNotFoundError(f"Explicit processed panel requires provenance: {path}")
     payload = path.read_bytes()
@@ -488,9 +482,7 @@ def formation_universe(
     return pd.Index(keep.sort_values(), name="permno")
 
 
-SECURITY_HEADER_FILE = Path(os.environ.get(
-    "GGR_ISSUER_HEADER", WRDS_API_DIR / "security_info_header.parquet"
-))
+SECURITY_HEADER_FILE = WRDS_API_DIR / "security_info_header.parquet"
 
 
 def issuer_map(path: Path = SECURITY_HEADER_FILE) -> pd.Series:

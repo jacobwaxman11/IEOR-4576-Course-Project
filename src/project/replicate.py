@@ -3844,8 +3844,9 @@ def formation_options(args: argparse.Namespace) -> dict:
             args.share_classes, getattr(args, "share_classes_file", None)))
         if digest:
             options["share_classes_map"] = digest
-    # A panel chosen with GGR_PROCESSED_DIR (another data vintage) is stamped by its
-    # provenance file, so its cohorts never share a cache with the default panel's.
+    # A panel chosen by moving ``project.data.PROCESSED_DIR`` off the default
+    # (another data vintage) is stamped by its provenance file, so its cohorts
+    # never share a cache with the default panel's.
     source = processed_source_identity()
     if source is not None:
         options["processed_source"] = source

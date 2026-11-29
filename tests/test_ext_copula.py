@@ -13,9 +13,7 @@ absent.
 from __future__ import annotations
 
 import inspect
-import os
 import warnings
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -38,6 +36,7 @@ from project.extension.copula import (
     trade_decisions,
 )
 from project.models import simulate_cohort
+from project.paths import REPLICATION_DIR
 
 # The Student-t CDF integral warns about unattainable roundoff at a few points
 # while still returning an accurate value; the derivative check allows 1e-6.
@@ -476,10 +475,7 @@ def test_unknown_family_is_rejected():
 # --------------------------------------------------------------------------- #
 def _staged_inputs(month: str):
     """The staged cohort's pairs, formation returns and trading returns, or skip."""
-    repl = os.environ.get("REPL")
-    if not repl:
-        pytest.skip("REPL is not set: the staged replication cache is unavailable")
-    cohort = Path(repl) / "vol_common" / "cohorts" / month
+    cohort = REPLICATION_DIR / "vol_common" / "cohorts" / month
     if not (cohort / "pairs.parquet").exists():
         pytest.skip(f"staged cohort {month} is unavailable")
     from project.data import PROCESSED_DIR, load_daily, trading_calendar

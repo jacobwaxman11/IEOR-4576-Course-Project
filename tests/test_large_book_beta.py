@@ -14,7 +14,6 @@ absent, like the other conformance-adjacent tests in this suite.
 from __future__ import annotations
 
 import importlib.util
-import os
 import sys
 from pathlib import Path
 
@@ -25,15 +24,14 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from project.paths import WRDS_API_DIR
+from project.paths import REPLICATION_DIR, WRDS_API_DIR
 
 _spec = importlib.util.spec_from_file_location(
     "large_book_beta", ROOT / "scripts" / "experiments" / "large_book_beta.py")
 large_book_beta = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(large_book_beta)
 
-COHORTS = Path(os.environ.get("GGR_SHARED_REPLICATION")
-               or ROOT / "data" / "processed" / "replication") / "vol_common" / "cohorts"
+COHORTS = REPLICATION_DIR / "vol_common" / "cohorts"
 
 
 COHORT_SAMPLE = ("1963-07", "1975-01", "1990-06", "1999-12", "2002-06")

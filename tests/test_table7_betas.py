@@ -11,7 +11,6 @@ world in which they were, run the regressions, and require the moments back.
 from __future__ import annotations
 
 import importlib.util
-import os
 import sys
 from pathlib import Path
 
@@ -29,6 +28,7 @@ _spec.loader.exec_module(table7_betas)
 
 sys.path.insert(0, str(ROOT / "src"))
 from project.factors import factor_regression
+from project.paths import REPLICATION_DIR
 
 
 def _world(seed: int = 7, n: int = 2000, n_columns: int = 8):
@@ -163,8 +163,7 @@ def test_the_corrected_identity_recovers_our_own_factor():
     loadings are ours, and the reversal factor's market beta is known (+1.2172) because one
     series produced all eight columns. Skipped where the cache is absent.
     """
-    cache_root = Path(os.environ.get("GGR_SHARED_REPLICATION")
-                      or ROOT / "data" / "processed" / "replication") / "vol_common"
+    cache_root = REPLICATION_DIR / "vol_common"
     if not (cache_root / "cohorts").is_dir():
         pytest.skip("no vol_common cohort cache")
     cache = table7_betas.load_cache("vol_common", str(cache_root))

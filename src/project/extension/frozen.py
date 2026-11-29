@@ -9,8 +9,8 @@ The engine is the replication driver itself: ``scripts/03_replicate.py`` is impo
 read-only, and its ``Job``/``run_jobs`` build the cohorts and its ``load_summaries``/
 ``aggregate`` build the strategy series, so E1 cannot run a different rule. The cohort
 options are read from the shipped ``vol_common`` cache's stamp
-(``$REPL/vol_common/cohorts/cache_meta.json``) and asserted to reproduce that stamp
-exactly; nothing here restates a flag.
+(``<replication-root>/vol_common/cohorts/cache_meta.json``) and asserted to reproduce
+that stamp exactly; nothing here restates a flag.
 
 Cohorts 2002-08..2002-12 are rebuilt untruncated (the replication's were cut at
 2002-12), so 2003-01..2003-05 average six cohorts like every later month.
@@ -38,7 +38,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -55,7 +54,7 @@ from project.factors import (
     load_factors,
     load_losers_only,
 )
-from project.paths import ROOT
+from project.paths import REPLICATION_DIR
 
 EXPERIMENT = "e1"
 UNIVERSE = "vol_common"
@@ -85,17 +84,13 @@ def driver():
     return _DRIVER
 
 
-def shipped_cache_root() -> Path:
-    """The shipped replication tree, read-only: ``$REPL``, else ``$GGR_SHARED_REPLICATION``.
+def shipped_cache_root(replication_root: Path | None = None) -> Path:
+    """The shipped replication tree, read-only: ``--replication-root``, else this checkout's.
 
-    The last fallback is this checkout's own ``data/processed/replication``, the
-    Makefile's default ``REPL``.
+    The default is ``project.paths.REPLICATION_DIR``; the Makefile passes its ``REPL``
+    parameter here, and nothing is read from the environment.
     """
-    for var in ("REPL", "GGR_SHARED_REPLICATION"):
-        value = os.environ.get(var)
-        if value:
-            return Path(value).expanduser()
-    return ROOT / "data" / "processed" / "replication"
+    return REPLICATION_DIR if replication_root is None else Path(replication_root)
 
 
 def cache_root() -> Path:
@@ -108,13 +103,13 @@ def cohort_root() -> Path:
     return cache_root() / "cohorts"
 
 
-def shipped_stamp() -> dict:
+def shipped_stamp(replication_root: Path | None = None) -> dict:
     """The shipped ``vol_common`` cache's option stamp (``cohorts/cache_meta.json``)."""
-    path = shipped_cache_root() / UNIVERSE / "cohorts" / "cache_meta.json"
+    path = shipped_cache_root(replication_root) / UNIVERSE / "cohorts" / "cache_meta.json"
     if not path.exists():
         raise SystemExit(
-            f"the shipped {UNIVERSE} cache has no stamp at {path}; point REPL (or "
-            "GGR_SHARED_REPLICATION) at the replication cache root")
+            f"the shipped {UNIVERSE} cache has no stamp at {path}; point "
+            "--replication-root at the replication cache root")
     return json.loads(path.read_text())
 
 
@@ -171,7 +166,7 @@ def _driver_namespace(options: dict) -> argparse.Namespace:
     )
 
 
-def configure():
+def configure(replication_root: Path | None = None):
     """Point the driver at E1's cache and assert its stamp is the shipped one.
 
     Returns ``(driver module, options, stamp)``. The driver regenerates the shipped
@@ -185,7 +180,7 @@ def configure():
         raise SystemExit(
             f"configs/config.yaml asks for universe {configured['universe']!r}; this "
             f"module's frozen cache is {UNIVERSE!r}")
-    stamp = shipped_stamp()
+    stamp = shipped_stamp(replication_root)
     options = options_from_stamp(stamp)
     drv.FORMATION_OPTIONS = drv.formation_options(_driver_namespace(options))
     want = drv._expected_meta(options["continued"])
@@ -219,14 +214,14 @@ def cohorts() -> list[tuple[int, int]]:
     return driver().cohort_months(start, last)
 
 
-def build(workers: int = 4) -> int:
+def build(workers: int = 4, replication_root: Path | None = None) -> int:
     """Build the E1 cohorts that are missing, with the replication engine.
 
     Resumable: a cohort whose ``summary.json`` already lists every wait is skipped, so a
     rerun after an interruption continues where the last one stopped. Returns the number
     of cohorts this call built.
     """
-    drv, options, stamp = configure()
+    drv, options, stamp = configure(replication_root)
     cfg = ext_config(EXPERIMENT)
     waits = tuple(int(w) for w in cfg["waits"])
     end = sample_end()
@@ -264,13 +259,13 @@ def build(workers: int = 4) -> int:
     return len(jobs)
 
 
-def aggregate() -> dict:
+def aggregate(replication_root: Path | None = None) -> dict:
     """The driver's own aggregation of the E1 cache.
 
     Returns the driver's ``aggregate`` output plus the inputs it read, so every table
     below is a view of one aggregation and cannot disagree with the others.
     """
-    drv, options, _stamp = configure()
+    drv, options, _stamp = configure(replication_root)
     drv.verify_cache(UNIVERSE, options["continued"])
     waits = tuple(int(w) for w in ext_config(EXPERIMENT)["waits"])
     end = sample_end()
@@ -387,7 +382,7 @@ def coverage(labels: list[tuple[int, int]], end: tuple[int, int]) -> pd.DataFram
 # --------------------------------------------------------------------------------------
 # Series, Table 1
 # --------------------------------------------------------------------------------------
-def replication_series() -> pd.DataFrame:
+def replication_series(replication_root: Path | None = None) -> pd.DataFrame:
     """The replication's monthly series for 1963-2002, in the shared schema.
 
     The published ``results/replication/tables/monthly_returns.parquet`` is the file the
@@ -403,8 +398,8 @@ def replication_series() -> pd.DataFrame:
           "shipped cache (run `make benchmark` to publish it)", file=sys.stderr)
     saved = drv.CACHE_ROOT_OVERRIDE
     try:
-        drv.CACHE_ROOT_OVERRIDE = shipped_cache_root() / UNIVERSE
-        options = options_from_stamp(shipped_stamp())
+        drv.CACHE_ROOT_OVERRIDE = shipped_cache_root(replication_root) / UNIVERSE
+        options = options_from_stamp(shipped_stamp(replication_root))
         drv.verify_cache(UNIVERSE, options["continued"])
         windows = sample_windows()
         labels = drv.cohort_months(drv.parse_month(windows["replication"][0]),
@@ -679,7 +674,7 @@ def table4(replication: pd.DataFrame, strategy: dict, waits) -> pd.DataFrame:
 # --------------------------------------------------------------------------------------
 # The 2002-08..2002-12 equivalence proof
 # --------------------------------------------------------------------------------------
-def overlap_check() -> pd.DataFrame:
+def overlap_check(replication_root: Path | None = None) -> pd.DataFrame:
     """The rebuilt overlap cohorts against the shipped ones, month by month.
 
     For each of the five cohorts the replication cut at 2002-12, every monthly row up to
@@ -687,10 +682,10 @@ def overlap_check() -> pd.DataFrame:
     maximum is the largest absolute difference over all rows of that capital; the pairs
     are compared too, because the two builds must have selected the same pairs.
     """
-    configure()
+    configure(replication_root)
     replication_end = sample_windows()["replication"][1]
     cutoff = month_end_of(replication_end)
-    shipped_dir = shipped_cache_root() / UNIVERSE / "cohorts"
+    shipped_dir = shipped_cache_root(replication_root) / UNIVERSE / "cohorts"
     e1_dir = cohort_root()
     rows = []
     for year, month in cohorts():
@@ -1075,23 +1070,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workers", type=int, default=4,
                         help="cohort build workers (default 4, the node's cap)")
     parser.add_argument("--no-figures", action="store_true", help="skip the figures")
+    parser.add_argument("--replication-root", type=Path, default=REPLICATION_DIR,
+                        help="replication cache root holding vol_common and the side caches "
+                             "(default: data/processed/replication)")
     args = parser.parse_args(argv)
 
     workers = max(1, min(int(args.workers), 4))
     if workers != args.workers:
         print(f"note: {args.workers} workers requested; the node cap is 4, using {workers}")
     if args.build:
-        build(workers)
+        build(workers, args.replication_root)
 
     tables = results_dir(EXPERIMENT, "tables")
     figures = results_dir(EXPERIMENT, "figures")
-    _drv, _options, stamp = configure()
+    _drv, _options, stamp = configure(args.replication_root)
     print(f"E1 cache stamp matches the shipped {UNIVERSE} stamp: "
           f"{json.dumps(stamp, sort_keys=True)}")
 
-    result = aggregate()
+    result = aggregate(args.replication_root)
     waits = result["waits"]
-    replication = replication_series()
+    replication = replication_series(args.replication_root)
 
     monthly = monthly_returns(result["strategy"], waits)
     monthly.to_parquet(tables / "monthly_returns.parquet", index=False)
@@ -1105,7 +1103,7 @@ def main(argv: list[str] | None = None) -> int:
     table1_side_by_side(long).to_csv(tables / "table1_side_by_side.csv")
 
     e1_trading = trading_table(result["labels"], result["summaries"])
-    replication_trading = _shipped_trading()
+    replication_trading = _shipped_trading(args.replication_root)
     frame2 = table2(e1_trading, replication_trading)
     frame2.to_csv(tables / "table2_periods.csv")
 
@@ -1124,7 +1122,7 @@ def main(argv: list[str] | None = None) -> int:
     cohort_table(result["labels"], result["summaries"], result["end"]).to_csv(
         tables / "cohorts.csv", index=False)
 
-    check = overlap_check()
+    check = overlap_check(args.replication_root)
     check.to_csv(tables / "overlap_check.csv", index=False)
 
     cross = cross_checks(long, frame2, replication, result["strategy"], waits)
@@ -1178,7 +1176,7 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _shipped_trading() -> pd.DataFrame | None:
+def _shipped_trading(replication_root: Path | None = None) -> pd.DataFrame | None:
     """The replication's per-cohort Table 2 inputs, read from its shipped cache.
 
     Read-only, and optional: a checkout without the shipped cache still gets E1's own
@@ -1189,7 +1187,7 @@ def _shipped_trading() -> pd.DataFrame | None:
     start, last = drv.parse_month(windows["replication"][0]), drv.parse_month(
         windows["replication"][1])
     labels = drv.cohort_months(start, last)
-    root = shipped_cache_root() / UNIVERSE / "cohorts"
+    root = shipped_cache_root(replication_root) / UNIVERSE / "cohorts"
     summaries = []
     for year, month in labels:
         path = root / f"{year:04d}-{month:02d}" / "summary.json"

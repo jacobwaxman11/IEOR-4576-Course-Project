@@ -205,7 +205,7 @@ Five are impossibilities, one line each:
 
 One command reproduces the 865-cell score from the built caches, in about 60 s:
 
-    R=${GGR_SHARED_REPLICATION:-data/processed/replication}
+    R=data/processed/replication
     OMP_NUM_THREADS=2 python scripts/03_replicate.py --universe vol_common \
       --aggregate-only --workers 1 --cache-root $R/vol_common --table9a-cache $R/vol_common_top3 \
       --table9b-cache $R/vol_common_recalls_r1 --table6-cache $R/vol_common_t6_book \
@@ -218,8 +218,8 @@ names for its own out-root.) `python` is the checkout's virtualenv -- `make` put
 `PATH` -- and `OMP_NUM_THREADS=2` keeps the BLAS pool small on a shared host. It needs two things:
 
 - **The built caches.** Point `R` at the directory holding them: `data/processed/replication` in a
-  full checkout, or a shared tree through `GGR_SHARED_REPLICATION` (with `GGR_SHARED_DATA_RAW` and
-  `GGR_SHARED_PROCESSED` pointing at the CRSP trees). Under it, `vol_common` is the 474 cohorts,
+  full checkout, or the same tree reached through a symlinked `data/` (README, "Keeping the data
+  elsewhere"). Under it, `vol_common` is the 474 cohorts,
   `vol_common_top3` Table 9 A, `vol_common_recalls_r1` Table 9 B, `vol_common_t6_book` Table 6 and
   `vol_common_delist100` footnote 4; the last four carry 138 of the 865 cells, so leave one out and
   its section is dropped.

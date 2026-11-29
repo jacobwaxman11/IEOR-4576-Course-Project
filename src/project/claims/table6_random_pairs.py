@@ -79,12 +79,10 @@ from project.data import formation_columns, formation_universe, load_daily, trad
 from project.evaluation import overlap_average, portfolio_monthly, summary_stats
 from project.features import normalized_prices
 from project.models import CohortResult
-from project.paths import ROOT
+from project.paths import REPLICATION_DIR, ROOT, WRDS_API_DIR
 
-SHARED_CACHE = Path(os.environ.get("GGR_SHARED_REPLICATION")
-                    or ROOT / "data" / "processed" / "replication") / "vol_common"
-SHARED_MONTHLY = Path(os.environ.get("GGR_SHARED_DATA_RAW")
-                      or ROOT / "data" / "raw") / "wrds_api" / "monthly_stocks.parquet"
+SHARED_CACHE = REPLICATION_DIR / "vol_common"
+SHARED_MONTHLY = WRDS_API_DIR / "monthly_stocks.parquet"
 PAPER_TARGETS = data_path("table6_paper.json")
 
 #: Portfolios of Table 6: ranks 1-5, 1-20, 101-120 and the top 120 pairs.

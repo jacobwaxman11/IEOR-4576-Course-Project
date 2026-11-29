@@ -20,14 +20,13 @@ check's own printed cells.
 
     python scripts/experiments/claim_sensitivity.py [--report PATH] [--csv PATH]
 
-Writes report/replication/claims/CLAIM_SENSITIVITY.md and claim_sensitivity.csv. Without a
-cache in this checkout, ``GGR_SHARED_REPLICATION`` names the replication directory to read.
+Writes report/replication/claims/CLAIM_SENSITIVITY.md and claim_sensitivity.csv. Every path
+is this checkout's own, through ``project.paths``; nothing is read from the environment.
 """
 
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from pathlib import Path
 
@@ -50,6 +49,7 @@ from project.factors import (
     load_factors,
     load_losers_only,
 )
+from project.paths import REPLICATION_DIR
 
 PORTFOLIOS = ("top5", "top20", "101-120", "all")
 LAGS = (0, 6, 12)
@@ -125,48 +125,31 @@ def _is_lfs_pointer(path: Path) -> bool:
         return True
 
 
-def _env_dir(name: str) -> Path | None:
-    value = os.environ.get(name, "").strip()
-    return Path(value) if value else None
-
-
 def shared_replication() -> Path:
-    """The shipped replication cache: this checkout's own, else ``$GGR_SHARED_REPLICATION``.
+    """The shipped replication cache: this checkout's own ``project.paths`` tree.
 
-    No path is assumed: a checkout without the cache and without the variable fails here
-    with the two paths it looked at rather than at the first missing cohort.
+    Fails here, naming the path it looked at, rather than at the first missing cohort.
     """
-    probe = Path("vol_common") / "cohorts"
-    local = ROOT / "data" / "processed" / "replication"
-    if (local / probe).is_dir():
-        return local
-    named = _env_dir("GGR_SHARED_REPLICATION")
-    if named is not None and (named / probe).is_dir():
-        return named
+    probe = REPLICATION_DIR / "vol_common" / "cohorts"
+    if probe.is_dir():
+        return REPLICATION_DIR
     raise SystemExit(
-        f"claim_sensitivity.py: no replication cache at {local / probe}"
-        + (f" or at {named / probe}" if named is not None else "")
-        + "; build one or point GGR_SHARED_REPLICATION at a checkout that has one")
+        f"claim_sensitivity.py: no replication cache at {probe}; build one with `make replicate`")
 
 
 def french_dir() -> Path:
-    """French's factor archives: the checkout's own, else ``$GGR_SHARED_DATA_ROOT``'s copy."""
+    """French's factor archives from this checkout's ``data/raw/french``."""
     probe = "F-F_Research_Data_Factors_CSV.zip"
     if not _is_lfs_pointer(FRENCH_DIR / probe):
         return FRENCH_DIR
-    named = _env_dir("GGR_SHARED_DATA_ROOT")
-    shared = named / "raw" / "public" / "french" if named is not None else None
-    if shared is not None and not _is_lfs_pointer(shared / probe):
-        return shared
     raise SystemExit(
-        f"claim_sensitivity.py: French's factor archives in {FRENCH_DIR} are Git LFS pointers"
-        + (f" and {shared} has none" if shared is not None else " and GGR_SHARED_DATA_ROOT is unset")
-        + "; pull them (git lfs pull) or point GGR_SHARED_DATA_ROOT at a checkout that has them")
+        f"claim_sensitivity.py: French's factor archives in {FRENCH_DIR} are Git LFS pointers; "
+        "pull them (git lfs pull)")
 
 
 def load_cache() -> tuple[dict[tuple[str, str], pd.Series], pd.DataFrame]:
     """Wait-1 strategy series per (portfolio, capital), and one row per cohort's summary."""
-    if not (ROOT / "data" / "processed" / "replication" / "vol_common" / "cohorts").exists():
+    if not (REPLICATION_DIR / "vol_common" / "cohorts").exists():
         rep.CACHE_ROOT_OVERRIDE = shared_replication() / "vol_common"
     cohorts = rep.cohort_months((1963, 7), (2002, 12))
     monthly, summaries = rep.load_summaries(cohorts, "vol_common")

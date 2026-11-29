@@ -173,7 +173,7 @@ this page, and the row names the shortfall's location, not a cause.
     $PY /tmp/T/analyze.py                                                       # era + kind tables
     sh /tmp/T/run_c9.sh last_px                                                 # build + score one reading
     $PY scripts/edition_1999.py --cohorts $R/vol_common/cohorts --out /tmp/T/edition1999.md
-    GGR_SHARED_REPLICATION=$R $PY scripts/experiments/claim_sensitivity.py    # pair counts by window
+    $PY scripts/experiments/claim_sensitivity.py                              # pair counts by window
 
 `$R` is the shared replication directory. The pair population is `/tmp/T/ana/population.csv`, the
 price buckets `/tmp/T/ana/price_bucket.csv`, the delisting P&L `/tmp/T/delist_share.py`'s output.

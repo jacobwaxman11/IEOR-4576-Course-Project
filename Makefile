@@ -73,8 +73,9 @@
 
 export PATH := $(CURDIR)/.venv/bin:$(PATH)
 
-# The interpreter, the shared cache root and the cohort-build width, so the
-# targets can run against a checkout whose .venv and caches live elsewhere:
+# The interpreter, the replication cache root and the cohort-build width, so
+# the targets can run against a checkout whose .venv and caches live elsewhere
+# (a symlinked data/ tree needs neither PYTHON nor REPL changed):
 #   make all PYTHON=/path/.venv/bin/python REPL=/path/data/processed/replication \
 #     WORKERS=4
 PYTHON ?= python
@@ -92,12 +93,12 @@ conformance-full:
 build:
 	python scripts/02_build_dataset.py
 
-# Build everything from the committed files.  The two overrides point the
-# shared-cache fallbacks at a path that cannot exist, so project.paths and
-# project.data resolve this checkout's own data tree on any host.
+# Build everything from the committed files.  Every path resolves through
+# project.paths to this checkout's own data tree, so no environment variable
+# is needed on any host.
 data:
-	GGR_SHARED_DATA_RAW=/nonexistent/data GGR_SHARED_PROCESSED=/nonexistent/data $(PYTHON) scripts/01_get_data.py --source lfs
-	GGR_SHARED_DATA_RAW=/nonexistent/data GGR_SHARED_PROCESSED=/nonexistent/data $(PYTHON) scripts/02_build_dataset.py --sic-cache
+	$(PYTHON) scripts/01_get_data.py --source lfs
+	$(PYTHON) scripts/02_build_dataset.py --sic-cache
 
 build-data: data
 
@@ -158,7 +159,8 @@ replicate:
 
 extension:
 	$(PYTHON) scripts/04_extend.py e3 --workers $(WORKERS)
-	REPL=$(REPL) $(PYTHON) scripts/04_extend.py compare --build --workers $(WORKERS)
+	$(PYTHON) scripts/04_extend.py compare --build --workers $(WORKERS) \
+		--replication-root $(REPL)
 
 docs:
 	$(PYTHON) scripts/docs_sync.py --outputs

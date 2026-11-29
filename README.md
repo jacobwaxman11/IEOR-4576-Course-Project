@@ -318,20 +318,22 @@ Re-downloading with your own WRDS credentials (the alternative):
    `data/raw/public/`.
 3. `python scripts/02_build_dataset.py` — clean and merge the analysis panel.
 
-## Environment variables
+## Keeping the data elsewhere
 
-`src/project/paths.py` resolves every path relative to the checkout; these variables let a
-checkout read a shared tree instead. They are all optional.
+`src/project/paths.py` resolves every path to this checkout's own tree, and no path is read
+from the environment: `make all` on a fresh clone needs no variable at all. A machine that
+keeps the data in a shared tree points this checkout at it with symlinks, which Git ignores:
 
-| Variable | Meaning | Default |
-| --- | --- | --- |
-| `GGR_SHARED_DATA_RAW` | A shared `data/raw` tree, read only when this checkout has no CRSP directory under `data/raw` and the shared tree has one. | unset: this checkout's own `data/raw` |
-| `GGR_SHARED_PROCESSED` | A shared processed CRSP panel, the directory that holds the daily panel. | unset: this checkout's own `data/processed/crsp` |
-| `GGR_PROCESSED_DIR` | An explicit processed panel directory (a different data vintage); overrides both defaults and is stamped by `project.data.processed_source_identity`. | unset |
-| `GGR_SHARED_REPLICATION` | A shared replication cache root holding `vol_common` and the side caches. | unset: `data/processed/replication` |
-| `GGR_SHARED_DATA_ROOT` | A shared `data` tree for factor archives and review caches. | unset: this checkout's own `data` |
-| `GGR_VENV_PYTHON` | The interpreter that `run_benchmark` and `score_wrapper` re-exec on. | `sys.executable` (no re-exec) |
-| `GGR_REPLICATION` | The replication cache root that `scripts/experiments/conventions_865.py` reads. | unset: `data/processed/replication` |
+```sh
+ln -s /path/to/shared/data/raw/wrds_api data/raw/wrds_api
+ln -s /path/to/shared/data/processed/crsp data/processed/crsp
+ln -s /path/to/shared/data/processed/replication data/processed/replication
+```
+
+Link only the generated trees this checkout lacks; the committed LFS files under `data/raw/`
+stay in the checkout. The replication cache root remains a `make` parameter, `REPL` (default
+`data/processed/replication`), which the Makefile passes to the extension commands as
+`--replication-root`; the interpreter is the `PYTHON` parameter.
 
 ## Reproduce
 

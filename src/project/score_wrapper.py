@@ -43,7 +43,6 @@ ROOT = Path.cwd()
 VERIFY = ROOT / "scripts"
 OUT = ROOT / "eval" / "score.json"
 CHECK = ROOT / "results" / "replication" / "tables" / "replication_check.md"
-VENV_PYTHON = os.environ.get("GGR_VENV_PYTHON") or sys.executable
 
 REBUILD_FILES = [
     "src/project/evaluation.py",
@@ -148,7 +147,7 @@ def run_driver(args: list[str], label: str) -> tuple[bool, str]:
     env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
     started = time.time()
     proc = subprocess.run(
-        [VENV_PYTHON, "scripts/03_replicate.py", *args],
+        [sys.executable, "scripts/03_replicate.py", *args],
         cwd=ROOT, env=env, capture_output=True, text=True, timeout=2100, check=False,
     )
     elapsed = time.time() - started

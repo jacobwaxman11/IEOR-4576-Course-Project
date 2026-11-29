@@ -30,7 +30,7 @@ Costs
 The cost model (``project.extension.costs``) is the only place a net series is made; this
 module never re-simulates a return.  It runs the cost model on each cohort cache:
 
-* the replication's cache (``$REPL/vol_common/cohorts``, else the checkout's own);
+* the replication's cache (``--replication-root``, this checkout's own by default);
 * E1's cache (the frozen rule's 2002-08..2026-03 cohorts, so 2003-01..2003-05 average six
   overlapping cohorts exactly as E1's own series does);
 * each E2 method's cache (copula's own selection directory included);
@@ -130,7 +130,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -148,7 +147,7 @@ from project.extension import (
     statistics_settings,
 )
 from project.factors import factor_regression, factor_tstats
-from project.paths import ROOT
+from project.paths import REPLICATION_DIR, ROOT
 
 EXPERIMENT = "compare"
 #: The scenarios of the proposal's cost model, in order.  S0 (wait zero) is not compared:
@@ -209,17 +208,17 @@ def _replication_entry(entries: list[dict]) -> dict | None:
     return next((entry for entry in entries if entry["name"] == "replication"), None)
 
 
-def _replication_cohorts_root() -> Path:
-    """``$REPL/vol_common/cohorts``, else the checkout's own replication cache."""
-    base = os.environ.get("REPL") or os.environ.get("GGR_SHARED_REPLICATION")
-    root = Path(base).expanduser() if base else ROOT / "data" / "processed" / "replication"
+def _replication_cohorts_root(replication_root: Path | None = None) -> Path:
+    """``<replication-root>/vol_common/cohorts`` (this checkout's own cache by default)."""
+    root = REPLICATION_DIR if replication_root is None else Path(replication_root)
     return root / "vol_common" / "cohorts"
 
 
-def _cohorts_root(entry: dict, method: str) -> Path:
+def _cohorts_root(entry: dict, method: str, replication_root: Path | None = None) -> Path:
     """The cohort cache root a costs label is built from (the method's directory for E2)."""
     value = entry.get("cohorts_root")
-    root = _replication_cohorts_root() if value is None else _resolve(value)
+    root = (_replication_cohorts_root(replication_root) if value is None
+            else _resolve(value))
     return root if method == "-" else root / method
 
 
@@ -403,9 +402,10 @@ def _costs_view(entry: dict, method: str, source_root: Path) -> Path:
     return cost_views.runner_view(source_root, root)
 
 
-def _costs_cohorts_root(entry: dict, method: str) -> Path:
+def _costs_cohorts_root(entry: dict, method: str,
+                        replication_root: Path | None = None) -> Path:
     """The cache root the cost model runs on, adapting the runner's schema when needed."""
-    root = _cohorts_root(entry, method)
+    root = _cohorts_root(entry, method, replication_root)
     if entry.get("cache_schema") != "shared":
         return root
     return _costs_view(entry, method, root)
@@ -565,7 +565,8 @@ def _reuse_or_rebuild(kind: str, label: str, output: Path, manifest_path: Path,
     return None
 
 
-def build_inputs(entries: list[dict], workers: int) -> int:
+def build_inputs(entries: list[dict], workers: int,
+                 replication_root: Path | None = None) -> int:
     """Create every missing input, in the task's order, through the owning modules."""
     replication = _replication_entry(entries)
     if replication is None or not _series_path(replication).exists():
@@ -575,6 +576,9 @@ def build_inputs(entries: list[dict], workers: int) -> int:
         return 2
 
     from project.extension import costs, frozen, gate, selection
+
+    root_args = ([] if replication_root is None
+                 else ["--replication-root", str(replication_root)])
 
     for entry in entries:
         name = entry["name"]
@@ -589,7 +593,7 @@ def build_inputs(entries: list[dict], workers: int) -> int:
             continue
         if name == "e1" and not _e1_complete(entry):
             print("building E1 (frozen rule, 2003-2026) ...", flush=True)
-            status = frozen.main(["--build", "--workers", str(workers)])
+            status = frozen.main(["--build", "--workers", str(workers), *root_args])
             if status:
                 return status
         elif name == "e2":
@@ -622,11 +626,11 @@ def build_inputs(entries: list[dict], workers: int) -> int:
             label = _costs_label(entry, method)
             # The manifest identifies the source cache; the run adapts the runner's
             # schema into a read-through view, rebuilt here only when costs are rebuilt.
-            source_root = _cohorts_root(entry, method)
+            source_root = _cohorts_root(entry, method, replication_root)
             wanted = _costs_manifest(entry, method, label, source_root)
 
             def build_costs(entry=entry, method=method, label=label) -> int:
-                root = _costs_cohorts_root(entry, method)
+                root = _costs_cohorts_root(entry, method, replication_root)
                 print(f"  cohorts {_display(root)}", flush=True)
                 return costs.main([
                     "--cohorts-root", str(root),
@@ -1501,7 +1505,7 @@ def assemble(entries: list[dict]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """``python scripts/04_extend.py compare [--build] [--workers N]``."""
+    """``python scripts/04_extend.py compare [--build] [--workers N] [--replication-root DIR]``."""
     parser = argparse.ArgumentParser(
         prog="04_extend.py compare",
         description="One master table: every series gross and net of costs, through the "
@@ -1510,6 +1514,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="create missing inputs through the other experiments' mains")
     parser.add_argument("--workers", type=int, default=3,
                         help="workers for the builds compare drives (default 3, node cap 4)")
+    parser.add_argument("--replication-root", type=Path, default=REPLICATION_DIR,
+                        help="replication cache root holding vol_common and the side caches "
+                             f"(default: {REPLICATION_DIR.relative_to(ROOT)})")
     args = parser.parse_args(argv)
 
     workers = max(1, min(int(args.workers), 4))
@@ -1517,7 +1524,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"note: {args.workers} workers requested; the node cap is 4, using {workers}")
     entries = _entries()
     if args.build:
-        status = build_inputs(entries, workers)
+        status = build_inputs(entries, workers, args.replication_root)
         if status:
             return status
     return assemble(entries)

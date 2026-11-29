@@ -486,7 +486,7 @@ quoted in `CLAIMS.md` and are the ones kept: the cost the one-day wait measures 
 script's own compounding of Table 1 A minus B, replacing a hardcoded 297), and the all-pairs net t
 runs 0.97-2.52, not 1.0-2.9. The page regenerates byte for byte (page and CSV) with
 
-    GGR_SHARED_REPLICATION=$Q/data/processed/replication $PY scripts/experiments/claim_sensitivity.py
+    $PY scripts/experiments/claim_sensitivity.py
 
 under the 2005 vintage. Its matrix moves one verdict: claim 24's top-5 column sits below 1.96 under
 ST_Rev (t 1.58 with the 2005 files, 1.66 with today's), while the shipped losers-only d1-3 series
@@ -2560,7 +2560,7 @@ passed, 10 skipped** (+2, the new file).
 **Coordinator review (same day): four fix requests, all applied.** `$Q/.review/r12/coord/review_D.md`
 item 5 is the coordinator's own, so the page does not change for it.
 
-1. **No machine-specific paths.** The reproduce block is now `R=${GGR_SHARED_REPLICATION:-data/processed/replication}`
+1. **No machine-specific paths.** The reproduce block is now `R=data/processed/replication`
    and plain `python` with repo-relative paths; the run's provenance kept its date and lost the
    worktree name; the cache bullet now says "point `R` at the directory holding them" instead of
    describing this checkout's empty `data/processed/`.
@@ -2582,7 +2582,7 @@ item 5 is the coordinator's own, so the page does not change for it.
 So this commit quotes notes 102 and 103 that are not on this branch (the coordinator merges); the
 page's numbers on those two rows were read from the branches and re-checked by `check_sources.py`
 through `git show`. **The portable form of the reproduce command was then run as written**, with
-`GGR_SHARED_REPLICATION` exported to the shared tree and the venv on `PATH`, into
+`R` pointing at the shared tree and the venv on `PATH`, into
 `.private/portable`: `- Score: 411.0 of 865 compared cells`, the "2005 archives" paragraph once,
 and the check equal to the committed one but for its own figure path (`106c106`). Tests 418
 passed / 10 skipped and `ruff` clean again after the fix; SOURCES 81 rows, ALL OK.

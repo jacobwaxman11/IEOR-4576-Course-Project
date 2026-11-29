@@ -98,7 +98,7 @@ from project.claims.table9b_recalls import (
 from project.data import pin_arrow_threads
 from project.evaluation import overlap_average, portfolio_monthly, summary_stats
 from project.models import simulate_cohort
-from project.paths import ROOT
+from project.paths import REPLICATION_DIR, ROOT
 
 #: The five contract eras of the era census (contract T3's ``eras.csv``).
 ERAS: tuple[tuple[str, tuple[int, int], tuple[int, int]], ...] = (
@@ -115,9 +115,8 @@ ALL = "all"
 #: the paper's per-month unit; the per-day number is the measured one.
 TRADING_DAYS_PER_MONTH = 21.0
 
-#: Shared, read-only caches.
-SHARED_ROOT = Path(os.environ.get("GGR_SHARED_REPLICATION")
-                   or ROOT / "data" / "processed" / "replication")
+#: The shipped, read-only replication caches.
+SHARED_ROOT = REPLICATION_DIR
 SHIPPED_CACHE = SHARED_ROOT / "vol_common"
 RECALL_CACHE_R1 = SHARED_ROOT / "vol_common_recalls_r1"
 

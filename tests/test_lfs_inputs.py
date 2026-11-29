@@ -12,13 +12,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
-import os
 from pathlib import Path
-
-# project.paths resolves the shared tree at import time; keep the unit tests
-# hermetic on a host where that tree is absent.
-os.environ.setdefault("GGR_SHARED_DATA_RAW", "/nonexistent")
-os.environ.setdefault("GGR_SHARED_PROCESSED", "/nonexistent")
 
 import numpy as np
 import pandas as pd

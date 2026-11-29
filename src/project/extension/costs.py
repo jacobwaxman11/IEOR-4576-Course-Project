@@ -142,7 +142,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -153,7 +152,7 @@ import pandas as pd
 from project.data import RAW_DAILY_DIR, load_daily, trading_calendar
 from project.evaluation import cohort_monthly, summary_stats
 from project.extension import ext_config, results_dir
-from project.paths import ROOT
+from project.paths import REPLICATION_DIR, ROOT
 from project.table7 import strategy_series
 
 # --------------------------------------------------------------------------------------
@@ -1469,21 +1468,23 @@ def _stress(stress_rows: dict, end_ts: pd.Timestamp, lags: int) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def _default_cohorts_root() -> Path:
-    """``$REPL/vol_common/cohorts`` when the shared environment defines ``REPL``."""
-    base = Path(ROOT) / "data" / "processed" / "replication"
-    root = Path(os.environ.get("REPL", base))
+def _default_cohorts_root(replication_root: Path | None = None) -> Path:
+    """``<replication-root>/vol_common/cohorts`` (this checkout's own cache by default)."""
+    root = REPLICATION_DIR if replication_root is None else Path(replication_root)
     return root / "vol_common" / "cohorts"
 
 
 def main(argv: list[str] | None = None) -> int:
-    """``python scripts/04_extend.py costs [--cohorts-root DIR] [--start --end] [--label]``."""
+    """``python scripts/04_extend.py costs [--cohorts-root DIR] [--replication-root DIR] ...``."""
     parser = argparse.ArgumentParser(
         prog="04_extend.py costs",
         description="S0-S3 net returns, break-even spread and the spread-source shares.",
     )
     parser.add_argument("--cohorts-root", type=Path, default=None,
-                        help="cohort cache root (default: $REPL/vol_common/cohorts)")
+                        help="cohort cache root (default: <replication-root>/vol_common/cohorts)")
+    parser.add_argument("--replication-root", type=Path, default=REPLICATION_DIR,
+                        help="replication cache root holding vol_common "
+                             "(default: data/processed/replication)")
     parser.add_argument("--start", default="1963-07", help="first cohort, YYYY-MM")
     parser.add_argument("--end", default="2002-12", help="last cohort, YYYY-MM")
     parser.add_argument("--label", default="replication", help="output file label")
@@ -1491,7 +1492,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="switch every cost off: the S2 = S3 = S1 identity check")
     args = parser.parse_args(argv)
 
-    root = args.cohorts_root or _default_cohorts_root()
+    root = args.cohorts_root or _default_cohorts_root(args.replication_root)
     result = run(root, args.start, args.end, args.label, zero_costs=args.zero_costs)
     summary = result["summary"]
     print(f"{summary['cohorts']} cohorts {summary['first_cohort']}..{summary['last_cohort']} "
