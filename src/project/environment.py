@@ -1,18 +1,25 @@
 """One checked software environment for tests, replication and the extension.
 
 ``requirements.lock`` pins every distribution installed in the reference
-environment that built the reported results, and ``make setup`` builds ``.venv``
-under those pins.  This module is the gate the Makefile runs before every
-target: it compares the interpreter with the lock and stops before a long step
-when they differ, so no target can quietly run on an ambient Python.
+environment that built the reported results, and ``make setup`` recreates
+``.venv`` from an empty directory under those pins (``python -m venv --clear``).
+This module is the gate the Makefile runs before every target: it compares the
+interpreter with the lock and stops before a long step when they differ, so no
+target can quietly run on an ambient Python.
 
     python -m project.environment check    # exit 2 on a mismatch
     python -m project.environment attach eval/score.json
 
-``check`` verifies three things: the interpreter's Python major.minor is the
-lock's, every pin in ``requirements.lock`` is installed at exactly that version,
-and every dependency ``pyproject.toml`` declares (``[project] dependencies``
-and the ``dev`` extra) imports.  On success it writes
+``check`` verifies four things: the interpreter's Python major.minor is the
+lock's; every pin in ``requirements.lock`` is installed at exactly that version;
+every distribution visible to the interpreter is either one of those pins or one
+of exactly two allowed extras -- ``pip``, the venv's installer, and the
+project's own editable distribution (``[project] name`` in ``pyproject.toml``),
+which pip installs and no lock pin can name; and every dependency
+``pyproject.toml`` declares (``[project] dependencies`` and the ``dev`` extra)
+imports.  The Python policy is major.minor: the lock's header records the patch
+release that froze it, but every interpreter with the same major.minor is
+supported, so 3.12.3 and 3.12.16 both pass.  On success it writes
 ``results/environment.json`` -- the interpreter, ``platform.platform()``, the
 machine, the lock's sha256 and every pinned version -- so a reported run can
 name the software environment it ran under.  ``attach`` merges that record into
@@ -54,8 +61,9 @@ IMPORT_NAMES = {
     "python-pptx": "pptx",
 }
 
-#: ``# Python: 3.12.3`` in the lock's header.
-PYTHON_HEADER = re.compile(r"^#\s*Python:\s*(\d+\.\d+\.\d+)\s*$", re.MULTILINE)
+#: ``# Python: 3.12.3 (any 3.12.x ...)`` in the lock's header.  The patch is
+#: recorded for the record; the check compares major.minor (see ``differences``).
+PYTHON_HEADER = re.compile(r"^#\s*Python:\s*(\d+\.\d+\.\d+)(?:\s+\(.*\))?\s*$", re.MULTILINE)
 #: ``# Platform: Linux aarch64 (glibc 2.39)`` in the lock's header.
 PLATFORM_HEADER = re.compile(r"^#\s*Platform:\s*(.+?)\s*$", re.MULTILINE)
 #: One exact pin; a constraints file must hold nothing else.
@@ -141,19 +149,80 @@ def installed(name: str) -> str | None:
         return None
 
 
-def differences(lock: Lock) -> list[str]:
-    """Every way this interpreter differs from the lock, in a readable line each."""
-    found: list[str] = []
+def project_distribution(path: Path = PYPROJECT) -> str:
+    """The normalized name of the project's own distribution (``[project] name``)."""
+    data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    return normalize(data["project"]["name"])
+
+
+def installed_distributions() -> tuple[dict[str, str], list[str]]:
+    """Every distribution visible to this interpreter, and the problems reading them.
+
+    The key is the normalized name, as in the lock.  A name visible twice (a
+    duplicate ``.dist-info``) is deduped silently when both copies have the same
+    version, and reported as a problem when the versions differ.
+    """
+    versions: dict[str, str] = {}
+    problems: list[str] = []
+    for distribution in metadata.distributions():
+        try:
+            name = distribution.metadata["Name"]
+            version = distribution.version or "unknown"
+        except Exception as error:  # noqa: BLE001 - the message is the report
+            problems.append(f"a distribution: unreadable metadata: {error}")
+            continue
+        if not name:
+            continue
+        key = normalize(name)
+        if key not in versions:
+            versions[key] = version
+        elif versions[key] != version:
+            problems.append(
+                f"{key}: installed twice at {versions[key]} and {version} (duplicate dist-info)"
+            )
+    return versions, problems
+
+
+def python_difference(lock: Lock, version_info=None) -> str | None:
+    """The Python-policy difference, or ``None`` when major.minor matches the lock.
+
+    The policy is major.minor: the lock records the exact patch that froze it,
+    but every interpreter with the same major.minor is supported.
+    """
+    info = sys.version_info if version_info is None else version_info
     wanted = ".".join(lock.python.split(".")[:2])
-    have = f"{sys.version_info.major}.{sys.version_info.minor}"
-    if have != wanted:
-        found.append(f"Python: this interpreter is {have}, the lock is {wanted} ({lock.python})")
+    have = f"{info.major}.{info.minor}"
+    if have == wanted:
+        return None
+    return f"Python: this interpreter is {have}, the lock is {wanted} ({lock.python})"
+
+
+def differences(lock: Lock) -> list[str]:
+    """Every way this interpreter differs from the lock, in a readable line each.
+
+    The comparison is the exact installed set, not only the lock's pins: a
+    distribution absent from ``requirements.lock`` is a difference too, because
+    it can change execution and a lock that dropped it must not keep passing.
+    Only ``pip`` (the venv's installer) and the project's own editable
+    distribution are allowed without a pin.
+    """
+    found: list[str] = []
+    python = python_difference(lock)
+    if python is not None:
+        found.append(python)
+    versions, problems = installed_distributions()
+    found.extend(problems)
     for name, pin in lock.pins.items():
-        version = installed(name)
+        version = versions.get(name)
         if version is None:
             found.append(f"{name}: not installed, the lock pins {pin}")
         elif version != pin:
             found.append(f"{name}: installed {version}, the lock pins {pin}")
+    allowed = {"pip", project_distribution()}
+    for name, version in sorted(versions.items()):
+        if name in lock.pins or name in allowed:
+            continue
+        found.append(f"{name} {version}: installed, not in requirements.lock")
     for name, module in declared_dependencies().items():
         try:
             importlib.import_module(module)
@@ -216,6 +285,7 @@ def check(lock_path: Path = LOCK, out_path: Path = METADATA, warn: bool = False)
         print(
             f"environment ok: Python {payload['python']} at {sys.executable}; "
             f"{len(lock.pins)} pins match {lock_path}; "
+            f"no distribution outside the lock (except pip and the project); "
             f"{len(declared_dependencies())} declared dependencies import; "
             f"wrote {out_path}"
         )

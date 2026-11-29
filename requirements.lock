@@ -2,8 +2,12 @@
 # reported result (issue #166).
 #
 # Generated with: python -m pip freeze --exclude-editable
-# Python: 3.12.3
+# Python: 3.12.3 (any 3.12.x is supported; the check compares major.minor)
 # Platform: Linux aarch64 (glibc 2.39)
+#
+# Every distribution visible to the interpreter must be one of these pins, or
+# pip, or the project's own editable distribution; `make check-env` rejects
+# anything else and `make setup` recreates .venv from empty.
 #
 # The project itself is installed editable, so it has no line here.  Install
 # with: python -m pip install -c requirements.lock -e ".[dev]"

@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 from project import environment
@@ -142,3 +143,129 @@ def test_attach_merges_the_environment_into_the_run_summary(tmp_path: Path) -> N
     payload = json.loads(summary.read_text(encoding="utf-8"))
     assert payload["score"] == 1.0 and payload["valid"] is True
     assert payload["environment"] == {"python": "3.12.3"}
+
+
+def _fake_dist_info(directory: Path, name: str, version: str) -> Path:
+    """A minimal dist-info that importlib.metadata reads, without installing anything.
+
+    Putting its parent directory on ``PYTHONPATH`` makes the distribution visible
+    to ``importlib.metadata.distributions()`` in the check's subprocess.
+    """
+    info = directory / f"{name}-{version}.dist-info"
+    info.mkdir(parents=True)
+    (info / "METADATA").write_text(
+        f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n", encoding="utf-8"
+    )
+    return info
+
+
+def _run_check(tmp_path: Path, lock: Path = LOCK, extra_path: Path | None = None):
+    """Run the check in a subprocess, optionally with one more directory on the path."""
+    out = tmp_path / "environment.json"
+    env = {**os.environ, **_environment()}
+    if extra_path is not None:
+        env["PYTHONPATH"] = os.pathsep.join([str(extra_path), env["PYTHONPATH"]])
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "project.environment",
+            "check",
+            "--lock",
+            str(lock),
+            "--out",
+            str(out),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+    return result, out
+
+
+def test_an_extra_distribution_fails_the_check(tmp_path: Path) -> None:
+    """A package the lock does not list is a difference, not a harmless extra."""
+    extra = tmp_path / "extra"
+    _fake_dist_info(extra, "six", "1.17.0")
+    result, out = _run_check(tmp_path, extra_path=extra)
+    message = result.stdout + result.stderr
+    assert result.returncode == 2, message
+    assert "six 1.17.0: installed, not in requirements.lock" in message
+    assert "run `make setup`" in message
+    assert not out.exists(), "a failed check must not write run metadata"
+
+
+def test_a_lock_entry_removal_makes_that_package_an_extra(tmp_path: Path) -> None:
+    """Dropping a pin from the lock turns the still-installed package into an extra."""
+    lines = LOCK.read_text(encoding="utf-8").splitlines()
+    removed = next(line for line in lines if line.startswith("xlrd=="))
+    name, version = removed.split("==", 1)
+    trimmed = tmp_path / "requirements.lock"
+    trimmed.write_text(
+        "\n".join(line for line in lines if line != removed) + "\n", encoding="utf-8"
+    )
+    result, out = _run_check(tmp_path, lock=trimmed)
+    message = result.stdout + result.stderr
+    assert result.returncode == 2, message
+    assert f"{name} {version}: installed, not in requirements.lock" in message
+    assert "run `make setup`" in message
+    assert not out.exists()
+
+
+def test_pip_and_the_editable_project_are_not_extras(tmp_path: Path) -> None:
+    """The two deliberate extras pass; the project's name comes from pyproject.toml."""
+    extra = tmp_path / "extra"
+    _fake_dist_info(extra, environment.project_distribution(), "0.1.0")
+    result, out = _run_check(tmp_path, extra_path=extra)
+    message = result.stdout + result.stderr
+    assert result.returncode == 0, message
+    assert "not in requirements.lock" not in message
+    assert out.exists()
+
+
+def test_a_duplicate_dist_info_at_the_same_version_is_deduped(tmp_path: Path) -> None:
+    """A name visible twice at one version is one distribution, not a difference."""
+    pip_version = environment.installed("pip")
+    assert pip_version is not None, "the test interpreter has no pip to duplicate"
+    extra = tmp_path / "extra"
+    _fake_dist_info(extra, "pip", pip_version)
+    result, out = _run_check(tmp_path, extra_path=extra)
+    message = result.stdout + result.stderr
+    assert result.returncode == 0, message
+    assert "installed twice" not in message
+    assert out.exists()
+
+
+def test_a_duplicate_dist_info_at_two_versions_is_reported(tmp_path: Path) -> None:
+    """The same name at two versions is ambiguous, so the check refuses it."""
+    extra = tmp_path / "extra"
+    _fake_dist_info(extra, "six", "1.17.0")
+    _fake_dist_info(extra, "six", "1.16.0")
+    result, out = _run_check(tmp_path, extra_path=extra)
+    message = result.stdout + result.stderr
+    assert result.returncode == 2, message
+    assert "six: installed twice at 1.17.0 and 1.16.0" in message
+    assert not out.exists()
+
+
+def test_the_python_policy_is_major_minor(monkeypatch) -> None:
+    """Every 3.12.x passes whatever its patch; 3.11 and 3.13 fail."""
+    lock = environment.read_lock()
+    assert lock.python.startswith("3.12.")
+    monkeypatch.setattr(
+        environment.sys, "version_info", types.SimpleNamespace(major=3, minor=12, micro=99)
+    )
+    assert not [line for line in environment.differences(lock) if line.startswith("Python:")], (
+        "a 3.12.x patch release other than the lock's must pass"
+    )
+    for major, minor in ((3, 11), (3, 13)):
+        monkeypatch.setattr(
+            environment.sys,
+            "version_info",
+            types.SimpleNamespace(major=major, minor=minor, micro=0),
+        )
+        python = [line for line in environment.differences(lock) if line.startswith("Python:")]
+        assert len(python) == 1, python
+        assert f"{major}.{minor}" in python[0]

@@ -100,7 +100,7 @@ ENV_CHECK ?= strict
 # 3.12's venv ships pip only, so the lock's pinned build tools (setuptools and
 # wheel, both installed in the reference environment) are named explicitly.
 setup:
-	$(BOOTSTRAP_PYTHON) -m venv .venv
+	$(BOOTSTRAP_PYTHON) -m venv --clear .venv
 	.venv/bin/python -m pip install -c requirements.lock setuptools wheel -e ".[dev]"
 	PYTHONPATH=$(ENV_PYTHONPATH) ENV_CHECK=$(ENV_CHECK) .venv/bin/python -m project.environment check
 

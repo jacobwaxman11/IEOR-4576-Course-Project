@@ -260,6 +260,9 @@ bases in the E1 block).
 
 The environment is one locked file, `requirements.lock`: the exact version of every distribution
 installed in the reference environment (Python 3.12.3 on Linux) that built the reported results.
+The supported Python policy is major.minor: the header records the Python 3.12.3 that froze the
+lock, but every Python 3.12.x passes the check (CI runs Python 3.12.16, the reference machine
+Python 3.12.3).
 From a fresh checkout:
 
 ```sh
@@ -270,11 +273,13 @@ make test
 make all
 ```
 
-`make setup` creates `.venv` with `BOOTSTRAP_PYTHON` (default `python3.12`), installs the project
-and the `dev` extra under the lock's constraints, and then runs the environment check. Every
-other target runs the project interpreter (`.venv` by default, or `PYTHON=<path>`) and starts
-with `make check-env`, which stops before the step and names the interpreter, the differences
-and `make setup` when the Python version, a pinned version or an import differs from the lock;
+`make setup` recreates `.venv` from an empty directory with `BOOTSTRAP_PYTHON` (default
+`python3.12`; `venv --clear`), so no stale distribution survives, installs the project and the
+`dev` extra under the lock's constraints, and then runs the environment check. Every other target
+runs the project interpreter (`.venv` by default, or `PYTHON=<path>`) and starts with
+`make check-env`, which stops before the step and names the interpreter, the differences and
+`make setup` when the Python version, a pinned version, an installed distribution the lock does
+not list (other than `pip` and the project itself) or an import differs from the lock;
 no target falls back to a system Python. `ENV_CHECK=warn make <target>` prints the same report
 and continues, the only way to run on a mismatched interpreter.
 
@@ -404,7 +409,8 @@ deck. The `vintage` block above prints the score this run reaches and lists any 
 mark differs from the committed check. `make test` runs the suite separately: 40 s, 1.5 GB.
 
 **Environment.** Every target begins with `make check-env`, which compares the interpreter with
-`requirements.lock` and writes `results/environment.json`: the Python version and executable,
+`requirements.lock` -- the exact installed distribution set, not only the pins -- and writes
+`results/environment.json`: the Python version and executable,
 `platform.platform()`, the machine, the lock file's digest and every pinned version.
 `make benchmark` merges that record into `eval/score.json`, the run's score summary, so a
 reported run carries the environment it ran under; two teammates compare their `environment`
