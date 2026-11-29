@@ -10,8 +10,6 @@ attribution of a trade that spans three months.
 
 from __future__ import annotations
 
-from collections import defaultdict
-
 import numpy as np
 import pandas as pd
 import pytest
@@ -441,15 +439,24 @@ def test_portfolio_masks_pick_the_right_ranks():
 # --------------------------------------------------------------------------------------
 # Break-even
 # --------------------------------------------------------------------------------------
-def test_breakeven_is_the_gross_six_month_return_over_two_round_trips():
+def test_breakeven_is_the_gross_sum_over_the_matched_exposure_sum():
     months = pd.date_range("1990-01-31", periods=12, freq="ME")
     frames = {("S1", "top20", "committed"): pd.Series(0.01, index=months)}
-    table = costs._breakeven(frames, {"1990s": [100.0, 20.0]})
+    exposure = {("top20", "committed"): {
+        "monthly": pd.Series(0.02, index=months), "daily": {}}}
+    table = costs._breakeven(frames, {"1990s": {"top20": [100.0, 20.0]}}, exposure,
+                             months[-1])
     row = table.iloc[0]
+    # The counts are still reported per portfolio ...
     assert row["round_trips_per_pair"] == pytest.approx(5.0)
-    # Six months at 1% a month is 6%, over 2 x 5 round trips is 0.6% a trade.
-    assert row["gross_6m_return"] == pytest.approx(0.06)
-    assert row["breakeven_spread"] == pytest.approx(0.06 / 10.0)
+    # ... but they no longer enter the ratio.  The estimand is the ratio of the matched
+    # sums: twelve months of 1% gross sum to 0.12, twelve months of 2% unit exposure sum
+    # to 0.24, so s* = 0.12 / 0.24 = 0.5.  The old assertion read
+    # 6 x 0.01 / (2 x 5) = 0.006, which divided an overlap-averaged return by raw trade
+    # counts and ignored the turnover the spread is actually charged on.
+    assert row["gross_sum"] == pytest.approx(0.12)
+    assert row["exposure_sum"] == pytest.approx(0.24)
+    assert row["breakeven_spread"] == pytest.approx(0.5)
 
 
 def test_round_trips_are_counted_in_the_decade_they_execute():
@@ -458,13 +465,18 @@ def test_round_trips_are_counted_in_the_decade_they_execute():
          "open_date": [pd.Timestamp("1989-11-01"), pd.Timestamp("1990-02-01"),
                        pd.Timestamp("1990-03-01"), pd.Timestamp("1990-04-01")]}
     )
-    totals: dict = defaultdict(lambda: [0.0, 0.0])
+    totals: dict = {}
     costs._count_round_trips(trades, totals)
-    # Rank 1 opens in the 1980s and trades again in the 1990s, so it is one pair in the
-    # 1980s and one trade in each decade; rank 2 is 1990s only; rank 21 is outside the
-    # top 20 and does not count at all.
-    assert totals["1980s"] == [1.0, 1.0]
-    assert totals["1990s"] == [2.0, 1.0]
+    # Rank 1 opens in the 1980s and trades again in the 1990s: it is active in both
+    # decades, with one round trip in each.  Rank 2 is 1990s only.  The old assertion had
+    # the 1990s at [2.0, 1.0] -- two trips over one pair -- because it put each pair only
+    # in the decade of its first trade; a pair active in a period must be counted there
+    # consistently with its trades, so both pairs are active in the 1990s.  Rank 21 is
+    # outside the top 20 and counts only in `all`, not in top 20 as before (where it was
+    # dropped from every row).
+    assert totals["1980s"]["top20"] == [1.0, 1.0]
+    assert totals["1990s"]["top20"] == [2.0, 2.0]
+    assert totals["1990s"]["all"] == [3.0, 3.0]
 
 
 def test_breakeven_reports_the_paper_implied_spread_as_well():
@@ -473,9 +485,14 @@ def test_breakeven_reports_the_paper_implied_spread_as_well():
         ("S0", "top20", "committed"): pd.Series(0.015, index=months),
         ("S1", "top20", "committed"): pd.Series(0.010, index=months),
     }
-    row = costs._breakeven(frames, {"1990s": [100.0, 20.0]}).iloc[0]
-    assert row["s0_minus_s1_6m"] == pytest.approx(6 * 0.005)
-    assert row["implied_spread"] == pytest.approx(6 * 0.005 / 10.0)
+    exposure = {("top20", "committed"): {
+        "monthly": pd.Series(0.02, index=months), "daily": {}}}
+    row = costs._breakeven(frames, {}, exposure, months[-1]).iloc[0]
+    # The paper's reading is the S0 - S1 gap over the same exposure, not over twice the
+    # trip count: the gap sums to 12 x 0.005 = 0.06 and the exposure to 0.24, so the
+    # implied full spread is 0.25 (the old assertion used 6 x 0.005 / 10 = 0.003).
+    assert row["s0_minus_s1_sum"] == pytest.approx(12 * 0.005)
+    assert row["implied_spread"] == pytest.approx(0.25)
 
 
 # --------------------------------------------------------------------------------------

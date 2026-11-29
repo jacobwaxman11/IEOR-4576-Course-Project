@@ -258,23 +258,29 @@ def test_the_s3_cross_check_reports_the_maximum_difference(tmp_path, monkeypatch
 def test_breakeven_joins_the_two_costs_tables_and_the_paper_line():
     replication = pd.DataFrame([
         {"decade": "1990s", "portfolio": "top20", "capital": "employed",
-         "breakeven_spread": 0.008, "n_months": 120},
+         "gross_sum": 0.0032, "exposure_sum": 0.40, "n_months": 120},
         {"decade": "2000s", "portfolio": "top20", "capital": "employed",
-         "breakeven_spread": 0.010, "n_months": 36},
+         "gross_sum": 0.0072, "exposure_sum": 0.72, "n_months": 36},
     ])
     e1 = pd.DataFrame([
         {"decade": "2000s", "portfolio": "top20", "capital": "employed",
-         "breakeven_spread": 0.005, "n_months": 84},
+         "gross_sum": 0.0021, "exposure_sum": 0.42, "n_months": 84},
         {"decade": "2020s", "portfolio": "top20", "capital": "employed",
-         "breakeven_spread": 0.004, "n_months": 75},
+         "gross_sum": 0.0030, "exposure_sum": 0.75, "n_months": 75},
     ])
     table = compare.breakeven_table(replication, e1)
     assert list(table["decade"]) == list(compare.DECADES)
     assert table["paper_bp"].eq(compare.PAPER_BREAKEVEN_BP).all()
     nineties = table.loc[table["decade"] == "1990s"].iloc[0]
     assert nineties["breakeven_bp"] == pytest.approx(80.0)
-    # 2000s: (0.010 x 36 + 0.005 x 84) / 120 = 0.0065 -> 65 bp.
+    # 2000s: the sources' turnover exposures differ (0.72 over 36 months against 0.42 over
+    # 84), so the gross sums and the exposure sums are added before dividing:
+    # (0.0072 + 0.0021) / (0.72 + 0.42) = 0.0093 / 1.14 = 0.008158 -> 81.58 bp.  The old
+    # assertion was the month-weighted mean of the two ratios,
+    # (0.010 x 36 + 0.005 x 84) / 120 = 0.0065 -> 65 bp, which pools ratios whose
+    # denominators are not the same population and overweights E1's low-turnover months.
     two_thousands = table.loc[table["decade"] == "2000s"].iloc[0]
-    assert two_thousands["breakeven_bp"] == pytest.approx(65.0)
+    assert two_thousands["breakeven_bp"] == pytest.approx(0.0093 / 1.14 * 1e4)
+    assert two_thousands["breakeven_bp"] != pytest.approx(65.0)
     assert two_thousands["n_months_replication"] == 36
     assert two_thousands["n_months_e1"] == 84

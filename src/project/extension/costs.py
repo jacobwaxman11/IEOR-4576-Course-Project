@@ -164,6 +164,45 @@ trading calendar ``cal``; the cohort is ``project.models.simulate_cohort``'s.
    the trade (E3's net label is ``payoff - cost_total`` summed by pair).  Only the borrow
    changes there with the calendar-day accrual; ``_cohort_rows`` keeps its definitions.
 
+The break-even estimand
+-----------------------
+The **break-even effective spread** of a portfolio, capital basis and period is the
+uniform full spread ``s`` that, charged as ``s/2`` on every leg at every execution, on the
+value traded, with no commission and no borrow, makes the period's mean monthly net return
+zero.  In the cost model's own linear form (first order in ``s``),
+
+    s* = sum_m G_m / sum_m U_m
+
+over the months ``m`` of the period, where
+
+* ``G_m`` is the strategy's overlap-averaged S1 (gross, wait one) return in month ``m``;
+* ``U_m`` is the overlap-averaged **unit-spread exposure** in month ``m``.  Per cohort it is
+  the monthly spread drag a uniform full spread of 1 would cause: ``spread = 1``
+  everywhere, commission 0, borrow 0, through :func:`_cost_dollars` and
+  :func:`_portfolio_day_series`, summed within the month on the cohort's gross months, then
+  overlap-averaged through :func:`project.table7.strategy_series` exactly as ``G``.
+
+Numerator and denominator therefore come from the same cohorts, months, portfolio and
+capital basis, and the ratio is a ratio of matched sums -- not a return over raw trade
+counts.  Each decade's row also reports:
+
+* ``net_at_breakeven``: the compounded mean monthly net at ``s*``, via
+  :func:`scenario_monthly` with ``spread_scale = s*`` on the unit-spread series.  It is
+  close to zero and measures the linearisation;
+* ``implied_spread = sum_m (S0_m - S1_m) / sum_m U_m``, the paper's own S0 - S1 reading
+  over the same exposure;
+* for information, ``round_trips`` (trades executing in the decade, by the open date's
+  decade), ``active_pairs`` (distinct ``(cohort, rank)`` pairs with at least one trade
+  executing in the decade) and ``round_trips_per_pair`` -- counted per **portfolio**, not
+  top 20 for every row;
+* the sums ``gross_sum``, ``exposure_sum``, ``s0_minus_s1_sum`` and ``n_months``, so a
+  pooled value can be rebuilt from the table.
+
+**Pooling** (``compare.breakeven_table``): a decade covered by both the replication and E1
+gets ``(gross_sum_rep + gross_sum_e1) / (exposure_sum_rep + exposure_sum_e1)``, never a
+month-weighted average of the two ratios.  Pooling ratios is invalid when their turnover
+denominators differ; the gross return and the exposure are combined first.
+
 Usage
 -----
 ``python scripts/04_extend.py costs [--cohorts-root DIR] [--start YYYY-MM]
@@ -819,6 +858,34 @@ def scenario_monthly(series: dict, cal, capital: str, spread_scale: float = 1.0,
     return long_month - short_month
 
 
+def _unit_spread_monthly(series: dict, cal, capital: str) -> pd.Series:
+    """One cohort's monthly unit-spread exposure: the daily drag summed within the month.
+
+    ``series`` is :func:`_portfolio_day_series` built with a uniform full spread of 1,
+    zero commission and zero borrow.  The derivative of the net daily return with respect
+    to the full spread is ``spread`` for ``committed`` and ``long_spread + short_spread``
+    for ``employed`` (a short-leg drag raises the short book's return, which the portfolio
+    subtracts).  The drag is **summed** within the month, not compounded: the break-even is
+    the first-order (linear) spread, so the exposure is the linear coefficient.  Only the
+    cohort's gross months are kept; ``employed``'s gross months are exactly its live days,
+    and a day with no position carries no drag.
+    """
+    if capital == "committed":
+        daily = np.asarray(series["spread"], dtype=float)
+        live = np.ones(len(daily), dtype=bool)
+    else:
+        daily = (np.asarray(series["long_spread"], dtype=float)
+                 + np.asarray(series["short_spread"], dtype=float))
+        live = np.asarray(series["live"], dtype=bool)
+    index = pd.DatetimeIndex(cal)
+    frame = pd.Series(np.where(live, daily, 0.0), index=index)
+    grouped = frame.groupby(index.to_period("M")).sum()
+    return pd.Series(
+        grouped.to_numpy(float),
+        index=pd.DatetimeIndex(grouped.index.to_timestamp(how="end")).normalize(),
+    )
+
+
 def net_monthly(trades: pd.DataFrame, spread: np.ndarray, returns: np.ndarray,
                 commission_bp, borrow_fee_bp_per_year: float,
                 borrow_fee_day_count: float, cal, selected: dict[str, int],
@@ -990,6 +1057,9 @@ def _fill_cached_costs(result: dict, monthly: pd.DataFrame) -> None:
                 result["drags"][(portfolio, capital, component)] = pd.Series(
                     0.0, index=gross.index
                 )
+            # No trade, no spread: the exposure is zero on the same months as the gross.
+            result["unit_spread"][(portfolio, capital)] = pd.Series(
+                0.0, index=gross.index)
     for multiplier in result["stress_multipliers"]:
         for fee in result["stress_fees"]:
             for key, gross in result["gross"].items():
@@ -1009,7 +1079,9 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
 
     Returns the per-trade frame (``trades[1]``), the rebuilt monthly gross rows
     (``gross``), the net rows per scenario (``net``), the component drags (``drags``,
-    indexed by exactly the gross months) and the stress grid's cohort rows (``stress``).
+    indexed by exactly the gross months), the unit-spread exposure (``unit_spread``: its
+    monthly sums, and ``unit_spread_series`` the daily series it is summed from) and the
+    stress grid's cohort rows (``stress``).
     """
     pairs = pd.read_parquet(cohort_dir / "pairs.parquet")
     n_pairs = len(pairs)
@@ -1032,6 +1104,9 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
         "gross": {},
         "net": {scenario: {} for scenario in ("S1", "S2", "S3")},
         "drags": {},
+        "unit_spread": {},
+        "unit_spread_series": {},
+        "cal": None,
         "stress": {},
         "stress_multipliers": list(stress.get("spread_multipliers", [1])),
         "stress_fees": list(stress.get("borrow_fee_bp_per_year", [base_fee])),
@@ -1148,6 +1223,26 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
         result["drags"][(*key, "spread")] = gross - spread_only
         result["drags"][(*key, "commission")] = spread_only - s2
         result["drags"][(*key, "borrow")] = s2 - s3
+
+    # The unit-spread exposure: the same book and calendar with the full spread set to 1
+    # everywhere and commission and borrow off, so the monthly drag of the net series is
+    # linear in the spread and is the break-even denominator.  Both the monthly sums and
+    # the daily series are kept: the daily one lets the break-even be re-compounded at s*.
+    unit_dollars = _cost_dollars(
+        frame, np.ones_like(spread), costs["values"], np.zeros(len(cal)), 0.0,
+        float(cfg["borrow_fee_day_count"]), cal,
+    )
+    unit_series = _portfolio_day_series(costs["values"], unit_dollars, masks, selected)
+    result["unit_spread_series"] = unit_series
+    result["cal"] = cal
+    for key, gross in monthly_rows["gross"].items():
+        exposure = _unit_spread_monthly(unit_series[key], cal, key[1]).reindex(gross.index)
+        if exposure.isna().any():
+            raise ValueError(
+                f"cohort {cohort}: the unit-spread exposure does not cover the gross "
+                f"months of {key[0]}/{key[1]}"
+            )
+        result["unit_spread"][key] = exposure
 
     for multiplier in result["stress_multipliers"]:
         for fee in result["stress_fees"]:
@@ -1281,23 +1376,29 @@ def _decade_of(month: pd.Timestamp) -> str:
     return f"{pd.Timestamp(month).year // 10 * 10}s"
 
 
-def _count_round_trips(trades: pd.DataFrame, totals: dict[str, list[float]]) -> None:
-    """Add a cohort's top-20 round trips to their execution decade.
+def _count_round_trips(trades: pd.DataFrame, totals: dict) -> None:
+    """Add one cohort's trades to the decade of their open date, per portfolio.
 
-    ``totals[decade]`` is ``[round trips, pairs opened]``; a round trip is a trade and a
-    pair is counted once, in the decade of its first trade, so a pair that opens in one
-    decade and closes in the next contributes one trade to each.  The break-even spread
-    divides the gross return by ``2 x round trips per pair``, so the ratio is what the
-    table reports.
+    ``totals[decade][portfolio]`` is ``[round trips, active pairs]``.  A round trip is a
+    trade whose open date falls in the decade; a pair is active in a decade when it has at
+    least one such trade.  The caller passes one cohort at a time, so a rank identifies a
+    pair; a pair that trades in two decades is active in both, with the round trips it
+    actually executes in each.  Counting per portfolio, rather than top 20 for every row,
+    makes ``round_trips_per_pair`` the activity of the row's own portfolio.
     """
-    mask = portfolio_masks(trades["rank"].to_numpy(np.int64))["top20"]
-    if not mask.any():
+    if len(trades) == 0:
         return
-    chosen = trades.loc[mask]
-    for year in pd.DatetimeIndex(chosen["open_date"]).year:
-        totals[f"{int(year) // 10 * 10}s"][0] += 1.0
-    for year in pd.DatetimeIndex(chosen.groupby("rank")["open_date"].min()).year:
-        totals[f"{int(year) // 10 * 10}s"][1] += 1.0
+    masks = portfolio_masks(trades["rank"].to_numpy(np.int64))
+    years = pd.DatetimeIndex(trades["open_date"]).year
+    decades = np.array([f"{int(year) // 10 * 10}s" for year in years])
+    for portfolio, mask in masks.items():
+        if not mask.any():
+            continue
+        for decade in np.unique(decades[mask]):
+            in_decade = mask & (decades == decade)
+            counts = totals.setdefault(decade, {}).setdefault(portfolio, [0.0, 0.0])
+            counts[0] += float(in_decade.sum())
+            counts[1] += float(trades.loc[in_decade, "rank"].nunique())
 
 
 def _figure(frames: dict, path: Path, label: str) -> Path:
@@ -1365,7 +1466,9 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
     }
     stress_rows: dict[tuple, dict] = defaultdict(dict)
     source_counts: dict[tuple[str, str, str], int] = defaultdict(int)
-    round_trips: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
+    round_trips: dict[str, dict[str, list[float]]] = defaultdict(dict)
+    unit_rows: dict[tuple[str, str], dict[pd.Timestamp, pd.Series]] = defaultdict(dict)
+    unit_daily: dict[tuple[str, str], dict[pd.Timestamp, tuple]] = defaultdict(dict)
     cohort_rows: list[dict] = []
     payoff_error = 0.0
     fallbacks = 0
@@ -1377,6 +1480,14 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
         for scenario, by_key in info["net"].items():
             for portfolio_key, series in by_key.items():
                 net_rows[scenario][portfolio_key][key] = series
+        for portfolio_key, monthly_exposure in info["unit_spread"].items():
+            unit_rows[portfolio_key][key] = monthly_exposure
+            series = info["unit_spread_series"].get(portfolio_key)
+            if series is None:
+                # No wait-1 trade: the net at any spread is the cohort's cached gross.
+                unit_daily[portfolio_key][key] = (None, info["gross"][portfolio_key])
+            else:
+                unit_daily[portfolio_key][key] = (info["cal"], series)
         for stress_key, series in info["stress"].items():
             stress_rows[stress_key][key] = series
         for source_key, count in info["sources"].items():
@@ -1394,6 +1505,7 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
 
     # ---- the strategy series -----------------------------------------------------
     frames: dict[tuple[str, str, str], pd.Series] = {}
+    exposure: dict[tuple[str, str], dict] = {}
     for portfolio in PORTFOLIOS:
         for capital in CAPITALS:
             portfolio_key = (portfolio, capital)
@@ -1405,6 +1517,12 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
             for scenario in ("S1", "S2", "S3"):
                 frames[(scenario, portfolio, capital)] = _strategy_rows(
                     net_rows[scenario].get(portfolio_key, {}), end_ts)
+            # The exposure is overlap-averaged through the same call as the gross, so the
+            # break-even numerator and denominator share cohorts and months.
+            exposure[portfolio_key] = {
+                "monthly": _strategy_rows(unit_rows.get(portfolio_key, {}), end_ts),
+                "daily": unit_daily.get(portfolio_key, {}),
+            }
 
     # ---- outputs ----------------------------------------------------------------
     tables = results_dir("costs", "tables")
@@ -1427,7 +1545,7 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
     (tables / f"{label}_scenarios.md").write_text(
         _markdown(scenario_frame, f"{label}: S0-S3 scenario statistics"))
 
-    breakeven = _breakeven(frames, round_trips)
+    breakeven = _breakeven(frames, round_trips, exposure, end_ts)
     breakeven.to_csv(tables / f"{label}_breakeven_by_decade.csv", index=False)
 
     sources = _source_table(source_counts)
@@ -1546,47 +1664,95 @@ def _write_monthly(frames: dict, path: Path) -> None:
     frame.to_parquet(path)
 
 
-def _breakeven(frames: dict, round_trips: dict[str, list[float]]) -> pd.DataFrame:
-    """Break-even effective spread by decade, the proposal's ``s* = R_6m / (2 x RT)``.
+def _net_at_breakeven(daily: dict, capital: str, months, spread: float,
+                      end_ts: pd.Timestamp) -> float:
+    """The compounded mean monthly net at ``spread``, from the unit-spread daily series.
 
-    ``R_6m`` is six times the decade's mean monthly return, the paper's own arithmetic
-    (its 324 bp per six months is 6 x (1.44% - 0.90%) from Table 1).  Two readings are
-    reported per portfolio and capital: the gross one the proposal asks for, and the
-    paper's implied one, the S0 minus S1 gap over the same round trips.
+    ``daily`` maps each cohort's key to ``(cal, series)``: the same book, calendar and
+    cohort population the exposure sums come from.  ``scenario_monthly`` re-compounds the
+    net series at ``spread_scale = spread`` with commission and borrow off, so the result
+    is zero only up to the linearisation of the cost model and is the check on it.  A
+    cohort with no wait-1 trade (``cal`` is ``None`` and ``series`` is its cached gross)
+    has no spread to charge, so its net rows are its gross rows.
+    """
+    if not np.isfinite(spread) or not daily:
+        return float("nan")
+    rows = {}
+    for cohort_key, (cal, series) in daily.items():
+        if cal is None:
+            rows[cohort_key] = series
+        else:
+            rows[cohort_key] = scenario_monthly(series, cal, capital, spread, 0.0, 0.0)
+    net = _strategy_rows(rows, end_ts)
+    if net.empty:
+        return float("nan")
+    part = net.reindex(months)
+    if part.isna().any():
+        raise ValueError(
+            "the net at the break-even does not cover the gross months it is checked on"
+        )
+    return float(part.mean())
+
+
+def _breakeven(frames: dict, round_trips: dict, exposure: dict,
+               end_ts: pd.Timestamp) -> pd.DataFrame:
+    """Break-even effective spread by decade, a ratio of matched sums.
+
+    For each portfolio and capital, a decade's break-even is
+    ``sum_m G_m / sum_m U_m`` over the months ``m`` the period and the strategy share,
+    where ``G`` is the overlap-averaged S1 gross return and ``U`` the overlap-averaged
+    unit-spread exposure (see the module docstring).  The sums are written out so a pooled
+    value can be rebuilt from the table, and ``net_at_breakeven`` re-compounds the net at
+    ``s*`` as the linearisation check.  The paper's ``implied_spread`` is its S0 - S1 gap
+    over the same exposure.  ``round_trips`` counts trades and active pairs per decade and
+    portfolio; they are informational and do not enter the ratio.
     """
     rows = []
     for portfolio in PORTFOLIOS:
         for capital in CAPITALS:
+            key = (portfolio, capital)
             gross_1 = frames.get(("S1", portfolio, capital))
             gross_0 = frames.get(("S0", portfolio, capital))
             if gross_1 is None or gross_1.empty:
                 continue
+            unit = exposure.get(key, {}).get("monthly")
+            if unit is None or unit.empty:
+                continue
+            # The numerator and the denominator must cover the same months.  The paper's
+            # S0 - S1 reading is taken on the months its cached S0 series also covers, but
+            # it never narrows the estimand's own period.
+            months = gross_1.index.intersection(unit.index)
             for decade in sorted({_decade_of(month) for month in gross_1.index}):
-                part = gross_1[[_decade_of(month) == decade for month in gross_1.index]]
-                if part.empty:
+                part = months[np.asarray([_decade_of(month) == decade for month in months])]
+                if len(part) == 0:
                     continue
-                trips = round_trips.get(decade, [0.0, 0.0])
-                per_pair = (trips[0] / trips[1]) if trips[1] else float("nan")
-                gross_6m = 6.0 * float(part.mean())
+                gross_sum = float(gross_1.loc[part].sum())
+                exposure_sum = float(unit.loc[part].sum())
+                spread = gross_sum / exposure_sum if exposure_sum > 0.0 else float("nan")
+                counts = round_trips.get(decade, {}).get(portfolio, [0.0, 0.0])
+                trips, pairs = float(counts[0]), float(counts[1])
                 row = {
                     "decade": decade,
                     "portfolio": portfolio,
                     "capital": capital,
-                    "n_months": int(part.shape[0]),
-                    "round_trips_per_pair": per_pair,
-                    "gross_6m_return": gross_6m,
-                    "breakeven_spread": (
-                        gross_6m / (2.0 * per_pair) if per_pair and np.isfinite(per_pair)
-                        else float("nan")
-                    ),
+                    "n_months": len(part),
+                    "round_trips": int(trips),
+                    "active_pairs": int(pairs),
+                    "round_trips_per_pair": trips / pairs if pairs else float("nan"),
+                    "gross_sum": gross_sum,
+                    "exposure_sum": exposure_sum,
+                    "breakeven_spread": spread,
+                    "net_at_breakeven": _net_at_breakeven(
+                        exposure.get(key, {}).get("daily", {}), capital, part, spread,
+                        end_ts),
                 }
                 if gross_0 is not None and not gross_0.empty:
-                    same = gross_0[[_decade_of(month) == decade for month in gross_0.index]]
-                    gap_6m = 6.0 * float(same.mean()) - gross_6m
-                    row["s0_minus_s1_6m"] = gap_6m
+                    same = part.intersection(gross_0.index)
+                    gap = float((gross_0.loc[same] - gross_1.loc[same]).sum())
+                    same_exposure = float(unit.loc[same].sum())
+                    row["s0_minus_s1_sum"] = gap
                     row["implied_spread"] = (
-                        gap_6m / (2.0 * per_pair) if per_pair and np.isfinite(per_pair)
-                        else float("nan")
+                        gap / same_exposure if same_exposure > 0.0 else float("nan")
                     )
                 rows.append(row)
     return pd.DataFrame(rows)

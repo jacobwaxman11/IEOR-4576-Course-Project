@@ -161,8 +161,10 @@ MONTHS_PER_YEAR = 12
 #: The headline portfolio and wait of the master table.
 DEFAULT_PORTFOLIO = "top20"
 DEFAULT_WAIT = 1
-#: The paper's implied one-way break-even spread (81 bp; Table 1's 324 bp per six months
-#: over its round trips), the line every decade is read against.
+#: The paper's implied break-even effective spread: Table 1's S0 - S1 gap of 0.54% a month
+#: is 324 bp per six months, and its ~2 round trips per pair each pay the full spread twice
+#: (half on each leg at entry and at exit), so 324 / (2 x 2) ~= 81 bp of full spread zeroes
+#: the mean.  The line every decade is read against.
 PAPER_BREAKEVEN_BP = 81.0
 #: The gross identity is exact arithmetic, so anything above this is a changed number.
 IDENTITY_TOLERANCE = 1e-12
@@ -1070,18 +1072,33 @@ def breakeven_table(replication: pd.DataFrame, e1: pd.DataFrame) -> pd.DataFrame
     """The top-20 employed break-even spread by decade, replication and E1 joined.
 
     A decade covered by both sources (the 2000s, where the replication ends in 2002-12 and
-    E1 starts in 2003-01) is their month-weighted mean.  Spreads are in basis points and
-    the paper's 81 bp is carried beside them.
+    E1 starts in 2003-01) is pooled as a ratio of sums,
+    ``(gross_sum_rep + gross_sum_e1) / (exposure_sum_rep + exposure_sum_e1)``, never as a
+    month-weighted mean of the two ratios: the sources' turnover exposures differ, so the
+    gross return and the exposure must be combined before dividing.  Spreads are in basis
+    points and the paper's 81 bp is carried beside them.
     """
-    def by_decade(frame: pd.DataFrame | None) -> dict[str, tuple[float, int]]:
+    def by_decade(frame: pd.DataFrame | None) -> dict[str, tuple[float, float, int]]:
         if frame is None or frame.empty:
             return {}
         part = frame[(frame["portfolio"].astype(str) == DEFAULT_PORTFOLIO)
                      & (frame["capital"].astype(str) == "employed")]
+        missing = [column for column in ("gross_sum", "exposure_sum")
+                   if column not in part.columns]
+        if missing:
+            raise ValueError(
+                "the costs break-even table has no " + ", ".join(missing) + "; rebuild it "
+                "with `python scripts/04_extend.py costs` so the pooled value can be a "
+                "ratio of sums")
         return {
-            str(row["decade"]): (float(row["breakeven_spread"]), int(row["n_months"]))
+            str(row["decade"]): (float(row["gross_sum"]), float(row["exposure_sum"]),
+                                 int(row["n_months"]))
             for _, row in part.iterrows()
         }
+
+    def ratio(gross_sum: float, exposure_sum: float) -> float:
+        """A break-even spread from the sums, NaN where there is no exposure."""
+        return gross_sum / exposure_sum if exposure_sum > 0.0 else float("nan")
 
     replication_decades = by_decade(replication)
     e1_decades = by_decade(e1)
@@ -1089,28 +1106,27 @@ def breakeven_table(replication: pd.DataFrame, e1: pd.DataFrame) -> pd.DataFrame
     for decade in DECADES:
         rep = replication_decades.get(decade)
         ext = e1_decades.get(decade)
-        available = []
-        for candidate in (rep, ext):
-            if candidate is None:
-                continue
-            value, months = candidate
-            if np.isfinite(value) and months:
-                available.append((value, months))
-        if available:
-            combined = (sum(value * months for value, months in available)
-                        / sum(months for _value, months in available))
-        else:
-            combined = float("nan")
+        available = [
+            candidate for candidate in (rep, ext)
+            if candidate is not None
+            and np.isfinite(candidate[0]) and np.isfinite(candidate[1])
+            and candidate[1] > 0.0
+        ]
+        gross_sum = sum(candidate[0] for candidate in available)
+        exposure_sum = sum(candidate[1] for candidate in available)
         rows.append({
             "decade": decade,
             "portfolio": DEFAULT_PORTFOLIO,
             "capital": "employed",
-            "replication_breakeven_bp": (rep[0] * 1e4 if rep else float("nan")),
-            "e1_breakeven_bp": (ext[0] * 1e4 if ext else float("nan")),
-            "breakeven_bp": combined * 1e4,
+            "replication_breakeven_bp": (ratio(rep[0], rep[1]) * 1e4 if rep
+                                         else float("nan")),
+            "e1_breakeven_bp": (ratio(ext[0], ext[1]) * 1e4 if ext else float("nan")),
+            "breakeven_bp": ratio(gross_sum, exposure_sum) * 1e4,
             "paper_bp": PAPER_BREAKEVEN_BP,
-            "n_months_replication": (rep[1] if rep else 0),
-            "n_months_e1": (ext[1] if ext else 0),
+            "n_months_replication": (rep[2] if rep else 0),
+            "n_months_e1": (ext[2] if ext else 0),
+            "gross_sum": gross_sum,
+            "exposure_sum": exposure_sum,
         })
     return pd.DataFrame(rows)
 
