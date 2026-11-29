@@ -76,6 +76,7 @@ import sys
 import tempfile
 import time
 import traceback
+from importlib import metadata
 from pathlib import Path
 
 import numpy as np
@@ -97,6 +98,27 @@ TARGETS = (TARGET_GROSS, TARGET_NET)
 
 #: The models, in the proposal's order.
 MODELS = ("elastic_net", "logit", "random_forest", "lightgbm", "mlp")
+
+#: The modules whose source turns the panel into predictions: the walk-forward fitting and
+#: scoring (:mod:`project.extension.ml`), the feature matrix and month index it reads
+#: (:mod:`project.extension.ml_features`), and the month arithmetic that places every
+#: training cutoff (:mod:`project.extension.runner`).  A change to any of them must rebuild
+#: the predictions even when the upstream caches still carry their old digests.
+PREDICTION_CODE_MODULES: tuple[str, ...] = (
+    "project.extension.ml",
+    "project.extension.ml_features",
+    "project.extension.runner",
+)
+
+#: The distributions whose installed version decides a fitted score: the estimators and the
+#: numeric stack they run on.
+PREDICTION_PACKAGES: tuple[str, ...] = (
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "scipy",
+    "lightgbm",
+)
 
 #: The runner selection that builds the candidate features and labels.
 CANDIDATE_SELECTION = "e3_candidates"
@@ -845,22 +867,88 @@ def top_label_mean(frame: pd.DataFrame, label: str, portfolio_size: int) -> floa
     return float(chosen.mean()) if len(chosen) else float("nan")
 
 
-def _prediction_stamp(name: str, model: str, params: dict, target: str, cohorts) -> dict:
+def _package_versions() -> dict[str, str | None]:
+    """The installed version of each distribution in :data:`PREDICTION_PACKAGES`.
+
+    A distribution that is not installed is recorded as ``None``: the stamp then changes
+    when it appears, and a model that needs it fails in :func:`build_estimator` rather than
+    here.
+    """
+    versions: dict[str, str | None] = {}
+    for distribution in PREDICTION_PACKAGES:
+        try:
+            versions[distribution] = metadata.version(distribution)
+        except metadata.PackageNotFoundError:
+            versions[distribution] = None
+    return versions
+
+
+def _prediction_stamp(name: str, model: str, params: dict, target: str, cohorts,
+                      *, seed: int | None = None) -> dict:
     """What a prediction file was produced from, so a stale file is never reused.
 
-    Besides the configuration, target and cohorts, it records the feature, label and drag
-    caches the predictions were computed on: a rebuilt upstream cache invalidates them.
+    Besides the configuration, target and cohorts, it records the random ``seed`` the scores
+    are computed with, the source of the modules that turn the panel into predictions
+    (:data:`PREDICTION_CODE_MODULES`), the installed versions of the packages they fit
+    (:data:`PREDICTION_PACKAGES`) and the feature and label caches the panel came from: a
+    rebuilt upstream cache, a new seed, an edited estimator or a new scikit-learn all
+    invalidate the predictions.
+
+    The drags are deliberately not part of the stamp.  A selection's drags are written
+    *after* its predictions (``stage_select`` predicts, then simulates and builds the drags;
+    ``stage_walkforward`` writes the full-period drags after the full-period predictions), so
+    a drag digest here would stamp a file with a digest of an artifact derived from it, and
+    the next run would see the drags it has just written and rebuild unchanged predictions.
+    Predictions never read the drags: the target is a label, and the labels digest covers the
+    cost model that builds it.
     """
     return {"name": name, "model": model, "params": params, "target": target,
             "cohorts": [month_label(cohort) for cohort in cohorts],
+            "seed": seed,
+            "code": manifest.code_identity(PREDICTION_CODE_MODULES),
+            "packages": _package_versions(),
             "features": _manifest_digest(features_manifest_path()),
-            "labels": _manifest_digest(labels_manifest_path()),
-            "drags": _manifest_digest(drags_manifest_path(name))}
+            "labels": _manifest_digest(labels_manifest_path())}
+
+
+def _require_current_upstream(stage: str) -> None:
+    """Stop ``stage`` unless the feature and label caches the predictions read are current.
+
+    ``--stage select`` and ``--stage walkforward`` read the feature and label caches without
+    building them.  Reading a stale one would train on inputs its own manifest says are gone,
+    and would stamp the new predictions with an upstream digest that is already out of date,
+    so the stage stops instead: only the stage that rebuilds the cache may run first.
+
+    Currency is the stored manifest against the one the builder would write today, and the
+    check ignores ``GGR_FORCE_REBUILD``.  Force means "rebuild what this stage builds": a
+    forced run of the features and labels stages leaves both caches current, so select and
+    walkforward must run, and they recompute their own predictions because
+    :func:`cached_predictions` refuses to reuse a cache under force.
+    """
+    checks = (("features", features_manifest_path(), features_manifest()),
+              ("labels", labels_manifest_path(), labels_manifest()))
+    stale: list[tuple[str, str]] = []
+    for name, path, wanted in checks:
+        changed = manifest.differences(manifest.read(path), wanted)
+        if changed:
+            stale.append((name, "manifest absent" if changed == ["absent"]
+                          else "changed: " + ", ".join(changed)))
+    if not stale:
+        return
+    found = "; ".join(f"the {name} cache is {reason}" for name, reason in stale)
+    rebuild = " and ".join(f"--stage {name}" for name, _ in stale)
+    raise RuntimeError(f"{stage}: {found}, so the predictions must not be computed from it; "
+                       f"run {rebuild} first")
 
 
 def cached_predictions(name: str, model: str, params: dict, target: str, cohorts,
-                       scope: str) -> pd.DataFrame | None:
-    """The cached predictions of a configuration, or ``None`` if they must be rebuilt."""
+                       scope: str, *, seed: int | None = None) -> pd.DataFrame | None:
+    """The cached predictions of a configuration, or ``None`` if they must be rebuilt.
+
+    ``seed`` is the seed the caller would compute with: predictions computed with another
+    seed are a miss.  A stamp written before the seed, code and package parts existed cannot
+    equal the wanted stamp, so those predictions are rebuilt too, never trusted.
+    """
     if manifest.force_rebuild():
         return None
     frame_path = predictions_root() / name / f"{scope}.parquet"
@@ -871,20 +959,22 @@ def cached_predictions(name: str, model: str, params: dict, target: str, cohorts
         stamp = json.loads(stamp_path.read_text())
     except json.JSONDecodeError:
         return None
-    if stamp != _prediction_stamp(name, model, params, target, cohorts):
+    if stamp != _prediction_stamp(name, model, params, target, cohorts, seed=seed):
         return None
     return pd.read_parquet(frame_path)
 
 
 def write_predictions(name: str, scored: pd.DataFrame, *, model: str, params: dict,
-                      target: str, cohorts, scope: str) -> None:
+                      target: str, cohorts, scope: str,
+                      seed: int | None = None) -> None:
     """Cache one configuration's predictions together with their stamp."""
     _write_frame(scored, predictions_root() / name / f"{scope}.parquet")
     stamp_path = predictions_root() / name / f"{scope}.json"
     stamp_path.parent.mkdir(parents=True, exist_ok=True)
     temporary = stamp_path.with_suffix(".tmp.json")
-    temporary.write_text(json.dumps(_prediction_stamp(name, model, params, target, cohorts),
-                                    sort_keys=True) + "\n")
+    temporary.write_text(json.dumps(
+        _prediction_stamp(name, model, params, target, cohorts, seed=seed),
+        sort_keys=True) + "\n")
     temporary.replace(stamp_path)
 
 
@@ -1153,6 +1243,7 @@ def _simulate_and_score(names, start, end, cfg: dict, args, cohorts, section) ->
 
 def stage_select(cfg: dict, section: dict, args) -> None:
     """Walk-forward every grid point over validate, score it, and choose."""
+    _require_current_upstream("select")
     target = args.target
     every = int(cfg.get("retrain_every_months", 12))
     portfolio_size = int(cfg.get("portfolio_size", 20))
@@ -1166,12 +1257,13 @@ def stage_select(cfg: dict, section: dict, args) -> None:
           flush=True)
     for model, index, params in configs:
         name = config_name(model, index)
-        scored = cached_predictions(name, model, params, target, targets, "validate")
+        scored = cached_predictions(name, model, params, target, targets, "validate",
+                                    seed=args.seed)
         if scored is None:
             scored = walk_forward(panel, model, params, schedule=schedule, targets=targets,
                                   target=target, seed=args.seed)
             write_predictions(name, scored, model=model, params=params, target=target,
-                              cohorts=targets, scope="validate")
+                              cohorts=targets, scope="validate", seed=args.seed)
         write_selections(name, scored, portfolio_size)
         print(f"  predicted {name}: {len(scored):,} rows", flush=True)
 
@@ -1198,6 +1290,7 @@ def stage_select(cfg: dict, section: dict, args) -> None:
 
 def stage_walkforward(cfg: dict, section: dict, args) -> None:
     """Re-rank every cohort with the chosen configurations and simulate the portfolios."""
+    _require_current_upstream("walkforward")
     target = args.target
     tables = results_dir(EXPERIMENT, "tables")
     selection_file = tables / "selection.json"
@@ -1219,12 +1312,13 @@ def stage_walkforward(cfg: dict, section: dict, args) -> None:
                for model, index, params in config_grid(cfg)}
     for name in names:
         model, params = configs[name]
-        scored = cached_predictions(name, model, params, target, targets, "all")
+        scored = cached_predictions(name, model, params, target, targets, "all",
+                                    seed=args.seed)
         if scored is None:
             scored = walk_forward(panel, model, params, schedule=schedule, targets=targets,
                                   target=target, seed=args.seed)
             write_predictions(name, scored, model=model, params=params, target=target,
-                              cohorts=targets, scope="all")
+                              cohorts=targets, scope="all", seed=args.seed)
         write_selections(name, scored, portfolio_size)
         print(f"  predicted {name} over {len(scored):,} rows", flush=True)
 
