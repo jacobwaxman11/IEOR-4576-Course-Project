@@ -638,7 +638,8 @@ def build_inputs(entries: list[dict], workers: int,
                     "--cohorts-root", str(root),
                     "--start", str(entry["costs_start"]),
                     "--end", str(entry["costs_end"]),
-                    "--label", label])
+                    "--label", label,
+                    "--workers", str(workers)])
 
             status = _reuse_or_rebuild("costs", label, _costs_path(label),
                                        _costs_manifest_path(label), wanted, build_costs)

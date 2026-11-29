@@ -226,9 +226,18 @@ Usage
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import os
+import pickle
 import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
 from collections import defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -275,6 +284,8 @@ MONTHS_PER_YEAR = 12
 _LOOKBACK_DAYS = 20
 #: A cohort directory is ``YYYY-MM``.
 _COHORT_DIR = re.compile(r"\d{4}-\d{2}\Z")
+#: Cohorts per shard file, as in ``runner`` and ``ml``: small shards surface a failure early.
+SHARD_COHORTS = 12
 #: Trade-log columns the cache writes (``project.models.TRADE_COLUMNS``).
 TRADE_COLUMNS = ("rank", "open_date", "close_date", "reason", "long_permno",
                  "short_permno", "payoff", "open_day", "close_day")
@@ -1532,9 +1543,67 @@ def _strategy_rows(rows: dict, end_ts: pd.Timestamp) -> pd.Series:
     return strategy_series(frame, end_ts)
 
 
+@dataclass
+class _Accumulation:
+    """What ``run`` folds in from every cohort's ``cohort_costs`` result."""
+
+    net: dict[str, dict[tuple[str, str], dict]] = field(
+        default_factory=lambda: {scenario: defaultdict(dict)
+                                 for scenario in ("S1", "S2", "S3")})
+    stress: dict[tuple, dict] = field(default_factory=lambda: defaultdict(dict))
+    sources: dict[tuple[str, str, str], int] = field(
+        default_factory=lambda: defaultdict(int))
+    round_trips: dict[str, dict[str, list[float]]] = field(
+        default_factory=lambda: defaultdict(dict))
+    unit_rows: dict[tuple[str, str], dict[pd.Timestamp, pd.Series]] = field(
+        default_factory=lambda: defaultdict(dict))
+    unit_daily: dict[tuple[str, str], dict[pd.Timestamp, tuple]] = field(
+        default_factory=lambda: defaultdict(dict))
+    cohort_rows: list[dict] = field(default_factory=list)
+    per_trade_frames: list[pd.DataFrame] = field(default_factory=list)
+    payoff_error: float = 0.0
+    fallbacks: int = 0
+
+
+def _accumulate_cohort(state: _Accumulation, cohort: str, info: dict) -> None:
+    """Fold one cohort's costs into the run's accumulators.
+
+    The serial loop and the sharded merge both call this, so the aggregation code
+    exists once and the two paths cannot drift apart.
+    """
+    key = _month_start(cohort) + pd.offsets.MonthEnd(0)
+    for scenario, by_key in info["net"].items():
+        for portfolio_key, series in by_key.items():
+            state.net[scenario][portfolio_key][key] = series
+    for portfolio_key, monthly_exposure in info["unit_spread"].items():
+        state.unit_rows[portfolio_key][key] = monthly_exposure
+        series = info["unit_spread_series"].get(portfolio_key)
+        if series is None:
+            # No wait-1 trade: the net at any spread is the cohort's cached gross.
+            state.unit_daily[portfolio_key][key] = (None, info["gross"][portfolio_key])
+        else:
+            state.unit_daily[portfolio_key][key] = (info["cal"], series)
+    for stress_key, series in info["stress"].items():
+        state.stress[stress_key][key] = series
+    for source_key, count in info["sources"].items():
+        state.sources[source_key] += count
+    state.payoff_error = max(state.payoff_error, info["payoff_error"])
+    state.fallbacks += int(info.get("fallbacks", 0))
+    if info["trades"]:
+        _count_round_trips(info["trades"][1], state.round_trips, info["n_pairs"])
+        state.per_trade_frames.append(
+            info["trades"][1].assign(cohort=cohort)
+        )
+    state.cohort_rows.extend(_cohort_rows(info))
+
+
 def run(cohorts_root: Path, start: str, end: str, label: str,
-        zero_costs: bool = False) -> dict:
-    """Build the S0-S3 series, the break-even table, the source shares and the stress grid."""
+        zero_costs: bool = False, workers: int = 1) -> dict:
+    """Build the S0-S3 series, the break-even table, the source shares and the stress grid.
+
+    ``workers`` > 1 costs the cohorts in that many child interpreters and merges their
+    pickled results in the original cohort order; the default 1 keeps the serial path.
+    """
     cfg = ext_config("costs")
     lags = int(ext_config().get("newey_west_lags", DEFAULT_NW_LAGS))
     cohorts = list_cohorts(cohorts_root, start, end)
@@ -1543,47 +1612,36 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
     end_ts = pd.Timestamp(pd.Period(str(end), freq="M").end_time).normalize()
 
     monthly = load_cohort_monthly(cohorts_root, cohorts)
-    net_rows: dict[str, dict[tuple[str, str], dict]] = {
-        scenario: defaultdict(dict) for scenario in ("S1", "S2", "S3")
-    }
-    stress_rows: dict[tuple, dict] = defaultdict(dict)
-    source_counts: dict[tuple[str, str, str], int] = defaultdict(int)
-    round_trips: dict[str, dict[str, list[float]]] = defaultdict(dict)
-    unit_rows: dict[tuple[str, str], dict[pd.Timestamp, pd.Series]] = defaultdict(dict)
-    unit_daily: dict[tuple[str, str], dict[pd.Timestamp, tuple]] = defaultdict(dict)
-    cohort_rows: list[dict] = []
-    payoff_error = 0.0
-    fallbacks = 0
-    per_trade_frames: list[pd.DataFrame] = []
+    state = _Accumulation()
 
-    for index, cohort in enumerate(cohorts, start=1):
-        info = cohort_costs(cohorts_root / cohort, cohort, cfg, zero_costs=zero_costs)
-        key = _month_start(cohort) + pd.offsets.MonthEnd(0)
-        for scenario, by_key in info["net"].items():
-            for portfolio_key, series in by_key.items():
-                net_rows[scenario][portfolio_key][key] = series
-        for portfolio_key, monthly_exposure in info["unit_spread"].items():
-            unit_rows[portfolio_key][key] = monthly_exposure
-            series = info["unit_spread_series"].get(portfolio_key)
-            if series is None:
-                # No wait-1 trade: the net at any spread is the cohort's cached gross.
-                unit_daily[portfolio_key][key] = (None, info["gross"][portfolio_key])
-            else:
-                unit_daily[portfolio_key][key] = (info["cal"], series)
-        for stress_key, series in info["stress"].items():
-            stress_rows[stress_key][key] = series
-        for source_key, count in info["sources"].items():
-            source_counts[source_key] += count
-        payoff_error = max(payoff_error, info["payoff_error"])
-        fallbacks += int(info.get("fallbacks", 0))
-        if info["trades"]:
-            _count_round_trips(info["trades"][1], round_trips, info["n_pairs"])
-            per_trade_frames.append(
-                info["trades"][1].assign(cohort=cohort)
+    shard_dir: Path | None = None
+    try:
+        if workers > 1:
+            shard_dir = _run_shards(cohorts_root, cohorts, cfg, zero_costs, workers, label)
+            infos = _shard_results(shard_dir, cohorts)
+        else:
+            infos = (
+                cohort_costs(cohorts_root / cohort, cohort, cfg, zero_costs=zero_costs)
+                for cohort in cohorts
             )
-        cohort_rows.extend(_cohort_rows(info))
-        if index % 50 == 0:
-            print(f"  {index}/{len(cohorts)} cohorts", flush=True)
+        for index, (cohort, info) in enumerate(zip(cohorts, infos, strict=True), start=1):
+            _accumulate_cohort(state, cohort, info)
+            if index % 50 == 0:
+                print(f"  {index}/{len(cohorts)} cohorts", flush=True)
+    finally:
+        if shard_dir is not None:
+            shutil.rmtree(shard_dir, ignore_errors=True)
+
+    net_rows = state.net
+    stress_rows = state.stress
+    source_counts = state.sources
+    round_trips = state.round_trips
+    unit_rows = state.unit_rows
+    unit_daily = state.unit_daily
+    cohort_rows = state.cohort_rows
+    payoff_error = state.payoff_error
+    fallbacks = state.fallbacks
+    per_trade_frames = state.per_trade_frames
 
     # ---- the strategy series -----------------------------------------------------
     frames: dict[tuple[str, str, str], pd.Series] = {}
@@ -1686,6 +1744,138 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
     return {"frames": frames, "scenarios": scenario_frame, "breakeven": breakeven,
             "sources": sources, "stress": stress, "cohorts": cohort_frame,
             "summary": summary}
+
+
+# --------------------------------------------------------------------------------------
+# Shard workers: the same cohort_costs, one child per shard
+# --------------------------------------------------------------------------------------
+def _shard_cohorts(cohorts: list[str], workers: int) -> list[list[str]]:
+    """Deal the cohorts into small round-robin shards, as the runner deals its cohorts."""
+    size = max(1, min(SHARD_COHORTS, -(-len(cohorts) // (max(1, workers) * 4))))
+    count = max(1, -(-len(cohorts) // size))
+    batches: list[list[str]] = [[] for _ in range(count)]
+    for index, cohort in enumerate(cohorts):
+        batches[index % count].append(cohort)
+    return batches
+
+
+def _shard_command(path: Path) -> list[str]:
+    """The child command line: this interpreter, through this module's own driver."""
+    return [sys.executable, "-m", "project.extension.costs", "--shard-file", str(path)]
+
+
+def _shard_env() -> dict[str, str]:
+    """The child environment: one BLAS thread each and this checkout's ``src`` on the path."""
+    env = dict(os.environ)
+    for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+                     "NUMEXPR_NUM_THREADS", "NUMBA_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+        env.setdefault(variable, "1")
+    src = str(ROOT / "src")
+    existing = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = src if not existing else src + os.pathsep + existing
+    return env
+
+
+def _tail(path: Path, lines: int = 20) -> str:
+    """The last ``lines`` lines of a shard log, for the parent's failure message."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+    return "\n".join(text.splitlines()[-lines:])
+
+
+def _run_shards(cohorts_root: Path, cohorts: list[str], cfg: dict, zero_costs: bool,
+                workers: int, label: str) -> Path:
+    """Cost the cohorts in at most ``workers`` children, one shard of cohorts per child.
+
+    Each child pickles every cohort's ``cohort_costs`` result to ``<cohort>.pkl`` in a
+    temporary directory under the run's git-ignored results tree and returns that
+    directory.  A child that fails makes the run fail with its log, and the directory is
+    kept so the log survives.
+    """
+    parent = results_dir("costs", "tables").parent
+    shard_dir = Path(tempfile.mkdtemp(prefix=f".{label}-shards-", dir=parent))
+    payloads: list[tuple[Path, list[str]]] = []
+    for index, batch in enumerate(_shard_cohorts(cohorts, workers)):
+        path = shard_dir / f"shard-{index:02d}.json"
+        path.write_text(json.dumps({
+            "cohorts_root": str(cohorts_root),
+            "cohorts": batch,
+            "zero_costs": bool(zero_costs),
+            "cfg": cfg,
+        }) + "\n")
+        payloads.append((path, batch))
+
+    env = _shard_env()
+    running: list[tuple[subprocess.Popen, Path, list[str], Path]] = []
+    pending = list(payloads)
+    errors: list[str] = []
+    try:
+        with contextlib.ExitStack() as logs:
+            while pending or running:
+                while pending and len(running) < max(1, workers) and not errors:
+                    path, batch = pending.pop(0)
+                    log = path.with_suffix(".log")
+                    handle = logs.enter_context(log.open("wb"))
+                    proc = subprocess.Popen(_shard_command(path), stdout=handle,
+                                            stderr=subprocess.STDOUT, env=env,
+                                            cwd=str(ROOT))
+                    running.append((proc, path, batch, log))
+                if not running:
+                    break
+                time.sleep(0.1)
+                for entry in list(running):
+                    proc, path, batch, log = entry
+                    if proc.poll() is None:
+                        continue
+                    running.remove(entry)
+                    code = proc.wait()
+                    if code == 0:
+                        continue
+                    errors.append(
+                        f"costs shard {path.name} exited {code} for cohorts "
+                        f"{', '.join(batch)}; see {log}\n{_tail(log)}")
+    except BaseException:
+        for proc, _, _, _ in running:
+            if proc.poll() is None:
+                proc.terminate()
+        print(f"shard logs kept in {shard_dir}", file=sys.stderr)
+        raise
+    if errors:
+        print(f"shard logs kept in {shard_dir}", file=sys.stderr)
+        raise RuntimeError(f"{len(errors)} costs shard(s) failed; first:\n{errors[0]}")
+    return shard_dir
+
+
+def _shard_results(shard_dir: Path, cohorts: list[str]):
+    """Load the pickles in the original cohort order, deleting each as it is read."""
+    for cohort in cohorts:
+        path = shard_dir / f"{cohort}.pkl"
+        try:
+            with path.open("rb") as handle:
+                info = pickle.load(handle)
+        except (OSError, EOFError, pickle.UnpicklingError) as error:
+            raise RuntimeError(f"costs shard did not write cohort {cohort}: {path}") from error
+        path.unlink(missing_ok=True)
+        yield info
+
+
+def _run_shard(path: Path) -> int:
+    """The shard child: cost its cohorts and pickle each result beside the shard file."""
+    payload = json.loads(Path(path).read_text())
+    root = Path(payload["cohorts_root"])
+    output = Path(path).parent
+    for cohort in payload["cohorts"]:
+        try:
+            info = cohort_costs(root / cohort, cohort, payload["cfg"],
+                                zero_costs=bool(payload["zero_costs"]))
+        except Exception:
+            print(f"costs shard: cohort {cohort} failed", file=sys.stderr, flush=True)
+            raise
+        with (output / f"{cohort}.pkl").open("wb") as handle:
+            pickle.dump(info, handle, protocol=pickle.HIGHEST_PROTOCOL)
+    return 0
 
 
 def _cohort_rows(info: dict) -> list[dict]:
@@ -1911,10 +2101,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--label", default="replication", help="output file label")
     parser.add_argument("--zero-costs", action="store_true",
                         help="switch every cost off: the S2 = S3 = S1 identity check")
+    parser.add_argument("--workers", type=int, default=1,
+                        help="cohort shard workers (default 1: serial, in this process)")
+    parser.add_argument("--shard-file", type=Path, default=None,
+                        help="internal: cost one shard of cohorts into pickles")
     args = parser.parse_args(argv)
 
+    if args.shard_file is not None:
+        return _run_shard(args.shard_file)
+
     root = args.cohorts_root or _default_cohorts_root(args.replication_root)
-    result = run(root, args.start, args.end, args.label, zero_costs=args.zero_costs)
+    result = run(root, args.start, args.end, args.label, zero_costs=args.zero_costs,
+                 workers=max(1, int(args.workers)))
     summary = result["summary"]
     print(f"{summary['cohorts']} cohorts {summary['first_cohort']}..{summary['last_cohort']} "
           f"-> {summary['outputs']['scenarios']}")
