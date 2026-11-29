@@ -6,14 +6,16 @@ it. This script writes those generated parts:
 
 - ``README.md``'s stamp line ("Score: X of N cells") and the
   "cells ✓ / ~ / ✗ (points)" column of its exhibit table;
-- ``COVERAGE.md``'s "scored" column;
-- ``outputs/README.md``'s stamp line.
+- ``COVERAGE.md``'s "scored" column.
 
-With ``--outputs`` it first copies the run's tables and figures from
-``results/replication/`` into ``report/replication/outputs/`` (what ``make outputs``
-runs after the driver and the figure script). Every rewrite is idempotent: the
-generated blocks are marked with HTML comments and only those are touched, so a
-hand edit anywhere else survives.
+``--outputs`` is the spelling ``make outputs`` uses: it refreshes those generated
+parts after the driver and the figure script have regenerated the tables and
+figures under ``results/replication/``. Nothing is copied into ``report/``: the
+generated tables and figures have one home, ``results/replication/``, and the only
+generated content left under ``report/`` is these stamped lines, the generated
+blocks and the deck. Every rewrite is idempotent: the generated blocks are marked
+with HTML comments and only those are touched, so a hand edit anywhere else
+survives.
 
 ``--readme`` instead refreshes the top-level ``README.md``'s generated blocks from
 the repository's own files: ``eval/score.json``, the replication tables under
@@ -23,7 +25,7 @@ the repository's own files: ``eval/score.json``, the replication tables under
 exits 1 when any block would change.
 
     python scripts/docs_sync.py            # refresh the stamps and columns
-    python scripts/docs_sync.py --outputs  # also copy results/ into outputs/
+    python scripts/docs_sync.py --outputs  # the same refresh, as make outputs runs it
     python scripts/docs_sync.py --readme   # rewrite README.md's generated blocks
     python scripts/docs_sync.py --readme --check  # exit 1 if README.md is stale
 
@@ -37,7 +39,6 @@ import argparse
 import json
 import math
 import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -46,7 +47,6 @@ REPLICATION = ROOT / "report" / "replication"
 CHECK = REPLICATION / "REPLICATION_CHECK.md"
 README = REPLICATION / "README.md"
 COVERAGE = REPLICATION / "COVERAGE.md"
-OUTPUTS = REPLICATION / "outputs"
 
 #: exhibit row label -> check summary block name. Rows that are not scored
 #: (pass/fail, unscored images) have no entry and are left as written.
@@ -177,40 +177,6 @@ def sync_coverage(check: dict) -> None:
     for key in COVERAGE_TO_BLOCK:
         lines = _rewrite_column(lines, key, 3, COVERAGE_TO_BLOCK, check["blocks"], _scored_count)
     COVERAGE.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-
-def sync_outputs(check: dict) -> None:
-    readme = OUTPUTS / "README.md"
-    if not readme.exists():
-        return
-    lines = readme.read_text(encoding="utf-8").splitlines()
-    stamp = (f"One run over the full 474-cohort cache (score {check['score']:.1f}"
-             f" of {check['total']}); `make outputs` regenerates this folder.")
-    for i, line in enumerate(lines):
-        if line.startswith("One run over the full 474-cohort cache (score "):
-            lines[i] = stamp
-    readme.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-
-def copy_outputs() -> None:
-    tables = ROOT / "results" / "replication" / "tables"
-    figures = ROOT / "results" / "replication" / "figures"
-    for src_dir, dst_dir in ((tables, OUTPUTS / "tables"), (figures, OUTPUTS / "figures")):
-        if not src_dir.exists():
-            raise SystemExit(f"no {src_dir} to copy; run the driver and the figure script first")
-        dst_dir.mkdir(parents=True, exist_ok=True)
-        for src in sorted(src_dir.iterdir()):
-            if src.name == "replication_check.md":
-                continue  # the check's one home is report/replication/REPLICATION_CHECK.md
-            if src.name == ".gitkeep":
-                continue
-            if src.suffix == ".parquet":
-                if src.stem == "monthly_returns":
-                    import pandas as pd
-                    pd.read_parquet(src).to_csv(dst_dir / "monthly_returns.csv", index=False)
-                continue  # every other parquet stays in results/ (git-ignored)
-            if src.is_file():
-                shutil.copy2(src, dst_dir / src.name)
 
 
 # --------------------------------------------------------------------------------------
@@ -771,8 +737,10 @@ def sync_readme_blocks(*, check: bool = False) -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    # Kept for the Makefile's ``make outputs`` step, which spelled this refresh
+    # --outputs; the flag no longer copies anything into report/.
     parser.add_argument("--outputs", action="store_true",
-                        help="copy results/replication into report/replication/outputs first")
+                        help="refresh the generated stamps and columns after make outputs")
     parser.add_argument("--readme", action="store_true",
                         help="rewrite README.md's <!-- generated:... --> blocks from repo files")
     parser.add_argument("--check", action="store_true",
@@ -790,12 +758,9 @@ def main() -> int:
             return 0
         print(f"README.md: updated {', '.join(changed)}" if changed else "README.md: unchanged")
         return 0
-    if args.outputs:
-        copy_outputs()
     check = read_check()
     sync_readme(check)
     sync_coverage(check)
-    sync_outputs(check)
     print(f"docs_sync: stamp {_stamp_lines(check)}")
     return 0
 

@@ -3,8 +3,8 @@
 
 The deck source is the same mini-language as ``report/proposal_trading_simulation.md``:
 ``##`` is a slide, ``>`` its takeaway, ``###`` a card, ``-`` a bullet, a ``|`` row a table,
-an indented line a speaker note, and ``![caption](path)`` a figure that already exists in
-``report/replication/outputs/figures/`` or ``results/**/figures/``. The builder never plots.
+an indented line a speaker note, and ``![caption](path)`` a figure that already exists under
+``results/`` (``make all`` generates it; it is not in git). The builder never plots.
 
 Every number is a token ``{{key}}`` or ``{{key|fmt}}``. One registry (``build_registry``)
 maps each key to a source file, a selector and the script that produces that file. Sources
@@ -60,17 +60,11 @@ OUT = ROOT / "report" / "final_presentation.pptx"
 SOURCES = ROOT / "results" / "deck" / "sources.csv"
 
 T1_RESULTS = "results/replication/tables/table1.csv"
-T1_OUTPUTS = "report/replication/outputs/tables/table1.csv"
-FIG4 = ("results/replication/tables/figure4.csv",
-        "report/replication/outputs/tables/figure4.csv")
-T4 = ("results/replication/tables/table4.csv",
-      "report/replication/outputs/tables/table4.csv")
-T2A = ("results/replication/tables/table2_panelA.csv",
-       "report/replication/outputs/tables/table2_panelA.csv")
-T3 = ("results/replication/tables/table3.csv",
-      "report/replication/outputs/tables/table3.csv")
-T8 = ("results/replication/tables/table8_subperiod.csv",
-      "report/replication/outputs/tables/table8_subperiod.csv")
+FIG4 = "results/replication/tables/figure4.csv"
+T4 = "results/replication/tables/table4.csv"
+T2A = "results/replication/tables/table2_panelA.csv"
+T3 = "results/replication/tables/table3.csv"
+T8 = "results/replication/tables/table8_subperiod.csv"
 SCORE = "eval/score.json"
 GAPS = "report/replication/GAPS.md"
 REPLICATION_README = "report/replication/README.md"
@@ -369,7 +363,7 @@ def build_registry() -> dict[str, Source]:
         for wait in ("w0", "w1"):
             for cap in ("employed", "committed"):
                 reg[f"rep.t1.{port}.{wait}.{cap}.mean"] = _csv(
-                    (T1_RESULTS, T1_OUTPUTS),
+                    T1_RESULTS,
                     f"t1 panel={T1_PANEL[wait]};portfolio={port};metric={T1_METRIC[cap]}",
                     "scripts/03_replicate.py", 100.0, "pct", "pct2")
                 table, row = T1_PAPER_ROW[(wait, cap)]
@@ -400,7 +394,7 @@ def build_registry() -> dict[str, Source]:
                 row, "1" if kind == "raw" else "2", "num2")
     for era in ("pre", "post"):
         reg[f"paper.fig4.{era}_year"] = Source(
-            FIG4, f"label_year label={FIG4_ROWS[era]}", "scripts/03_replicate.py", fmt="num0")
+            (FIG4,), f"label_year label={FIG4_ROWS[era]}", "scripts/03_replicate.py", fmt="num0")
 
     # The score and its marks, and the census of the misses.
     for key, path, fmt in (("score.value", "score", "num1"), ("score.full", "full", "num0"),

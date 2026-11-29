@@ -2073,7 +2073,12 @@ def write_outputs(
                         }
                     )
                 )
-    pd.concat(frames, ignore_index=True).to_parquet(out_dir / "monthly_returns.parquet")
+    monthly = pd.concat(frames, ignore_index=True)
+    monthly.to_parquet(out_dir / "monthly_returns.parquet")
+    # The readable copy that ``make outputs`` used to place under report/ as a
+    # committed table. It stays here now, beside the parquet, so results/replication/
+    # holds every generated table under the name the old folder used.
+    monthly.to_csv(out_dir / "monthly_returns.csv", index=False)
 
     if 0 in waits or 1 in waits:
         cols: dict[tuple[str, str], pd.Series] = {}

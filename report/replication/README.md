@@ -236,7 +236,7 @@ names for its own out-root.) `python` is the checkout's virtualenv -- `make` put
     python scripts/02_build_dataset.py                       # yearly panels
     python scripts/03_replicate.py --universe vol_common     # 474 cohorts, Tables 1-5, 7-9, Figures 1 and 4, the check
     python scripts/replication_figures.py                    # Figures 2-4 against the paper's
-    make outputs                                             # regenerate report/replication/outputs/ and the stamps
+    make outputs                                             # regenerate results/replication/ and the stamps
 
 Parsing the paper's numbers requires the published article at the repository root; it is
 copyrighted, so the public repository does not include it, and the tests that need it skip
@@ -256,5 +256,5 @@ without it.
 | [`REVIEW_NOTES.md`](REVIEW_NOTES.md), [`REVIEW_NOTES_ARCHIVE.md`](REVIEW_NOTES_ARCHIVE.md) | the running log: the live notes and the index to the archive, then notes 1-77 verbatim, never quoted |
 | [`EDITION_1999.md`](EDITION_1999.md) | the 1999 NBER draft as a separate, veto-only target |
 | [`claims/`](claims/) | one report per unscored or specially-read exhibit, with run logs in `claims/logs/`: `DEFINITION_AUDIT`, `TABLE6_CONSTRUCTION`, `TABLE7_BETAS`, `LARGE_BOOK_BETA`, `CLASS_A_AUDIT`, `CONVENTIONS_865` and the exhibit reports |
-| [`outputs/`](outputs/), [`reference/`](reference/) | the generated tables and figures, committed (`make outputs` regenerates), and the 1999 draft PDF with the digitised readings of Figures 2-3 |
+| [`../../results/replication/`](../../results/replication/), [`reference/`](reference/) | the generated tables and figures (`make all` writes them; they are not in git), and the 1999 draft PDF with the digitised readings of Figures 2-3 |
 | [`analysis/`](analysis/), [`archive/`](archive/) | machine-written records (`paper_consistency.json`, the reversal-factor and class-A audits), and the dated experiment rounds verbatim, including `archive/data_review/` |

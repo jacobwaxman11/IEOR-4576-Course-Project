@@ -358,8 +358,9 @@ header's, measured on that run. It runs, in order:
 3. `make benchmark` — regenerate the check from the full cohort cache and the four side
    caches, and score it; writes `eval/score.json` and
    `results/replication/tables/replication_check.md`: 1 min, 1.4 GB.
-4. `make outputs` — regenerate `report/replication/outputs/` (the committed tables and
-   figures) and the generated parts of the replication pages from the check: 8 s, 1.4 GB.
+4. `make outputs` — regenerate the replication's tables and figures in
+   `results/replication/` and the generated parts of the replication pages from the check:
+   8 s, 1.4 GB.
 5. `make extension` — build E1, E2 (all five methods, copula included), costs and the factor
    gate, then E3 and the master comparison; writes `results/extension/` and
    `data/processed/extension/`: 2 h 37 min. E3 takes 1 h 53 min and 1.0 GB; 1 h 17 min of it
@@ -371,9 +372,10 @@ header's, measured on that run. It runs, in order:
 7. `make deck` — rebuild `report/final_presentation.pptx` and its token audit
    (`results/deck/sources.csv`): 1 s, 160 MB.
 
-`make all` from the LFS files rewrites `report/replication/outputs/` with this run's tables;
-the `vintage` block above prints the score this run reaches and lists any cell whose mark
-differs from the committed check. `make test` runs the suite separately: 40 s, 1.5 GB.
+`make all` from the LFS files writes every generated table and figure to
+`results/replication/` only; in `report/` it refreshes the generated blocks and rebuilds the
+deck. The `vintage` block above prints the score this run reaches and lists any cell whose
+mark differs from the committed check. `make test` runs the suite separately: 40 s, 1.5 GB.
 
 ## Results map
 
@@ -388,7 +390,7 @@ differs from the committed check. `make test` runs the suite separately: 40 s, 1
 | `python scripts/claims/table7.py --report report/replication/claims/TABLE7_REGRESSIONS.md --csv report/replication/claims/table7_regressions.csv` | `report/replication/claims/TABLE7_REGRESSIONS.md`, `report/replication/claims/table7_regressions.csv`, `results/replication/tables/table7.csv` | Table 7 |
 | `make table9a` then `python scripts/claims/table9a.py --screened data/processed/replication/vol_common_top3_out --baseline results/replication --screened-cache data/processed/replication/vol_common_top3 --baseline-cache data/processed/replication/vol_common` | `report/replication/claims/TABLE9A.csv`, `report/replication/claims/TABLE9A_cohorts.csv`, `report/replication/claims/TABLE9A.md` | Table 9 Panel A |
 | `make table9b` | `report/replication/claims/TABLE9B.md`, `report/replication/claims/table9b_results.csv` | Table 9 Panel B |
-| `python scripts/docs_sync.py --outputs` | `report/replication/outputs/` (committed copies of the tables and figures above) and the generated stamps in `report/replication/README.md` and `report/replication/COVERAGE.md` | every replication exhibit, as committed |
+| `python scripts/docs_sync.py --outputs` (also run by `make outputs`) | the generated stamps in `report/replication/README.md` and `report/replication/COVERAGE.md` | every replication exhibit, as generated |
 | `python scripts/04_extend.py e1` | `results/extension/e1/tables/*.csv`, `results/extension/e1/tables/monthly_returns.parquet`, `results/extension/e1/figures/*.png` | E1: the paper's frozen rules on 2003-2026 |
 | `python scripts/04_extend.py compare --build` (its gate step, one table per series) | `results/extension/gate/tables/replication_gate.csv`, `results/extension/gate/tables/replication_gate.md`, `results/extension/gate/figures/replication_rolling_alpha.png` | the FF5 and industry-momentum factor gate |
 | `python scripts/04_extend.py costs --cohorts-root <cache> --start <YYYY-MM> --end <YYYY-MM> --label <label>` | `results/extension/costs/tables/<label>_scenarios.csv`, `results/extension/costs/tables/<label>_scenarios.md`, `results/extension/costs/tables/<label>_monthly_returns.parquet`, `results/extension/costs/tables/<label>_cohort_returns.csv`, `results/extension/costs/tables/<label>_breakeven_by_decade.csv`, `results/extension/costs/tables/<label>_spread_sources.csv`, `results/extension/costs/tables/<label>_stress.csv`, `results/extension/costs/tables/<label>_summary.json`, `results/extension/costs/figures/<label>_gross_vs_net.png` | the S0-S3 cost scenarios and the break-even spread |
@@ -427,7 +429,7 @@ IEOR-4576-Course-Project/
 ├── notebooks/
 ├── results/
 │   ├── replication/
-│   │   ├── tables/          # git-ignored, rebuilt by make outputs
+│   │   ├── tables/          # git-ignored, rebuilt by make all
 │   │   └── figures/
 │   └── extension/
 │       └── <experiment>/
@@ -435,7 +437,7 @@ IEOR-4576-Course-Project/
 │           └── figures/
 ├── tests/
 └── report/
-    ├── replication/         # check, claims, gaps and the committed outputs
+    ├── replication/         # check, claims and gaps
     ├── build_final_deck.py  # renders the deck from its source
     ├── final_deck.md        # the deck's source
     └── final_presentation.pptx
@@ -458,8 +460,8 @@ paper leaves underspecified — above all a reversal factor its description does
 - **Start here:** [`report/replication/README.md`](report/replication/README.md), which has the
   thesis, every table and figure against the paper (marks generated from the check), and the map
   of the replication folder's pages.
-- **Generated tables and Figures 1-4:** [`report/replication/outputs/`](report/replication/outputs/),
-  regenerated by `make outputs`; cell by cell in
+- **Generated tables and Figures 1-4:** [`results/replication/`](results/replication/), written by
+  `make all` (it is not in git); cell by cell in
   [`REPLICATION_CHECK.md`](report/replication/REPLICATION_CHECK.md).
 - **Score history and counting rule:**
   [`SCORE_LOG.md`](report/replication/SCORE_LOG.md).

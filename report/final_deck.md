@@ -4,12 +4,12 @@ Source for `report/final_presentation.pptx`, built by `report/build_final_deck.p
 
 Mini-language, the same as `report/proposal_trading_simulation.md`: `##` opens a slide,
 `>` is the takeaway, `###` opens a card, `-` is a bullet, a `|` row is a table, and an
-indented line is a speaker note. `![caption](path)` places a figure that already exists in
-`report/replication/outputs/figures/` or `results/**/figures/`; the builder never plots.
+indented line is a speaker note. `![caption](path)` places a figure that already exists under
+`results/` (`make all` generates it; it is not in git); the builder never plots.
 
 Every number is a token `{{key}}` or `{{key|fmt}}`, resolved by the registry in
-`report/build_final_deck.py` from a file under `results/`, `report/replication/outputs/`,
-`scripts/paper_cells.json`, `eval/score.json` or `configs/config.yaml`. The builder fails on
+`report/build_final_deck.py` from a file under `results/`, `scripts/paper_cells.json`,
+`eval/score.json` or `configs/config.yaml`. The builder fails on
 an unknown token; `--draft` prints a red `MISSING:<key>` instead. The audit trail is
 `results/deck/sources.csv`.
 
@@ -98,7 +98,7 @@ names the planned layout and the token keys the finished slide will use.
 - Residual correlation, before {{paper.fig4.pre_year|num0}}: {{rep.fig4.resid.pre|num2}} against the paper's {{paper.fig4.resid.pre|num2}}
 - Residual correlation, after {{paper.fig4.post_year|num0}}: {{rep.fig4.resid.post|num2}} against the paper's {{paper.fig4.resid.post|num2}}
 
-![Figure 4: rolling correlation of the top 20 with the 101–120 band, ours against the paper's](report/replication/outputs/figures/figure4.png)
+![Figure 4: rolling correlation of the top 20 with the 101–120 band, ours against the paper's](results/replication/figures/figure4.png)
 
   [0:45] The factor gate is the paper's own test: a five-factor alpha that stays significant means the
   profit is not just market, size, value, momentum or reversal. Our alpha does stay significant,
@@ -324,17 +324,18 @@ names the planned layout and the token keys the finished slide will use.
 
 > The paper's own pictures: one pair's trading period, the monthly path, and the cumulative path.
 
-![Figure 1: Kennecott and Uniroyal normalized prices with the pair's trades](report/replication/outputs/figures/figure1.png)
+![Figure 1: Kennecott and Uniroyal normalized prices with the pair's trades](results/replication/figures/figure1.png)
 
-![Figure 2: monthly top-20 excess returns, ours against the paper's](report/replication/outputs/figures/figure2.png)
+![Figure 2: monthly top-20 excess returns, ours against the paper's](results/replication/figures/figure2.png)
 
-![Figure 3: cumulative top-20 return, ours against the paper's](report/replication/outputs/figures/figure3.png)
+![Figure 3: cumulative top-20 return, ours against the paper's](results/replication/figures/figure3.png)
 
   [0:00] Backup slide for the figures. Figure 1 is the paper's worked example: the pair opens and closes
   several times inside a trading window, which is why the round-trip count is above one. Figures
   2 and 3 show the path rather than a single moment: the replication tracks the paper's shape and
-  the cumulative gap widens late in the sample. Figures: report/replication/outputs/figures/, copied
-  there by scripts/03_replicate.py and scripts/replication_figures.py.
+  the cumulative gap widens late in the sample. Figures: results/replication/figures/, written
+  there by scripts/03_replicate.py and scripts/replication_figures.py (`make all` generates them;
+  they are not in git).
 
 ## Appendix: master test split, top 20, S1 and S3
 
