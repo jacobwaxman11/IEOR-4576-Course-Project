@@ -258,19 +258,43 @@ bases in the E1 block).
 
 ## Setup
 
-- Python 3.10 or later; tested on Python 3.12.3.
-- From the repository root:
+The environment is one locked file, `requirements.lock`: the exact version of every distribution
+installed in the reference environment (Python 3.12.3 on Linux) that built the reported results.
+From a fresh checkout:
 
 ```sh
-python -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
 git lfs install
 git lfs pull    # about 4.7 GB of committed archives
+make setup      # creates .venv from requirements.lock and verifies it
+make test
+make all
 ```
 
-Re-run `pip install -e ".[dev]"` after a change to `pyproject.toml`: Table 4's Ibbotson block
-reads the Goyal-Welch workbook through `xlrd`, and without it those cells are left unscored.
+`make setup` creates `.venv` with `BOOTSTRAP_PYTHON` (default `python3.12`), installs the project
+and the `dev` extra under the lock's constraints, and then runs the environment check. Every
+other target runs the project interpreter (`.venv` by default, or `PYTHON=<path>`) and starts
+with `make check-env`, which stops before the step and names the interpreter, the differences
+and `make setup` when the Python version, a pinned version or an import differs from the lock;
+no target falls back to a system Python. `ENV_CHECK=warn make <target>` prints the same report
+and continues, the only way to run on a mismatched interpreter.
+
+To move the pins on purpose, build the lock from a fresh environment and commit it with the
+reason:
+
+```sh
+python3.12 -m venv /tmp/lockenv
+/tmp/lockenv/bin/python -m pip install -e ".[dev]"
+/tmp/lockenv/bin/python -m pytest tests -q
+/tmp/lockenv/bin/python -m pip freeze --exclude-editable > requirements.lock
+```
+
+Put the header back (its `# Python:` and `# Platform:` lines say what made it; `make check-env`
+reads the Python line), commit `pyproject.toml` and `requirements.lock` together, and say in the
+commit why the versions moved. Re-run `make setup` and `make test`. A pin change that moves a
+reported number must show the new result and its evidence, never just the new pin.
+
+The lock already pins `xlrd`, which Table 4's Ibbotson block needs to read the Goyal-Welch
+workbook; `make check-env` fails if a declared dependency is missing.
 
 ## Data
 
@@ -378,6 +402,14 @@ header's, measured on that run. It runs, in order:
 `results/replication/` only; in `report/` it refreshes the generated blocks and rebuilds the
 deck. The `vintage` block above prints the score this run reaches and lists any cell whose
 mark differs from the committed check. `make test` runs the suite separately: 40 s, 1.5 GB.
+
+**Environment.** Every target begins with `make check-env`, which compares the interpreter with
+`requirements.lock` and writes `results/environment.json`: the Python version and executable,
+`platform.platform()`, the machine, the lock file's digest and every pinned version.
+`make benchmark` merges that record into `eval/score.json`, the run's score summary, so a
+reported run carries the environment it ran under; two teammates compare their `environment`
+blocks to show they replicated on the same packages. The metadata is git-ignored and written
+again by each run.
 
 ## Results map
 

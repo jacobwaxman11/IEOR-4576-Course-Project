@@ -69,40 +69,69 @@
 #   make verify-targets - re-read the paper's numbers from the PDF and check the
 #                     targets typed into the driver
 #
-# The venv is pinned on PATH so recipes call its interpreter directly.
-
-export PATH := $(CURDIR)/.venv/bin:$(PATH)
+# The interpreter is explicit: every target runs $(PYTHON) and depends on
+# `check-env`, which stops (exit 2) when the interpreter's Python or packages
+# differ from requirements.lock.  `make setup` builds .venv from the lock, so
+# nothing here falls back to an ambient `python`.
 
 # The interpreter, the replication cache root and the cohort-build width, so
 # the targets can run against a checkout whose .venv and caches live elsewhere
 # (a symlinked data/ tree needs neither PYTHON nor REPL changed):
 #   make all PYTHON=/path/.venv/bin/python REPL=/path/data/processed/replication \
 #     WORKERS=4
-PYTHON ?= python
+# A leading ~ is expanded below, so PYTHON=~/venvs/x/bin/python also works.
+BOOTSTRAP_PYTHON ?= python3.12
+PYTHON ?= .venv/bin/python
+PYTHON := $(patsubst ~/%,$(HOME)/%,$(PYTHON))
 REPL ?= data/processed/replication
 WORKERS ?= 4
+# The environment check imports this checkout's src/ first, as conftest.py does
+# for the tests, so it checks the code in this tree on any interpreter.
+ENV_PYTHONPATH := $(CURDIR)/src
+# strict stops on a mismatch (exit 2); warn prints the differences and
+# continues, the only way to run on an interpreter that differs from the lock.
+ENV_CHECK ?= strict
 
-.PHONY: test conformance-full build data build-data benchmark edition-1999 verify-targets table9a table9b table6 delist100 outputs
+.PHONY: setup check-env test conformance-full build data build-data benchmark edition-1999 verify-targets table9a table9b table6 delist100 outputs
 
-test:
+# Build .venv from the lock and the project's declared dependencies, then
+# verify it.  The lock pins every distribution, so pip resolves nothing beyond
+# the constraints file; re-running setup rebuilds the same versions.  Python
+# 3.12's venv ships pip only, so the lock's pinned build tools (setuptools and
+# wheel, both installed in the reference environment) are named explicitly.
+setup:
+	$(BOOTSTRAP_PYTHON) -m venv .venv
+	.venv/bin/python -m pip install -c requirements.lock setuptools wheel -e ".[dev]"
+	PYTHONPATH=$(ENV_PYTHONPATH) ENV_CHECK=$(ENV_CHECK) .venv/bin/python -m project.environment check
+
+# The one environment gate: same interpreter, same Python, same pins, imports.
+check-env:
+	@if [ ! -x "$(PYTHON)" ]; then \
+		echo "error: no project interpreter at $(PYTHON)"; \
+		echo "run 'make setup' to build .venv from requirements.lock, or pass PYTHON=<interpreter>"; \
+		exit 2; \
+	fi
+	@PYTHONPATH=$(ENV_PYTHONPATH) ENV_CHECK=$(ENV_CHECK) $(PYTHON) -m project.environment check
+
+test: check-env
 	$(PYTHON) -m pytest tests/ -q
 
-conformance-full:
-	REPLICATION_FULL=1 REPLICATION_WORKERS=$${REPLICATION_WORKERS:-4} python -m pytest -q -m conformance_full tests/test_replication_conformance.py
+conformance-full: check-env
+	REPLICATION_FULL=1 REPLICATION_WORKERS=$${REPLICATION_WORKERS:-4} $(PYTHON) -m pytest -q -m conformance_full tests/test_replication_conformance.py
 
-build:
-	python scripts/02_build_dataset.py
+build: check-env
+	$(PYTHON) scripts/02_build_dataset.py
 
 # Build everything from the committed files.  Every path resolves through
 # project.paths to this checkout's own data tree, so no environment variable
 # is needed on any host.
-data:
+data: check-env
 	$(PYTHON) scripts/01_get_data.py --source lfs
 	$(PYTHON) scripts/02_build_dataset.py --sic-cache
 
 build-data: data
 
-benchmark:
+benchmark: check-env
 	$(PYTHON) scripts/03_replicate.py --universe vol_common --aggregate-only --workers 1 \
 		--cache-root $(REPL)/vol_common \
 		--table9a-cache $(REPL)/vol_common_top3 \
@@ -111,39 +140,40 @@ benchmark:
 		--delist-cache $(REPL)/vol_common_delist100 \
 		--steps tables,table3,figure1,check
 	$(PYTHON) scripts/replication_score.py
+	PYTHONPATH=$(ENV_PYTHONPATH) $(PYTHON) -m project.environment attach eval/score.json
 
-edition-1999:
-	python scripts/edition_1999.py
+edition-1999: check-env
+	$(PYTHON) scripts/edition_1999.py
 
-outputs:
+outputs: check-env
 	$(PYTHON) scripts/03_replicate.py --universe vol_common --aggregate-only \
 		--steps tables,table3,figure1 --cache-root $(REPL)/vol_common
 	$(PYTHON) scripts/replication_figures.py
 	$(PYTHON) scripts/docs_sync.py --outputs
 
-table9a:
+table9a: check-env
 	$(PYTHON) scripts/03_replicate.py --steps tables --size-deciles-top 3 --workers $(WORKERS) \
 		--cache-root $(REPL)/vol_common_top3 \
 		--out-root $(REPL)/vol_common_top3_out
 
-table9b:
+table9b: check-env
 	$(PYTHON) scripts/claims/table9b_recalls.py run --workers $(WORKERS) --reading R1 \
 		--cache-root $(REPL)/vol_common \
 		--out-root $(REPL)/vol_common_recalls_r1
 
-table6:
+table6: check-env
 	$(PYTHON) scripts/claims/table6_random_pairs.py --mode run --reps 200 \
 		--committed-capital book-share --workers $(WORKERS) \
 		--cache-root $(REPL)/vol_common \
 		--out-root $(REPL)/vol_common_t6_book
 
-delist100:
+delist100: check-env
 	$(PYTHON) scripts/03_replicate.py --steps tables --long-delisting-loss --workers $(WORKERS) \
 		--cache-root $(REPL)/vol_common_delist100 \
 		--out-root $(REPL)/vol_common_delist100_out
 
-verify-targets:
-	python scripts/verify_paper_targets.py
+verify-targets: check-env
+	$(PYTHON) scripts/verify_paper_targets.py
 
 # The full chain (README: "one command to rebuild everything"). Every target
 # below is parameterised by PYTHON, REPL and WORKERS; the recipe calls $(MAKE)
@@ -151,25 +181,25 @@ verify-targets:
 # the caches; the scored check belongs to `benchmark`, which runs after them.
 .PHONY: replicate extension docs deck all
 
-replicate:
+replicate: check-env
 	$(PYTHON) scripts/03_replicate.py --universe vol_common --workers $(WORKERS) \
 		--cache-root $(REPL)/vol_common --steps tables
 	$(MAKE) --no-print-directory table9a table9b table6 delist100 \
 		PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
 
-extension:
+extension: check-env
 	$(PYTHON) scripts/04_extend.py e3 --workers $(WORKERS)
 	$(PYTHON) scripts/04_extend.py compare --build --workers $(WORKERS) \
 		--replication-root $(REPL)
 
-docs:
+docs: check-env
 	$(PYTHON) scripts/docs_sync.py --outputs
 	$(PYTHON) scripts/docs_sync.py --readme
 
-deck:
+deck: check-env
 	$(PYTHON) report/build_final_deck.py
 
-all:
+all: check-env
 	+$(MAKE) --no-print-directory data PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
 	+$(MAKE) --no-print-directory replicate PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
 	+$(MAKE) --no-print-directory benchmark PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)

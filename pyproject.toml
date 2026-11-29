@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "jupyter", "python-pptx>=1.0"]
+dev = ["pytest", "ruff", "python-pptx>=1.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
