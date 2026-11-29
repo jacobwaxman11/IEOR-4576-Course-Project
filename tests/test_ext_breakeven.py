@@ -68,7 +68,8 @@ def test_a_pair_trading_across_a_decade_boundary_is_active_in_both_decades():
         }
     )
     totals: dict = {}
-    costs._count_round_trips(trades, totals)
+    # The selection kept 20 pairs, so the engine reports top20 (and not 101-120).
+    costs._count_round_trips(trades, totals, 20)
     assert totals["1980s"]["top20"] == [1.0, 1.0]
     assert totals["1990s"]["top20"] == [2.0, 2.0]
     assert totals["1990s"]["top20"][0] / totals["1990s"]["top20"][1] == pytest.approx(1.0)
@@ -87,7 +88,7 @@ def test_round_trip_counts_are_per_portfolio():
         }
     )
     totals: dict = {}
-    costs._count_round_trips(trades, totals)
+    costs._count_round_trips(trades, totals, 20)
     assert totals["1990s"]["top20"] == [1.0, 1.0]
     assert totals["1990s"]["all"] == [2.0, 2.0]
     assert "101-120" not in totals["1990s"]
@@ -187,9 +188,9 @@ def test_unit_spread_exposure_is_half_the_spread_on_every_leg():
     selected = costs.selected_counts(20)
     masks = costs.portfolio_masks(trades["rank"].to_numpy(np.int64))
     values = costs.book_paths(trades, returns, n)
-    unit = costs._cost_dollars(
+    unit, month_end = costs._cost_dollars(
         trades, np.ones((n, 2)), values, np.zeros(n), 0.0, 360.0, cal)
-    series = costs._portfolio_day_series(values, unit, masks, selected)[
+    series = costs._portfolio_day_series(values, unit, masks, selected, month_end)[
         ("top20", "committed")]
     exposure = costs._unit_spread_monthly(series, cal, "committed")
     assert exposure.iloc[0] == pytest.approx(0.05)
@@ -214,20 +215,22 @@ def test_net_at_breakeven_is_zero_on_a_synthetic_cohort():
     returns[:, 0] += 5e-5
     returns[:, 1] += 2e-5
     trades = _trade_frame(0, n - 1)
+    # One pair reports only `all` (#167): `top20` needs 20 pairs.  The committed
+    # denominator is still N = 1, so the arithmetic below is unchanged.
     selected = costs.selected_counts(1)
     masks = costs.portfolio_masks(trades["rank"].to_numpy(np.int64))
     values = costs.book_paths(trades, returns, n)
-    unit = costs._cost_dollars(
+    unit, month_end = costs._cost_dollars(
         trades, np.ones((n, 2)), values, np.zeros(n), 0.0, 360.0, cal)
-    series = costs._portfolio_day_series(values, unit, masks, selected)[
-        ("top20", "committed")]
+    series = costs._portfolio_day_series(values, unit, masks, selected, month_end)[
+        ("all", "committed")]
     gross = costs.scenario_monthly(series, cal, "committed", 0.0, 0.0, 0.0)
     exposure = costs._unit_spread_monthly(series, cal, "committed")
-    frames = {("S1", "top20", "committed"): gross}
+    frames = {("S1", "all", "committed"): gross}
     daily = {pd.Timestamp("1990-01-31"): (cal, series)}
     row = costs._breakeven(
         frames, {},
-        {("top20", "committed"): {"monthly": exposure, "daily": daily}},
+        {("all", "committed"): {"monthly": exposure, "daily": daily}},
         # The strategy series' end is the sample's last month end, as ``run`` sets it.
         pd.Timestamp("1990-06-30"),
     ).iloc[0]

@@ -423,7 +423,14 @@ def test_employed_capital_weights_a_cost_by_that_book():
 # --------------------------------------------------------------------------------------
 def test_selected_counts_are_the_engines_committed_denominator():
     assert costs.selected_counts(1692) == {"top5": 5, "top20": 20, "101-120": 20, "all": 1692}
-    assert costs.selected_counts(8) == {"top5": 5, "top20": 8, "101-120": 0, "all": 8}
+    # An 8-pair selection reports only top5 and all (#167): the engine reports a ranked
+    # portfolio only when the selection kept at least as many pairs as its largest rank
+    # (5, 20, 120), so an 8-pair "top20" is not a portfolio the engine has.  Before the
+    # rule, the 8-pair cohort got a partial top20 with a denominator of 8.
+    assert costs.selected_counts(8) == {"top5": 5, "top20": 0, "101-120": 0, "all": 8}
+    # 119 pairs cannot fill 101-120 (its largest rank is 120); 120 pairs can.
+    assert costs.selected_counts(119)["101-120"] == 0
+    assert costs.selected_counts(120)["101-120"] == 20
 
 
 def test_portfolio_masks_pick_the_right_ranks():
@@ -466,7 +473,8 @@ def test_round_trips_are_counted_in_the_decade_they_execute():
                        pd.Timestamp("1990-03-01"), pd.Timestamp("1990-04-01")]}
     )
     totals: dict = {}
-    costs._count_round_trips(trades, totals)
+    # The selection kept 20 pairs, so the engine reports top20 (and not 101-120).
+    costs._count_round_trips(trades, totals, 20)
     # Rank 1 opens in the 1980s and trades again in the 1990s: it is active in both
     # decades, with one round trip in each.  Rank 2 is 1990s only.  The old assertion had
     # the 1990s at [2.0, 1.0] -- two trips over one pair -- because it put each pair only
@@ -561,7 +569,7 @@ def _synthetic_cohort(directory, month, dates, rets, last_day="1990-06-29"):
         for capital in ("committed", "employed"):
             for i, month_end in enumerate(months):
                 rows.append(
-                    {"table": "t1", "sector": "all", "wait": wait, "portfolio": "top20",
+                    {"table": "t1", "sector": "all", "wait": wait, "portfolio": "all",
                      "capital": capital, "month_end": month_end,
                      "ret": 0.01 + offset + 0.001 * i}
                 )
@@ -600,7 +608,8 @@ def test_cohort_costs_reconstructs_the_cached_payoffs_and_costs_nothing_for_free
     assert row["cost_commission"] == pytest.approx(
         one_way[0] * 2.0 + one_way[1] * (long_growth + short_growth))
     assert row["cost_borrow"] > 0.0
-    assert charged["drags"][("top20", "committed", "spread")].sum() > 0.0
+    # The one-pair selection reports only `all` (#167), so its drags are keyed `all`.
+    assert charged["drags"][("all", "committed", "spread")].sum() > 0.0
 
 
 def test_run_switches_the_costs_off_exactly(tmp_path, monkeypatch):
@@ -636,6 +645,6 @@ def test_run_switches_the_costs_off_exactly(tmp_path, monkeypatch):
     assert (tmp_path / "results" / "tables" / "test_scenarios.csv").exists()
 
     charged = costs.run(root, "1990-01", "1990-02", "test_charged", zero_costs=False)
-    net = charged["frames"][("S3", "top20", "committed")]
-    gross = charged["frames"][("S1", "top20", "committed")]
+    net = charged["frames"][("S3", "all", "committed")]
+    gross = charged["frames"][("S1", "all", "committed")]
     assert (gross - net).max() > 0.0

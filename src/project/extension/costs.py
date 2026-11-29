@@ -164,6 +164,18 @@ trading calendar ``cal``; the cohort is ``project.models.simulate_cohort``'s.
    the trade (E3's net label is ``payoff - cost_total`` summed by pair).  Only the borrow
    changes there with the calendar-day accrual; ``_cohort_rows`` keeps its definitions.
 
+Portfolios
+----------
+A portfolio is reported for a cohort only when the selection kept at least as many pairs
+as the portfolio's largest rank (5, 20, 120); ``all`` is reported whenever there is a
+pair.  This is the runner's rule (``runner._portfolio_ranks``) and
+:func:`reported_portfolios` is its one copy here.  Every per-portfolio output -- the S0-S3
+rows, the components, the stress grid, the unit-spread exposure and its round-trip counts,
+and ``cohort_returns`` -- is built only for the reported portfolios, so a 102-pair cohort
+has no ``101-120`` row instead of a two-pair one.  When a cohort directory carries a
+runner ``summary.json`` with a ``portfolios`` list, :func:`cohort_costs` checks the rule
+against it and raises if the two differ.
+
 The break-even estimand
 -----------------------
 The **break-even effective spread** of a portfolio, capital basis and period is the
@@ -506,25 +518,60 @@ def spread_panel(quotes: pd.DataFrame, formation_returns: pd.DataFrame, dates,
 # --------------------------------------------------------------------------------------
 # Costs of one cohort's trades
 # --------------------------------------------------------------------------------------
+def reported_portfolios(n_pairs: int) -> tuple[str, ...]:
+    """The portfolios the engine reports for a selection that kept ``n_pairs`` pairs.
+
+    The runner's rule (``runner._portfolio_ranks``): a ranked portfolio is reported only
+    when the selection kept at least as many pairs as the portfolio's largest rank (5, 20,
+    120); ``all`` is reported whenever there is a pair.  A 12-pair selection therefore has
+    no ``top20``, and a 102-pair one has no ``101-120``: a partial portfolio would not be
+    comparable with the same portfolio under another method, and the engine writes no row
+    for it.
+    """
+    return tuple(
+        name for name in PORTFOLIOS
+        if n_pairs > 0 and (PORTFOLIO_RANKS[name] is None
+                            or n_pairs >= max(PORTFOLIO_RANKS[name]))
+    )
+
+
 def selected_counts(n_pairs: int) -> dict[str, int]:
-    """Number of pairs each portfolio selects: the engine's committed denominator ``N``."""
+    """Number of pairs each portfolio selects: the engine's committed denominator ``N``.
+
+    A portfolio the cohort does not report (:func:`reported_portfolios`) counts 0, so the
+    per-portfolio outputs skip it instead of building a partial portfolio.
+    """
+    reported = set(reported_portfolios(n_pairs))
     counts = {}
     for name in PORTFOLIOS:
         wanted = PORTFOLIO_RANKS[name]
-        counts[name] = n_pairs if wanted is None else sum(1 for r in wanted if r <= n_pairs)
+        if name not in reported:
+            counts[name] = 0
+        else:
+            counts[name] = n_pairs if wanted is None else sum(1 for r in wanted if r <= n_pairs)
     return counts
 
 
-def portfolio_masks(ranks) -> dict[str, np.ndarray]:
-    """Bool mask over trades for each portfolio."""
+def portfolio_masks(ranks, n_pairs: int | None = None) -> dict[str, np.ndarray]:
+    """Bool mask over trades for each portfolio the cohort reports.
+
+    ``n_pairs`` is the selection's pair count, not the number of trades: a cohort can open
+    fewer trades than it selected.  When it is given, a portfolio the cohort does not
+    report (:func:`reported_portfolios`) gets an empty mask, so every output built from
+    the masks drops it.  When it is omitted the masks are purely rank-based; a caller that
+    knows the selection's size passes it.
+    """
     ranks = np.asarray(ranks, dtype=np.int64)
+    reported = None if n_pairs is None else set(reported_portfolios(n_pairs))
     masks = {}
     for name in PORTFOLIOS:
         wanted = PORTFOLIO_RANKS[name]
-        masks[name] = (
-            np.ones(len(ranks), dtype=bool) if wanted is None
-            else np.isin(ranks, np.asarray(list(wanted), dtype=np.int64))
-        )
+        if reported is not None and name not in reported:
+            masks[name] = np.zeros(len(ranks), dtype=bool)
+        elif wanted is None:
+            masks[name] = np.ones(len(ranks), dtype=bool)
+        else:
+            masks[name] = np.isin(ranks, np.asarray(list(wanted), dtype=np.int64))
     return masks
 
 
@@ -1066,6 +1113,32 @@ def _fill_cached_costs(result: dict, monthly: pd.DataFrame) -> None:
                 result["stress"][(float(multiplier), float(fee), *key)] = gross.copy()
 
 
+def _check_summary_portfolios(cohort_dir: Path, cohort: str, n_pairs: int) -> None:
+    """The rule against a runner cache's own ``summary.json`` portfolio list.
+
+    A runner cohort records the portfolios it reported in ``summary.json``; the cost model
+    must report exactly those, so a cache built under another rule cannot silently change
+    the overlap average.  Replication cohort directories have no such list, and the rule
+    alone applies there.
+
+    An empty selection is skipped: the runner appends ``all`` before it has any row, but a
+    cohort with no pair writes no monthly row for any portfolio, so the rule (no
+    portfolio) and the cache's rows agree.
+    """
+    path = cohort_dir / "summary.json"
+    if not path.exists():
+        return
+    listed = json.loads(path.read_text()).get("portfolios")
+    if listed is None or n_pairs == 0:
+        return
+    reported = list(reported_portfolios(n_pairs))
+    if list(listed) != reported:
+        raise ValueError(
+            f"cohort {cohort}: the cache reports portfolios {list(listed)}, but a "
+            f"selection of {n_pairs} pairs reports {reported}"
+        )
+
+
 def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = False) -> dict:
     """Costs of one cohort's wait-1 trades under the explicit model.
 
@@ -1077,6 +1150,10 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
     ``zero_costs`` switches every cost off, the identity check: the per-trade net payoff
     is then the gross payoff and every monthly drag is zero.
 
+    Every output carries only the portfolios the selection reports
+    (:func:`reported_portfolios`), and a runner ``summary.json``'s ``portfolios`` list must
+    agree with them or the cohort raises (:func:`_check_summary_portfolios`).
+
     Returns the per-trade frame (``trades[1]``), the rebuilt monthly gross rows
     (``gross``), the net rows per scenario (``net``), the component drags (``drags``,
     indexed by exactly the gross months), the unit-spread exposure (``unit_spread``: its
@@ -1086,6 +1163,7 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
     pairs = pd.read_parquet(cohort_dir / "pairs.parquet")
     n_pairs = len(pairs)
     selected = selected_counts(n_pairs)
+    _check_summary_portfolios(cohort_dir, cohort, n_pairs)
     monthly = pd.read_parquet(cohort_dir / "monthly.parquet")
     stress = cfg.get("stress", {})
     base_fee = float(cfg["borrow_fee_bp_per_year"])
@@ -1118,7 +1196,7 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
     for wait in (0, 1):
         frame = trades[wait]
         result["n_opened"][wait] = {
-            name: int(frame.loc[portfolio_masks(frame["rank"])[name], "rank"].nunique())
+            name: int(frame.loc[portfolio_masks(frame["rank"], n_pairs)[name], "rank"].nunique())
             for name in PORTFOLIOS
         } if len(frame) else {name: 0 for name in PORTFOLIOS}
 
@@ -1174,7 +1252,7 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
     if zero_costs:
         commission_bp = np.zeros_like(commission_bp)
         spread = np.zeros_like(spread)
-    masks = portfolio_masks(frame["rank"].to_numpy(np.int64))
+    masks = portfolio_masks(frame["rank"].to_numpy(np.int64), n_pairs)
     costs = trade_costs(
         frame, spread, returns, commission_bp, borrow_bp,
         float(cfg["borrow_fee_day_count"]), masks=masks, cal=cal,
@@ -1228,11 +1306,13 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
     # everywhere and commission and borrow off, so the monthly drag of the net series is
     # linear in the spread and is the break-even denominator.  Both the monthly sums and
     # the daily series are kept: the daily one lets the break-even be re-compounded at s*.
-    unit_dollars = _cost_dollars(
+    # No borrow in the unit-spread exposure, so it has no month-end accruals.
+    unit_dollars, unit_month_end = _cost_dollars(
         frame, np.ones_like(spread), costs["values"], np.zeros(len(cal)), 0.0,
         float(cfg["borrow_fee_day_count"]), cal,
     )
-    unit_series = _portfolio_day_series(costs["values"], unit_dollars, masks, selected)
+    unit_series = _portfolio_day_series(costs["values"], unit_dollars, masks, selected,
+                                        unit_month_end)
     result["unit_spread_series"] = unit_series
     result["cal"] = cal
     for key, gross in monthly_rows["gross"].items():
@@ -1376,7 +1456,7 @@ def _decade_of(month: pd.Timestamp) -> str:
     return f"{pd.Timestamp(month).year // 10 * 10}s"
 
 
-def _count_round_trips(trades: pd.DataFrame, totals: dict) -> None:
+def _count_round_trips(trades: pd.DataFrame, totals: dict, n_pairs: int) -> None:
     """Add one cohort's trades to the decade of their open date, per portfolio.
 
     ``totals[decade][portfolio]`` is ``[round trips, active pairs]``.  A round trip is a
@@ -1384,11 +1464,13 @@ def _count_round_trips(trades: pd.DataFrame, totals: dict) -> None:
     least one such trade.  The caller passes one cohort at a time, so a rank identifies a
     pair; a pair that trades in two decades is active in both, with the round trips it
     actually executes in each.  Counting per portfolio, rather than top 20 for every row,
-    makes ``round_trips_per_pair`` the activity of the row's own portfolio.
+    makes ``round_trips_per_pair`` the activity of the row's own portfolio.  ``n_pairs``
+    is the cohort's selection size, so a portfolio the cohort does not report
+    (:func:`reported_portfolios`) contributes no count.
     """
     if len(trades) == 0:
         return
-    masks = portfolio_masks(trades["rank"].to_numpy(np.int64))
+    masks = portfolio_masks(trades["rank"].to_numpy(np.int64), n_pairs)
     years = pd.DatetimeIndex(trades["open_date"]).year
     decades = np.array([f"{int(year) // 10 * 10}s" for year in years])
     for portfolio, mask in masks.items():
@@ -1495,7 +1577,7 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
         payoff_error = max(payoff_error, info["payoff_error"])
         fallbacks += int(info.get("fallbacks", 0))
         if info["trades"]:
-            _count_round_trips(info["trades"][1], round_trips)
+            _count_round_trips(info["trades"][1], round_trips, info["n_pairs"])
             per_trade_frames.append(
                 info["trades"][1].assign(cohort=cohort)
             )
@@ -1561,6 +1643,14 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
         per_trade = pd.concat(per_trade_frames, ignore_index=True)
         per_trade.to_parquet(tables / f"{label}_trades.parquet")
 
+    # The months of the strategy series: top20 when the run reports it (the base's
+    # reading), else the first reported portfolio's S1 rows, else none.
+    reference = frames.get(("S1", "top20", "committed"))
+    if reference is None:
+        reference = next(
+            (series for (scenario, _portfolio, capital), series in frames.items()
+             if scenario == "S1" and capital == "committed"), None)
+
     figure = _figure(frames, figures / f"{label}_gross_vs_net.png", label)
 
     def _rel(path: Path) -> str:
@@ -1581,7 +1671,7 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
         "zero_costs": bool(zero_costs),
         "max_payoff_reconstruction_error": payoff_error,
         "month_end_fallbacks": fallbacks,
-        "months": int(frames[("S1", "top20", "committed")].shape[0]),
+        "months": len(reference) if reference is not None else 0,
         "outputs": {
             "monthly_returns": _rel(tables / f"{label}_monthly_returns.parquet"),
             "scenarios": _rel(tables / f"{label}_scenarios.csv"),
@@ -1604,7 +1694,7 @@ def _cohort_rows(info: dict) -> list[dict]:
     frame = info["trades"].get(1)
     if frame is None or frame.empty:
         return rows
-    masks = portfolio_masks(frame["rank"].to_numpy(np.int64))
+    masks = portfolio_masks(frame["rank"].to_numpy(np.int64), info["n_pairs"])
     payoff = frame["payoff"].to_numpy(float)
     for portfolio in PORTFOLIOS:
         mask = masks[portfolio]

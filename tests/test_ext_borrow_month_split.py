@@ -44,7 +44,11 @@ def _trade_frame(open_day, close_day, long_col, short_col, rank=None):
 
 
 def _monthly(trades, returns, cal, capital: str, borrow_scale: float = 1.0):
-    """The top-20 monthly row of ``net_monthly`` with zero spread and commission."""
+    """The ``all`` monthly row of ``net_monthly`` with zero spread and commission.
+
+    A one-pair selection reports only ``all`` under #167's rule, and ``N`` stays 1, so
+    every hand-computed number below is unchanged.
+    """
     n_days = len(cal)
     return costs.net_monthly(
         trades,
@@ -56,7 +60,7 @@ def _monthly(trades, returns, cal, capital: str, borrow_scale: float = 1.0):
         cal,
         costs.selected_counts(int(np.max(trades["rank"]))),
         borrow_scale=borrow_scale,
-    )[("top20", capital)]
+    )[("all", capital)]
 
 
 # --------------------------------------------------------------------------------------

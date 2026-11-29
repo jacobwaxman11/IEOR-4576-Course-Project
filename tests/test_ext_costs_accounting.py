@@ -82,12 +82,13 @@ def test_book_values_and_gross_with_a_rising_short_book():
     # Q <- max(Q (1 - r_short), 0): 1, then 1.1, then 1.21, stored at the start of the day.
     np.testing.assert_allclose(values["short_position_start"][0], [0.0, 1.0, 1.1, 1.21])
 
+    # A one-pair selection reports only `all` (#167): `top20` needs 20 pairs.
     rows = _scenarios(trades, np.zeros((4, 2)), returns, cal, costs.selected_counts(1),
                       commission=0.0)
     # committed: pi = dL - dS = 0.1 then 0.09 (S is a buy-and-hold value), so 1.1*1.09-1.
-    assert rows["gross"][("top20", "committed")].iloc[0] == pytest.approx(0.199)
+    assert rows["gross"][("all", "committed")].iloc[0] == pytest.approx(0.199)
     # employed: the long book is flat; the short book returns -0.1 twice, 0.81 - 1.
-    assert rows["gross"][("top20", "employed")].iloc[0] == pytest.approx(0.19)
+    assert rows["gross"][("all", "employed")].iloc[0] == pytest.approx(0.19)
     # Borrow on the shorted stock's start-of-day value: 1e-4 * (1, 0.9, 0.81).
     result = costs.trade_costs(
         trades, np.zeros((4, 2)), returns, np.zeros(4), BORROW_BP, DAY_COUNT, cal=cal
@@ -95,11 +96,11 @@ def test_book_values_and_gross_with_a_rising_short_book():
     np.testing.assert_allclose(
         result["dollars"]["borrow_short"][0], [0.0, 1e-4, 0.9e-4, 0.81e-4])
     # committed: the drag is the compounded difference, 0.199 - (S3 month).
-    drags = _drags(rows, ("top20", "committed"))
+    drags = _drags(rows, ("all", "committed"))
     assert drags["borrow"].iloc[0] == pytest.approx(
         0.199 - ((1 + 0.1 - 1e-4) * (1 + 0.09 - 9e-5) * (1 - 8.1e-5) - 1))
     # In the employed short book the fee becomes Q-weighted: 1e-4 a day, three days.
-    drags = _drags(rows, ("top20", "employed"))
+    drags = _drags(rows, ("all", "employed"))
     assert drags["borrow"].iloc[0] == pytest.approx(0.9001 ** 2 * 1.0001 - 0.81)
 
 
@@ -111,19 +112,20 @@ def test_book_values_and_gross_with_a_falling_short_book():
     returns[2, 1] = 0.10
     trades = _trade_frame([0], [3], [0], [1])
 
+    # A one-pair selection reports only `all` (#167): `top20` needs 20 pairs.
     rows = _scenarios(trades, np.zeros((4, 2)), returns, cal, costs.selected_counts(1),
                       commission=0.0)
     # committed: pi = -dS = -0.1 then -0.11 (S grows), so 0.9 * 0.89 - 1.
-    assert rows["gross"][("top20", "committed")].iloc[0] == pytest.approx(-0.199)
+    assert rows["gross"][("all", "committed")].iloc[0] == pytest.approx(-0.199)
     # employed: the short book returns +0.1 twice, so long minus short is -0.21.
-    assert rows["gross"][("top20", "employed")].iloc[0] == pytest.approx(-0.21)
+    assert rows["gross"][("all", "employed")].iloc[0] == pytest.approx(-0.21)
     # Borrow on the growing liability: 1e-4 * (1, 1.1, 1.21), compounded in the drag.
     result = costs.trade_costs(
         trades, np.zeros((4, 2)), returns, np.zeros(4), BORROW_BP, DAY_COUNT, cal=cal
     )
     np.testing.assert_allclose(
         result["dollars"]["borrow_short"][0], [0.0, 1e-4, 1.1e-4, 1.21e-4])
-    assert _drags(rows, ("top20", "committed"))["borrow"].iloc[0] == pytest.approx(
+    assert _drags(rows, ("all", "committed"))["borrow"].iloc[0] == pytest.approx(
         -0.199 - ((1 - 0.1 - 1e-4) * (1 - 0.11 - 1.1e-4) * (1 - 1.21e-4) - 1))
 
 
@@ -146,15 +148,15 @@ def test_the_short_books_cost_is_weighted_by_q_not_by_s():
     returns = np.zeros((4, 4))
     returns[1, 1] = -0.50
     trades = _trade_frame([0, 0], [2, 2], [0, 2], [1, 3], rank=[1, 2])
-
+    # Two pairs report only `all` (#167): `top20` needs 20 pairs.
     rows = _scenarios(trades, spread, returns, cal, costs.selected_counts(2))
-    gross = rows["gross"][("top20", "employed")].iloc[0]
-    spread_only = rows["spread"][("top20", "employed")].iloc[0]
+    gross = rows["gross"][("all", "employed")].iloc[0]
+    spread_only = rows["spread"][("all", "employed")].iloc[0]
     # Gross: the short book returns -0.25 on day 1 and 0 on day 2; the long book is flat.
     assert gross == pytest.approx(0.25)
     # Spread only: short book day 1 = -0.25 + 0.03, day 2 = 0.026.
     assert 1.0 - spread_only == pytest.approx(0.78 * 1.026)
-    drag = _drags(rows, ("top20", "employed"))["spread"].iloc[0]
+    drag = _drags(rows, ("all", "employed"))["spread"].iloc[0]
     assert drag == pytest.approx(0.25 - (1.0 - 0.78 * 1.026))
     # The S-weighted alternative would have cost 0.03667 on day 2 and dragged more.
     s_weighted = 0.25 - (1.0 - 0.78 * 1.03667)
@@ -221,7 +223,7 @@ def test_a_trade_spanning_a_month_end_puts_each_cost_in_its_execution_month():
     spread = np.full((len(cal), 2), 0.02)
     trades = _trade_frame([open_day], [close_day], [0], [1])
     rows = _scenarios(trades, spread, np.zeros((len(cal), 2)), cal, costs.selected_counts(1))
-    drags = _drags(rows, ("top20", "committed"))
+    drags = _drags(rows, ("all", "committed"))
     january = pd.Timestamp("1990-01-31")
     february = pd.Timestamp("1990-02-28")
     # Entry on the first day on the book, 1990-01-31: 0.01 + 0.01 = 0.02.
@@ -304,7 +306,7 @@ def test_friday_to_monday_borrow_is_three_calendar_days():
     rows = _scenarios(trades, np.zeros((3, 2)), np.zeros((3, 2)), cal,
                       costs.selected_counts(1), commission=0.0)
     # One pair, committed divides by N = 1: 3e-4 on Monday, 1e-4 on Tuesday, compounded.
-    assert _drags(rows, ("top20", "committed"))["borrow"].sum() == pytest.approx(
+    assert _drags(rows, ("all", "committed"))["borrow"].sum() == pytest.approx(
         1 - (1 - 3e-4) * (1 - 1e-4))
 
 
@@ -314,7 +316,7 @@ def test_the_thanksgiving_holiday_borrow_is_two_calendar_days():
     trades = _trade_frame([0], [1], [0], [1])
     rows = _scenarios(trades, np.zeros((2, 2)), np.zeros((2, 2)), cal,
                       costs.selected_counts(1), commission=0.0)
-    assert _drags(rows, ("top20", "committed"))["borrow"].sum() == pytest.approx(2e-4)
+    assert _drags(rows, ("all", "committed"))["borrow"].sum() == pytest.approx(2e-4)
 
 
 def test_the_year_end_borrow_is_split_across_the_two_years():
@@ -323,7 +325,7 @@ def test_the_year_end_borrow_is_split_across_the_two_years():
     trades = _trade_frame([0], [3], [0], [1])
     rows = _scenarios(trades, np.zeros((4, 2)), np.zeros((4, 2)), cal,
                       costs.selected_counts(1), commission=0.0)
-    drags = _drags(rows, ("top20", "committed"))
+    drags = _drags(rows, ("all", "committed"))
     assert drags["borrow"][pd.Timestamp("2002-12-31")] == pytest.approx(1e-4)
     # 2003-01-02 accrues the two days since 2002-12-31, 2003-01-03 one more.
     assert drags["borrow"][pd.Timestamp("2003-01-31")] == pytest.approx(
@@ -372,7 +374,11 @@ def test_zero_costs_make_s2_and_s3_identical_to_gross():
 # The interface E3 uses: cohort_labels -> drag rows -> drag_series -> net_series
 # --------------------------------------------------------------------------------------
 def _synthetic_cache(directory, month, dates, rets, last_day="1990-06-29"):
-    """A one-pair cache whose single trade opens on day 1 and closes on day 60."""
+    """A 20-pair cache whose rank-1 trade opens on day 1 and closes on day 60.
+
+    The selection keeps 20 pairs so the engine reports ``top20`` (#167); only rank 1
+    trades, and the other 19 pairs are never opened.
+    """
     directory.mkdir(parents=True, exist_ok=True)
     cal = dates[(dates >= pd.Timestamp(f"{month}-01")) & (dates <= pd.Timestamp(last_day))]
     open_day, close_day = 1, 60
@@ -392,8 +398,8 @@ def _synthetic_cache(directory, month, dates, rets, last_day="1990-06-29"):
     trades.to_parquet(directory / "w1_trades.parquet")
     trades.to_parquet(directory / "w0_trades.parquet")
     pd.DataFrame(
-        {"rank": [1], "permno_1": [10001], "permno_2": [10002], "distance": [0.1],
-         "sigma": [0.01]}
+        {"rank": np.arange(1, 21), "permno_1": 10001, "permno_2": 10002,
+         "distance": 0.1, "sigma": 0.01}
     ).to_parquet(directory / "pairs.parquet")
     months = pd.DatetimeIndex(sorted({d.to_period("M").to_timestamp(how="end").normalize()
                                       for d in cal}))
