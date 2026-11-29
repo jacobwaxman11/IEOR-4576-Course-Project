@@ -86,6 +86,7 @@ from scipy import stats
 from project.evaluation import overlap_average, summary_stats
 from project.extension import cache_dir, ext_config, manifest, ml_features, results_dir, runner
 from project.extension.ml_features import FEATURE_COLUMNS
+from project.node_limits import MAX_CORES
 from project.paths import ROOT
 
 EXPERIMENT = "e3"
@@ -98,6 +99,15 @@ TARGETS = (TARGET_GROSS, TARGET_NET)
 
 #: The models, in the proposal's order.
 MODELS = ("elastic_net", "logit", "random_forest", "lightgbm", "mlp")
+
+#: The node's per-job core budget (:data:`project.node_limits.MAX_CORES`): at most this
+#: many shard workers or fit threads.
+MAX_WORKERS = MAX_CORES
+MAX_THREADS = MAX_CORES
+#: The random forest's default fit threads: 4 keeps a node's temperature and its other
+#: jobs in bounds (8 threads ran the DGX Spark nodes at 96-97 C); up to ``--threads 6`` is
+#: opt-in.  The scores do not depend on the thread count.
+DEFAULT_THREADS = 4
 
 #: The modules whose source turns the panel into predictions: the walk-forward fitting and
 #: scoring (:mod:`project.extension.ml`), the feature matrix and month index it reads
@@ -752,8 +762,15 @@ def config_name(model: str, index: int) -> str:
     return f"{model}__{index:02d}"
 
 
-def build_estimator(model: str, params: dict, *, seed: int):
-    """The scikit-learn / LightGBM estimator of one grid point, plus its preprocessing."""
+def build_estimator(model: str, params: dict, *, seed: int, n_jobs: int = 1):
+    """The scikit-learn / LightGBM estimator of one grid point, plus its preprocessing.
+
+    ``n_jobs`` is the random forest's fit thread count (scikit-learn's thread pool, no new
+    processes).  Every tree's seed is drawn from ``random_state`` before the pool starts and
+    each tree is grown on its own, so the fitted forest does not depend on ``n_jobs``.  The
+    other models keep one thread: a multi-threaded LightGBM is not shown to give identical
+    scores.
+    """
     from sklearn.impute import SimpleImputer
     from sklearn.neural_network import MLPRegressor
     from sklearn.pipeline import Pipeline
@@ -787,7 +804,7 @@ def build_estimator(model: str, params: dict, *, seed: int):
                 n_estimators=int(params.get("n_estimators", 300)),
                 max_depth=int(params.get("max_depth", 8)),
                 min_samples_leaf=int(params.get("min_samples_leaf", 50)),
-                random_state=seed, n_jobs=1)),
+                random_state=seed, n_jobs=max(1, int(n_jobs)))),
         ])
     if model == "lightgbm":
         from lightgbm import LGBMRegressor
@@ -811,23 +828,29 @@ def build_estimator(model: str, params: dict, *, seed: int):
 
 
 def fit_scores(model: str, params: dict, train: pd.DataFrame, test: pd.DataFrame, *,
-               target: str, seed: int) -> np.ndarray:
+               target: str, seed: int, n_jobs: int = 1) -> np.ndarray:
     """Fit one grid point on ``train`` and score ``test``.
 
     The logit fits the auxiliary target ``converged`` and returns its probability; every
     other model regresses ``target``.  Both are a score per candidate: only the ordering
     inside a cohort matters.
+
+    ``n_jobs`` threads fit a random forest (see :func:`build_estimator`); it always predicts
+    on one thread, because a threaded ``ForestRegressor.predict`` adds the trees' outputs in
+    completion order, which can change the last bit of a score.
     """
     columns = list(FEATURE_COLUMNS)
     x_train = train[columns].to_numpy(dtype=float)
     x_test = test[columns].to_numpy(dtype=float)
-    estimator = build_estimator(model, params, seed=seed)
+    estimator = build_estimator(model, params, seed=seed, n_jobs=n_jobs)
     if model == "logit":
         y_train = train["converged"].to_numpy(dtype=float)
         estimator.fit(x_train, y_train)
         return estimator.predict_proba(x_test)[:, 1]
     y_train = train[target].to_numpy(dtype=float)
     estimator.fit(x_train, y_train)
+    if model == "random_forest":
+        estimator.set_params(model__n_jobs=1)
     return estimator.predict(x_test)
 
 
@@ -885,7 +908,7 @@ def retrain_schedule(cohorts, every: int, min_train: int = MIN_TRAIN_COHORTS) ->
 
 
 def walk_forward(panel: pd.DataFrame, model: str, params: dict, *, schedule: dict,
-                 targets, target: str, seed: int) -> pd.DataFrame:
+                 targets, target: str, seed: int, n_jobs: int = 1) -> pd.DataFrame:
     """Score every target cohort with the model trained at its retrain point."""
     by_point: dict = {}
     for cohort in targets:
@@ -899,7 +922,8 @@ def walk_forward(panel: pd.DataFrame, model: str, params: dict, *, schedule: dic
                                            for cohort in by_point[point]])]
         if len(train) == 0 or len(test) == 0:
             continue
-        scores = fit_scores(model, params, train, test, target=target, seed=seed)
+        scores = fit_scores(model, params, train, test, target=target, seed=seed,
+                            n_jobs=n_jobs)
         scored = test.loc[:, ["cohort", "rank", "permno_1", "permno_2", "sigma",
                               "distance", target]].copy()
         scored["score"] = scores
@@ -1119,7 +1143,7 @@ def rank_ic_frame(scored: pd.DataFrame, label: str) -> pd.DataFrame:
 
 
 def cross_validate(panel: pd.DataFrame, train_cohorts, configs, cfg: dict, *,
-                   target: str, seed: int) -> pd.DataFrame:
+                   target: str, seed: int, n_jobs: int = 1) -> pd.DataFrame:
     """Expanding-window CV of every grid point inside the train split.
 
     The train split is cut into ``cv_folds`` contiguous blocks; each fold validates on one
@@ -1149,7 +1173,8 @@ def cross_validate(panel: pd.DataFrame, train_cohorts, configs, cfg: dict, *,
             test = panel[panel["cohort"].isin([month_label(month) for month in block])]
             if len(test) == 0:
                 continue
-            scores = fit_scores(model, params, train, test, target=target, seed=seed)
+            scores = fit_scores(model, params, train, test, target=target, seed=seed,
+                                n_jobs=n_jobs)
             scored = test.assign(score=scores)
             ics.extend(ic for ic in rank_ic_frame(scored, target)["ic"] if np.isfinite(ic))
             for _, group in scored.groupby("cohort"):
@@ -1290,7 +1315,7 @@ def stage_tune(cfg: dict, section: dict, args) -> None:
     panel = load_panel(cohort_list(args.start or section["splits"]["train"][0],
                                    args.end or section["splits"]["test"][1]))
     table = cross_validate(panel, cohorts, config_grid(cfg), cfg, target=target,
-                           seed=args.seed)
+                           seed=args.seed, n_jobs=args.threads)
     path = results_dir(EXPERIMENT, "tables") / "cv_scores.csv"
     table.to_csv(path, index=False)
     print(f"wrote {path}", flush=True)
@@ -1338,7 +1363,7 @@ def stage_select(cfg: dict, section: dict, args) -> None:
                                     seed=args.seed)
         if scored is None:
             scored = walk_forward(panel, model, params, schedule=schedule, targets=targets,
-                                  target=target, seed=args.seed)
+                                  target=target, seed=args.seed, n_jobs=args.threads)
             write_predictions(name, scored, model=model, params=params, target=target,
                               cohorts=targets, scope="validate", seed=args.seed)
         write_selections(name, scored, portfolio_size)
@@ -1393,7 +1418,7 @@ def stage_walkforward(cfg: dict, section: dict, args) -> None:
                                     seed=args.seed)
         if scored is None:
             scored = walk_forward(panel, model, params, schedule=schedule, targets=targets,
-                                  target=target, seed=args.seed)
+                                  target=target, seed=args.seed, n_jobs=args.threads)
             write_predictions(name, scored, model=model, params=params, target=target,
                               cohorts=targets, scope="all", seed=args.seed)
         write_selections(name, scored, portfolio_size)
@@ -1765,7 +1790,7 @@ def stage_evaluate(cfg: dict, section: dict, args) -> None:
                     net=lambda name: net_series(_series(monthly, name), name, all_cohorts))
     plot_importance(panel, cfg, chosen, figures / "feature_importance.png",
                     tables / "feature_importance.csv", target=target, seed=args.seed,
-                    train_end=splits["train"][1])
+                    train_end=splits["train"][1], n_jobs=args.threads)
 
     print(f"wrote tables to {tables}", flush=True)
     for name in ("summary_by_split.csv", "rank_ic.csv", "difference_vs_distance.csv",
@@ -1825,7 +1850,8 @@ def plot_cumulative(monthly: pd.DataFrame, splits: dict, path: Path, methods,
 
 
 def plot_importance(panel: pd.DataFrame, cfg: dict, chosen: dict, path: Path,
-                    table_path: Path, *, target: str, seed: int, train_end: str) -> Path:
+                    table_path: Path, *, target: str, seed: int, train_end: str,
+                    n_jobs: int = 1) -> Path:
     """LightGBM gain and random-forest impurity importance of the train-split fit."""
     train = training_frame(panel, parse_month(train_end))
     rows: list[dict] = []
@@ -1838,7 +1864,7 @@ def plot_importance(panel: pd.DataFrame, cfg: dict, chosen: dict, path: Path,
                 break
         if params is None:
             continue
-        estimator = build_estimator(model, params, seed=seed)
+        estimator = build_estimator(model, params, seed=seed, n_jobs=n_jobs)
         estimator.fit(train[list(FEATURE_COLUMNS)].to_numpy(dtype=float),
                       train[target].to_numpy(dtype=float))
         model_step = estimator.named_steps["model"] if hasattr(estimator, "named_steps") \
@@ -1886,7 +1912,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="all, or one of " + ", ".join(STAGES))
     parser.add_argument("--start", default=None, help="first cohort month YYYY-MM")
     parser.add_argument("--end", default=None, help="last cohort and sample end YYYY-MM")
-    parser.add_argument("--workers", type=int, default=None, help="shard workers (<= 4)")
+    parser.add_argument("--workers", type=int, default=None, help=f"shard workers (<= {MAX_WORKERS})")
+    parser.add_argument("--threads", type=int, default=DEFAULT_THREADS,
+                        help=f"random-forest fit threads (1..{MAX_THREADS}, default "
+                             f"{DEFAULT_THREADS}); the scores do not depend on it")
     parser.add_argument("--target", default=None, help=", ".join(TARGETS))
     parser.add_argument("--seed", type=int, default=None, help="random seed")
     parser.add_argument("--shard", type=Path, default=None,
@@ -1903,14 +1932,16 @@ def main(argv: list[str] | None = None) -> int:
                     else section.get("random_seed", 4576))
     args.workers = int(args.workers if args.workers is not None
                        else runner.settings()["workers"])
-    if args.workers > 4:
-        raise SystemExit("--workers must be <= 4 on this node")
+    if args.workers > MAX_WORKERS:
+        raise SystemExit(f"--workers must be <= {MAX_WORKERS} on this node")
+    if not 1 <= args.threads <= MAX_THREADS:
+        raise SystemExit(f"--threads must be between 1 and {MAX_THREADS}")
     stages = STAGES if args.stage == "all" else (args.stage,)
     unknown = [stage for stage in stages if stage not in STAGES]
     if unknown:
         raise SystemExit(f"unknown stage {unknown}; known: all, {', '.join(STAGES)}")
-    print(f"E3 target={args.target} stages={list(stages)} workers={args.workers}",
-          flush=True)
+    print(f"E3 target={args.target} stages={list(stages)} workers={args.workers} "
+          f"threads={args.threads}", flush=True)
     for stage in stages:
         print(f"\n== {stage} ==", flush=True)
         globals()[f"stage_{stage}"](cfg, section, args)

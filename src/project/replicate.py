@@ -108,6 +108,7 @@ from project.features import (
 )
 from project.gap_attribution import write_gap_attribution
 from project.models import simulate_cohort
+from project.node_limits import MAX_CORES, cap_workers
 from project.paths import ROOT
 from project.plotting import plot_pair_trading_period, position_indicator
 from project.sectors import (
@@ -4106,10 +4107,11 @@ def main() -> None:
     if args.build_shard is not None:
         raise SystemExit(main_shard(args))
     if args.workers is None:
-        # Eight concurrent cohorts by default, capped at the CPU count. Each
-        # worker holds one shard's cohorts in memory, so a host short of free
-        # memory should ask for fewer with --workers.
-        args.workers = max(1, min(8, os.cpu_count() or 1))
+        # The node cap's worth of concurrent cohorts by default, capped at the CPU
+        # count. Each worker holds one shard's cohorts in memory, so a host short of
+        # free memory should ask for fewer with --workers.
+        args.workers = max(1, min(MAX_CORES, os.cpu_count() or 1))
+    args.workers = cap_workers(args.workers)
 
     steps = [x.strip() for x in args.steps.split(",") if x.strip()]
     unknown = sorted(set(steps) - set(STEPS))

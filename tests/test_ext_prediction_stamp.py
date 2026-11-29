@@ -30,7 +30,8 @@ SECTION = {"splits": {"train": ["2020-01", "2020-12"], "validate": ["2021-01", "
 
 def stage_args(seed: int = 1) -> types.SimpleNamespace:
     """The handful of parsed options the stages read."""
-    return types.SimpleNamespace(target=TARGET, seed=seed, workers=1, start=None, end=None)
+    return types.SimpleNamespace(target=TARGET, seed=seed, workers=1, threads=1, start=None,
+                                 end=None)
 
 
 @pytest.fixture
@@ -50,7 +51,7 @@ def stage_fakes(tmp_path, monkeypatch):
         calls["load_panel"] += 1
         return pd.DataFrame({"cohort": [], "month_index": []})
 
-    def walk_forward(panel, model, params, *, schedule, targets, target, seed):
+    def walk_forward(panel, model, params, *, schedule, targets, target, seed, n_jobs=1):
         del panel, schedule, params
         calls["walk_forward"].append({"model": model, "seed": seed, "target": target,
                                       "targets": list(targets)})

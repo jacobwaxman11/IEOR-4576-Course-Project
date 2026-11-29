@@ -373,10 +373,10 @@ make all
 ```
 
 `make all` passes `PYTHON` (the interpreter), `REPL` (the replication cache root) and
-`WORKERS` (the cohort-build width, default four) to every step; set them on the command
-line, for example `make all PYTHON=... REPL=... WORKERS=...`. From empty on the committed LFS
-files it took 3 h 11 min on four workers, the data build (12 min) and E3 (1 h 53 min)
-included, with no single process above about 2 GB. The times below are the `Makefile`
+`WORKERS` (the cohort-build width, default four, at most six) to every step; set them on
+the command line, for example `make all PYTHON=... REPL=... WORKERS=...`. From empty on the
+committed LFS files it took 3 h 11 min on four workers, the data build (12 min) and E3
+(1 h 53 min) included, with no single process above about 2 GB. The times below are the `Makefile`
 header's, measured on that run. It runs, in order:
 
 1. `make data` — build every pipeline input from the committed Git LFS files (no WRDS
@@ -395,9 +395,10 @@ header's, measured on that run. It runs, in order:
 5. `make extension` — build E1, E2 (all five methods, copula included), costs and the factor
    gate, then E3 and the master comparison; writes `results/extension/` and
    `data/processed/extension/`: 2 h 37 min. E3 takes 1 h 53 min and 1.0 GB; 1 h 17 min of it
-   is the walk-forward of the chosen model, which runs on one core whatever `WORKERS` is, so
-   its length depends on the model the validate split picks. The comparison takes 44 min and
-   1.9 GB.
+   was the walk-forward of the chosen model on one core. The random forest now fits on
+   `--threads` cores (default four, at most six; the scores do not depend on it), so that
+   step is shorter, and its length still depends on the model the validate split picks. The
+   comparison takes 44 min and 1.9 GB.
 6. `make docs` — refresh the generated blocks of `report/replication/` and `README.md` from
    the results: 1 s, 140 MB.
 7. `make deck` — rebuild `report/final_presentation.pptx` and its token audit

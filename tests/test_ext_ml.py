@@ -507,7 +507,7 @@ def test_the_walk_forward_trains_only_on_public_labels(monkeypatch):
     schedule = ml.retrain_schedule(cohorts, 12, min_train=6)
     seen: list[tuple[tuple[int, int], list[str]]] = []
 
-    def fake_fit(model, params, train, test, *, target, seed):
+    def fake_fit(model, params, train, test, *, target, seed, n_jobs=1):
         seen.append((tuple(schedule[tuple(ml.parse_month(test["cohort"].iloc[0]))]),
                      sorted(train["cohort"].unique())))
         return np.zeros(len(test))
@@ -537,7 +537,7 @@ def test_cross_validation_purges_the_label_window(monkeypatch):
     cfg = {"cv_folds": 3, "cv_purge_months": 18, "portfolio_size": 20}
     seen: list[tuple[list[str], list[str]]] = []
 
-    def fake_fit(model, params, train, test, *, target, seed):
+    def fake_fit(model, params, train, test, *, target, seed, n_jobs=1):
         seen.append((sorted(train["cohort"].unique()), sorted(test["cohort"].unique())))
         return np.asarray(test["rank"], dtype=float)
 

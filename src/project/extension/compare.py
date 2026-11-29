@@ -147,6 +147,7 @@ from project.extension import (
     statistics_settings,
 )
 from project.factors import factor_regression, factor_tstats
+from project.node_limits import MAX_CORES, cap_workers
 from project.paths import REPLICATION_DIR, ROOT
 
 EXPERIMENT = "compare"
@@ -1530,15 +1531,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--build", action="store_true",
                         help="create missing inputs through the other experiments' mains")
     parser.add_argument("--workers", type=int, default=3,
-                        help="workers for the builds compare drives (default 3, node cap 4)")
+                        help="workers for the builds compare drives (default 3, node cap "
+                             f"{MAX_CORES})")
     parser.add_argument("--replication-root", type=Path, default=REPLICATION_DIR,
                         help="replication cache root holding vol_common and the side caches "
                              f"(default: {REPLICATION_DIR.relative_to(ROOT)})")
     args = parser.parse_args(argv)
 
-    workers = max(1, min(int(args.workers), 4))
-    if workers != args.workers:
-        print(f"note: {args.workers} workers requested; the node cap is 4, using {workers}")
+    workers = cap_workers(args.workers)
     entries = _entries()
     if args.build:
         status = build_inputs(entries, workers, args.replication_root)

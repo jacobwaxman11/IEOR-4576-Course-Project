@@ -54,6 +54,7 @@ from project.factors import (
     load_factors,
     load_losers_only,
 )
+from project.node_limits import cap_workers
 from project.paths import REPLICATION_DIR
 
 EXPERIMENT = "e1"
@@ -1068,16 +1069,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--build", action="store_true",
                         help="build the missing E1 cohorts first (resumable)")
     parser.add_argument("--workers", type=int, default=4,
-                        help="cohort build workers (default 4, the node's cap)")
+                        help="cohort build workers (default 4; node cap 6)")
     parser.add_argument("--no-figures", action="store_true", help="skip the figures")
     parser.add_argument("--replication-root", type=Path, default=REPLICATION_DIR,
                         help="replication cache root holding vol_common and the side caches "
                              "(default: data/processed/replication)")
     args = parser.parse_args(argv)
 
-    workers = max(1, min(int(args.workers), 4))
-    if workers != args.workers:
-        print(f"note: {args.workers} workers requested; the node cap is 4, using {workers}")
+    workers = cap_workers(args.workers)
     if args.build:
         build(workers, args.replication_root)
 

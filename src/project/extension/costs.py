@@ -246,6 +246,7 @@ import pandas as pd
 from project.data import RAW_DAILY_DIR, load_daily, trading_calendar
 from project.evaluation import cohort_monthly, summary_stats
 from project.extension import ext_config, results_dir
+from project.node_limits import MAX_CORES, cap_workers
 from project.paths import REPLICATION_DIR, ROOT
 from project.table7 import strategy_series
 
@@ -2102,7 +2103,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--zero-costs", action="store_true",
                         help="switch every cost off: the S2 = S3 = S1 identity check")
     parser.add_argument("--workers", type=int, default=1,
-                        help="cohort shard workers (default 1: serial, in this process)")
+                        help="cohort shard workers (default 1: serial, in this process; "
+                             f"node cap {MAX_CORES})")
     parser.add_argument("--shard-file", type=Path, default=None,
                         help="internal: cost one shard of cohorts into pickles")
     args = parser.parse_args(argv)
@@ -2112,7 +2114,7 @@ def main(argv: list[str] | None = None) -> int:
 
     root = args.cohorts_root or _default_cohorts_root(args.replication_root)
     result = run(root, args.start, args.end, args.label, zero_costs=args.zero_costs,
-                 workers=max(1, int(args.workers)))
+                 workers=cap_workers(args.workers))
     summary = result["summary"]
     print(f"{summary['cohorts']} cohorts {summary['first_cohort']}..{summary['last_cohort']} "
           f"-> {summary['outputs']['scenarios']}")
