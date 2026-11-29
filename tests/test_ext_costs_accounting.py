@@ -9,6 +9,8 @@ uses: the cost model's S3 must be exactly what ``net_series`` builds from the dr
 
 from __future__ import annotations
 
+from collections import defaultdict
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -247,32 +249,49 @@ def test_a_trade_spanning_three_months_is_attributed_month_by_month():
     assert drags["spread"][january] == pytest.approx(0.02 / 20)
     assert drags["spread"][april] == pytest.approx(0.02 / 20)
     assert drags["spread"][pd.Timestamp("1990-02-28")] == 0.0
-    # Borrow dollars: 1e-4 x calendar days since the previous close, on the $1 short,
-    # attributed to the month the day falls in.
-    counts = np.ones(len(cal))
-    counts[1:] = np.asarray((cal[1:] - cal[:-1]).days, dtype=float)
-    held = pd.Series(1e-4 * counts[2:], index=cal[2:])
-    expected = held.groupby(held.index.to_period("M")).sum()
+    # Borrow dollars: 1e-4 a calendar day on the $1 short, charged to the month the day
+    # falls in (#158).  An interval (cal[t-1], cal[t]] whose days straddle a month end
+    # puts the earlier month's days in one extra compounding step dated that month end;
+    # the days in the month of cal[t] stay on day t.  ``steps`` is (month, label, days).
+    steps = []
+    for t in range(2, close_day + 1):
+        cursor = cal[t - 1] + pd.Timedelta(1, unit="D")
+        while cursor.to_period("M") < cal[t].to_period("M"):
+            month_end = cursor.to_period("M").to_timestamp(how="end").normalize()
+            steps.append((month_end.to_period("M"), month_end,
+                          (month_end - cursor).days + 1))
+            cursor = month_end + pd.Timedelta(1, unit="D")
+        steps.append((cal[t].to_period("M"), cal[t], (cal[t] - cursor).days + 1))
+    per_month = defaultdict(float)
+    for period, _label, days in steps:
+        per_month[period] += days
     result = costs.trade_costs(
         trades, spread, returns, np.full(len(cal), 10.0), BORROW_BP, DAY_COUNT, cal=cal
     )
     traded = pd.Series(result["dollars"]["borrow_short"][0], index=cal)
     raw = traded.groupby(traded.index.to_period("M")).sum()
-    for period, value in expected.items():
-        assert raw[period] == pytest.approx(value)
-    # The component drag compounds inside the month.  The spread and commission are
-    # 0.02 / 20 + 0.002 / 20 = 0.0011 on the execution day (January 31, April 30); the
-    # borrow is b_t = 1e-4 x calendar days / 20 on every day held.
-    execution = {pd.Period("1990-01", "M"): 0.0, pd.Period("1990-04", "M"): -0.0011}
-    for period in expected.index:
-        b = 1e-4 * counts[2:][cal[2:].to_period("M") == period] / 20
-        daily = -b
-        if period in execution:
-            daily = daily.copy()
-            daily[-1] += execution[period]
+    for date, amount in zip(result["month_end"]["date"],
+                            result["month_end"]["dollars"][:, 0]):
+        period = pd.Timestamp(date).to_period("M")
+        raw[period] = raw.get(period, 0.0) + float(amount)
+    for period, days in per_month.items():
+        assert raw[period] == pytest.approx(days * 1e-4)
+    # The component drag compounds inside the month.  Spread and commission are
+    # 0.02 / 20 + 0.002 / 20 = 0.0011 at each execution (entry on January 31, exit on
+    # April 30); the borrow step is 1e-4 x calendar days / 20.
+    entry = {pd.Period("1990-01", "M"): cal[2],
+             pd.Period("1990-04", "M"): cal[close_day]}
+    execution = {period: -0.0011 for period in entry}
+    by_month = defaultdict(dict)
+    for period, label, days in steps:
+        by_month[period][label] = -1e-4 * days / 20
+    for period, steps_by_label in by_month.items():
+        if period in entry:
+            steps_by_label[entry[period]] += execution[period]
         s2 = execution.get(period, 0.0)
+        s3 = np.prod([1.0 + value for value in steps_by_label.values()]) - 1.0
         assert drags["borrow"][period.to_timestamp(how="end").normalize()] == \
-            pytest.approx(s2 - (np.prod(1 + daily) - 1))
+            pytest.approx(s2 - s3)
 
 
 # --------------------------------------------------------------------------------------

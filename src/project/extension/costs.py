@@ -87,11 +87,45 @@ trading calendar ``cal``; the cohort is ``project.models.simulate_cohort``'s.
      position is on the book;
    * exit: at the close day's rates, on the leg's close-of-day value (``L[k,close]``,
      ``S[k,close]``, the value traded), charged on ``close_day``;
-   * borrow (S3 only): ``fee_bp / 1e4 / 360 x days(t) x S[k, t-1]`` on every day ``t``
-     the trade is on the book, with ``days(t) = (cal[t] - cal[t-1]).days`` the calendar
-     days since the previous trading close (Friday to Monday is 3).  The shorted
-     stock's value is the dollar liability the fee is charged on.  Weekends and holidays
-     therefore accrue; the 360-day year is the Actual/360 money-market convention.
+   * borrow (S3 only): ``fee_bp / 1e4 / 360 x S[k, t-1]`` for every calendar day of the
+     interval ``(cal[t-1], cal[t]]``, on every day ``t`` the trade is on the book
+     (``open_day < t <= close_day``).  The shorted stock's value is the dollar liability
+     the fee is charged on.  Weekends and holidays therefore accrue (Friday to Monday is
+     three days); the 360-day year is the Actual/360 money-market convention.
+
+   **The month split (#158).**  The interval is split at calendar month boundaries, so a
+   weekend or holiday that straddles a month end charges each day to the month it is in:
+
+   * the days in the month of ``cal[t]`` -- from the first of that month, or from
+     ``cal[t-1] + 1`` when the previous close is in the same month, through ``cal[t]`` --
+     are charged on day ``t``, as before;
+   * the days in an earlier month -- from ``cal[t-1] + 1`` (or the first of that month)
+     through that month's last calendar day -- are a **month-end accrual**: dated the
+     last calendar day of that month, at the same daily fee, on the same value
+     ``S[k, t-1]`` and for the same trades (those on the book on day ``t``).  An interval
+     that crosses more than one month boundary gives each month its own accrual.
+
+   **Compounding.**  A month-end accrual is one more compounding step in its month,
+   after that month's last trading day and with zero gross return: the daily series gets
+   an extra row dated the month end, which ``cohort_monthly`` compounds into that month.
+   Its factor is ``(1 - sum_k B[k] / N)`` for ``committed`` (``B`` the accrual's dollars,
+   ``N`` the selected-pair count) and, for ``employed``, 1 on the long book and
+   ``(1 + sum_k B[k] Q[k,t-1] / S[k,t-1] / sum_k Q[k,t-1])`` on the short book: day
+   ``t``'s weights and denominator, the same ``Q / S`` conversion as every other short
+   cost.  The step is live when day ``t`` is live.
+
+   **Months.**  Net rows keep exactly the months of the cohort's gross rows.  A
+   month-end accrual whose month has no gross row for that portfolio and capital (for
+   ``employed``, no live day in that month) is charged on day ``t`` instead, the
+   one-day-per-trading-step reading; ``cohort_costs`` counts those fallbacks.
+
+   **Totals.**  Each trade's total borrow dollars over its life are unchanged: the
+   split only moves days between months.
+
+   ``cal`` is mandatory in every function that accrues borrow (``trade_costs``,
+   ``net_monthly`` and the helpers): there is no one-day-per-trading-step path, so a
+   caller cannot silently restore one.  A calendar whose length is not the number of
+   days still raises.
 
 4. **Net daily series.**  Costs are subtracted inside the day, then aggregated exactly as
    in 2:
@@ -525,33 +559,62 @@ def book_paths(trades: pd.DataFrame, returns: np.ndarray, n_days: int) -> dict[s
     return values
 
 
-def _calendar_day_counts(cal, n_days: int) -> np.ndarray:
-    """Calendar days since the previous trading close, per day (Friday to Monday is 3)."""
-    counts = np.ones(n_days)
-    if cal is None or n_days < 2:
-        return counts
+def _accrual_days(cal, n_days: int) -> tuple[np.ndarray, list[tuple[pd.Timestamp, int, float]]]:
+    """Split each borrow interval ``(cal[t-1], cal[t]]`` at calendar month ends.
+
+    Returns ``(same_month, extras)``.  ``same_month[t]`` is the number of calendar days
+    of the interval that fall in the month of ``cal[t]``: they are charged on day ``t``,
+    as before.  ``extras`` has one ``(month_end, t, days)`` for every earlier month the
+    interval touches, in date order: ``days`` calendar days, dated the last calendar day
+    of that month, charged on the same value and for the same trades as day ``t``.
+
+    ``cal`` is mandatory and must have one date per day of the arrays' day axis; a
+    calendar of the wrong length raises.  Day 0 has no interval and keeps its one day.
+    """
     index = pd.DatetimeIndex(cal)
     if len(index) != n_days:
         raise ValueError(f"calendar has {len(index)} days, expected {n_days}")
-    counts[1:] = np.asarray((index[1:] - index[:-1]).days, dtype=float)
-    return counts
+    same_month = np.ones(n_days, dtype=float)
+    extras: list[tuple[pd.Timestamp, int, float]] = []
+    for t in range(1, n_days):
+        cursor = index[t - 1] + pd.Timedelta(1, unit="D")
+        month = index[t].to_period("M")
+        while cursor.to_period("M") < month:
+            month_end = cursor.to_period("M").to_timestamp(how="end").normalize()
+            extras.append((month_end, t, float((month_end - cursor).days + 1)))
+            cursor = month_end + pd.Timedelta(1, unit="D")
+        same_month[t] = float((index[t] - cursor).days + 1)
+    return same_month, extras
+
 
 
 def _cost_dollars(trades: pd.DataFrame, spread: np.ndarray, values: dict,
                   commission_bp, borrow_fee_bp_per_year: float,
-                  borrow_fee_day_count: float, cal) -> dict[str, np.ndarray]:
-    """Per-trade-day cost dollars, split by leg and component.
+                  borrow_fee_day_count: float, cal) -> tuple[dict[str, np.ndarray], dict]:
+    """Per-trade-day cost dollars, split by leg and component, and the month-end accruals.
 
     Entry costs are charged on ``open_day + 1`` (the first day on the book) on $1 per
     leg; exit costs on ``close_day`` on the leg's close-of-day value; the borrow fee on
     every day the trade is on the book, on the shorted stock's start-of-day value times
-    the calendar days since the previous trading close.
+    the calendar days of ``(cal[t-1], cal[t]]`` that fall in the month of ``cal[t]``.
+
+    ``month_end`` holds the rest of the borrow: the interval's days in an earlier month,
+    one record per month end, as ``date`` (the month's last calendar day), ``source_day``
+    (the trading day ``t`` whose value and trades the accrual uses), ``days`` and
+    ``dollars`` (``len(date) x len(trades)``).  ``cal`` is mandatory.
     """
     n_trades = len(trades)
     n_days = np.asarray(spread).shape[0]
     dollars = {key: np.zeros((n_trades, n_days)) for key in COST_KEYS}
+    month_end = {
+        "date": np.zeros(0, dtype="datetime64[ns]"),
+        "source_day": np.zeros(0, dtype=np.int64),
+        "days": np.zeros(0),
+        "dollars": np.zeros((0, n_trades)),
+    }
+    same_month, extras = _accrual_days(cal, n_days)
     if n_trades == 0:
-        return dollars
+        return dollars, month_end
     open_day = trades["open_day"].to_numpy(np.int64)
     close_day = trades["close_day"].to_numpy(np.int64)
     long_col = trades["long_col"].to_numpy(np.int64)
@@ -574,7 +637,8 @@ def _cost_dollars(trades: pd.DataFrame, spread: np.ndarray, values: dict,
     dollars["commission_long"][rows, close_day] += commission[close_day] * long_value
     dollars["commission_short"][rows, close_day] += commission[close_day] * short_value
 
-    # Borrow: Actual/360 on the shorted stock's start-of-day value, over calendar days.
+    # Borrow: Actual/360 on the shorted stock's start-of-day value, over calendar days,
+    # each calendar day charged to the month it falls in (#158).
     day_count = float(borrow_fee_day_count)
     if day_count <= 0:
         raise ValueError(f"borrow_fee_day_count must be positive, got {borrow_fee_day_count!r}")
@@ -582,15 +646,27 @@ def _cost_dollars(trades: pd.DataFrame, spread: np.ndarray, values: dict,
     if daily_fee != 0.0:
         days = np.arange(n_days)
         on_book = (open_day[:, None] < days[None, :]) & (close_day[:, None] >= days[None, :])
-        counts = _calendar_day_counts(cal, n_days)
+        short_start = values["short_start"]
         dollars["borrow_short"] = np.where(
-            on_book, daily_fee * counts[None, :] * values["short_start"], 0.0
+            on_book, daily_fee * same_month[None, :] * short_start, 0.0
         )
-    return dollars
+        if extras:
+            month_end["date"] = np.asarray([extra[0] for extra in extras],
+                                           dtype="datetime64[ns]")
+            month_end["source_day"] = np.asarray([extra[1] for extra in extras], np.int64)
+            month_end["days"] = np.asarray([extra[2] for extra in extras], float)
+            month_end["dollars"] = np.vstack(
+                [
+                    daily_fee * days_in_month * short_start[:, source] * on_book[:, source]
+                    for _date, source, days_in_month in extras
+                ]
+            )
+    return dollars, month_end
 
 
 def _portfolio_day_series(values: dict, dollars: dict, masks: dict[str, np.ndarray],
-                          selected: dict[str, int]) -> dict[tuple[str, str], dict]:
+                          selected: dict[str, int],
+                          month_end: dict) -> dict[tuple[str, str], dict]:
     """Per portfolio and capital, the daily gross return and cost contributions.
 
     The dollars are divided by the same denominator the engine divides the same dollars
@@ -598,6 +674,11 @@ def _portfolio_day_series(values: dict, dollars: dict, masks: dict[str, np.ndarr
     short-leg cost is converted to the position's weight by ``Q / S`` (start-of-day
     values), exactly as the engine converts the stock's dollar payoff ``S r`` to the
     book's ``Q r``.
+
+    ``month_end`` (``_cost_dollars``' second return) adds, per portfolio, one
+    ``(date, source_day, committed, employed)`` record per month-end accrual: the borrow
+    contribution to compound as an extra row dated ``date``.  The ``employed`` amount is
+    the day's ``Q / S`` weights over the day's open short book, the same conversion.
     """
     long_start, long_end = values["long_start"], values["long_end"]
     short_start, short_end = values["short_start"], values["short_end"]
@@ -605,12 +686,25 @@ def _portfolio_day_series(values: dict, dollars: dict, masks: dict[str, np.ndarr
     payoff = (long_end - long_start) - (short_end - short_start)
     stock_return = _safe_ratio(short_end - short_start, short_start)
     weight = _safe_ratio(position, short_start)
+    accrual_dates = pd.DatetimeIndex(month_end["date"])
+    source_days = np.asarray(month_end["source_day"], dtype=np.int64)
+    accrual_dollars = np.asarray(month_end["dollars"], dtype=float)
     out: dict[tuple[str, str], dict] = {}
     for name in PORTFOLIOS:
         mask = masks[name]
         n_selected = int(selected.get(name, 0))
         if n_selected <= 0:
             continue
+        accruals = []
+        for i, t in enumerate(source_days):
+            day_dollars = accrual_dollars[i]
+            committed = float(day_dollars[mask].sum()) / n_selected
+            short_book = float(position[mask, t].sum())
+            numerator = float((day_dollars[mask] * weight[mask, t]).sum())
+            accruals.append(
+                (accrual_dates[i], int(t), committed,
+                 numerator / short_book if short_book > 0 else 0.0)
+            )
         out[(name, "committed")] = {
             "gross": payoff[mask].sum(axis=0) / n_selected,
             "spread": (dollars["spread_long"][mask] + dollars["spread_short"][mask]).sum(axis=0)
@@ -619,6 +713,7 @@ def _portfolio_day_series(values: dict, dollars: dict, masks: dict[str, np.ndarr
                 dollars["commission_long"][mask] + dollars["commission_short"][mask]
             ).sum(axis=0) / n_selected,
             "borrow": dollars["borrow_short"][mask].sum(axis=0) / n_selected,
+            "month_end": accruals,
         }
         long_book = long_start[mask].sum(axis=0)
         short_book = short_start[mask].sum(axis=0)
@@ -638,8 +733,21 @@ def _portfolio_day_series(values: dict, dollars: dict, masks: dict[str, np.ndarr
                 (dollars["borrow_short"][mask] * weight[mask]).sum(axis=0), short_position),
             # The engine counts a position open while either leg's raw value is positive.
             "live": (long_book > 0) | (short_book > 0),
+            "month_end": accruals,
         }
     return out
+
+
+def _gross_months(series: dict, cal, capital: str) -> set:
+    """The months of the key's gross rows: every month of ``cal``, or the live ones.
+
+    ``committed`` compounds a series defined on every day of the calendar, so its months
+    are exactly the calendar's; ``employed`` has no row in a month without a live day.
+    """
+    periods = pd.DatetimeIndex(cal).to_period("M")
+    if capital == "committed":
+        return set(periods)
+    return set(periods[np.asarray(series["live"], dtype=bool)])
 
 
 def scenario_monthly(series: dict, cal, capital: str, spread_scale: float = 1.0,
@@ -650,16 +758,37 @@ def scenario_monthly(series: dict, cal, capital: str, spread_scale: float = 1.0,
     gross series: ``cohort_monthly`` for ``committed``, each book compounded and the short
     month subtracted for ``employed``.  A zero scale switches a component off; all three
     at zero give the gross monthly rows.
+
+    A month-end borrow accrual (``series["month_end"]``) is one more compounding step in
+    its month, dated the month end, with zero gross return.  When its month has no gross
+    row for this key -- no live day in it, for ``employed`` -- it is charged on its
+    source day instead, so the net rows keep exactly the gross months.
     """
+    index = pd.DatetimeIndex(cal)
+    present = _gross_months(series, cal, capital)
+    extras = series.get("month_end", ())
     if capital == "committed":
         daily = (
             series["gross"]
             - spread_scale * series["spread"]
             - commission_scale * series["commission"]
             - borrow_scale * series["borrow"]
+        ).copy()
+        extra_index, extra_values = [], []
+        for date, source_day, committed, _employed in extras:
+            amount = -borrow_scale * committed
+            if date.to_period("M") in present:
+                extra_index.append(date)
+                extra_values.append(amount)
+            else:
+                daily[source_day] += amount
+        return cohort_monthly(
+            pd.Series(
+                np.concatenate([daily, np.asarray(extra_values, dtype=float)]),
+                index=index.append(pd.DatetimeIndex(extra_index)),
+            )
         )
-        return cohort_monthly(pd.Series(daily, index=cal))
-    live = series["live"]
+    live = np.asarray(series["live"], dtype=bool)
     long_daily = (
         series["long_gross"]
         - spread_scale * series["long_spread"]
@@ -670,9 +799,23 @@ def scenario_monthly(series: dict, cal, capital: str, spread_scale: float = 1.0,
         + spread_scale * series["short_spread"]
         + commission_scale * series["short_commission"]
         + borrow_scale * series["short_borrow"]
+    ).copy()
+    extra_index, extra_values = [], []
+    for date, source_day, _committed, employed in extras:
+        amount = borrow_scale * employed
+        if date.to_period("M") in present:
+            extra_index.append(date)
+            extra_values.append(amount)
+        else:
+            short_daily[source_day] += amount
+    long_month = cohort_monthly(pd.Series(np.where(live, long_daily, np.nan), index=index))
+    short_month = cohort_monthly(
+        pd.Series(
+            np.concatenate([np.where(live, short_daily, np.nan),
+                            np.asarray(extra_values, dtype=float)]),
+            index=index.append(pd.DatetimeIndex(extra_index)),
+        )
     )
-    long_month = cohort_monthly(pd.Series(np.where(live, long_daily, np.nan), index=cal))
-    short_month = cohort_monthly(pd.Series(np.where(live, short_daily, np.nan), index=cal))
     return long_month - short_month
 
 
@@ -693,11 +836,11 @@ def net_monthly(trades: pd.DataFrame, spread: np.ndarray, returns: np.ndarray,
         masks = portfolio_masks(trades["rank"].to_numpy(np.int64))
     n_days = len(cal)
     values = book_paths(trades, returns, n_days)
-    dollars = _cost_dollars(
+    dollars, month_end = _cost_dollars(
         trades, spread, values, commission_bp, borrow_fee_bp_per_year,
         borrow_fee_day_count, cal,
     )
-    series = _portfolio_day_series(values, dollars, masks, selected)
+    series = _portfolio_day_series(values, dollars, masks, selected, month_end)
     return {
         key: scenario_monthly(value, cal, key[1], spread_scale, commission_scale,
                               borrow_scale)
@@ -713,14 +856,17 @@ def trade_costs(
     borrow_fee_bp_per_year: float,
     borrow_fee_day_count: float,
     masks: dict[str, np.ndarray] | None = None,
-    cal=None,
+    *,
+    cal,
 ) -> dict:
     """Per-trade and per-portfolio-per-day costs of one cohort's trades.
 
     ``trades`` needs ``open_day``, ``close_day`` (0-based positions in the arrays'
     day axis), ``long_col`` / ``short_col`` (0-based columns of ``spread`` and
     ``returns``) and ``rank``.  ``commission_bp`` is the one-way commission of each day;
-    ``cal`` is the trading calendar (without it the borrow accrues one day per step).
+    ``cal`` is the trading calendar and is mandatory: the borrow accrues Actual/360 over
+    calendar days and each calendar day is charged to the month it falls in, so there is
+    no one-day-per-trading-step path.
 
     Returns a dict with
 
@@ -729,7 +875,11 @@ def trade_costs(
         ``cost_spread``, ``cost_commission``, ``cost_borrow`` and ``cost_total``, in
         dollars on the engine's $1-per-leg trade;
     ``dollars``
-        the per-trade-day cost arrays, split by leg and component (:data:`COST_KEYS`);
+        the per-trade-day cost arrays, split by leg and component (:data:`COST_KEYS`),
+        with the borrow of each day's interval in the month of that day;
+    ``month_end``
+        the rest of the borrow, one record per month end: ``date`` (the month's last
+        calendar day), ``source_day``, ``days`` and ``dollars`` (month ends x trades);
     ``values``
         the engine's per-trade-day leg values (:data:`VALUE_KEYS`);
     ``daily``
@@ -742,7 +892,7 @@ def trade_costs(
     if masks is None:
         masks = portfolio_masks(trades["rank"].to_numpy(np.int64))
     values = book_paths(trades, returns, n_days)
-    dollars = _cost_dollars(
+    dollars, month_end = _cost_dollars(
         trades, spread, values, commission_bp, borrow_fee_bp_per_year,
         borrow_fee_day_count, cal,
     )
@@ -754,6 +904,7 @@ def trade_costs(
         return {
             "per_trade": pd.DataFrame({column: np.zeros(0) for column in columns}),
             "dollars": dollars,
+            "month_end": month_end,
             "values": values,
             "daily": daily,
         }
@@ -761,7 +912,7 @@ def trade_costs(
     rows = np.arange(len(trades))
     cost_spread = (dollars["spread_long"] + dollars["spread_short"]).sum(axis=1)
     cost_commission = (dollars["commission_long"] + dollars["commission_short"]).sum(axis=1)
-    cost_borrow = dollars["borrow_short"].sum(axis=1)
+    cost_borrow = dollars["borrow_short"].sum(axis=1) + month_end["dollars"].sum(axis=0)
     per_trade = pd.DataFrame(
         {
             "long_value": values["long_end"][rows, close_day],
@@ -772,7 +923,8 @@ def trade_costs(
             "cost_total": cost_spread + cost_commission + cost_borrow,
         }
     )
-    return {"per_trade": per_trade, "dollars": dollars, "values": values, "daily": daily}
+    return {"per_trade": per_trade, "dollars": dollars, "month_end": month_end,
+            "values": values, "daily": daily}
 
 
 # --------------------------------------------------------------------------------------
@@ -886,6 +1038,7 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
         "sources": defaultdict(int),
         "n_opened": {},
         "payoff_error": 0.0,
+        "fallbacks": 0,
     }
     for wait in (0, 1):
         frame = trades[wait]
@@ -957,7 +1110,16 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
                       - frame["payoff"].to_numpy(float))))
     result["sources"] = _source_counts(cal, source, frame, permnos, column_of)
 
-    day_series = _portfolio_day_series(costs["values"], costs["dollars"], masks, selected)
+    day_series = _portfolio_day_series(
+        costs["values"], costs["dollars"], masks, selected, costs["month_end"]
+    )
+    # A month-end accrual whose month has no gross row for a key is charged on its
+    # source day instead; count those fallbacks over the portfolio and capital keys.
+    for key, value in day_series.items():
+        present = _gross_months(value, cal, key[1])
+        result["fallbacks"] += sum(
+            1 for date, *_rest in value["month_end"] if date.to_period("M") not in present
+        )
     scenarios = {
         "gross": (0.0, 0.0, 0.0),
         "spread": (1.0, 0.0, 0.0),
@@ -1206,6 +1368,7 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
     round_trips: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
     cohort_rows: list[dict] = []
     payoff_error = 0.0
+    fallbacks = 0
     per_trade_frames: list[pd.DataFrame] = []
 
     for index, cohort in enumerate(cohorts, start=1):
@@ -1219,6 +1382,7 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
         for source_key, count in info["sources"].items():
             source_counts[source_key] += count
         payoff_error = max(payoff_error, info["payoff_error"])
+        fallbacks += int(info.get("fallbacks", 0))
         if info["trades"]:
             _count_round_trips(info["trades"][1], round_trips)
             per_trade_frames.append(
@@ -1298,6 +1462,7 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
         "end": end,
         "zero_costs": bool(zero_costs),
         "max_payoff_reconstruction_error": payoff_error,
+        "month_end_fallbacks": fallbacks,
         "months": int(frames[("S1", "top20", "committed")].shape[0]),
         "outputs": {
             "monthly_returns": _rel(tables / f"{label}_monthly_returns.parquet"),

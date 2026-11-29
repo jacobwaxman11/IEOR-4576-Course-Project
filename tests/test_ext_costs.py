@@ -256,7 +256,8 @@ def test_cost_is_half_the_spread_and_the_commission_on_every_leg_and_side():
     spread = np.array([[0.02, 0.04], [0.06, 0.08]])
     returns = np.zeros((2, 2))
     trades = _trade_frame([0], [1], [0], [1])
-    result = costs.trade_costs(trades, spread, returns, [10.0, 10.0], 0.0, 360.0)
+    result = costs.trade_costs(trades, spread, returns, [10.0, 10.0], 0.0, 360.0,
+                               cal=pd.bdate_range("2020-01-06", periods=2))
     row = result["per_trade"].iloc[0]
     entry = 0.5 * 0.02 + 0.5 * 0.04          # half of each leg's day-0 spread
     exit_ = 0.5 * 0.06 + 0.5 * 0.08          # half of each leg's day-1 spread
@@ -272,7 +273,8 @@ def test_exit_cost_is_charged_on_the_legs_compounded_value():
     spread = np.array([[0.0, 0.0], [0.10, 0.0]])
     returns = np.array([[0.0, 0.0], [1.0, 0.0]])
     trades = _trade_frame([0], [1], [0], [1])
-    result = costs.trade_costs(trades, spread, returns, [0.0, 0.0], 0.0, 360.0)
+    result = costs.trade_costs(trades, spread, returns, [0.0, 0.0], 0.0, 360.0,
+                               cal=pd.bdate_range("2020-01-06", periods=2))
     row = result["per_trade"].iloc[0]
     assert row["long_value"] == pytest.approx(2.0)
     assert row["cost_spread"] == pytest.approx(2.0 * 0.05)   # 2 dollars x half of 10%
@@ -284,7 +286,8 @@ def test_borrow_is_charged_per_day_on_the_short_leg_only():
     spread = np.zeros((3, 2))
     returns = np.zeros((3, 2))
     trades = _trade_frame([0], [2], [0], [1])       # held on days 1 and 2
-    result = costs.trade_costs(trades, spread, returns, [0.0, 0.0, 0.0], 360.0, 360.0)
+    result = costs.trade_costs(trades, spread, returns, [0.0, 0.0, 0.0], 360.0, 360.0,
+                               cal=pd.bdate_range("2020-01-06", periods=3))
     assert result["per_trade"]["cost_borrow"].iloc[0] == pytest.approx(2 * 0.0001)
     daily = result["daily"][costs.PORTFOLIOS[0]]["borrow_short"]
     assert daily.tolist() == pytest.approx([0.0, 0.0001, 0.0001])
@@ -295,7 +298,8 @@ def test_borrow_compounds_with_the_short_book():
     spread = np.zeros((2, 2))
     returns = np.array([[0.0, 0.0], [0.0, -0.5]])
     trades = _trade_frame([0], [1], [0], [1])
-    result = costs.trade_costs(trades, spread, returns, [0.0, 0.0], 360.0, 360.0)
+    result = costs.trade_costs(trades, spread, returns, [0.0, 0.0], 360.0, 360.0,
+                               cal=pd.bdate_range("2020-01-06", periods=2))
     assert result["per_trade"]["short_value"].iloc[0] == pytest.approx(0.5)
     assert result["per_trade"]["cost_borrow"].iloc[0] == pytest.approx(0.0001)
 
@@ -306,7 +310,8 @@ def test_zero_costs_leave_every_trade_untouched():
     spread = np.zeros((5, 3))
     returns = rng.standard_normal((5, 3)) * 0.02
     trades = _trade_frame([0, 1], [3, 4], [0, 2], [1, 0])
-    result = costs.trade_costs(trades, spread, returns, np.zeros(5), 0.0, 360.0)
+    result = costs.trade_costs(trades, spread, returns, np.zeros(5), 0.0, 360.0,
+                               cal=pd.bdate_range("2020-01-06", periods=5))
     per_trade = result["per_trade"]
     assert np.all(per_trade["cost_total"] == 0.0)
     assert np.all(per_trade["cost_borrow"] == 0.0)
@@ -364,17 +369,24 @@ def test_a_trade_spanning_three_months_is_attributed_month_by_month():
     assert drags["commission"][january] == pytest.approx(2 * 0.001 / 20)
     assert drags["commission"][april] == pytest.approx(2 * 0.001 / 20)
 
-    # Borrow is one basis point a calendar day on the short, attributed to its month.
-    counts = np.ones(n)
-    counts[1:] = np.asarray((cal[1:] - cal[:-1]).days, dtype=float)
-    days_held = cal[2:]                     # open_day + 1 .. close_day
-    expected = pd.Series(1e-4 * counts[2:], index=days_held).groupby(
-        days_held.to_period("M")).sum()
+    # Borrow is one basis point a calendar day on the short, charged to the month the
+    # day falls in (#158): enumerate the days held (open_day + 1 .. close_day) and group
+    # them by calendar month.  A day in an earlier month than its trading close is a
+    # month-end accrual, not a day-t charge.
+    held_days = []
+    for t in range(2, close_day + 1):
+        held_days.extend(pd.date_range(cal[t - 1] + pd.Timedelta(1, unit="D"), cal[t]))
+    held_days = pd.DatetimeIndex(held_days)
+    expected = pd.Series(1e-4, index=held_days).groupby(held_days.to_period("M")).sum()
     result = costs.trade_costs(
         trades, spread, returns, np.full(n, 10.0), 360.0, 360.0, cal=cal
     )
     traded = pd.Series(result["dollars"]["borrow_short"][0], index=cal)
     raw = traded.groupby(traded.index.to_period("M")).sum()
+    month_end = result["month_end"]
+    for date, amount in zip(month_end["date"], month_end["dollars"][:, 0]):
+        period = pd.Timestamp(date).to_period("M")
+        raw[period] = raw.get(period, 0.0) + float(amount)
     for period, value in expected.items():
         assert raw[period] == pytest.approx(value)
         assert drags["borrow"][pd.Timestamp(period.to_timestamp(how="end")).normalize()] > 0.0
