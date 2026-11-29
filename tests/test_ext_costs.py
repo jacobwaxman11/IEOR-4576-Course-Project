@@ -276,7 +276,7 @@ def test_exit_cost_is_charged_on_the_legs_compounded_value():
     row = result["per_trade"].iloc[0]
     assert row["long_value"] == pytest.approx(2.0)
     assert row["cost_spread"] == pytest.approx(2.0 * 0.05)   # 2 dollars x half of 10%
-    assert result["book"][costs.PORTFOLIOS[0]][0][1] == pytest.approx(2.0)
+    assert result["values"]["long_end"][0, 1] == pytest.approx(2.0)
 
 
 def test_borrow_is_charged_per_day_on_the_short_leg_only():
@@ -318,6 +318,28 @@ def test_zero_costs_leave_every_trade_untouched():
 # --------------------------------------------------------------------------------------
 # Monthly attribution
 # --------------------------------------------------------------------------------------
+def _scenario_drags(trades, spread, returns, commission_bp, borrow_bp, cal, selected):
+    """The component drags of ``net_monthly``: gross minus the sequential scenarios."""
+    rows = {
+        label: costs.net_monthly(
+            trades, spread, returns, commission_bp, borrow_bp, 360.0, cal, selected,
+            spread_scale=s, commission_scale=c, borrow_scale=b,
+        )
+        for label, (s, c, b) in {
+            "gross": (0.0, 0.0, 0.0), "spread": (1.0, 0.0, 0.0),
+            "s2": (1.0, 1.0, 0.0), "s3": (1.0, 1.0, 1.0),
+        }.items()
+    }
+    out = {}
+    for key, gross in rows["gross"].items():
+        out[key] = {
+            "spread": gross - rows["spread"][key],
+            "commission": rows["spread"][key] - rows["s2"][key],
+            "borrow": rows["s2"][key] - rows["s3"][key],
+        }
+    return out
+
+
 def test_a_trade_spanning_three_months_is_attributed_month_by_month():
     """Entry cost in the open month, exit cost in the close month, borrow pro rata."""
     # 1990-01-29 .. 1990-04-30, business days, one trade opening on day 1 and closing last.
@@ -327,43 +349,48 @@ def test_a_trade_spanning_three_months_is_attributed_month_by_month():
     spread = np.full((n, 2), 0.02)
     returns = np.zeros((n, 2))
     trades = _trade_frame([1], [close_day], [0], [1])
-    result = costs.trade_costs(trades, spread, returns, np.full(n, 10.0), 360.0, 360.0)
-    drags = costs.monthly_drags(
-        result["daily"], result["book"], cal, costs.selected_counts(20))
+    drags = _scenario_drags(
+        trades, spread, returns, np.full(n, 10.0), 360.0, cal, costs.selected_counts(20)
+    )[("top20", "committed")]
 
-    spread_drag = drags[("top20", "committed", "spread")]
-    commission = drags[("top20", "committed", "commission")]
-    borrow = drags[("top20", "committed", "borrow")]
     january = pd.Timestamp("1990-01-31")
     february = pd.Timestamp("1990-02-28")
     april = pd.Timestamp("1990-04-30")
 
     # The entry cost (two legs, half of 2% each) lands in January, the exit in April.
-    assert spread_drag[january] == pytest.approx(0.02 / 20)
-    assert spread_drag[april] == pytest.approx(0.02 / 20)
-    assert spread_drag[february] == 0.0
-    assert commission[january] == pytest.approx(2 * 0.001 / 20)
-    assert commission[april] == pytest.approx(2 * 0.001 / 20)
+    assert drags["spread"][january] == pytest.approx(0.02 / 20)
+    assert drags["spread"][april] == pytest.approx(0.02 / 20)
+    assert drags["spread"][february] == 0.0
+    assert drags["commission"][january] == pytest.approx(2 * 0.001 / 20)
+    assert drags["commission"][april] == pytest.approx(2 * 0.001 / 20)
 
-    # Borrow is one basis point a day on the short, over the days held, by month.
+    # Borrow is one basis point a calendar day on the short, attributed to its month.
+    counts = np.ones(n)
+    counts[1:] = np.asarray((cal[1:] - cal[:-1]).days, dtype=float)
     days_held = cal[2:]                     # open_day + 1 .. close_day
-    expected = pd.Series(1e-4, index=days_held).groupby(
+    expected = pd.Series(1e-4 * counts[2:], index=days_held).groupby(
         days_held.to_period("M")).sum()
+    result = costs.trade_costs(
+        trades, spread, returns, np.full(n, 10.0), 360.0, 360.0, cal=cal
+    )
+    traded = pd.Series(result["dollars"]["borrow_short"][0], index=cal)
+    raw = traded.groupby(traded.index.to_period("M")).sum()
     for period, value in expected.items():
-        assert borrow[pd.Timestamp(period.to_timestamp(how="end")).normalize()] == \
-            pytest.approx(value / 20)
+        assert raw[period] == pytest.approx(value)
+        assert drags["borrow"][pd.Timestamp(period.to_timestamp(how="end")).normalize()] > 0.0
 
 
 def test_monthly_drags_are_identically_zero_with_no_costs():
     cal = pd.bdate_range("1990-01-29", "1990-06-29")
     spread = np.zeros((len(cal), 2))
     trades = _trade_frame([1], [len(cal) - 1], [0], [1])
-    result = costs.trade_costs(trades, spread, np.zeros((len(cal), 2)), np.zeros(len(cal)),
-                               0.0, 360.0)
-    drags = costs.monthly_drags(result["daily"], result["book"], cal,
-                                costs.selected_counts(20))
-    for series in drags.values():
-        assert np.all(series.to_numpy() == 0.0)
+    drags = _scenario_drags(
+        trades, spread, np.zeros((len(cal), 2)), np.zeros(len(cal)), 0.0, cal,
+        costs.selected_counts(20),
+    )
+    for components in drags.values():
+        for series in components.values():
+            assert np.all(series.to_numpy() == 0.0)
 
 
 def test_employed_capital_weights_a_cost_by_that_book():
@@ -371,12 +398,12 @@ def test_employed_capital_weights_a_cost_by_that_book():
     cal = pd.bdate_range("1990-01-29", "1990-02-28")
     spread = np.full((len(cal), 2), 0.02)
     trades = _trade_frame([0], [len(cal) - 1], [0], [1])
-    result = costs.trade_costs(trades, spread, np.zeros((len(cal), 2)),
-                               np.zeros(len(cal)), 0.0, 360.0)
-    drags = costs.monthly_drags(result["daily"], result["book"], cal,
-                                costs.selected_counts(20))
-    committed = drags[("top20", "committed", "spread")].sum()
-    employed = drags[("top20", "employed", "spread")].sum()
+    drags = _scenario_drags(
+        trades, spread, np.zeros((len(cal), 2)), np.zeros(len(cal)), 0.0, cal,
+        costs.selected_counts(20),
+    )
+    committed = drags[("top20", "committed")]["spread"].sum()
+    employed = drags[("top20", "employed")]["spread"].sum()
     # One pair on a $1 long and a $1 short book: employed divides by 1, committed by 20.
     assert employed == pytest.approx(committed * 20)
 

@@ -69,7 +69,7 @@ extension:
       linear_to_bp: 10
       after_bp: 5
     borrow_fee_bp_per_year: 25   # general collateral
-    borrow_fee_day_count: 360
+    borrow_fee_day_count: 360    # Actual/360: calendar days, so Friday->Monday is 3
     stress:
       spread_multipliers: [1, 2, 3]
       borrow_fee_bp_per_year: [25, 300, 1000]

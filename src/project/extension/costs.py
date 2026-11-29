@@ -51,40 +51,84 @@ One-way, in basis points of the value traded, from ``commission_one_way_bp``: 70
 through 1975-04 (fixed commissions, until May Day 1975); from 1975-05-01 linear down to
 10 bp at 2002-12-31; 5 bp from 2003-01-01.  The interpolation is on calendar days.
 
-Cost per trade
---------------
-At each execution -- the open and the close -- every leg pays half its own execution
-day's spread plus the one-way commission, on the value it trades.  That value is $1 per
-leg at the open (the engine's $1-long/$1-short trade) and the leg's compounded value at
-the close, so a position that has doubled pays twice the exit cost.  The execution day
-is ``cal[open_day]`` / ``cal[close_day]``: the engine opens at the close of ``open_day``
-and exits at the close of ``close_day``, and under the wait-1 rule ``open_day`` is
-already the day *after* the signal (``project.models.simulate_cohort``).
+The accounting contract
+-----------------------
+Every net series is rebuilt from the engine's own book, on the wait-1 trades and per
+cohort, portfolio (the four masks) and capital base.  ``t`` is a position in the cohort's
+trading calendar ``cal``; the cohort is ``project.models.simulate_cohort``'s.
 
-S3 adds ``borrow_fee_bp_per_year`` of the short leg's value for each day held, over
-``borrow_fee_day_count`` (a 360-day year), charged on the start-of-day value across the
-days ``open_day+1 .. close_day`` -- exactly the days the short is on the book.
+1. **The engine's book.**  Trade ``k`` is on the book on the days
+   ``open_day < t <= close_day``: it opens at the close of ``open_day``, earns its first
+   return on ``open_day + 1`` and exits at the close of ``close_day``.  Its start-of-day
+   values on day ``t`` are ``L[k, t-1]`` (the long leg), ``S[k, t-1]`` (the shorted
+   stock's buy-and-hold value) and ``Q[k, t-1]`` (the short position's own value,
+   ``Q <- max(Q (1 - r_short), 0)``), all 1 on the trade's first day on the book.
+   Every trade in the current caches holds at least one day
+   (``close_day - open_day >= 1``); a cache that does not raises.
 
-Monthly attribution
--------------------
-The monthly net series is an **attribution of costs to months, not a re-simulation**.
-The cohort's gross monthly return is taken unchanged from the cache (the engine's own
-``project.evaluation.portfolio_monthly``, averaged over the overlapping cohorts by
-``project.table7.strategy_series``) and each cost is subtracted from the month it is
-incurred in: entry and exit costs in their execution month, borrow fees day by day and
-therefore pro rata by month.  The capital denominator is the engine's:
+2. **Gross, rebuilt.**  The engine's daily series are reconstructed from those values
+   exactly as ``project.evaluation`` does with ``short_weights="position"``:
 
-* ``committed`` -- the number of pairs the portfolio selects (the paper's ``N`` in
-  "scales the portfolio payoffs by the number of pairs that are selected"), so a day's
-  cost is ``dollars / N``;
-* ``employed`` -- the dollar value of each book at the close of that day, ``sum_p L_p``
-  for a long-leg cost and ``sum_p S_p`` for a short-leg one, matching
-  ``portfolio_monthly``'s ``sum dL / sum L - sum dS / sum S``.  The same dollar cost is
-  therefore a bigger drag on the short book, as the engine's own weighting implies.
+   * committed: ``sum_k pi[k,t] / N``, ``N`` the portfolio's selected-pair count,
+     compounded within the month (``cohort_monthly``);
+   * employed: long book ``sum_k dL[k,t] / sum_k L[k,t-1]``; short book
+     ``sum_k Q[k,t-1] r[k,t] / sum_k Q[k,t-1]``; a day with no position on the book is
+     NaN and skipped; each book is compounded within the month and the short month is
+     subtracted from the long month, each compounded by ``cohort_monthly``.
 
-The daily drags are summed within the calendar month and subtracted from the gross
-monthly return.  With every cost set to zero the drags are identically zero, so S2 and
-S3 reproduce S1 exactly -- the identity the tests check.
+   With every cost at zero these rebuilt cohort rows equal the cohort's cached
+   ``monthly.parquet`` rows (table ``t1``, wait 1, each portfolio and capital) and have
+   exactly the same months.
+
+3. **Cost dollars**, on the engine's $1-per-leg trade (the same dollars as ``pi``):
+
+   * entry: at the open day's rates (half the spread of each leg plus the one-way
+     commission), on $1 per leg, **charged on day ``open_day + 1``**, the first day the
+     position is on the book;
+   * exit: at the close day's rates, on the leg's close-of-day value (``L[k,close]``,
+     ``S[k,close]``, the value traded), charged on ``close_day``;
+   * borrow (S3 only): ``fee_bp / 1e4 / 360 x days(t) x S[k, t-1]`` on every day ``t``
+     the trade is on the book, with ``days(t) = (cal[t] - cal[t-1]).days`` the calendar
+     days since the previous trading close (Friday to Monday is 3).  The shorted
+     stock's value is the dollar liability the fee is charged on.  Weekends and holidays
+     therefore accrue; the 360-day year is the Actual/360 money-market convention.
+
+4. **Net daily series.**  Costs are subtracted inside the day, then aggregated exactly as
+   in 2:
+
+   * committed: ``(sum_k pi[k,t] - sum_k C[k,t]) / N``, ``C`` all of the trade's cost
+     dollars that day (both legs);
+   * employed: long book ``(sum_k dL[k,t] - sum_k CL[k,t]) / sum_k L[k,t-1]``; short book
+     ``(sum_k Q[k,t-1] r[k,t] + sum_k CS[k,t] Q[k,t-1] / S[k,t-1]) / sum_k Q[k,t-1]``.
+     A short cost raises the short book's return, which the portfolio subtracts.  It is
+     converted to the position's weight by ``Q/S`` exactly as the engine converts the
+     stock's dollar payoff ``S r`` to the book's ``Q r``.  A short whose ``Q`` is floored
+     at zero carries no weight and no cost in the employed short book, as in the engine.
+
+   S2 uses spread + commission, S3 adds borrow.  Each cohort gives net monthly rows with
+   the same schema and the same months as its gross rows; the strategy series is
+   ``project.table7.strategy_series`` over those rows, the same call that builds gross.
+
+5. **Components.**  ``info["drags"]`` keeps one monthly series per
+   ``(portfolio, capital, component)``, component in spread / commission / borrow, defined
+   sequentially on the cohort's gross months so that they add up exactly:
+
+   * spread = gross - net(spread only);
+   * commission = net(spread only) - S2;
+   * borrow = S2 - S3.
+
+   They are indexed by exactly the months of the cohort's gross rows: no extra zero rows.
+   The overlap average of ``gross - sum of components`` therefore equals the overlap
+   average of the S3 rows, and E3's ``net_series`` equals the cost model's S3.
+
+6. **Stress grid.**  Compounding makes the net series non-linear in the spread and the
+   fee, so ``_stress`` recomputes each grid point from the per-cohort daily arrays rather
+   than scaling the components; ``cohort_costs`` returns those points' cohort rows.
+
+7. **Per-trade columns.**  ``per_trade`` keeps ``long_value``, ``short_value``,
+   ``cost_spread``, ``cost_commission``, ``cost_borrow`` and ``cost_total`` in dollars of
+   the trade (E3's net label is ``payoff - cost_total`` summed by pair).  Only the borrow
+   changes there with the calendar-day accrual; ``_cohort_rows`` keeps its definitions.
 
 Usage
 -----
@@ -107,7 +151,7 @@ import numpy as np
 import pandas as pd
 
 from project.data import RAW_DAILY_DIR, load_daily, trading_calendar
-from project.evaluation import overlap_average, summary_stats
+from project.evaluation import cohort_monthly, summary_stats
 from project.extension import ext_config, results_dir
 from project.paths import ROOT
 from project.table7 import strategy_series
@@ -420,6 +464,248 @@ def _safe_ratio(numerator: np.ndarray, denominator: np.ndarray) -> np.ndarray:
     return out
 
 
+#: The per-trade-day dollar arrays of one cohort: both legs, split by component.
+COST_KEYS = ("spread_long", "spread_short", "commission_long", "commission_short",
+             "borrow_short")
+#: The leg values :func:`book_paths` returns.
+VALUE_KEYS = ("long_start", "long_end", "short_start", "short_end", "short_position_start")
+
+
+def book_paths(trades: pd.DataFrame, returns: np.ndarray, n_days: int) -> dict[str, np.ndarray]:
+    """The engine's per-trade leg values on every day of the trading calendar.
+
+    Trade ``k`` is on the book on the days ``open_day < t <= close_day``.  Its
+    start-of-day values on day ``t`` are ``L[k, t-1]`` (long), ``S[k, t-1]`` (the shorted
+    stock's buy-and-hold value) and ``Q[k, t-1]`` (the short position's own value,
+    ``Q <- max(Q (1 - r_short), 0)``); all are 1 on its first day on the book and 0 on
+    every other day.  ``long_end`` / ``short_end`` are ``L[k, t]`` / ``S[k, t]``.
+
+    ``returns`` is the (days x stocks) panel with missing values already set to 0, as
+    ``project.models.simulate_cohort`` does.  Every trade must hold at least one day
+    (``close_day - open_day >= 1``); a cache that does not raises.
+    """
+    n_trades = len(trades)
+    shape = (n_trades, n_days)
+    if n_trades == 0:
+        return {key: np.zeros(shape) for key in VALUE_KEYS}
+    open_day = trades["open_day"].to_numpy(np.int64)
+    close_day = trades["close_day"].to_numpy(np.int64)
+    long_col = trades["long_col"].to_numpy(np.int64)
+    short_col = trades["short_col"].to_numpy(np.int64)
+    held = close_day - open_day
+    if np.any(held < 1):
+        bad = np.flatnonzero(held < 1)[:5]
+        raise ValueError(
+            "every trade must hold at least one day (close_day - open_day >= 1); "
+            f"trades {bad.tolist()} hold {held[bad].tolist()}"
+        )
+    if open_day.min() < 0 or close_day.max() >= n_days:
+        raise ValueError("open_day/close_day fall outside the trading calendar")
+    returns = np.where(np.isfinite(returns), returns, 0.0)
+    values = {key: np.zeros(shape) for key in VALUE_KEYS}
+    long_start, long_end = values["long_start"], values["long_end"]
+    short_start, short_end = values["short_start"], values["short_end"]
+    position = values["short_position_start"]
+    for k in range(n_trades):
+        first = int(open_day[k]) + 1
+        last = int(close_day[k]) + 1
+        long_values = np.cumprod(1.0 + returns[first:last, long_col[k]])
+        short_returns = returns[first:last, short_col[k]]
+        short_values = np.cumprod(1.0 + short_returns)
+        long_start[k, first:last] = np.concatenate(([1.0], long_values[:-1]))
+        long_end[k, first:last] = long_values
+        short_start[k, first:last] = np.concatenate(([1.0], short_values[:-1]))
+        short_end[k, first:last] = short_values
+        # Q <- max(Q (1 - r_short), 0), stored at the start of the day it is charged on.
+        q = np.empty(last - first)
+        value = 1.0
+        for index in range(last - first):
+            q[index] = value
+            value = max(value * (1.0 - short_returns[index]), 0.0)
+        position[k, first:last] = q
+    return values
+
+
+def _calendar_day_counts(cal, n_days: int) -> np.ndarray:
+    """Calendar days since the previous trading close, per day (Friday to Monday is 3)."""
+    counts = np.ones(n_days)
+    if cal is None or n_days < 2:
+        return counts
+    index = pd.DatetimeIndex(cal)
+    if len(index) != n_days:
+        raise ValueError(f"calendar has {len(index)} days, expected {n_days}")
+    counts[1:] = np.asarray((index[1:] - index[:-1]).days, dtype=float)
+    return counts
+
+
+def _cost_dollars(trades: pd.DataFrame, spread: np.ndarray, values: dict,
+                  commission_bp, borrow_fee_bp_per_year: float,
+                  borrow_fee_day_count: float, cal) -> dict[str, np.ndarray]:
+    """Per-trade-day cost dollars, split by leg and component.
+
+    Entry costs are charged on ``open_day + 1`` (the first day on the book) on $1 per
+    leg; exit costs on ``close_day`` on the leg's close-of-day value; the borrow fee on
+    every day the trade is on the book, on the shorted stock's start-of-day value times
+    the calendar days since the previous trading close.
+    """
+    n_trades = len(trades)
+    n_days = np.asarray(spread).shape[0]
+    dollars = {key: np.zeros((n_trades, n_days)) for key in COST_KEYS}
+    if n_trades == 0:
+        return dollars
+    open_day = trades["open_day"].to_numpy(np.int64)
+    close_day = trades["close_day"].to_numpy(np.int64)
+    long_col = trades["long_col"].to_numpy(np.int64)
+    short_col = trades["short_col"].to_numpy(np.int64)
+    rows = np.arange(n_trades)
+    entry_day = open_day + 1
+    commission = np.asarray(commission_bp, dtype=float) / 1e4
+    half_spread = 0.5 * np.asarray(spread, dtype=float)
+
+    # Entry: $1 per leg, on the first day the position is on the book.
+    dollars["spread_long"][rows, entry_day] = half_spread[open_day, long_col]
+    dollars["spread_short"][rows, entry_day] = half_spread[open_day, short_col]
+    dollars["commission_long"][rows, entry_day] = commission[open_day]
+    dollars["commission_short"][rows, entry_day] = commission[open_day]
+    # Exit: the same rates on each leg's close-of-day value, on the close day.
+    long_value = values["long_end"][rows, close_day]
+    short_value = values["short_end"][rows, close_day]
+    dollars["spread_long"][rows, close_day] += half_spread[close_day, long_col] * long_value
+    dollars["spread_short"][rows, close_day] += half_spread[close_day, short_col] * short_value
+    dollars["commission_long"][rows, close_day] += commission[close_day] * long_value
+    dollars["commission_short"][rows, close_day] += commission[close_day] * short_value
+
+    # Borrow: Actual/360 on the shorted stock's start-of-day value, over calendar days.
+    day_count = float(borrow_fee_day_count)
+    if day_count <= 0:
+        raise ValueError(f"borrow_fee_day_count must be positive, got {borrow_fee_day_count!r}")
+    daily_fee = float(borrow_fee_bp_per_year) / 1e4 / day_count
+    if daily_fee != 0.0:
+        days = np.arange(n_days)
+        on_book = (open_day[:, None] < days[None, :]) & (close_day[:, None] >= days[None, :])
+        counts = _calendar_day_counts(cal, n_days)
+        dollars["borrow_short"] = np.where(
+            on_book, daily_fee * counts[None, :] * values["short_start"], 0.0
+        )
+    return dollars
+
+
+def _portfolio_day_series(values: dict, dollars: dict, masks: dict[str, np.ndarray],
+                          selected: dict[str, int]) -> dict[tuple[str, str], dict]:
+    """Per portfolio and capital, the daily gross return and cost contributions.
+
+    The dollars are divided by the same denominator the engine divides the same dollars
+    by: the selected-pair count for ``committed``, the open book for ``employed``.  A
+    short-leg cost is converted to the position's weight by ``Q / S`` (start-of-day
+    values), exactly as the engine converts the stock's dollar payoff ``S r`` to the
+    book's ``Q r``.
+    """
+    long_start, long_end = values["long_start"], values["long_end"]
+    short_start, short_end = values["short_start"], values["short_end"]
+    position = values["short_position_start"]
+    payoff = (long_end - long_start) - (short_end - short_start)
+    stock_return = _safe_ratio(short_end - short_start, short_start)
+    weight = _safe_ratio(position, short_start)
+    out: dict[tuple[str, str], dict] = {}
+    for name in PORTFOLIOS:
+        mask = masks[name]
+        n_selected = int(selected.get(name, 0))
+        if n_selected <= 0:
+            continue
+        out[(name, "committed")] = {
+            "gross": payoff[mask].sum(axis=0) / n_selected,
+            "spread": (dollars["spread_long"][mask] + dollars["spread_short"][mask]).sum(axis=0)
+            / n_selected,
+            "commission": (
+                dollars["commission_long"][mask] + dollars["commission_short"][mask]
+            ).sum(axis=0) / n_selected,
+            "borrow": dollars["borrow_short"][mask].sum(axis=0) / n_selected,
+        }
+        long_book = long_start[mask].sum(axis=0)
+        short_book = short_start[mask].sum(axis=0)
+        short_position = position[mask].sum(axis=0)
+        out[(name, "employed")] = {
+            "long_gross": _safe_ratio((long_end - long_start)[mask].sum(axis=0), long_book),
+            "short_gross": _safe_ratio(
+                (position[mask] * stock_return[mask]).sum(axis=0), short_position),
+            "long_spread": _safe_ratio(dollars["spread_long"][mask].sum(axis=0), long_book),
+            "long_commission": _safe_ratio(
+                dollars["commission_long"][mask].sum(axis=0), long_book),
+            "short_spread": _safe_ratio(
+                (dollars["spread_short"][mask] * weight[mask]).sum(axis=0), short_position),
+            "short_commission": _safe_ratio(
+                (dollars["commission_short"][mask] * weight[mask]).sum(axis=0), short_position),
+            "short_borrow": _safe_ratio(
+                (dollars["borrow_short"][mask] * weight[mask]).sum(axis=0), short_position),
+            # The engine counts a position open while either leg's raw value is positive.
+            "live": (long_book > 0) | (short_book > 0),
+        }
+    return out
+
+
+def scenario_monthly(series: dict, cal, capital: str, spread_scale: float = 1.0,
+                     commission_scale: float = 1.0, borrow_scale: float = 1.0) -> pd.Series:
+    """One portfolio's monthly net return under a cost scenario, from its daily series.
+
+    The costs are subtracted inside the day and the result is compounded exactly as the
+    gross series: ``cohort_monthly`` for ``committed``, each book compounded and the short
+    month subtracted for ``employed``.  A zero scale switches a component off; all three
+    at zero give the gross monthly rows.
+    """
+    if capital == "committed":
+        daily = (
+            series["gross"]
+            - spread_scale * series["spread"]
+            - commission_scale * series["commission"]
+            - borrow_scale * series["borrow"]
+        )
+        return cohort_monthly(pd.Series(daily, index=cal))
+    live = series["live"]
+    long_daily = (
+        series["long_gross"]
+        - spread_scale * series["long_spread"]
+        - commission_scale * series["long_commission"]
+    )
+    short_daily = (
+        series["short_gross"]
+        + spread_scale * series["short_spread"]
+        + commission_scale * series["short_commission"]
+        + borrow_scale * series["short_borrow"]
+    )
+    long_month = cohort_monthly(pd.Series(np.where(live, long_daily, np.nan), index=cal))
+    short_month = cohort_monthly(pd.Series(np.where(live, short_daily, np.nan), index=cal))
+    return long_month - short_month
+
+
+def net_monthly(trades: pd.DataFrame, spread: np.ndarray, returns: np.ndarray,
+                commission_bp, borrow_fee_bp_per_year: float,
+                borrow_fee_day_count: float, cal, selected: dict[str, int],
+                masks: dict[str, np.ndarray] | None = None, *,
+                spread_scale: float = 1.0, commission_scale: float = 1.0,
+                borrow_scale: float = 1.0) -> dict[tuple[str, str], pd.Series]:
+    """One cohort's monthly net return per portfolio and capital, under one scenario.
+
+    The public entry point for the hand-calculated regressions: ``trades`` needs
+    ``open_day``, ``close_day``, ``long_col``, ``short_col`` and ``rank``; ``cal`` is the
+    trading calendar those day numbers index.  ``spread_scale``, ``commission_scale`` and
+    ``borrow_scale`` switch the components on and off (all 1 is S3, all 0 is gross).
+    """
+    if masks is None:
+        masks = portfolio_masks(trades["rank"].to_numpy(np.int64))
+    n_days = len(cal)
+    values = book_paths(trades, returns, n_days)
+    dollars = _cost_dollars(
+        trades, spread, values, commission_bp, borrow_fee_bp_per_year,
+        borrow_fee_day_count, cal,
+    )
+    series = _portfolio_day_series(values, dollars, masks, selected)
+    return {
+        key: scenario_monthly(value, cal, key[1], spread_scale, commission_scale,
+                              borrow_scale)
+        for key, value in series.items()
+    }
+
+
 def trade_costs(
     trades: pd.DataFrame,
     spread: np.ndarray,
@@ -428,12 +714,14 @@ def trade_costs(
     borrow_fee_bp_per_year: float,
     borrow_fee_day_count: float,
     masks: dict[str, np.ndarray] | None = None,
+    cal=None,
 ) -> dict:
     """Per-trade and per-portfolio-per-day costs of one cohort's trades.
 
     ``trades`` needs ``open_day``, ``close_day`` (0-based positions in the arrays'
     day axis), ``long_col`` / ``short_col`` (0-based columns of ``spread`` and
-    ``returns``) and ``rank``.  ``commission_bp`` is the one-way commission of each day.
+    ``returns``) and ``rank``.  ``commission_bp`` is the one-way commission of each day;
+    ``cal`` is the trading calendar (without it the borrow accrues one day per step).
 
     Returns a dict with
 
@@ -441,174 +729,51 @@ def trade_costs(
         a frame with ``long_value`` / ``short_value`` (the leg values at the close),
         ``cost_spread``, ``cost_commission``, ``cost_borrow`` and ``cost_total``, in
         dollars on the engine's $1-per-leg trade;
+    ``dollars``
+        the per-trade-day cost arrays, split by leg and component (:data:`COST_KEYS`);
+    ``values``
+        the engine's per-trade-day leg values (:data:`VALUE_KEYS`);
     ``daily``
-        ``{portfolio: {component: dollars per day}}``, split by leg where the employed
-        capital needs it (``spread_long``, ``spread_short``, ``commission_long``,
-        ``commission_short``, ``borrow_short``);
-    ``book``
-        ``{portfolio: (long book, short book)}`` dollar values at the close of each day.
+        ``{portfolio: {component: dollars per day}}``, the ``dollars`` arrays summed
+        over the portfolio's trades.
     """
-    n_trades = len(trades)
     n_days = np.asarray(spread).shape[0]
     columns = ["long_value", "short_value", "cost_spread", "cost_commission",
                "cost_borrow", "cost_total"]
-    if n_trades == 0:
-        return {
-            "per_trade": pd.DataFrame({c: np.zeros(0) for c in columns}),
-            "daily": {},
-            "book": {},
-        }
-
-    open_day = trades["open_day"].to_numpy(np.int64)
-    close_day = trades["close_day"].to_numpy(np.int64)
-    long_col = trades["long_col"].to_numpy(np.int64)
-    short_col = trades["short_col"].to_numpy(np.int64)
     if masks is None:
         masks = portfolio_masks(trades["rank"].to_numpy(np.int64))
-    commission_bp = np.asarray(commission_bp, dtype=float)
-    commission = commission_bp / 1e4
-    half_spread = 0.5 * np.asarray(spread, dtype=float)
-    returns = np.where(np.isfinite(returns), returns, 0.0)
-
-    # Entry: $1 per leg, so the cost is the day's half spread plus the commission.
-    entry_spread = half_spread[open_day, long_col] + half_spread[open_day, short_col]
-    entry_commission = 2.0 * commission[open_day]
-    # Exit: the same rates on each leg's compounded value, applied on the close day.
-    exit_long_spread = half_spread[close_day, long_col]
-    exit_short_spread = half_spread[close_day, short_col]
-    exit_commission = commission[close_day]
-
-    daily_fee = float(borrow_fee_bp_per_year) / 1e4 / float(borrow_fee_day_count)
-    borrow = np.zeros(n_trades)
-    long_value = np.ones(n_trades)
-    short_value = np.ones(n_trades)
-    exit_spread = np.zeros(n_trades)
-    exit_fee = np.zeros(n_trades)
-
-    names = list(masks)
-    keys = ("spread_long", "spread_short", "commission_long", "commission_short",
-            "borrow_short")
-    daily = {name: {key: np.zeros(n_days) for key in keys} for name in names}
-    book = {name: (np.zeros(n_days), np.zeros(n_days)) for name in names}
-
-    for name in names:
-        mask = masks[name]
-        np.add.at(daily[name]["spread_long"], open_day[mask],
-                  half_spread[open_day[mask], long_col[mask]])
-        np.add.at(daily[name]["spread_short"], open_day[mask],
-                  half_spread[open_day[mask], short_col[mask]])
-        np.add.at(daily[name]["commission_long"], open_day[mask], commission[open_day[mask]])
-        np.add.at(daily[name]["commission_short"], open_day[mask], commission[open_day[mask]])
-
-    for day in range(n_days):
-        accruing = (open_day < day) & (close_day >= day)
-        if accruing.any():
-            if daily_fee != 0.0:
-                fee = short_value[accruing] * daily_fee
-                borrow[accruing] += fee
-                for name in names:
-                    part = accruing & masks[name]
-                    if part.any():
-                        daily[name]["borrow_short"][day] += float(
-                            short_value[part].sum() * daily_fee)
-            long_value[accruing] *= 1.0 + returns[day, long_col[accruing]]
-            short_value[accruing] *= 1.0 + returns[day, short_col[accruing]]
-
-        closing = close_day == day
-        if closing.any():
-            leg_spread = (
-                long_value[closing] * exit_long_spread[closing]
-                + short_value[closing] * exit_short_spread[closing]
-            )
-            exit_spread[closing] = leg_spread
-            exit_fee[closing] = (long_value[closing] + short_value[closing]) * exit_commission[closing]
-            for name in names:
-                part = closing & masks[name]
-                if not part.any():
-                    continue
-                daily[name]["spread_long"][day] += float(
-                    (long_value[part] * exit_long_spread[part]).sum())
-                daily[name]["spread_short"][day] += float(
-                    (short_value[part] * exit_short_spread[part]).sum())
-                daily[name]["commission_long"][day] += float(
-                    (long_value[part] * exit_commission[part]).sum())
-                daily[name]["commission_short"][day] += float(
-                    (short_value[part] * exit_commission[part]).sum())
-
-        on_book = (open_day <= day) & (close_day >= day)
-        if on_book.any():
-            for name in names:
-                part = on_book & masks[name]
-                if part.any():
-                    book[name][0][day] = float(long_value[part].sum())
-                    book[name][1][day] = float(short_value[part].sum())
-
-    cost_spread = entry_spread + exit_spread
-    cost_commission = entry_commission + exit_fee
+    values = book_paths(trades, returns, n_days)
+    dollars = _cost_dollars(
+        trades, spread, values, commission_bp, borrow_fee_bp_per_year,
+        borrow_fee_day_count, cal,
+    )
+    daily = {
+        name: {key: dollars[key][mask].sum(axis=0) for key in COST_KEYS}
+        for name, mask in masks.items()
+    }
+    if len(trades) == 0:
+        return {
+            "per_trade": pd.DataFrame({column: np.zeros(0) for column in columns}),
+            "dollars": dollars,
+            "values": values,
+            "daily": daily,
+        }
+    close_day = trades["close_day"].to_numpy(np.int64)
+    rows = np.arange(len(trades))
+    cost_spread = (dollars["spread_long"] + dollars["spread_short"]).sum(axis=1)
+    cost_commission = (dollars["commission_long"] + dollars["commission_short"]).sum(axis=1)
+    cost_borrow = dollars["borrow_short"].sum(axis=1)
     per_trade = pd.DataFrame(
         {
-            "long_value": long_value,
-            "short_value": short_value,
+            "long_value": values["long_end"][rows, close_day],
+            "short_value": values["short_end"][rows, close_day],
             "cost_spread": cost_spread,
             "cost_commission": cost_commission,
-            "cost_borrow": borrow,
-            "cost_total": cost_spread + cost_commission + borrow,
+            "cost_borrow": cost_borrow,
+            "cost_total": cost_spread + cost_commission + cost_borrow,
         }
     )
-    return {"per_trade": per_trade, "daily": daily, "book": book}
-
-
-def monthly_sum(values, cal) -> pd.Series:
-    """Sum a daily array within each calendar month, indexed by month end."""
-    index = pd.DatetimeIndex(cal)
-    series = pd.Series(np.asarray(values, dtype=float), index=index)
-    grouped = series.groupby(index.to_period("M")).sum()
-    grouped.index = grouped.index.to_timestamp(how="end").normalize()
-    return grouped
-
-
-def monthly_drags(daily: dict, book: dict, cal, selected: dict[str, int]) -> dict:
-    """Each portfolio's and capital's monthly cost drag, per component.
-
-    ``committed`` divides a day's dollars by the portfolio's selected-pair count;
-    ``employed`` divides each leg's dollars by that book's value at the close of the day.
-    The daily ratios are summed within the month, which is the attribution the module
-    documents: with zero costs every drag is zero.
-    """
-    out: dict[tuple[str, str, str], pd.Series] = {}
-    for name in PORTFOLIOS:
-        if name not in daily:
-            continue
-        dollars = daily[name]
-        spread_daily = dollars["spread_long"] + dollars["spread_short"]
-        commission_daily = dollars["commission_long"] + dollars["commission_short"]
-        borrow_daily = dollars["borrow_short"]
-        long_book, short_book = book[name]
-        n_selected = selected.get(name, 0)
-        ratios = {
-            "committed": {
-                "spread": spread_daily / n_selected if n_selected else np.zeros_like(spread_daily),
-                "commission": (
-                    commission_daily / n_selected if n_selected else np.zeros_like(commission_daily)
-                ),
-                "borrow": borrow_daily / n_selected if n_selected else np.zeros_like(borrow_daily),
-            },
-            "employed": {
-                "spread": (
-                    _safe_ratio(dollars["spread_long"], long_book)
-                    + _safe_ratio(dollars["spread_short"], short_book)
-                ),
-                "commission": (
-                    _safe_ratio(dollars["commission_long"], long_book)
-                    + _safe_ratio(dollars["commission_short"], short_book)
-                ),
-                "borrow": _safe_ratio(borrow_daily, short_book),
-            },
-        }
-        for capital, components in ratios.items():
-            for component, values in components.items():
-                out[(name, capital, component)] = monthly_sum(values, cal)
-    return out
+    return {"per_trade": per_trade, "dollars": dollars, "values": values, "daily": daily}
 
 
 # --------------------------------------------------------------------------------------
@@ -622,6 +787,64 @@ def _empty_trades() -> pd.DataFrame:
     return pd.DataFrame(columns=list(TRADE_COLUMNS))
 
 
+def _window_end(monthly: pd.DataFrame, fallback: pd.Timestamp) -> pd.Timestamp:
+    """The last month end of the cohort's wait-1 committed rows, else ``fallback``.
+
+    The cached monthly grid is the engine's own trading window: the committed series is
+    defined on every day of the calendar, so its months are exactly the window's.  Using
+    it keeps the rebuild's calendar (and therefore its months) the engine's, including
+    the last cohorts whose window the sample end cuts short.
+    """
+    frame = monthly
+    if "table" in frame.columns:
+        frame = frame[frame["table"] == "t1"]
+    if "wait" in frame.columns:
+        frame = frame[frame["wait"] == 1]
+    if "capital" in frame.columns:
+        frame = frame[frame["capital"] == "committed"]
+    if frame.empty:
+        return fallback
+    return pd.Timestamp(pd.DatetimeIndex(frame["month_end"]).max())
+
+
+def _cached_gross(monthly: pd.DataFrame, portfolio: str) -> dict[str, pd.Series]:
+    """The cache's wait-1 gross rows of one portfolio, by capital."""
+    frame = monthly
+    if "table" in frame.columns:
+        frame = frame[frame["table"] == "t1"]
+    if "wait" in frame.columns:
+        frame = frame[frame["wait"] == 1]
+    frame = frame[frame["portfolio"] == portfolio]
+    out = {}
+    for capital in CAPITALS:
+        part = frame[frame["capital"] == capital]
+        if part.empty:
+            continue
+        out[capital] = pd.Series(
+            part["ret"].to_numpy(float), index=pd.DatetimeIndex(part["month_end"])
+        ).sort_index()
+    return out
+
+
+def _fill_cached_costs(result: dict, monthly: pd.DataFrame) -> None:
+    """A cohort with no wait-1 trade: zero costs, so its net rows are its cached gross."""
+    for portfolio in PORTFOLIOS:
+        if result["selected"].get(portfolio, 0) <= 0:
+            continue
+        for capital, gross in _cached_gross(monthly, portfolio).items():
+            result["gross"][(portfolio, capital)] = gross
+            for scenario in ("S1", "S2", "S3"):
+                result["net"][scenario][(portfolio, capital)] = gross.copy()
+            for component in COMPONENTS:
+                result["drags"][(portfolio, capital, component)] = pd.Series(
+                    0.0, index=gross.index
+                )
+    for multiplier in result["stress_multipliers"]:
+        for fee in result["stress_fees"]:
+            for key, gross in result["gross"].items():
+                result["stress"][(float(multiplier), float(fee), *key)] = gross.copy()
+
+
 def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = False) -> dict:
     """Costs of one cohort's wait-1 trades under the explicit model.
 
@@ -632,11 +855,17 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
 
     ``zero_costs`` switches every cost off, the identity check: the per-trade net payoff
     is then the gross payoff and every monthly drag is zero.
+
+    Returns the per-trade frame (``trades[1]``), the rebuilt monthly gross rows
+    (``gross``), the net rows per scenario (``net``), the component drags (``drags``,
+    indexed by exactly the gross months) and the stress grid's cohort rows (``stress``).
     """
     pairs = pd.read_parquet(cohort_dir / "pairs.parquet")
     n_pairs = len(pairs)
     selected = selected_counts(n_pairs)
     monthly = pd.read_parquet(cohort_dir / "monthly.parquet")
+    stress = cfg.get("stress", {})
+    base_fee = float(cfg["borrow_fee_bp_per_year"])
 
     trades = {}
     for wait in (0, 1):
@@ -649,7 +878,12 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
         "selected": selected,
         "trades": {},
         "monthly": monthly,
+        "gross": {},
+        "net": {scenario: {} for scenario in ("S1", "S2", "S3")},
         "drags": {},
+        "stress": {},
+        "stress_multipliers": list(stress.get("spread_multipliers", [1])),
+        "stress_fees": list(stress.get("borrow_fee_bp_per_year", [base_fee])),
         "sources": defaultdict(int),
         "n_opened": {},
         "payoff_error": 0.0,
@@ -663,6 +897,7 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
 
     frame = trades[1]
     if frame.empty:
+        _fill_cached_costs(result, monthly)
         return result
 
     permnos = sorted({int(p) for p in frame["long_permno"]} | {int(p) for p in frame["short_permno"]})
@@ -673,9 +908,10 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
     )
 
     start = _month_start(cohort)
-    last_day = pd.Timestamp(frame["close_date"].max())
+    last_day = _window_end(monthly, pd.Timestamp(frame["close_date"].max()))
     cal = trading_calendar(start, last_day)
     if len(cal) == 0:  # pragma: no cover - a cache with no calendar
+        _fill_cached_costs(result, monthly)
         return result
     if not (
         (cal[frame["open_day"].to_numpy(np.int64)] == pd.DatetimeIndex(frame["open_date"])).all()
@@ -707,21 +943,58 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
     returns = _wide(trading, cal, permnos, "ret")
 
     commission_bp = commission_one_way_bp(cal, cfg["commission_one_way_bp"])
-    borrow_bp = 0.0 if zero_costs else float(cfg["borrow_fee_bp_per_year"])
+    borrow_bp = 0.0 if zero_costs else base_fee
     if zero_costs:
         commission_bp = np.zeros_like(commission_bp)
         spread = np.zeros_like(spread)
     masks = portfolio_masks(frame["rank"].to_numpy(np.int64))
     costs = trade_costs(
         frame, spread, returns, commission_bp, borrow_bp,
-        float(cfg["borrow_fee_day_count"]), masks=masks,
+        float(cfg["borrow_fee_day_count"]), masks=masks, cal=cal,
     )
     result["trades"][1] = frame.join(costs["per_trade"])
     result["payoff_error"] = float(
         np.max(np.abs(costs["per_trade"]["long_value"] - costs["per_trade"]["short_value"]
                       - frame["payoff"].to_numpy(float))))
-    result["drags"] = monthly_drags(costs["daily"], costs["book"], cal, selected)
     result["sources"] = _source_counts(cal, source, frame, permnos, column_of)
+
+    day_series = _portfolio_day_series(costs["values"], costs["dollars"], masks, selected)
+    scenarios = {
+        "gross": (0.0, 0.0, 0.0),
+        "spread": (1.0, 0.0, 0.0),
+        "S2": (1.0, 1.0, 0.0),
+        "S3": (1.0, 1.0, 1.0),
+    }
+    monthly_rows = {
+        label: {
+            key: scenario_monthly(value, cal, key[1], *scales)
+            for key, value in day_series.items()
+        }
+        for label, scales in scenarios.items()
+    }
+    result["gross"] = monthly_rows["gross"]
+    result["net"] = {"S1": monthly_rows["gross"], "S2": monthly_rows["S2"],
+                     "S3": monthly_rows["S3"]}
+    for key, gross in monthly_rows["gross"].items():
+        spread_only = monthly_rows["spread"][key]
+        s2 = monthly_rows["S2"][key]
+        s3 = monthly_rows["S3"][key]
+        if not (gross.index.equals(spread_only.index) and gross.index.equals(s2.index)
+                and gross.index.equals(s3.index)):
+            raise ValueError(
+                f"cohort {cohort}: the net scenarios do not share the gross months"
+            )
+        result["drags"][(*key, "spread")] = gross - spread_only
+        result["drags"][(*key, "commission")] = spread_only - s2
+        result["drags"][(*key, "borrow")] = s2 - s3
+
+    for multiplier in result["stress_multipliers"]:
+        for fee in result["stress_fees"]:
+            borrow_scale = float(fee) / base_fee if base_fee else 0.0
+            for key, value in day_series.items():
+                result["stress"][(float(multiplier), float(fee), *key)] = scenario_monthly(
+                    value, cal, key[1], float(multiplier), 1.0, borrow_scale
+                )
     return result
 
 
@@ -785,15 +1058,6 @@ def strategy(monthly: pd.DataFrame, wait: int, portfolio: str, capital: str,
     if frame.empty:
         return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
     return strategy_series(frame, end_ts)
-
-
-def net_strategy(gross: pd.Series, drags: list[pd.Series]) -> pd.Series:
-    """Subtract the monthly drags from a gross monthly series, month by month."""
-    net = gross.astype(float).copy()
-    for drag in drags:
-        aligned = drag.reindex(net.index).fillna(0.0)
-        net = net - aligned
-    return net
 
 
 # --------------------------------------------------------------------------------------
@@ -904,6 +1168,26 @@ def _figure(frames: dict, path: Path, label: str) -> Path:
     return path
 
 
+def _strategy_rows(rows: dict, end_ts: pd.Timestamp) -> pd.Series:
+    """Overlap-average per-cohort monthly rows, the same call that builds gross."""
+    if not rows:
+        return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+    frame = pd.concat(
+        [
+            pd.DataFrame(
+                {
+                    "cohort": cohort_key,
+                    "month_end": pd.DatetimeIndex(series.index),
+                    "ret": series.to_numpy(float),
+                }
+            )
+            for cohort_key, series in rows.items()
+        ],
+        ignore_index=True,
+    )
+    return strategy_series(frame, end_ts)
+
+
 def run(cohorts_root: Path, start: str, end: str, label: str,
         zero_costs: bool = False) -> dict:
     """Build the S0-S3 series, the break-even table, the source shares and the stress grid."""
@@ -915,7 +1199,10 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
     end_ts = pd.Timestamp(pd.Period(str(end), freq="M").end_time).normalize()
 
     monthly = load_cohort_monthly(cohorts_root, cohorts)
-    drags: dict[tuple[pd.Timestamp, str, str, str], pd.Series] = {}
+    net_rows: dict[str, dict[tuple[str, str], dict]] = {
+        scenario: defaultdict(dict) for scenario in ("S1", "S2", "S3")
+    }
+    stress_rows: dict[tuple, dict] = defaultdict(dict)
     source_counts: dict[tuple[str, str, str], int] = defaultdict(int)
     round_trips: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
     cohort_rows: list[dict] = []
@@ -925,8 +1212,11 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
     for index, cohort in enumerate(cohorts, start=1):
         info = cohort_costs(cohorts_root / cohort, cohort, cfg, zero_costs=zero_costs)
         key = _month_start(cohort) + pd.offsets.MonthEnd(0)
-        for (portfolio, capital, component), series in info["drags"].items():
-            drags[(key, portfolio, capital, component)] = series
+        for scenario, by_key in info["net"].items():
+            for portfolio_key, series in by_key.items():
+                net_rows[scenario][portfolio_key][key] = series
+        for stress_key, series in info["stress"].items():
+            stress_rows[stress_key][key] = series
         for source_key, count in info["sources"].items():
             source_counts[source_key] += count
         payoff_error = max(payoff_error, info["payoff_error"])
@@ -941,28 +1231,17 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
 
     # ---- the strategy series -----------------------------------------------------
     frames: dict[tuple[str, str, str], pd.Series] = {}
-    components: dict[tuple[str, str], dict[str, pd.Series]] = {}
     for portfolio in PORTFOLIOS:
         for capital in CAPITALS:
-            gross_0 = strategy(monthly, 0, portfolio, capital, end_ts)
-            gross_1 = strategy(monthly, 1, portfolio, capital, end_ts)
+            portfolio_key = (portfolio, capital)
+            gross_1 = _strategy_rows(net_rows["S1"].get(portfolio_key, {}), end_ts)
             if gross_1.empty:
                 continue
-            parts = {}
-            for component in COMPONENTS:
-                by_cohort = {
-                    cohort_key: series
-                    for (cohort_key, p, c, comp), series in drags.items()
-                    if p == portfolio and c == capital and comp == component
-                }
-                parts[component] = overlap_average(by_cohort).reindex(gross_1.index).fillna(0.0)
-            components[(portfolio, capital)] = parts
-            frames[("S0", portfolio, capital)] = gross_0
-            frames[("S1", portfolio, capital)] = gross_1
-            frames[("S2", portfolio, capital)] = net_strategy(
-                gross_1, [parts["spread"], parts["commission"]])
-            frames[("S3", portfolio, capital)] = net_strategy(
-                gross_1, [parts["spread"], parts["commission"], parts["borrow"]])
+            frames[("S0", portfolio, capital)] = strategy(
+                monthly, 0, portfolio, capital, end_ts)
+            for scenario in ("S1", "S2", "S3"):
+                frames[(scenario, portfolio, capital)] = _strategy_rows(
+                    net_rows[scenario].get(portfolio_key, {}), end_ts)
 
     # ---- outputs ----------------------------------------------------------------
     tables = results_dir("costs", "tables")
@@ -991,7 +1270,7 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
     sources = _source_table(source_counts)
     sources.to_csv(tables / f"{label}_spread_sources.csv", index=False)
 
-    stress = _stress(frames, components, cfg, lags)
+    stress = _stress(stress_rows, end_ts, lags)
     stress.to_csv(tables / f"{label}_stress.csv", index=False)
 
     cohort_frame = pd.DataFrame(cohort_rows)
@@ -1166,39 +1445,27 @@ def _source_table(counts: dict) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def _stress(frames: dict, components: dict, cfg: dict, lags: int) -> pd.DataFrame:
+def _stress(stress_rows: dict, end_ts: pd.Timestamp, lags: int) -> pd.DataFrame:
     """S3 under ``stress.spread_multipliers`` x ``stress.borrow_fee_bp_per_year``.
 
-    The drags are linear in the spread and the fee, so a stress point is the S1 series
-    minus the scaled components: no re-simulation and no second pass over the panels.
+    Compounding makes the net series non-linear in the spread and the fee, so each grid
+    point is rebuilt from the per-cohort daily arrays (``cohort_costs`` returns those
+    cohort rows) rather than scaled from the base components.
     """
-    stress = cfg.get("stress", {})
-    multipliers = stress.get("spread_multipliers", [1])
-    fees = stress.get("borrow_fee_bp_per_year", [cfg["borrow_fee_bp_per_year"]])
-    base_fee = float(cfg["borrow_fee_bp_per_year"])
     rows = []
-    for portfolio in PORTFOLIOS:
-        for capital in CAPITALS:
-            gross_1 = frames.get(("S1", portfolio, capital))
-            parts = components.get((portfolio, capital))
-            if gross_1 is None or gross_1.empty or parts is None:
-                continue
-            for multiplier in multipliers:
-                for fee in fees:
-                    borrow = parts["borrow"] * (float(fee) / base_fee if base_fee else 0.0)
-                    series = net_strategy(
-                        gross_1,
-                        [parts["spread"] * float(multiplier), parts["commission"], borrow],
-                    )
-                    rows.append(
-                        {
-                            "portfolio": portfolio,
-                            "capital": capital,
-                            "spread_multiplier": float(multiplier),
-                            "borrow_fee_bp_per_year": float(fee),
-                            **_stat_row(series, lags),
-                        }
-                    )
+    for (multiplier, fee, portfolio, capital), by_cohort in sorted(stress_rows.items()):
+        series = _strategy_rows(by_cohort, end_ts)
+        if series.empty:
+            continue
+        rows.append(
+            {
+                "portfolio": portfolio,
+                "capital": capital,
+                "spread_multiplier": float(multiplier),
+                "borrow_fee_bp_per_year": float(fee),
+                **_stat_row(series, lags),
+            }
+        )
     return pd.DataFrame(rows)
 
 
