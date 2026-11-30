@@ -254,7 +254,7 @@ touches.
 
 ## 6. How to reproduce
 
-    Q=$(git rev-parse --show-toplevel)
+    Q=<repository>
     cd /tmp/wS                                  # worktree of replication/fullset-rescore
     sh /tmp/S/check.sh                          # base, 411.0 of 865
     sh /tmp/S/score.sh s4sel --cohort-weights selected

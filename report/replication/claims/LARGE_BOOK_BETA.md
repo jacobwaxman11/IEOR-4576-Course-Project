@@ -379,7 +379,7 @@ rule moves; 411.0 of 865 before and after.
 
 ## 10. Reproduce
 
-    Q=$(git rev-parse --show-toplevel)
+    Q=<repository>
     $Q/.venv/bin/python scripts/experiments/large_book_beta.py \
         --out $Q/.review/r11/A/slices --workers 6 --verify      # sections 1-6
     $Q/.venv/bin/python scripts/experiments/cache_residual.py \

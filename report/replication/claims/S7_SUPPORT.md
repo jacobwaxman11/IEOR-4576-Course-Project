@@ -256,7 +256,7 @@ the score.
 
 ## 8. Reproduce
 
-    Q=$(git rev-parse --show-toplevel)
+    Q=<repository>
     R=$Q/data/processed/replication
     P=$Q/.venv/bin/python
     SIDE="--table9a-cache $R/vol_common_top3 --table9b-cache $R/vol_common_recalls_r1 \

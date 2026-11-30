@@ -5,9 +5,13 @@ The shipped check (`REPLICATION_CHECK.md`; total and history in `SCORE_LOG.md`) 
 on 408 monthly cohorts (July 1963 to June 1997) and different numbers, so it is a second, independent
 measurement of the same rules.
 
-## Which PDF is which
+## Which paper edition is which
 
-| file | what it is | role |
+The third-party PDFs are not committed; see `reference/README.md` for the DOI
+and NBER source URL. The paths below are optional, ignored local copies used by
+PDF verification when a reviewer supplies them.
+
+| local reference | what it is | role |
 |---|---|---|
 | `Pairs_Trading_RV_Arbitrage_Rule.pdf` | Yale ICF working paper 08-03, "This Version: February 2006" (47 pages) | the paper; same tables and numbers as the RFS article |
 | `pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf` | RFS 19(3), 2006, typeset (31 pages), doi:10.1093/rfs/hhj020 — the final published version | the paper; the target of `REPLICATION_CHECK.md`. `make verify-targets` checks this file's identity (running head and DOI) as well as every typed target, so it cannot be scored against the working paper by mistake |

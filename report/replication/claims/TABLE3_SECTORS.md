@@ -126,13 +126,13 @@ reading, which is the outcome T3's ship rule allows for.
 
 ## 6. Reproduction
 
-    PY=.venv/bin/python
+    PY=<repository>/.venv/bin/python
     $PY scripts/experiments/table3_sectors.py build  --root /tmp/T/t3 --workers 5
     $PY scripts/experiments/table3_sectors.py counts --root /tmp/T/t3 --workers 4
     $PY scripts/experiments/table3_sectors.py report --root /tmp/T/t3 --cache $R/vol_common \
         --out-dir /tmp/T/rep
     sh /tmp/T/score_reading.sh formstart     # assemble one reading and score the whole check
 
-`$R` is `<checkout>/data/processed/replication`.
+`$R` is `<repository>/data/processed/replication`.
 The seven-reading table is `/tmp/T/rep/table3_readings.csv`, the kind shares
 `/tmp/T/rep/table3_kinds_era.csv`, the counts `/tmp/T/ana/counts_by_reading.csv`.

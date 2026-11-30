@@ -62,9 +62,9 @@ is the all-pairs net t, ours 1.10 against the paper's 2.09.
    the printed all-pairs mean is 0.715% against our 0.629%. Cost: not obtainable - neither edition
    prints a by-group return (`claims/CLAIM9_PRE1989.md` section 5). Impact: this is the mean gap
    that has to close by 11.8% for the cell to cross 1.96.
-3. Test whether the 1999 draft's extra pairs carry the gap. The draft's 408 cohorts hold 4.4% more
-   pairs than ours on its own window; it prints no by-group ratio that identifies them. Cost: not
-   obtainable. Impact: nothing computable today.
+3. Test whether the 1999 draft's extra pairs carry the gap. The draft's 408 cohorts hold more
+   pairs than ours on its own window (`GAPS.md` section 5.1's block); it prints no by-group ratio
+   that identifies them. Cost: not obtainable. Impact: nothing computable today.
 
 **What has been tried.**
 
@@ -76,8 +76,8 @@ is the all-pairs net t, ours 1.10 against the paper's 2.09.
   paper leaves open. The all-pairs net t runs 0.97-2.52 over 12 readings and crosses 1.96 in 2,
   both at zero Newey-West lags on the window to 1998-12.
 - 2026-11-17, `REVIEW_NOTES` 83 and 85: the "18% fewer pairs" reading was set on unlike windows
-  (306-cohort average against a 474-cohort one) and is withdrawn; like for like the count is -2.3%
-  over 474 cohorts, -3.1% on pairs traded, -4.4% over the draft's 408.
+  (306-cohort average against a 474-cohort one) and is withdrawn; like for like the count is in
+  `GAPS.md` section 5.1's block.
 - Round 6C, corrected in round 7, `claims/CLAIM9_PRE1989.md` section 4: three readings built over
   all 474 cohorts and scored on the whole check - `last_px` 412.0 on the driver's full build, 412.5 in the round-6 script's engine (`REVIEW_NOTES` 94)
   (net t 1.22), `minpx5` 398.0
@@ -540,27 +540,29 @@ Table 1's note (class F). Mark: check, with the era split open.
 1. Decide the share-type filter: that is T16, and the decision is the user's, not a measurement. Cost:
    five cache rebuilds (about 13 minutes at six workers, `REVIEW_NOTES` 87). Impact: 0.0 points on the
    complete map, -3.5 to +4.0 on the partial ones.
-2. Explain the era split: ours -4% before 1997 and +5% after. No lever in the library moves it, and
-   rounds 10-11 measured the two that could: the stale-quote screen leaves the late formation
-   universes untouched (2,661 -> 911 stocks in 1974-75 at `--max-stale-share 0.0`, but 1984-85,
-   1994-95 and 2000-01 unchanged at every setting from 0.95 to 0.0, `REVIEW_NOTES` 98), and the pair
-   count reads 2,006-2,016 under five convention readings against the printed 2,057, every one of
-   them 2.0-2.5% short (`REVIEW_NOTES` 100). Cost: unknown. Impact: 0 cells of its own.
+2. Explain the era split. The split by era and by edition window, and the exact log
+   decomposition of the whole-sample gap, are in `GAPS.md` section 5.1's generated block. No lever
+   in the library moves it, and rounds 10-11 measured the two that could: the stale-quote screen
+   leaves the late formation universes untouched (the 1974-75 fall and the unchanged later windows
+   are in the block's lever table; `REVIEW_NOTES` 98), and the pair count under five convention
+   readings is 2.0-2.5% short of the printed 2,057 (same table; `REVIEW_NOTES` 100). Cost: unknown.
+   Impact: 0 cells of its own.
 
 **What has been tried.**
 
-- Round 5: adding shares of beneficial interest gives 2,034 pairs and Financials 376 but scores 168.5
-  on the cell set it was judged on and leaves the era split (`GAPS.md` section 8 Q8).
+- Round 5: adding shares of beneficial interest gives the count in `GAPS.md` section 5.1's lever
+  table but scores 168.5 on the cell set it was judged on and leaves the era split (`GAPS.md`
+  section 8 Q8).
 - 2026-11-17, `REVIEW_NOTES` 83 and 87: the complete no-filter universe reads 411.0-412.0 on all 865
   cells, and the map's own permnos swing the score by 7.5 points (T16).
-- 2026-11-17, `REVIEW_NOTES` 85: the pair count like for like - 2,008.9 against 2,057 (-2.3%) over 474
-  cohorts, 1,884.0 against 1,944.22 (-3.1%) on pairs traded, -4.4% over the draft's 408.
+- 2026-11-17, `REVIEW_NOTES` 85: the pair count like for like, over 474 cohorts and on pairs
+  traded, and the draft's 408-cohort window, are in `GAPS.md` section 5.1's block.
 - 2026-11-18, `REVIEW_NOTES` 98 and 100: the last two measured levers that could reach it - the
   literal no-trade screen and the eight shipped conventions - and neither moves the count closer
   than 2.0% or the late-sample universe at all (item 2 above).
 
 **Why it is unsure.** The paper's 2,057 is a whole-sample number and it prints no era split, so the
--4%/+5% cannot be tested against it (`REVIEW_NOTES` 85; `GAPS.md` section 1, stage S1).
+edition-window split cannot be tested against it (`REVIEW_NOTES` 85; `GAPS.md` section 1, stage S1).
 
 **Why it cannot be reproduced.** The era split needs the paper's cohort-level counts, which it does
 not print.
