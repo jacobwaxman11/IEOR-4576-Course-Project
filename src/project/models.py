@@ -277,6 +277,158 @@ def _last_valid_rows(valid: np.ndarray) -> np.ndarray:
     return np.where(any_valid, last, -1).astype(np.int64)
 
 
+
+@dataclass
+class PreparedCohort:
+    """Aligned arrays shared by every simulation of one cohort."""
+
+    dates: pd.Index
+    permnos: np.ndarray
+    R: np.ndarray
+    term: np.ndarray
+    last_valid: np.ndarray
+    P: np.ndarray
+    col1: np.ndarray
+    col2: np.ndarray
+    sigma: np.ndarray
+    ranks: np.ndarray
+
+
+def prepare_cohort_arrays(
+    pairs: pd.DataFrame,
+    trade_returns: pd.DataFrame,
+    terminal: pd.DataFrame,
+    start_levels: pd.Series | None = None,
+) -> PreparedCohort:
+    """Prepare the market arrays of ``simulate_cohort`` once for repeated scenarios."""
+    permnos = np.unique(
+        np.concatenate([pairs["permno_1"].to_numpy(), pairs["permno_2"].to_numpy()])
+    )
+    rets = trade_returns.reindex(columns=permnos).astype(float)
+    raw = rets.to_numpy()
+    term = terminal.reindex(columns=permnos).fillna(False).astype(bool).to_numpy()
+    R = np.nan_to_num(raw, nan=0.0)
+    last_valid = _last_valid_rows(~np.isnan(raw) | term)
+
+    if start_levels is None:
+        P = normalized_prices(rets).to_numpy()
+    else:
+        levels = pd.Series(start_levels, dtype=float).reindex(permnos)
+        if levels.isna().any():
+            missing = list(levels.index[levels.isna()][:5])
+            raise ValueError(f"start_levels missing for permnos {missing}")
+        P = np.cumprod(1.0 + R, axis=0) * levels.to_numpy()
+
+    return PreparedCohort(
+        dates=trade_returns.index,
+        permnos=permnos,
+        R=np.ascontiguousarray(R, dtype=np.float64),
+        term=np.ascontiguousarray(term),
+        last_valid=last_valid,
+        P=np.ascontiguousarray(P, dtype=np.float64),
+        col1=np.searchsorted(permnos, pairs["permno_1"].to_numpy()).astype(np.int64),
+        col2=np.searchsorted(permnos, pairs["permno_2"].to_numpy()).astype(np.int64),
+        sigma=pairs["sigma"].to_numpy(float),
+        ranks=pairs["rank"].to_numpy(),
+    )
+
+
+def simulate_prepared_cohort(
+    prepared: PreparedCohort,
+    wait: int = 0,
+    recall: pd.DataFrame | np.ndarray | None = None,
+    recall_lock: bool = False,
+    recall_rearm: bool = False,
+    recall_immediate: bool = False,
+    recall_either: bool = False,
+    long_delisting_loss: bool = False,
+    trigger_mult: float = 2.0,
+    fresh_divergence: bool = False,
+):
+    """Run the kernel on prepared arrays and return its raw array tuple.
+
+    ``recall`` may be a wide frame, as in ``simulate_cohort``, or an already aligned
+    ``(days x prepared.permnos)`` boolean array.  The array form lets repeated recall
+    scenarios share both the market preparation and the aligned recall matrix.
+    """
+    if wait not in (0, 1):
+        raise ValueError(f"wait must be 0 or 1, got {wait}")
+    dates = prepared.dates
+    if recall is None:
+        RC = np.zeros((len(dates), 1), dtype=np.bool_)
+        use_recall = 0
+    elif isinstance(recall, np.ndarray) and recall.shape == (len(dates), len(prepared.permnos)):
+        RC = np.ascontiguousarray(recall, dtype=np.bool_)
+        use_recall = 1
+    else:
+        RC = np.ascontiguousarray(
+            pd.DataFrame(recall)
+            .reindex(index=dates, columns=prepared.permnos)
+            .fillna(False)
+            .to_numpy(dtype=bool)
+        )
+        use_recall = 1
+    return _simulate_kernel(
+        prepared.P,
+        prepared.R,
+        prepared.term,
+        prepared.last_valid,
+        prepared.col1,
+        prepared.col2,
+        prepared.sigma,
+        int(wait),
+        RC,
+        use_recall,
+        int(recall_lock),
+        int(recall_rearm),
+        int(long_delisting_loss),
+        float(trigger_mult),
+        int(fresh_divergence),
+        int(recall_immediate),
+        int(recall_either),
+    )
+
+
+def kernel_trades(prepared: PreparedCohort, kernel_result) -> pd.DataFrame:
+    """The trade log frame of one raw kernel result."""
+    (_pair_ret, _pair_pay, _long_pay, _long_val, _short_pay, _short_val, _short_pos_val,
+     _opened, k, o, c, reason, lc, sc, payoff) = kernel_result
+    return pd.DataFrame(
+        {
+            "rank": prepared.ranks[k].astype(np.int64),
+            "open_date": prepared.dates[o],
+            "close_date": prepared.dates[c],
+            "reason": REASONS[reason],
+            "long_permno": prepared.permnos[lc].astype(np.int64),
+            "short_permno": prepared.permnos[sc].astype(np.int64),
+            "payoff": payoff,
+            "open_day": o,
+            "close_day": c,
+        },
+        columns=TRADE_COLUMNS,
+    )
+
+
+def wrap_prepared_result(prepared: PreparedCohort, kernel_result) -> CohortResult:
+    """Wrap one raw kernel result in the pandas objects of ``CohortResult``."""
+    (pair_ret, pair_pay, long_pay, long_val, short_pay, short_val, short_pos_val,
+     opened) = kernel_result[:8]
+    dates = prepared.dates
+    ranks = prepared.ranks
+    rank_index = pd.Index(ranks, name="rank")
+    trades = kernel_trades(prepared, kernel_result)
+    return CohortResult(
+        pair_returns=pd.DataFrame(pair_ret, index=dates, columns=rank_index),
+        opened=pd.Series(opened, index=rank_index, name="opened"),
+        trades=trades,
+        pair_payoffs=pd.DataFrame(pair_pay, index=dates, columns=rank_index),
+        long_payoffs=pd.DataFrame(long_pay, index=dates, columns=rank_index),
+        long_values=pd.DataFrame(long_val, index=dates, columns=rank_index),
+        short_payoffs=pd.DataFrame(short_pay, index=dates, columns=rank_index),
+        short_values=pd.DataFrame(short_val, index=dates, columns=rank_index),
+        short_position_values=pd.DataFrame(short_pos_val, index=dates, columns=rank_index),
+    )
+
 def simulate_cohort(
     pairs: pd.DataFrame,
     trade_returns: pd.DataFrame,
@@ -373,92 +525,19 @@ def simulate_cohort(
     closed it, see ``recall``) and ``end`` (a stock's last row or the end of
     the period).
     """
-    if wait not in (0, 1):
-        raise ValueError(f"wait must be 0 or 1, got {wait}")
-    dates = trade_returns.index
-    if pairs.empty or len(dates) == 0:
-        return _empty_result(dates)
-
-    permnos = np.unique(
-        np.concatenate([pairs["permno_1"].to_numpy(), pairs["permno_2"].to_numpy()])
+    if pairs.empty or len(trade_returns.index) == 0:
+        return _empty_result(trade_returns.index)
+    prepared = prepare_cohort_arrays(pairs, trade_returns, terminal, start_levels)
+    kernel_result = simulate_prepared_cohort(
+        prepared,
+        wait=wait,
+        recall=recall,
+        recall_lock=recall_lock,
+        recall_rearm=recall_rearm,
+        recall_immediate=recall_immediate,
+        recall_either=recall_either,
+        long_delisting_loss=long_delisting_loss,
+        trigger_mult=trigger_mult,
+        fresh_divergence=fresh_divergence,
     )
-    rets = trade_returns.reindex(columns=permnos).astype(float)
-    raw = rets.to_numpy()
-    term = terminal.reindex(columns=permnos).fillna(False).astype(bool).to_numpy()
-    R = np.nan_to_num(raw, nan=0.0)
-    last_valid = _last_valid_rows(~np.isnan(raw) | term)
-
-    if start_levels is None:
-        P = normalized_prices(rets).to_numpy()
-    else:
-        levels = pd.Series(start_levels, dtype=float).reindex(permnos)
-        if levels.isna().any():
-            missing = list(levels.index[levels.isna()][:5])
-            raise ValueError(f"start_levels missing for permnos {missing}")
-        P = np.cumprod(1.0 + R, axis=0) * levels.to_numpy()
-
-    col1 = np.searchsorted(permnos, pairs["permno_1"].to_numpy()).astype(np.int64)
-    col2 = np.searchsorted(permnos, pairs["permno_2"].to_numpy()).astype(np.int64)
-    sigma = pairs["sigma"].to_numpy(float)
-    ranks = pairs["rank"].to_numpy()
-
-    if recall is None:
-        RC = np.zeros((len(dates), 1), dtype=np.bool_)
-        use_recall = 0
-    else:
-        RC = np.ascontiguousarray(
-            pd.DataFrame(recall)
-            .reindex(index=dates, columns=permnos)
-            .fillna(False)
-            .to_numpy(dtype=bool)
-        )
-        use_recall = 1
-
-    (pair_ret, pair_pay, long_pay, long_val, short_pay, short_val, short_pos_val, opened, k, o, c,
-     reason, lc,
-     sc, payoff) = _simulate_kernel(
-        np.ascontiguousarray(P, dtype=np.float64),
-        np.ascontiguousarray(R, dtype=np.float64),
-        np.ascontiguousarray(term),
-        last_valid,
-        col1,
-        col2,
-        sigma,
-        int(wait),
-        RC,
-        use_recall,
-        int(recall_lock),
-        int(recall_rearm),
-        int(long_delisting_loss),
-        float(trigger_mult),
-        int(fresh_divergence),
-        int(recall_immediate),
-        int(recall_either),
-    )
-
-    rank_index = pd.Index(ranks, name="rank")
-    trades = pd.DataFrame(
-        {
-            "rank": ranks[k].astype(np.int64),
-            "open_date": dates[o],
-            "close_date": dates[c],
-            "reason": REASONS[reason],
-            "long_permno": permnos[lc].astype(np.int64),
-            "short_permno": permnos[sc].astype(np.int64),
-            "payoff": payoff,
-            "open_day": o,
-            "close_day": c,
-        },
-        columns=TRADE_COLUMNS,
-    )
-    return CohortResult(
-        pair_returns=pd.DataFrame(pair_ret, index=dates, columns=rank_index),
-        opened=pd.Series(opened, index=rank_index, name="opened"),
-        trades=trades,
-        pair_payoffs=pd.DataFrame(pair_pay, index=dates, columns=rank_index),
-        long_payoffs=pd.DataFrame(long_pay, index=dates, columns=rank_index),
-        long_values=pd.DataFrame(long_val, index=dates, columns=rank_index),
-        short_payoffs=pd.DataFrame(short_pay, index=dates, columns=rank_index),
-        short_values=pd.DataFrame(short_val, index=dates, columns=rank_index),
-        short_position_values=pd.DataFrame(short_pos_val, index=dates, columns=rank_index),
-    )
+    return wrap_prepared_result(prepared, kernel_result)

@@ -30,7 +30,6 @@ Usage
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import re
 import sys
@@ -52,12 +51,11 @@ FF = ("market", "smb", "hml", "momentum")
 
 
 def _replicate_module():
-    """`scripts/03_replicate.py` as a module, for its typed paper values only."""
-    spec = importlib.util.spec_from_file_location("replicate", ROOT / "scripts" / "03_replicate.py")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules.setdefault("replicate", module)
-    spec.loader.exec_module(module)
-    return module
+    """`project.replicate` as a module, for its typed paper values only."""
+    sys.path.insert(0, str(ROOT / "src"))
+    import project.replicate
+
+    return project.replicate
 
 
 # --------------------------------------------------------------------------- paper inputs

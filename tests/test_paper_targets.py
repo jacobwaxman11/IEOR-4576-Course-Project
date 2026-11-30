@@ -6,6 +6,7 @@ Two guards: the values agree, and the parse that says so actually covered every 
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -14,7 +15,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "verify_paper_targets.py"
+SCRIPT = ROOT / "src" / "project" / "paper_targets.py"
 PDF = ROOT / "pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf"
 OTHER = ROOT / "Pairs_Trading_RV_Arbitrage_Rule.pdf"
 
@@ -55,8 +56,10 @@ SECTOR_COUNTS = 4
 
 
 def _run(pdf: Path = PDF) -> subprocess.CompletedProcess:
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
     return subprocess.run([sys.executable, str(SCRIPT), "--pdf", str(pdf)],
-                          cwd=ROOT, capture_output=True, text=True, check=False)
+                          cwd=ROOT, capture_output=True, text=True, check=False, env=env)
 
 
 def test_typed_targets_match_the_published_article() -> None:

@@ -9,7 +9,6 @@ data is read.
 
 from __future__ import annotations
 
-import importlib.util
 import sys
 import zipfile
 from pathlib import Path
@@ -26,11 +25,7 @@ from project.factors import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location(
-    "replicate_lfs_guard", ROOT / "scripts" / "03_replicate.py")
-rep = importlib.util.module_from_spec(_spec)
-sys.modules["replicate_lfs_guard"] = rep
-_spec.loader.exec_module(rep)
+import project.replicate as rep
 
 POINTER = (b"version https://git-lfs.github.com/spec/v1\n"
            b"oid sha256:" + b"0" * 64 + b"\nsize 12345\n")

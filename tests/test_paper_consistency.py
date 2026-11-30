@@ -43,9 +43,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # the package sits at the repository root in this checkout; some lineages keep it
 # under src/, so anchor whichever one exists
 sys.path.insert(0, str(ROOT / "src") if (ROOT / "src" / "project").exists() else str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
 
-from paper_consistency import (
+from project.consistency import (
     END,
     FF,
     PAPER_FACTOR_SD,
@@ -300,6 +299,7 @@ def test_ibbotson_control_holds(paper):
 
 def test_script_exits_zero_and_reports_every_check(tmp_path):
     """The script's own gate must pass, and must check more than three things."""
+    import os
     import subprocess
 
     from project.factors import load_factors
@@ -309,10 +309,11 @@ def test_script_exits_zero_and_reports_every_check(tmp_path):
         pytest.skip(f"public factor files unavailable: {exc}")
     out_json = tmp_path / "findings.json"
     proc = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "paper_consistency.py"),
+        [sys.executable, str(ROOT / "src" / "project" / "consistency.py"),
          "--json", str(out_json)],
         capture_output=True, text=True, cwd=str(ROOT), check=False,
-        env={"PATH": "/usr/bin:/bin", "HOME": str(Path.home())},
+        env={**os.environ, "PATH": "/usr/bin:/bin", "HOME": str(Path.home()),
+             "PYTHONPATH": str(ROOT / "src")},
     )
     assert proc.returncode == 0, proc.stderr[-2000:]
     assert "OK: all" in proc.stdout

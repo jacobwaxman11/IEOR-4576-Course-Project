@@ -244,6 +244,23 @@ def is_lfs_pointer(path: str | Path) -> bool:
         return handle.read(len(LFS_POINTER_PREFIX)) == LFS_POINTER_PREFIX
 
 
+def load_factor_files(vintage: str | None = None,
+                      french_dir: Path | None = None) -> list[Path]:
+    """The monthly factor files :func:`load_factors` reads, in read order.
+
+    ``vintage`` and ``french_dir`` mean the same as in :func:`load_factors`. The reversal
+    archive is today's file whatever the vintage: French added ``ST_Rev`` to the library in
+    2006, after the paper, so there is no 2005 vintage of it.
+    """
+    name = _VINTAGE if vintage is None else vintage
+    directory = Path(french_dir) if french_dir is not None else vintage_dir(name)
+    archive = FACTOR_FILES_2005 if name == "2005" else FACTOR_FILES
+    paths = [directory / filename for filename in archive]
+    if name == "2005":
+        paths.append(FRENCH_DIR / "F-F_ST_Reversal_Factor_CSV.zip")
+    return paths
+
+
 def load_factors(french_dir: Path | None = None,
                  vintage: str | None = None) -> pd.DataFrame:
     """Monthly market, SMB, HML, momentum, reversal and the T-bill rate, indexed by month end.
@@ -256,21 +273,23 @@ def load_factors(french_dir: Path | None = None,
     Raises ``FileNotFoundError`` when a file is missing or is still a Git LFS pointer.
     """
     name = _VINTAGE if vintage is None else vintage
-    directory = Path(french_dir) if french_dir is not None else vintage_dir(name)
+    files = load_factor_files(vintage, french_dir)
     if name == "2005":
         frames = []
-        for filename, rename in FACTOR_FILES_2005.items():
-            block = _txt_monthly_block(_french_text(directory / filename))
+        for path in files[:-1]:
+            rename = FACTOR_FILES_2005[path.name]
+            block = _txt_monthly_block(_french_text(path))
             frames.append(block[list(rename)].rename(columns=rename))
         # the reversal column is today's ST_Rev either way: French added it to the library
         # in 2006, after the paper, and its block is a decile spread, not a revision
-        block = _monthly_block(_french_text(FRENCH_DIR / "F-F_ST_Reversal_Factor_CSV.zip"))
+        block = _monthly_block(_french_text(files[-1]))
         block.columns = [c.strip() for c in block.columns]
         frames.append(block[["ST_Rev"]].rename(columns={"ST_Rev": "reversal"}))
         return pd.concat(frames, axis=1, join="inner")
     frames = []
-    for filename, rename in FACTOR_FILES.items():
-        block = _monthly_block(_french_text(directory / filename))
+    for path in files:
+        rename = FACTOR_FILES[path.name]
+        block = _monthly_block(_french_text(path))
         block.columns = [c.strip() for c in block.columns]
         frames.append(block[list(rename)].rename(columns=rename))
     return pd.concat(frames, axis=1, join="inner")

@@ -7,7 +7,6 @@ factor's sample covariances exactly.
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -15,9 +14,8 @@ import pandas as pd
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "scripts"))
 
-import audit_reversal_factor as audit
+from project import reversal_audit as audit
 
 
 def _ols(y: np.ndarray, X: np.ndarray) -> tuple[np.ndarray, float]:

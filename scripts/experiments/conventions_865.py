@@ -4,7 +4,7 @@ One row per convention of the check header: build a full 474-cohort cache with t
 convention flipped and every other option at its shipped default, run the check against
 the same four shipped side caches, and record the score and the blocks that move.
 
-    Q=$(git rev-parse --show-toplevel)
+    Q=$PWD  # the checkout root
     $Q/.venv/bin/python scripts/experiments/conventions_865.py --scratch <dir> --out <dir>
 
 This is a disclosure measurement, not a lever hunt: nothing here changes a default, and
@@ -21,11 +21,14 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-#: The shared cohort caches. A review worktree has no `data/processed` of its own, so the
-#: side caches and the aggregate-only base are read from there; `GGR_REPLICATION` points
-#: the driver at it. Nothing is written under it: every run writes to --scratch/--out.
-REPLICATION = Path(os.environ.get("GGR_REPLICATION",
-                                  ROOT / "data" / "processed" / "replication"))
+sys.path.insert(0, str(ROOT / "src"))
+
+from project.paths import REPLICATION_DIR
+
+#: The shipped cohort caches, read-only: the side caches and the aggregate-only base
+#: are read from this checkout's replication tree. Nothing is written under it: every
+#: run writes to --scratch/--out.
+REPLICATION = REPLICATION_DIR
 
 #: The four shipped side caches, passed to every run exactly as the baseline command does.
 SIDE_CACHES = [

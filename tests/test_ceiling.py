@@ -10,7 +10,6 @@ score line's total). A PR that drops, adds or double-counts a cell fails here.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import re
 import shutil
@@ -27,11 +26,9 @@ STATUSES = {"scored", "duplicate", "derived", "parameter", "external"}
 
 
 def _ceiling_module():
-    spec = importlib.util.spec_from_file_location(
-        "paper_ceiling", ROOT / "scripts" / "paper_ceiling.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    from project import ceiling
+
+    return ceiling
 
 
 def _check_summary() -> tuple[dict[str, int], int]:

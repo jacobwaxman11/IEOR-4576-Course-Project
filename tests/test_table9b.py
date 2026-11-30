@@ -6,10 +6,8 @@ paper's Panel B out of the PDF and checks the typed targets against it.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import shutil
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -18,11 +16,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PDF = ROOT / "pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf"
-_spec = importlib.util.spec_from_file_location("pdftxt", ROOT / "scripts" / "claims" / "pdftxt.py")
-pdftxt = importlib.util.module_from_spec(_spec)
-sys.modules["pdftxt"] = pdftxt
-_spec.loader.exec_module(pdftxt)
-
+from project.claims import data_path, pdftxt
 from project.models import simulate_cohort
 from project.recalls import adjusted_volume, high_volume_days, volume_thresholds
 
@@ -136,7 +130,7 @@ def test_paper_targets_are_the_pdf_text():
     """table9b_paper.json's Panel B cells equal what pdftxt reads off the PDF."""
     lines = pdftxt.paper_lines(str(PDF))
     parsed = pdftxt.panel_b_values(lines)
-    typed = json.loads((ROOT / "scripts" / "claims" / "table9b_paper.json").read_text())
+    typed = json.loads(data_path("table9b_paper.json").read_text())
     typed = typed["table9_panel_b"]
     for portfolio, stats in parsed.items():
         for key, value in stats.items():
@@ -150,3 +144,60 @@ def test_recall_lock_stops_the_pair_for_good():
                           recall=flags([6]), recall_lock=True)
     assert len(got.trades) == 1
     assert got.trades.iloc[0]["reason"] == "recalled"
+
+
+def test_volume_wide_uses_fast_layout_but_preserves_duplicate_contract():
+    from project.claims.table9b_recalls import volume_wide
+
+    dates = pd.DatetimeIndex(["2020-01-02", "2020-01-03"])
+    rows = pd.DataFrame({
+        "permno": [10, 10, 11, 10, 10],
+        "date": [dates[0], dates[0], dates[0], dates[1], dates[1]],
+        "adjvol": [100.0, 100.0, 50.0, 110.0, 110.0],
+    })
+    got = volume_wide(rows, [10, 11])
+    assert got.loc[dates[0], 10] == 100.0
+    assert got.loc[dates[1], 10] == 110.0
+    assert got.loc[dates[0], 11] == 50.0
+
+    conflict = rows.copy()
+    conflict.loc[1, "adjvol"] = 101.0
+    with pytest.raises(ValueError, match="Conflicting adjusted volume"):
+        volume_wide(conflict, [10, 11])
+
+
+def test_fast_monthly_compounding_matches_cohort_monthly():
+    from project.claims.table9b_recalls import _compound_monthly
+    from project.evaluation import cohort_monthly
+
+    rng = np.random.default_rng(7)
+    index = pd.bdate_range("2001-11-01", periods=45).append(
+        pd.DatetimeIndex(["2001-12-31"]))
+    values = rng.normal(0.0, 0.01, len(index))
+    values[rng.random(len(index)) < 0.2] = np.nan
+    reference = cohort_monthly(pd.Series(values, index=index))
+    got = _compound_monthly(values, index)
+    assert got.index.equals(reference.index)
+    assert np.array_equal(got.to_numpy(), reference.to_numpy(), equal_nan=True)
+
+
+def test_volume_year_cache_invalidation_uses_file_identity(tmp_path):
+    import pyarrow.parquet as pq
+
+    from project.claims import table9b_recalls as t9b
+
+    frame = pd.DataFrame({
+        "permno": [10],
+        "dlycaldt": pd.to_datetime(["2001-01-02"]),
+        "dlyvol": [100.0],
+        "dlycumfacshr": [1.0],
+    })
+    pq.write_table(__import__("pyarrow").Table.from_pandas(frame), tmp_path / "2001.parquet")
+    t9b._VOLUME_YEAR_CACHE.clear()
+    first = t9b._volume_year_frame(tmp_path, 2001)[0]
+    assert first["adjvol"].iloc[0] == 100.0
+
+    frame["dlyvol"] = [250.0]
+    pq.write_table(__import__("pyarrow").Table.from_pandas(frame), tmp_path / "2001.parquet")
+    second = t9b._volume_year_frame(tmp_path, 2001)[0]
+    assert second["adjvol"].iloc[0] == 250.0
