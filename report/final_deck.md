@@ -21,16 +21,16 @@ names the planned layout and the token keys the finished slide will use.
 
 - Replicating and Extending a Relative-Value Arbitrage Rule
 - Gatev, Goetzmann & Rouwenhorst, pairs trading on U.S. equities
-- [Name 1] ([UNI 1])
-- [Name 2] ([UNI 2])
-- [Name 3] ([UNI 3])
-- [Name 4] ([UNI 4])
+- Jared Cohen (jc6640)
+- Jacob Waxman (jw4844)
+- Eiko Reisz (er3365)
+- Hao Wang (hw3150)
 
   [0:20] Open with the paper and the team, then say what the audience will see: the paper's question
   and method, our replication against its headline exhibits, the gaps and their causes, and the
   extension that follows from them. Every number on every slide is generated from the repository
   by report/build_final_deck.py, and results/deck/sources.csv records the file and selector behind
-  each one. The team fills in the name and UNI placeholders; no name is written here.
+  each one. The title slide lists the four public contributor identities.
 
 ## The paper: a relative-value arbitrage rule
 

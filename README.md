@@ -10,16 +10,14 @@ repository's own files.
 
 ## Team
 
-| Name | University ID |
-| --- | --- |
-| [Name 1] | [UNI 1] |
-| [Name 2] | [UNI 2] |
-| [Name 3] | [UNI 3] |
-| [Name 4] | [UNI 4] |
+| Name | UNI | GitHub |
+| --- | --- | --- |
+| Jared Cohen | `jc6640` | `JaredECohen` |
+| Jacob Waxman | `jw4844` | `jacobwaxman11` |
+| Eiko Reisz | `er3365` | `Tefryn` |
+| Hao Wang | `hw3150` | `hw3150cu` |
 
-<!-- previous README listed: Jared Cohen, Jacob Waxman, Eiko Reisz, and Hao Wang. -->
-
-Replace the placeholders with each member's name and university ID.
+These are the project's four human contributors in the public repository.
 
 ## Summary
 

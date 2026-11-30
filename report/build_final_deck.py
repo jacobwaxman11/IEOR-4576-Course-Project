@@ -1101,10 +1101,16 @@ def render_slide(deck: Deck, slide: Slide, draft: bool) -> None:
 
 
 def render_title(deck: Deck, slide: Slide, notes: str) -> None:
-    placeholders = [line for line in slide.bullets if re.fullmatch(r"\[Name \d\] \(\[UNI \d\]\)", line)]
-    if len(placeholders) != 4:
-        raise DeckError("title slide needs exactly four [Name N] ([UNI N]) placeholders")
-    other = [line for line in slide.bullets if line not in placeholders]
+    # Synthetic test fixtures may retain anonymous identities; the real deck uses
+    # the four public contributors' names and GitHub handles.
+    identity = re.compile(
+        r"(?:\[Name \d+\] \(\[UNI \d+\]\)|"
+        r"[A-Z][A-Za-z-]+ [A-Z][A-Za-z-]+ \([A-Za-z0-9-]+\))"
+    )
+    members = [line for line in slide.bullets if identity.fullmatch(line)]
+    if len(members) != 4:
+        raise DeckError("title slide needs exactly four team identity lines")
+    other = [line for line in slide.bullets if line not in members]
     s = deck.slide("", "", notes)
     base.add_par(deck.textbox(s, MARGIN, 1.15, CONTENT_W, 1.5),
                  other[0] if other else slide.title, 34, color=NAVY, bold=True, after=0)
@@ -1113,7 +1119,7 @@ def render_title(deck: Deck, slide: Slide, notes: str) -> None:
                      color=BLUE, after=0)
     base.shape(s, MARGIN, 3.45, 2.6, 0.06, GREEN)
     tf = deck.textbox(s, MARGIN, 3.85, CONTENT_W, 2.1)
-    for line in placeholders:
+    for line in members:
         deck.par(tf, [(line, False)], 17, color=INK, after=8)
     base.add_par(deck.textbox(s, MARGIN, 6.25, CONTENT_W, 0.4),
                  "Every number in this deck is generated from the repository.", 12,

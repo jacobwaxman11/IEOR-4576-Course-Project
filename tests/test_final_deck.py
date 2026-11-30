@@ -2,7 +2,7 @@
 
 The deck generator is only trustworthy if a slide cannot show a number that no
 repository file produces. These tests pin the token parser and formatter, the
-registry's provenance, the title-slide placeholders, the planned-slide gate and
+registry's provenance, the title-slide identities, the planned-slide gate and
 the layout rule, and they build a small deck from a fixture so they run without
 the benchmark's ``results/`` or ``eval/`` artefacts.
 """
@@ -210,14 +210,33 @@ def test_e3_validate_margin_matches_validate_scores():
     assert value == pytest.approx(expected)
 
 
-def test_title_slide_has_four_placeholders_and_no_name():
+def test_title_slide_has_four_public_team_identities():
     slides = deck.parse_source(DECK.read_text(encoding="utf-8"))
     title = next(slide for slide in slides if slide.title.lower() == "title")
-    placeholders = [line for line in title.bullets
-                    if deck.re.fullmatch(r"\[Name \d\] \(\[UNI \d\]\)", line)]
-    assert len(placeholders) == 4
-    assert not any(deck.base.HAO in line for line in title.bullets)
-    assert all("Hao" not in line and "Wang" not in line for line in title.bullets)
+    expected = {
+        "Jared Cohen (jc6640)", "Jacob Waxman (jw4844)",
+        "Eiko Reisz (er3365)", "Hao Wang (hw3150)",
+    }
+    assert expected <= set(title.bullets)
+    assert not any("[Name" in line or "[UNI" in line for line in title.bullets)
+
+
+def test_committed_presentation_has_the_public_team_identities():
+    from pptx import Presentation
+
+    presentation = Presentation(ROOT / "report" / "final_presentation.pptx")
+    text = "\n".join(
+        shape.text_frame.text
+        for slide in presentation.slides
+        for shape in slide.shapes
+        if shape.has_text_frame
+    )
+    for identity in (
+        "Jared Cohen (jc6640)", "Jacob Waxman (jw4844)",
+        "Eiko Reisz (er3365)", "Hao Wang (hw3150)",
+    ):
+        assert identity in text
+    assert "[Name" not in text and "[UNI" not in text
 
 
 def test_every_source_slide_has_speaker_notes():

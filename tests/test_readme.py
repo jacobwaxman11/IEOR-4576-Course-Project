@@ -3,8 +3,7 @@
 Four properties are pinned here:
 
 - every relative link and committed path in ``README.md`` exists;
-- the team section holds four placeholders and no UNI, and the previous names
-  live only inside the HTML comment;
+- the team section names the four human contributors, their UNIs and public handles;
 - every generated block names a source file that a script in the results map
   produces;
 - no result-like number appears outside a generated block.
@@ -43,7 +42,12 @@ GENERATED = re.compile(
 )
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 RESULTS_MAP = re.compile(r"^## Results map\n(?P<body>.*?)(?=^## )", re.DOTALL | re.MULTILINE)
-PREVIOUS_NAMES = ("Jared", "Jacob", "Eiko", "Hao")
+TEAM = [
+    ("Jared Cohen", "jc6640", "JaredECohen"),
+    ("Jacob Waxman", "jw4844", "jacobwaxman11"),
+    ("Eiko Reisz", "er3365", "Tefryn"),
+    ("Hao Wang", "hw3150", "hw3150cu"),
+]
 #: Paths a checkout builds locally and never commits (see .gitignore).
 GENERATED_PREFIXES = (
     "results/",
@@ -117,20 +121,13 @@ def test_committed_paths_exist() -> None:
     assert not missing, f"README names missing repository paths: {missing}"
 
 
-def test_team_placeholders_and_no_uni() -> None:
-    text = _text()
-    rows = re.findall(r"^\| \[Name (\d)\] \| \[UNI (\d)\] \|$", text, re.MULTILINE)
-    assert [name for name, _ in rows] == ["1", "2", "3", "4"], (
-        "the team table must have four '[Name i] | [UNI i]' placeholder rows")
-    assert [uni for _, uni in rows] == ["1", "2", "3", "4"]
-
-    prose = COMMENT.sub("", text)
-    for name in PREVIOUS_NAMES:
-        assert name not in prose, f"previous team member {name!r} appears outside the comment"
-
-    without_placeholders = re.sub(r"\[UNI \d\]", "", text)
-    assert "UNI" not in without_placeholders, "a UNI appears outside the placeholders"
-    assert not re.search(r"\b[A-Z]{2,4}\d{3,5}\b", text), "README looks like it contains a UNI"
+def test_team_names_and_public_handles() -> None:
+    rows = re.findall(
+        r"^\| ([^|]+?) \| `([a-z]{2,4}\d{3,5})` \| `([A-Za-z0-9-]+)` \|$",
+        _text(), re.MULTILINE,
+    )
+    assert rows == TEAM
+    assert "[Name" not in _text() and "[UNI" not in _text()
 
 
 def test_generated_blocks_name_results_map_sources() -> None:
