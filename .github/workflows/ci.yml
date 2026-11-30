@@ -18,10 +18,8 @@ jobs:
         with:
           lfs: false
       # The unit tests read only the small factor archives and the Goyal-Welch
-      # workbook, so fetch exactly those: about 9.6 MB against 4.6 GB of CRSP
-      # LFS objects and the multi-gigabyte WRDS-API extract.  Pulling the large
-      # trees here would spend LFS bandwidth on data the tests skip without, on
-      # every push.
+      # workbook, so fetch exactly those public-source inputs. Licensed panels
+      # and generated caches are neither present nor downloaded in CI.
       - name: Fetch the small LFS inputs the unit tests read
         run: |
           git lfs install --local

@@ -91,7 +91,7 @@ ENV_PYTHONPATH := $(CURDIR)/src
 # continues, the only way to run on an interpreter that differs from the lock.
 ENV_CHECK ?= strict
 
-.PHONY: setup check-env test conformance-full build data build-data benchmark edition-1999 verify-targets table9a table9b table6 delist100 outputs
+.PHONY: setup check-env test conformance-full build data build-data verify-data benchmark edition-1999 verify-targets table9a table9b table6 delist100 outputs
 
 # Build .venv from the lock and the project's declared dependencies, then
 # verify it.  The lock pins every distribution, so pip resolves nothing beyond
@@ -129,6 +129,11 @@ data: check-env
 	$(PYTHON) scripts/02_build_dataset.py --sic-cache
 
 build-data: data
+
+# Compare an existing local acquisition with the committed reference vintage.
+# This is offline and never opens a WRDS connection.
+verify-data: check-env
+	$(PYTHON) scripts/01_get_data.py --verify-reference
 
 benchmark: check-env
 	$(PYTHON) scripts/03_replicate.py --universe vol_common --aggregate-only --workers 1 \

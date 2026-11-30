@@ -26,6 +26,8 @@ def test_no_licensed_crsp_payload_or_course_documents_are_tracked():
     ]
     assert "extension_requirements.md" not in names
     assert "replication_assessment.md" not in names
+    assert "pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf" not in names
+    assert "report/replication/reference/NBER_w7032_1999_draft.pdf" not in names
     assert not any(
         name.endswith((".parquet", ".csv.gz", ".pgpass", ".pem", ".p12", ".pfx"))
         for name in names
@@ -49,6 +51,13 @@ def test_future_crsp_exports_are_ignored_without_reading_local_data():
         ["git", "check-ignore", "-q", "data/raw/crsp/README.md"],
         cwd=ROOT, check=False,
     ).returncode == 1
+    for relative in (
+        "pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf",
+        "report/replication/reference/NBER_w7032_1999_draft.pdf",
+    ):
+        assert subprocess.run(
+            ["git", "check-ignore", "-q", relative], cwd=ROOT, check=False,
+        ).returncode == 0, relative
 
 
 def test_tracked_text_has_no_private_workstation_or_account_query_links():

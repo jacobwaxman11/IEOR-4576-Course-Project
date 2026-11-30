@@ -316,6 +316,51 @@ def save_manifest(manifest: dict):
     MANIFEST.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
 
 
+def reference_differences(reference: dict, candidate: dict) -> list[str]:
+    """One readable difference per changed/missing acquisition-manifest field.
+
+    Acquisition timestamps are deliberately excluded. Data rows, schemas, date
+    bounds, SQL/source URLs, sizes and content hashes identify the vintage.
+    """
+    fields = ("rows", "columns", "first_date", "last_date", "sql", "url",
+              "bytes", "sha256")
+    differences = []
+    for name in sorted(set(reference) | set(candidate)):
+        if name not in reference:
+            differences.append(f"{name}: not in the reference manifest")
+            continue
+        if name not in candidate:
+            differences.append(f"{name}: missing from the local manifest")
+            continue
+        for field in fields:
+            old = reference[name].get(field)
+            new = candidate[name].get(field)
+            if old != new:
+                differences.append(f"{name}: {field} differs ({old!r} != {new!r})")
+    return differences
+
+
+def verify_reference() -> int:
+    """Compare a completed local acquisition with the committed reference vintage."""
+    if not MANIFEST.exists():
+        print(f"error: no local manifest at {MANIFEST}; run `make data` first", flush=True)
+        return 2
+    if not MANIFEST_REFERENCE.exists():
+        print(f"error: no reference manifest at {MANIFEST_REFERENCE}", flush=True)
+        return 2
+    reference = json.loads(MANIFEST_REFERENCE.read_text())
+    candidate = json.loads(MANIFEST.read_text())
+    differences = reference_differences(reference, candidate)
+    if differences:
+        print(f"data vintage differs in {len(differences)} field(s):")
+        for difference in differences:
+            print(f"  {difference}")
+        print("Review this as a new data vintage; do not overwrite the reference silently.")
+        return 1
+    print(f"data vintage matches the reference in {len(reference)} manifest entries")
+    return 0
+
+
 def download_public(manifest: dict, force: bool):
     sources = [(PUBLIC_DIR / "french" / f, FRENCH_URL + f) for f in FRENCH_FILES]
     gw = json.loads((ROOT / "data/metadata/goyal_welch_download.json").read_text())
@@ -348,9 +393,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--years", help="daily panel years, e.g. 1961-2026 (default: start..today)")
     ap.add_argument("--timeout", default="60min", help="server statement_timeout")
     ap.add_argument("--force", action="store_true", help="re-download existing outputs")
+    ap.add_argument("--verify-reference", action="store_true",
+                    help="compare the existing local manifest with the reference; no download/WRDS connection")
     ap.add_argument("--source", choices=("wrds",), default="wrds",
                     help="download from WRDS and the public source URLs (the only public mode)")
     args = ap.parse_args(argv)
+    if args.verify_reference:
+        return verify_reference()
 
     only = set(args.only.split(",")) if args.only else set(names)
     unknown = only - set(names)

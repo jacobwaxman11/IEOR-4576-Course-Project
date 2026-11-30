@@ -22,6 +22,40 @@ def test_local_receipt_does_not_overwrite_reference_manifest(tmp_path, monkeypat
     assert reference.read_text() == '{"reference": true}\n'
 
 
+def test_reference_comparison_detects_changed_and_missing_data(tmp_path, monkeypatch, capsys):
+    reference = tmp_path / "reference.json"
+    local = tmp_path / "local.json"
+    reference.write_text(json.dumps({
+        "daily/1961": {"rows": 10, "sha256": "abc", "downloaded_at": "old"},
+        "daily/1962": {"rows": 20, "sha256": "def"},
+    }))
+    local.write_text(json.dumps({
+        "daily/1961": {"rows": 10, "sha256": "abc", "downloaded_at": "new"},
+        "daily/1962": {"rows": 21, "sha256": "def"},
+    }))
+    monkeypatch.setattr(wrds_inputs, "MANIFEST_REFERENCE", reference)
+    monkeypatch.setattr(wrds_inputs, "MANIFEST", local)
+
+    assert wrds_inputs.verify_reference() == 1
+    assert "daily/1962: rows differs" in capsys.readouterr().out
+
+    local.write_text(json.dumps({
+        "daily/1961": {"rows": 10, "sha256": "abc", "downloaded_at": "new"},
+    }))
+    assert wrds_inputs.verify_reference() == 1
+    assert "daily/1962: missing from the local manifest" in capsys.readouterr().out
+
+
+def test_reference_comparison_ignores_only_acquisition_timestamp(tmp_path, monkeypatch):
+    reference = tmp_path / "reference.json"
+    local = tmp_path / "local.json"
+    reference.write_text(json.dumps({"daily/1961": {"rows": 10, "downloaded_at": "old"}}))
+    local.write_text(json.dumps({"daily/1961": {"rows": 10, "downloaded_at": "new"}}))
+    monkeypatch.setattr(wrds_inputs, "MANIFEST_REFERENCE", reference)
+    monkeypatch.setattr(wrds_inputs, "MANIFEST", local)
+    assert wrds_inputs.verify_reference() == 0
+
+
 def test_public_only_download_never_connects_to_wrds(tmp_path, monkeypatch):
     root = tmp_path / "checkout"
     (root / "configs").mkdir(parents=True)

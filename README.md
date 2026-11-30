@@ -22,7 +22,8 @@ are in [`report/replication/SCORE_LOG.md`](report/replication/SCORE_LOG.md).
 
 ## Setup and reproduction
 
-Use Python 3.12. From the repository root:
+Use Python 3.12. CI covers Linux. On macOS, run `brew install libomp` before
+setup; on Windows, use Windows Subsystem for Linux. From the repository root:
 
 ```sh
 git lfs install
@@ -184,7 +185,9 @@ query definitions, and local storage rules, and
 
 All local CRSP exports, WRDS pulls, intermediate/processed panels, caches, and
 generated results are ignored. Never force-add them. Vendor licensing and source
-attribution continue to apply to every authorized local copy.
+attribution continue to apply to every authorized local copy. After a complete
+acquisition, `make verify-data` compares the local and reference manifests
+offline and fails on changed or missing fields.
 See the [WRDS data policy](https://wrds-www.wharton.upenn.edu/pages/about/data-download-and-analysis-policy/).
 Generated results are ignored, apart from directory placeholders, and should be
 rebuildable once the pipeline is implemented. Never commit credentials.

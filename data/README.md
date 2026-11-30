@@ -24,7 +24,9 @@ reference manifest merely because an upstream provider publishes newer bytes.
 
 ## Clean teammate setup
 
-Use Python 3.12 and the committed dependency files:
+Use Python 3.12 and the committed dependency files. CI covers Linux. On macOS,
+install `libomp` first (`brew install libomp`); on Windows, use Windows
+Subsystem for Linux for the locked dependency set.
 
 ```sh
 git lfs install
@@ -77,8 +79,10 @@ Each WRDS run writes `data/raw/wrds_api/manifest.json` with:
 - acquisition timestamp.
 
 The local run **does not overwrite** the committed reference receipt,
-`metadata/wrds_api_manifest.json`. Compare the local and reference records to
-identify a vendor-vintage change. If a number changes, review and document the
+`metadata/wrds_api_manifest.json`. After a complete acquisition, run
+`make verify-data` for an offline field-by-field comparison and a nonzero exit
+on any changed or missing reference entry. This identifies a vendor-vintage
+change without opening a WRDS connection. If a number changes, review and document the
 new data vintage rather than silently accepting it. Exact byte comparison uses
 the locked package environment; at minimum, row counts, dates, schemas, and
 values must be reconciled when a hash differs.

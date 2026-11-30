@@ -52,6 +52,9 @@ data/processed/crsp_siz_reits/
 data/interim/ciz_issuer_header.parquet
 data/interim/ciz_issuer_header.source.json
 .private/
+# Third-party papers may be supplied locally for parser verification, never committed.
+/pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf
+/report/replication/reference/NBER_w7032_1999_draft.pdf
 /data/processed/replication
 
 # Extension caches (rebuilt by scripts/04_extend.py).
