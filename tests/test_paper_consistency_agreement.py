@@ -20,6 +20,7 @@ still Git LFS pointers.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -28,12 +29,11 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src") if (ROOT / "src" / "project").exists() else str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts" / "experiments"))
 
-import paper_consistency as pc
+from project import consistency as pc
 
-SCRIPT = ROOT / "scripts" / "paper_consistency.py"
+SCRIPT = ROOT / "src" / "project" / "consistency.py"
 
 
 @pytest.fixture(scope="module")
@@ -104,7 +104,8 @@ def test_script_reports_the_2005_vintage(tmp_path):
     proc = subprocess.run(
         [sys.executable, str(SCRIPT), "--json", str(out_json)],
         capture_output=True, text=True, cwd=str(ROOT), check=False,
-        env={"PATH": "/usr/bin:/bin", "HOME": str(Path.home())},
+        env={**os.environ, "PATH": "/usr/bin:/bin", "HOME": str(Path.home()),
+             "PYTHONPATH": str(ROOT / "src")},
     )
     if proc.returncode != 0 and "public factor files" in proc.stderr:
         pytest.skip(f"public factor files unavailable: {proc.stderr[-500:]}")

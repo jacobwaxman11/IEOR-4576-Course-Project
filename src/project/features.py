@@ -61,7 +61,7 @@ def ssd_matrix(prices: pd.DataFrame, issuers: pd.Series | None = None) -> np.nda
 
 
 def _nearest_neighbours(prices: pd.DataFrame, issuers: pd.Series | None,
-                        block_cells: int = 4_000_000):
+                        block_cells: int = 1_000_000):
     """Per stock, the nearest neighbour's column index and its squared distance.
 
     Same arithmetic as :func:`ssd_matrix` (``D_ij = a_i.a_i + a_j.a_j - 2 a_i.a_j``,
@@ -71,6 +71,11 @@ def _nearest_neighbours(prices: pd.DataFrame, issuers: pd.Series | None,
     ``argmin`` is kept. A 2,000-stock cohort would otherwise hold four n x n
     temporaries at once (~130 MB) several times per cohort, the largest single
     allocation of the build and a common trigger for allocator stalls.
+
+    The Gram is doubled in place once (``2 * x`` is exact in binary floating
+    point) so each block is ``D -= gram_2x`` with no block-sized temporary, and
+    one ``D`` buffer is reused across the blocks: peak is the Gram plus one
+    block, not the Gram plus three.
 
     Returns ``(nearest, distance)``; ``distance`` is ``inf`` where a stock has no
     admissible partner.
@@ -83,31 +88,34 @@ def _nearest_neighbours(prices: pd.DataFrame, issuers: pd.Series | None,
         return np.empty(0, dtype=np.int64), np.empty(0)
     if A.shape[0] == 0:
         raise ValueError("prices has no rows: the formation window is empty")
-    sq = np.einsum("ij,ij->j", A, A)
-    gram = A.T @ A
     ids = None
     if issuers is not None:
         ids = issuers.reindex(prices.columns).to_numpy(dtype=float)
         barred = ~np.isnan(ids)
+    sq = np.einsum("ij,ij->j", A, A)
+    gram = A.T @ A
+    gram *= 2.0
     nearest = np.empty(n, dtype=np.int64)
     distance = np.empty(n, dtype=float)
     block = max(1, min(n, int(block_cells) // n))
+    D = np.empty((block, n))
     for start in range(0, n, block):
         stop = min(n, start + block)
         # The same summation order as the matrix version, so every entry is
         # bit-identical: (a_i.a_i + a_j.a_j) - 2 a_i.a_j, then floored at zero.
-        D = sq[start:stop, None] + sq[None, :]
-        D -= 2.0 * gram[start:stop, :]
-        np.maximum(D, 0.0, out=D)
         rows = np.arange(stop - start)
-        D[rows, rows + start] = np.inf
+        Db = D[: stop - start]
+        np.add(sq[start:stop, None], sq[None, :], out=Db)
+        Db -= gram[start:stop]
+        np.maximum(Db, 0.0, out=Db)
+        Db[rows, rows + start] = np.inf
         if ids is not None:
             group = ids[start:stop]
             same = (group[:, None] == ids[None, :]) & barred[start:stop, None]
-            D[same] = np.inf
-        chosen = np.argmin(D, axis=1)
+            Db[same] = np.inf
+        chosen = np.argmin(Db, axis=1)
         nearest[start:stop] = chosen
-        distance[start:stop] = D[rows, chosen]
+        distance[start:stop] = Db[rows, chosen]
     return nearest, distance
 
 

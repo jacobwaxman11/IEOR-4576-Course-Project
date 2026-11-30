@@ -62,8 +62,9 @@ def _load(name: str, path: Path):
     return module
 
 
-rep = _load("replicate", ROOT / "scripts" / "03_replicate.py")
-audit = _load("audit_reversal_factor", ROOT / "scripts" / "audit_reversal_factor.py")
+rep = importlib.import_module("project.replicate")
+# The audit is package code; its module global ``_vw`` is patched in place below.
+audit = importlib.import_module("project.reversal_audit")
 
 TABLES = ROOT / "results" / "replication" / "tables"
 PORTFOLIOS = ["top5", "top20", "101-120", "all"]

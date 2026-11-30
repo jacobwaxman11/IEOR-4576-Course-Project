@@ -272,7 +272,7 @@ class TestProductionFallbackOrder:
     def test_driver_passes_header_sic_before_earliest_known(self):
         """The shipped convention (SCORE_LOG row 10): unknown dated codes fill
         from the security-header SIC first, the earliest known dated SIC second."""
-        driver = Path(__file__).resolve().parents[1] / "scripts" / "03_replicate.py"
+        driver = Path(__file__).resolve().parents[1] / "src" / "project" / "replicate.py"
         source = driver.read_text(encoding="utf-8")
         start = source.index("def _sic_fallbacks")
         body = source[start:source.index("def _issuer_series")]

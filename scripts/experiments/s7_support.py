@@ -42,7 +42,7 @@ asserted to add up to the printed score.
 
 Reproduce (from the worktree root; about 2 min per check at one worker, 3 min report):
 
-    Q=$(git rev-parse --show-toplevel)
+    Q=$PWD  # the checkout root
     R=$Q/data/processed/replication
     SIDE="--table9a-cache $R/vol_common_top3 --table9b-cache $R/vol_common_recalls_r1 \
       --table6-cache $R/vol_common_t6_book --delist-cache $R/vol_common_delist100"
@@ -68,7 +68,6 @@ No WRDS connection, no cohort build, no write under ``data/``.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import re
 import sys
@@ -131,11 +130,8 @@ EDGES = (0.10, 0.25)
 
 
 def _driver():
-    spec = importlib.util.spec_from_file_location("repl03_s7d", ROOT / "scripts" / "03_replicate.py")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["repl03_s7d"] = module
-    spec.loader.exec_module(module)
-    return module
+    import project.replicate
+    return project.replicate
 
 
 def _number(text: str) -> tuple[float, float] | None:

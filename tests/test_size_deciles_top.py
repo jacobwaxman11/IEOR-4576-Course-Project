@@ -7,8 +7,6 @@ only when the option is set.
 """
 
 import argparse
-import importlib.util
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -18,10 +16,7 @@ import pytest
 from project.evaluation import restrict_to_size_deciles, size_deciles
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("replicate", ROOT / "scripts" / "03_replicate.py")
-rep = importlib.util.module_from_spec(_spec)
-sys.modules["replicate"] = rep
-_spec.loader.exec_module(rep)
+import project.replicate as rep
 
 
 def _cross_section(n=1000, exchange="N", common=True):

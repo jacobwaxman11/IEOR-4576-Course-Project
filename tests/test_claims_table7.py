@@ -10,10 +10,9 @@ import pandas as pd
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "scripts" / "claims"))
+sys.path.insert(0, str(REPO / "src"))
 
-import table7
-import table7_paper
+from project.claims import table7, table7_paper
 
 
 def toy_factors(n=240):

@@ -17,7 +17,6 @@ Nothing here writes to the repo or the manifest.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import sys
 from pathlib import Path
 
@@ -28,12 +27,8 @@ import statsmodels.api as sm
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+import project.replicate as rep
 from project.evaluation import overlap_average
-
-spec = importlib.util.spec_from_file_location("replicate", ROOT / "scripts" / "03_replicate.py")
-rep = importlib.util.module_from_spec(spec)
-sys.modules["replicate"] = rep
-spec.loader.exec_module(rep)
 
 #: The rows this experiment owns.
 MY_ROWS = ("mean", "nw_se", "t_stat", "median", "std", "share_negative", "committed_mean")

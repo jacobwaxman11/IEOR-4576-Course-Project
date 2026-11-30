@@ -28,7 +28,6 @@ the day the code is read, or what happens to a stock with no code.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import subprocess
 import sys
 import time
@@ -84,12 +83,8 @@ _REP = None
 def _driver():
     global _REP
     if _REP is None:
-        spec = importlib.util.spec_from_file_location(
-            "rep", ROOT / "scripts" / "03_replicate.py")
-        module = importlib.util.module_from_spec(spec)
-        sys.modules["rep"] = module
-        spec.loader.exec_module(module)
-        _REP = module
+        import project.replicate
+        _REP = project.replicate
     return _REP
 
 

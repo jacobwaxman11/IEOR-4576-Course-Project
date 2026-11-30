@@ -28,7 +28,6 @@ from __future__ import annotations
 
 import argparse
 import glob
-import importlib.util
 import json
 import os
 import sys
@@ -39,7 +38,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "src"))
 
 PORTFOLIOS = ("top5", "top20", "101-120", "all")
 EXCHANGES = {"Q": ("Q",), "NA": ("N", "A")}
@@ -57,10 +56,7 @@ IMPLIED_LATE = {
 
 
 def _driver():
-    spec = importlib.util.spec_from_file_location("rep", ROOT / "scripts" / "03_replicate.py")
-    rep = importlib.util.module_from_spec(spec)
-    sys.modules["rep"] = rep
-    spec.loader.exec_module(rep)
+    import project.replicate as rep
     return rep
 
 
