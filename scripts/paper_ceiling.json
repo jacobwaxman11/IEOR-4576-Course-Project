@@ -1,5 +1,5 @@
 {
- "source": "RFS 19(3) 2006, pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf; printed page = PDF page + 796",
+ "source": "RFS 19(3) 2006, doi:10.1093/rfs/hhj020; printed page = publisher PDF page + 796; PDF supplied locally, not committed",
  "ceiling": 865,
  "note": "printed = values the paper prints in that block; scored = cells the check scores; duplicates = printed values that repeat another scored cell and are not scored twice. printed = scored + duplicate cells for every block, and the scored cells sum to the ceiling. Figures 2 and 3 are images (readings shown unscored); Figure 1 is pass or fail and not counted. The text list classifies every result-like number outside the tables (percentages, decimals, bp and month counts). `tables` maps each printed table to its scored blocks, for the mechanical re-count in scripts/paper_ceiling.py.",
  "blocks": {

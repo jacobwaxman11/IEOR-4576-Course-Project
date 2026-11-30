@@ -38,9 +38,9 @@ Every number comes from the shipped cohort cache. `build_cohort` already writes 
 
 `scripts/claims/table7.py` overlap-averages those books exactly as the driver overlap-averages the portfolio (Jegadeesh-Titman: equal-weighted mean over the cohorts whose six-month window covers the month), subtracts French's one-month T-bill from each book, and runs `factor_regression` / `factor_tstats` - OLS with Newey-West standard errors at six lags - on Table 4's five factors: Mkt-RF, SMB, HML, UMD and the reversal factor. No cohort is rebuilt and no cache is written.
 
-Run: 474 cohorts, 474 months, cache `<checkout>/data/processed/replication/vol_common/cohorts`, meta `{'normalization': 'continued', 'format': 6, 'monthly_aggregation': 'books', 'exclude_same_issuer': True, 'max_stale_share': 0.95, 'telephone_sic': '4811', 'trigger_sigma': 'rms', 'short_weights': 'position'}`.
+Run: 474 cohorts, 474 months, cache `<repository>/data/processed/replication/vol_common/cohorts`, meta `{'normalization': 'continued', 'format': 6, 'monthly_aggregation': 'books', 'exclude_same_issuer': True, 'max_stale_share': 0.95, 'telephone_sic': '4811', 'trigger_sigma': 'rms', 'short_weights': 'position'}`.
 
-Factors: `<checkout>/.review/wt/score-D/data/raw/french` (the pulled copies; `data/raw/french` in a checkout without `git-lfs` holds pointers only).
+Factors: `data/raw/french` (hydrated public-source archives).
 
 ### Ambiguities, and the reading chosen
 

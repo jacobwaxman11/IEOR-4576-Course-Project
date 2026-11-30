@@ -368,7 +368,7 @@ which pairs the formation holds has been priced.
 
 ## 6. Reproduce
 
-    Q=$(git rev-parse --show-toplevel)
+    Q=<repository>
     $Q/.venv/bin/python scripts/experiments/table7_betas.py \
         --json $Q/.review/r10/C/betas.json --csv $Q/.review/r10/C/betas.csv \
         --report $Q/.review/r10/C/betas.md

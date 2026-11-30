@@ -278,7 +278,7 @@ interaction C3 measured at -12.5 points. That is where the next round of work sh
 
 **Reproduction.** From `.review/wt/r8-A`:
 
-    Q=$(git rev-parse --show-toplevel)
+    Q=<repository>
     sh $Q/.review/r8/A/check_base.sh          # shipped: 411.0 of 865
     sh $Q/.review/r8/A/check_combos.sh        # C1 401.5, C2 410.0, C3 398.5
 

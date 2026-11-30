@@ -223,7 +223,7 @@ signal and the level table in section 3 is the honest reading.
 
 ## Reproducing
 
-    Q=$(git rev-parse --show-toplevel)
+    Q=<repository>
     R=$Q/data/processed/replication
     OMP_NUM_THREADS=1 $Q/.venv/bin/python scripts/claims/table6_random_pairs.py --mode run \
         --cache-root $R/vol_common --out-root <worktree>/.private/t6/<name> --reps 200 \

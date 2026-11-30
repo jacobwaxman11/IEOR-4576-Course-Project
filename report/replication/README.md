@@ -205,7 +205,7 @@ Five are impossibilities, one line each:
 
 One command reproduces the 865-cell score from the built caches, in about 60 s:
 
-    R=${GGR_SHARED_REPLICATION:-data/processed/replication}
+    R=data/processed/replication
     OMP_NUM_THREADS=2 python scripts/03_replicate.py --universe vol_common \
       --aggregate-only --workers 1 --cache-root $R/vol_common --table9a-cache $R/vol_common_top3 \
       --table9b-cache $R/vol_common_recalls_r1 --table6-cache $R/vol_common_t6_book \
@@ -218,8 +218,8 @@ names for its own out-root.) `python` is the checkout's virtualenv -- `make` put
 `PATH` -- and `OMP_NUM_THREADS=2` keeps the BLAS pool small on a shared host. It needs two things:
 
 - **The built caches.** Point `R` at the directory holding them: `data/processed/replication` in a
-  full checkout, or a shared tree through `GGR_SHARED_REPLICATION` (with `GGR_SHARED_DATA_RAW` and
-  `GGR_SHARED_PROCESSED` pointing at the CRSP trees). Under it, `vol_common` is the 474 cohorts,
+  full checkout, or the same tree reached through a symlinked `data/` (README, "Keeping the data
+  elsewhere"). Under it, `vol_common` is the 474 cohorts,
   `vol_common_top3` Table 9 A, `vol_common_recalls_r1` Table 9 B, `vol_common_t6_book` Table 6 and
   `vol_common_delist100` footnote 4; the last four carry 138 of the 865 cells, so leave one out and
   its section is dropped.
@@ -236,10 +236,11 @@ names for its own out-root.) `python` is the checkout's virtualenv -- `make` put
     python scripts/02_build_dataset.py                       # yearly panels
     python scripts/03_replicate.py --universe vol_common     # 474 cohorts, Tables 1-5, 7-9, Figures 1 and 4, the check
     python scripts/replication_figures.py                    # Figures 2-4 against the paper's
-    make outputs                                             # regenerate report/replication/outputs/ and the stamps
+    make outputs                                             # regenerate results/replication/ and the stamps
 
-Parsing the paper's numbers requires the published article at the repository root; it is not
-redistributed here and the tests that need it are skipped without it.
+Parsing the paper's numbers requires the published article at the repository root; it is
+copyrighted, so the public repository does not include it, and the tests that need it skip
+without it.
 
 ## The pages of this folder
 
@@ -255,5 +256,5 @@ redistributed here and the tests that need it are skipped without it.
 | [`REVIEW_NOTES.md`](REVIEW_NOTES.md), [`REVIEW_NOTES_ARCHIVE.md`](REVIEW_NOTES_ARCHIVE.md) | the running log: the live notes and the index to the archive, then notes 1-77 verbatim, never quoted |
 | [`EDITION_1999.md`](EDITION_1999.md) | the 1999 NBER draft as a separate, veto-only target |
 | [`claims/`](claims/) | one report per unscored or specially-read exhibit, with run logs in `claims/logs/`: `DEFINITION_AUDIT`, `TABLE6_CONSTRUCTION`, `TABLE7_BETAS`, `LARGE_BOOK_BETA`, `CLASS_A_AUDIT`, `CONVENTIONS_865` and the exhibit reports |
-| [`outputs/`](outputs/), [`reference/`](reference/) | the generated tables and figures, committed (`make outputs` regenerates), and the 1999 draft PDF with the digitised readings of Figures 2-3 |
+| [`../../results/replication/`](../../results/replication/), [`reference/`](reference/) | the generated tables and figures (`make all` writes them; they are not in git), and the 1999 draft PDF with the digitised readings of Figures 2-3 |
 | [`analysis/`](analysis/), [`archive/`](archive/) | machine-written records (`paper_consistency.json`, the reversal-factor and class-A audits), and the dated experiment rounds verbatim, including `archive/data_review/` |

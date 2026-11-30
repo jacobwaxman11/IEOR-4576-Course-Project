@@ -17,7 +17,7 @@
  },
  "cells": {
   "available": true,
-  "check": "<checkout>/.review/wt/r11-B/report/replication/REPLICATION_CHECK.md",
+  "check": "report/replication/REPLICATION_CHECK.md",
   "cells": 69,
   "tally": {
    "\u2713": 5,
@@ -997,7 +997,7 @@
  },
  "paper_text_check": {
   "available": true,
-  "path": "<checkout>/.review/paper_rfs.txt",
+  "path": "locally extracted published-paper text (not committed)",
   "checked": 130,
   "mismatches": [],
   "table2b": {
