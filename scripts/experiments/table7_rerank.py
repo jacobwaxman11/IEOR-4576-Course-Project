@@ -24,7 +24,7 @@ Usage
     python scripts/experiments/table7_rerank.py --vintage today --out /tmp/gaps.csv
 
 With no ``--cache-root`` the script reads the checkout's own
-``data/processed/replication/vol_common/cohorts`` (or the shared fallback) and writes nothing there.
+``data/processed/replication/vol_common/cohorts`` and writes nothing there.
 """
 
 from __future__ import annotations
@@ -32,7 +32,6 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -43,17 +42,13 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import project.table7 as t7core
 from project.factors import FACTORS, load_factors
+from project.paths import REPLICATION_DIR
 
-#: The shared replication cache, used when this checkout has none (read-only).
-SHARED_REPLICATION = Path(os.environ.get(
-    "GGR_SHARED_REPLICATION",
-    str(ROOT / "data" / "processed" / "replication"),
-))
+#: The checkout's replication cache, read-only.
+SHARED_REPLICATION = REPLICATION_DIR
 #: The driver's module (``month_end``, ``load_summaries``, ``CACHE_FORMAT``, ``PAPER_TABLE7``).
-_spec = importlib.util.spec_from_file_location("replicate", ROOT / "scripts" / "03_replicate.py")
-rep = importlib.util.module_from_spec(_spec)
-sys.modules.setdefault("replicate", rep)
-_spec.loader.exec_module(rep)
+import project.replicate as rep
+
 #: The pre-registered grid of ``claims/REVERSAL_SUBPERIODS.md`` and its distance code.
 _spec = importlib.util.spec_from_file_location(
     "reversal_subperiods", ROOT / "scripts" / "experiments" / "reversal_subperiods.py")

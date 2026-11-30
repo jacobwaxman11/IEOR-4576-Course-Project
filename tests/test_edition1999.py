@@ -107,14 +107,6 @@ def test_all_nan_composition_stat_fails_loudly(cache):
 
 
 def test_mark_agrees_with_the_rfs_check():
-    import importlib.util
-    import sys
-    from pathlib import Path
-
-    root = Path(__file__).resolve().parents[1]
-    spec = importlib.util.spec_from_file_location("replicate", root / "scripts" / "03_replicate.py")
-    rep = importlib.util.module_from_spec(spec)
-    sys.modules["replicate"] = rep
-    spec.loader.exec_module(rep)
+    import project.replicate as rep
     for ours in np.linspace(0.5, 1.5, 101):
         assert ed.mark(ours, 1.0) == rep._mark(ours, 1.0), ours

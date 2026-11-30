@@ -14,9 +14,9 @@ import numpy as np
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "scripts"))
+sys.path.insert(0, str(REPO / "src"))
 
-import cell_margins
+from project import margins as cell_margins
 
 TABLES = REPO / "results" / "replication" / "tables"
 

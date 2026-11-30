@@ -1,6 +1,5 @@
 """Tests for the Table 9 Panel A report script (scripts/claims/table9a.py)."""
 
-import importlib.util
 import json
 import shutil
 import subprocess
@@ -11,9 +10,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PDF = ROOT / "pairs-trading-performance-of-a-relative-value-arbitrage-rule_final.pdf"
-_spec = importlib.util.spec_from_file_location("table9a", ROOT / "scripts" / "claims" / "table9a.py")
-t9a = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(t9a)
+from project.claims import data_path
+from project.claims import table9a as t9a
 
 
 @pytest.mark.skipif(shutil.which("pdftotext") is None or not PDF.exists(),
@@ -21,7 +19,7 @@ _spec.loader.exec_module(t9a)
 def test_paper_targets_are_the_pdf_text():
     text = subprocess.run(["pdftotext", "-layout", str(PDF), "-"],
                           capture_output=True, text=True, check=True).stdout
-    committed = json.loads((ROOT / "scripts" / "claims" / "table9a_paper.json").read_text())
+    committed = json.loads(data_path("table9a_paper.json").read_text())
     assert t9a.paper_json(text) == committed
     # spot values read off the printed page
     assert committed["panel_A"]["top20"]["mean"] == 0.00914

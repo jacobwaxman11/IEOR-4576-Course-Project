@@ -45,7 +45,6 @@ from functools import lru_cache
 
 import numpy as np
 import pandas as pd
-import statsmodels.api as sm
 
 from project.data import trading_calendar
 from project.paths import ROOT
@@ -738,6 +737,26 @@ _QUANTILE_METHOD = "linear"
 _SIGN_ZERO = "strict"
 _NW_CORRECTION = "none"
 
+#: statsmodels, imported on first use (see :func:`_statsmodels`).
+_STATSMODELS = None
+
+
+def _statsmodels():
+    """statsmodels, imported the first time a Newey-West standard error is asked for.
+
+    Only :func:`summary_stats` needs it, and a cohort-building shard never calls
+    that: importing ``statsmodels.api`` at module load put ~90 MB of resident
+    memory in every shard for nothing, which is a large share of the budget that
+    decides how many shards fit under the host's memory cap. The module is kept
+    once imported, so the aggregate path pays it once and behaves as before.
+    """
+    global _STATSMODELS
+    if _STATSMODELS is None:
+        import statsmodels.api as sm
+
+        _STATSMODELS = sm
+    return _STATSMODELS
+
 
 def set_moments(kind: str) -> None:
     """Raw Pearson moments (``"raw"``, the shipped reading) or bias-corrected ones.
@@ -818,7 +837,7 @@ def summary_stats(monthly: pd.Series, nw_lags: int = 6) -> pd.Series:
         return pd.Series(np.nan, index=STAT_ROWS, dtype=float)
     n = x.size
     mean = float(x.mean())
-    res = sm.OLS(x, np.ones(n)).fit(
+    res = _statsmodels().OLS(x, np.ones(n)).fit(
         cov_type="HAC",
         cov_kwds={"maxlags": int(nw_lags), "use_correction": _NW_CORRECTION == "df"},
     )

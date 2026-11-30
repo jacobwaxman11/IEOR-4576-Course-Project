@@ -68,7 +68,6 @@ def test_delisting_uses_calendar_and_ignores_empty_left_join_rows():
 
 
 def test_explicit_panel_needs_provenance_and_hash_changes(tmp_path, monkeypatch):
-    monkeypatch.setenv("GGR_PROCESSED_DIR", str(tmp_path))
     monkeypatch.setattr(data, "PROCESSED_DIR", tmp_path)
     with pytest.raises(FileNotFoundError, match="provenance"):
         data.processed_source_identity()

@@ -1,6 +1,5 @@
 """Guard read-only cache identity and conservative handling of missing data."""
 import sys
-from argparse import Namespace
 from pathlib import Path
 
 import numpy as np
@@ -8,11 +7,12 @@ import pandas as pd
 import pytest
 
 from project.recalls import adjusted_volume
-from project.specification import resolve_profile, stamp_experiment, validate_cache_identity
+from project.specification import validate_cache_identity
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/claims"))
-import table7
-from table9b_recalls import VolumeSource, volume_wide
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from project.claims import table7
+from project.claims.table9b_recalls import VolumeSource, volume_wide
 
 
 def test_observed_volume_needs_valid_adjustment():
@@ -46,19 +46,11 @@ def test_conflicting_volume_is_rejected():
     assert len(volume_wide(frame.iloc[[0, 0]], [1])) == 1
 
 
-def test_cache_identity_and_experiment_settings_are_enforced(tmp_path):
+def test_cache_identity_is_enforced():
     meta = {"format": 6, "short_weights": "position"}
     validate_cache_identity(meta, expected_format=6, options={"short_weights": "position"})
     with pytest.raises(ValueError, match="Incompatible"):
         validate_cache_identity(meta, expected_format=7)
-    stamp_experiment(tmp_path, meta, {"seed": 1})
-    stamp_experiment(tmp_path, meta, {"seed": 1}, read_only=True)
-    with pytest.raises(ValueError, match="incompatible"):
-        stamp_experiment(tmp_path, meta, {"seed": 2})
-
-
-def test_explicit_profile_overrides_are_preserved():
-    assert resolve_profile(Namespace(specification="baseline", short_weights="position")).short_weights == "position"
 
 
 def test_table7_resolves_explicit_root_and_rejects_unknown_schema(tmp_path, monkeypatch):

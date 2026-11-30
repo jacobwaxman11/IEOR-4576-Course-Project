@@ -45,9 +45,8 @@ def default_panel_dir() -> Path:
 
     This was a module constant derived from ``WRDS_API_DIR``, the *raw* side of
     the data tree. The two paths only coincide while raw and processed data sit
-    in one tree: a checkout whose panel comes from the pinned sibling cache
-    (``GGR_SHARED_PROCESSED``), or whose ``data/`` is a symlink farm, would scan
-    one directory and look for the other one's cache. ``project.data``'s
+    in one tree: a checkout whose ``data/`` is a symlink farm would scan one
+    directory and look for the other one's cache. ``project.data``'s
     ``PROCESSED_DIR`` is what ``load_daily`` actually reads, so that is what
     this module keys on. Imported here rather than at module level:
     ``project.data`` is the heavy module and does not import this one.

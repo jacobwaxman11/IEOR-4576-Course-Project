@@ -22,11 +22,14 @@ Tables I and II. Table II counts of mixed pairs are divided by the pairs traded.
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from project.paths import ROOT
 
 PORTFOLIOS = ["top5", "top20", "101-120", "all"]
 FIRST_COHORT, LAST_COHORT = "1963-07", "1997-06"
@@ -215,3 +218,28 @@ def format_report(cells: dict, n_cohorts: int) -> str:
             if k[0] == table:
                 lines.append(f"| {k[1]} | {k[2]} | {k[3]} | {o:.4f} / {round(q, 4):g} | {m} |")
     return "\n".join(lines) + "\n"
+
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Score a cohort cache against the draft's Tables I and II and write the report."""
+    ap = argparse.ArgumentParser(
+        description="Score a cohort cache against the 1999 NBER draft's Tables I and II.")
+    ap.add_argument("--cohorts", type=Path,
+                    default=ROOT / "data" / "processed" / "replication" / "vol_common" / "cohorts")
+    ap.add_argument("--out", type=Path,
+                    default=ROOT / "results" / "replication" / "tables" / "edition_1999.md")
+    args = ap.parse_args(argv)
+    names = cohort_names()
+    missing = [(c, f) for c in names for f in COHORT_FILES
+               if not (args.cohorts / c / f).exists()]
+    if missing:
+        bad = len({c for c, _ in missing})
+        print(f"{bad} of {len(names)} cohorts lack files under {args.cohorts} "
+              f"(first: {missing[0][0]}/{missing[0][1]}); build them with 03_replicate.py first")
+        return 1
+    cells = score_cohort_dir(args.cohorts, names)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(format_report(cells, len(names)), encoding="utf-8")
+    print(json.dumps(summarize(cells), ensure_ascii=False))
+    return 0

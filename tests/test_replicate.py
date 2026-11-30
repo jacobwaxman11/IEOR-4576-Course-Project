@@ -1,7 +1,6 @@
 """Tests for the replication driver: output folders, cache stamp and the replication check."""
 
 import argparse
-import importlib.util
 import json
 import os
 import sys
@@ -15,10 +14,7 @@ import pytest
 from project import sectors
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("replicate", ROOT / "scripts" / "03_replicate.py")
-rep = importlib.util.module_from_spec(_spec)
-sys.modules["replicate"] = rep
-_spec.loader.exec_module(rep)
+import project.replicate as rep
 
 
 def test_primary_universe_writes_to_repo_result_folders():
@@ -113,7 +109,6 @@ def test_an_explicit_input_panel_is_stamped_by_its_provenance(tmp_path, monkeypa
     panel = tmp_path / "siz"
     panel.mkdir()
     (panel / "source.json").write_text('{"return_convention": "SIZ"}')
-    monkeypatch.setenv("GGR_PROCESSED_DIR", str(panel))
     monkeypatch.setattr(data, "PROCESSED_DIR", panel)
     other = rep.formation_options(argparse.Namespace(**_BASE_OPTIONS))
     assert other["processed_source"]["return_convention"] == "SIZ"
@@ -148,6 +143,12 @@ def test_sensitivity_flags_on_the_command_line(monkeypatch):
         seen.update(vars(args))
         raise SystemExit(0)
 
+    # The driver stops at guard_factor_inputs, before it parses the formation
+    # options, when the French factor archives are missing or still Git LFS
+    # pointers.  That guard is about the data, not about argv, so report the
+    # files as readable: this test then runs the same in a checkout with or
+    # without them, and test_lfs_guard.py keeps the guard's own coverage.
+    monkeypatch.setattr(rep, "factor_problem_files", lambda paths=None: [])
     monkeypatch.setattr(rep, "formation_options", stop)
     for argv, want in ((["x"], ("industrials", False)),
                        (["x", "--waste-sic", "utilities", "--long-delisting-loss"], ("utilities", True))):

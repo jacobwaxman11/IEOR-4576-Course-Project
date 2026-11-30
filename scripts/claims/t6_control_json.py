@@ -1,31 +1,15 @@
-"""Turn a ``--mode control`` transcript into ``control.json`` for the report.
+"""Table 6 control transcript to control.json: a thin entry point over ``project.claims.t6_control_json``."""
 
-    python scripts/claims/t6_control_json.py scratch/t6control.log scratch/t6run/control.json
+from __future__ import annotations
 
-The control prints its summary on one line ("control summary: {...}"); this
-keeps the report from quoting a number typed by hand.
-"""
-
-import json
-import re
 import sys
 from pathlib import Path
 
+# Anchor this checkout's package (see scripts/03_replicate.py).
+_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(_ROOT / "src") if (_ROOT / "src" / "project").exists() else str(_ROOT))
 
-def main(log: str, out: str) -> int:
-    text = Path(log).read_text()
-    match = None
-    for match in re.finditer(r"control summary: (\{.*\})", text):
-        pass
-    if match is None:
-        raise SystemExit(f"no control summary line in {log}")
-    payload = json.loads(match.group(1))
-    # step 2 of the documented run comes before the bootstrap creates its out-root
-    Path(out).parent.mkdir(parents=True, exist_ok=True)
-    Path(out).write_text(json.dumps(payload, indent=2) + "\n")
-    print(json.dumps(payload))
-    return 0
-
+from project.claims.t6_control_json import main
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1], sys.argv[2]))
+    raise SystemExit(main(sys.argv[1], sys.argv[2]))

@@ -13,13 +13,16 @@ import datetime
 import os
 import re
 import stat
+import subprocess
+import sys
 from collections.abc import Iterable
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from project.paths import ROOT, WRDS_API_DIR
+from project.node_limits import MAX_CORES
+from project.paths import PROCESSED_PANEL_DIR, ROOT, WRDS_API_DIR
 
 WRDS_HOST = "wrds-pgdata.wharton.upenn.edu"
 WRDS_PORT = 9737
@@ -125,31 +128,25 @@ def pin_arrow_threads() -> None:
         pass
 
 
-# The processed panel is large and can be shared across checkouts: when the
-# local copy is absent, fall back to the tree named by GGR_SHARED_PROCESSED.
-_SHARED_PROCESSED = Path(os.environ.get(
-    "GGR_SHARED_PROCESSED",
-    str(ROOT / "data" / "processed" / "crsp"),
-))
-_PROCESSED_CANDIDATES = [ROOT / "data" / "processed" / "crsp", _SHARED_PROCESSED]
-PROCESSED_DIR = next(
-    (base / "daily" for base in _PROCESSED_CANDIDATES if (base / "daily").exists()),
-    _PROCESSED_CANDIDATES[0] / "daily",
-)
-# An explicit experiment input overrides the local default, unlike the shared
-# checkout fallback. Children inherit it, so every cohort reads the same vintage.
-if os.environ.get("GGR_PROCESSED_DIR"):
-    PROCESSED_DIR = Path(os.environ["GGR_PROCESSED_DIR"]).resolve()
+#: The panel ``load_daily`` reads. It is this checkout's own processed tree, or
+#: the tree a run points it at directly (tests do that to stage a panel).
+PROCESSED_DIR = PROCESSED_PANEL_DIR
+_DEFAULT_PROCESSED_DIR = PROCESSED_PANEL_DIR
 
 
 def processed_source_identity() -> dict | None:
-    """Stamp explicitly selected panels by their acquisition manifest, not a path alone."""
-    if not os.environ.get("GGR_PROCESSED_DIR"):
-        return None  # Existing CIZ cache stamps remain readable.
+    """Stamp a panel that ``PROCESSED_DIR`` moves off the default, by its manifest.
+
+    A path alone does not identify a data vintage, so a run against another panel
+    is stamped with the sha256 of its ``source.json`` and its return convention.
+    The default panel returns ``None``: existing CIZ cache stamps remain readable.
+    """
+    if Path(PROCESSED_DIR) == _DEFAULT_PROCESSED_DIR:
+        return None
     import hashlib
     import json
 
-    path = PROCESSED_DIR / "source.json"
+    path = Path(PROCESSED_DIR) / "source.json"
     if not path.exists():
         raise FileNotFoundError(f"Explicit processed panel requires provenance: {path}")
     payload = path.read_bytes()
@@ -302,30 +299,93 @@ def _write_processed(df: pd.DataFrame, path: Path) -> None:
     pq.write_table(table, path)
 
 
-def build_daily_panel(years: range | None = None, force: bool = False) -> None:
-    """Raw -> data/processed/crsp/daily/{YYYY}.parquet, one year at a time."""
+_BUILD_WORKER_CODE = (
+    "import sys; from pathlib import Path; import project.data as d; "
+    "d.RAW_DAILY_DIR = Path(sys.argv[3]); d.PROCESSED_DIR = Path(sys.argv[4]); "
+    "d._build_years([int(x) for x in sys.argv[1].split(',')], sys.argv[2] == '1')"
+)
+
+
+def _build_year(year: int, force: bool) -> None:
+    """Clean one raw year into data/processed/crsp/daily/{year}.parquet."""
     import pyarrow.parquet as pq
 
+    src = RAW_DAILY_DIR / f"{year}.parquet"
+    out = PROCESSED_DIR / f"{year}.parquet"
+    if not src.exists():
+        print(f"[skip] {year}: {src.name} not found")
+        return
+    if out.exists() and not force:
+        print(f"[skip] {year}: already built (use force=True to rebuild)")
+        return
+    raw = pq.read_table(src, columns=_RAW_COLUMNS).to_pandas()
+    n_in = len(raw)
+    clean = _clean_year(raw)
+    del raw
+    PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+    _write_processed(clean, out)
+    print(f"[built] {year}: {n_in:,} raw rows -> {len(clean):,} universe rows")
+
+
+def _build_years(years: Iterable[int], force: bool) -> None:
+    for year in years:
+        _build_year(year, force)
+
+
+def _build_workers() -> int:
+    """How many year-builders to run at once.
+
+    A builder holds a whole raw year while it cleans and sorts it, and the
+    recent years are the largest (about 1.5 GB at the peak), so the count is
+    bounded by the 4.5 GiB process-tree budget before it is bounded by cores:
+    two builders keep the tree under 3 GiB, four would not.
+    """
+    try:
+        cpus = len(os.sched_getaffinity(0))
+    except AttributeError:  # pragma: no cover - non-Linux
+        cpus = os.cpu_count() or 1
+    return max(1, min(2, cpus, MAX_CORES))
+
+
+def build_daily_panel(years: range | None = None, force: bool = False,
+                      workers: int | None = None) -> None:
+    """Raw -> data/processed/crsp/daily/{YYYY}.parquet, one year at a time.
+
+    The years are independent files, so a full rebuild cleans two of them at
+    once in subprocesses; the per-year print order is then not the year order.
+    A single requested year (``--years 2001``, or a test) stays in this process.
+    """
     if years is None:
         years = sorted(
             int(p.stem) for p in RAW_DAILY_DIR.glob("*.parquet") if p.stem.isdigit()
         )
-    for year in years:
-        src = RAW_DAILY_DIR / f"{year}.parquet"
-        out = PROCESSED_DIR / f"{year}.parquet"
-        if not src.exists():
-            print(f"[skip] {year}: {src.name} not found")
-            continue
-        if out.exists() and not force:
+    todo = [year for year in years
+            if (RAW_DAILY_DIR / f"{year}.parquet").exists()
+            and (force or not (PROCESSED_DIR / f"{year}.parquet").exists())]
+    todo_set = set(todo)
+    skipped = [year for year in years if year not in todo_set]
+    workers = _build_workers() if workers is None else workers
+    if len(todo) <= 1 or workers <= 1:
+        _build_years(todo, force)
+    else:
+        env = dict(os.environ)
+        env["PYTHONPATH"] = os.pathsep.join(
+            p for p in [str(Path(__file__).resolve().parents[1]), env.get("PYTHONPATH", "")]
+            if p)
+        procs = [subprocess.Popen(
+            [sys.executable, "-c", _BUILD_WORKER_CODE,
+             ",".join(str(y) for y in todo[k::workers]), "1" if force else "0",
+             str(RAW_DAILY_DIR), str(PROCESSED_DIR)],
+            stdin=subprocess.DEVNULL, env=env) for k in range(workers)]
+        for proc in procs:
+            if proc.wait() != 0:
+                raise RuntimeError(
+                    f"daily panel builder exited with status {proc.returncode}")
+    for year in skipped:
+        if not (RAW_DAILY_DIR / f"{year}.parquet").exists():
+            print(f"[skip] {year}: {year}.parquet not found")
+        else:
             print(f"[skip] {year}: already built (use force=True to rebuild)")
-            continue
-        raw = pq.read_table(src, columns=_RAW_COLUMNS).to_pandas()
-        n_in = len(raw)
-        clean = _clean_year(raw)
-        del raw
-        PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-        _write_processed(clean, out)
-        print(f"[built] {year}: {n_in:,} raw rows -> {len(clean):,} universe rows")
 
 
 def _as_date(value) -> datetime.date:
@@ -488,9 +548,7 @@ def formation_universe(
     return pd.Index(keep.sort_values(), name="permno")
 
 
-SECURITY_HEADER_FILE = Path(os.environ.get(
-    "GGR_ISSUER_HEADER", WRDS_API_DIR / "security_info_header.parquet"
-))
+SECURITY_HEADER_FILE = WRDS_API_DIR / "security_info_header.parquet"
 
 
 def issuer_map(path: Path = SECURITY_HEADER_FILE) -> pd.Series:
