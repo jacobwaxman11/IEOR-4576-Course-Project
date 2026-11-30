@@ -26,8 +26,10 @@ results/**
 !results/**/
 !results/**/.gitkeep
 
-# The daily archive is tracked as three lossless LFS parts; ignore reassembly.
-data/raw/crsp/daily_stocks_1961_2026q1.csv.gz
+# Licensed CRSP exports stay outside version control. Only acquisition
+# instructions are committed; this also prevents an accidental LFS upload.
+data/raw/crsp/*
+!data/raw/crsp/README.md
 # Other data stages and any future TAQ extracts remain local.
 data/raw/taq/
 data/interim/crsp/
@@ -51,3 +53,9 @@ data/interim/ciz_issuer_header.parquet
 data/interim/ciz_issuer_header.source.json
 .private/
 /data/processed/replication
+
+# Extension caches (rebuilt by scripts/04_extend.py).
+data/processed/extension/
+
+# Cost panel memory-mapped arrays (rebuilt from the licensed CRSP panels).
+data/processed/cost_panels/

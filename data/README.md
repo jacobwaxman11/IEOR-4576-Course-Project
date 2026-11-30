@@ -1,63 +1,108 @@
-# Raw data and acquisition records
+# Data acquisition, provenance, and licensing
 
-The repository includes all 26 acquired raw download files, represented by 28
-Git LFS objects because one archive is split into three parts. Sixteen archives are from the
-[Kenneth French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html),
-stored with Git LFS. Source attribution and original archive contents are preserved.
+## Public versus licensed inputs
 
-| Location | Included in GitHub | Coverage / purpose |
+This public repository does **not** distribute CRSP observations. Licensed CRSP
+exports, WRDS API pulls, processed panels, caches, and derived cost panels are
+all git-ignored. Every researcher must use their own authorized WRDS
+subscription. No license to third-party data is granted by this repository.
+
+The small public-source inputs from the Kenneth French Data Library and
+Goyal–Welch are represented with Git LFS. Their source URLs, sizes, SHA-256
+checksums, schemas, and vintage notes are recorded under `data/metadata/`.
+
+| Input | How a teammate obtains it | Local destination |
 | --- | --- | --- |
-| `raw/french/` | 8 ZIP archives | Current factors and comparison portfolios through August 2026 |
-| `raw/french_legacy_202412/` | 8 ZIP archives | December 2024 legacy FIZ snapshots for sensitivity checks |
-| `metadata/` | Manifests, validation summaries and source URLs | File sizes, SHA-256 checksums, schema and date coverage for all acquired datasets |
-| `metadata/queries/` | 4 SQL exports and 3 JSON query records | Reacquisition of the seven WRDS exports with an authorized subscription |
-| `raw/crsp/` | Seven exports represented by nine LFS objects | Six core CRSP archives plus DFSCX monthly returns; the daily-stock archive is split into three lossless parts |
-| `raw/goyal_welch/` | Three LFS objects | Two source workbooks and their accompanying paper; original download URLs are in the manifest |
+| CRSP daily/monthly stocks, indexes, delistings, distributions, security header, and DFSCX | Authorized WRDS account through `scripts/01_get_data.py` | `data/raw/wrds_api/` (ignored) |
+| French current factors, prior-return and industry portfolios | `git lfs pull`, or the public URLs in the manifests | `data/raw/french/`; re-downloads use `data/raw/public/` (ignored) |
+| French December 2024 and 2005 vintages | `git lfs pull` and the archived source URLs in the provenance records | `data/raw/french_legacy_202412/` and `data/raw/french_vintage_2005/` |
+| Goyal–Welch workbooks | `git lfs pull`, or the public URLs in `goyal_welch_download.json` | `data/raw/goyal_welch/`; re-downloads use `data/raw/public/` (ignored) |
 
-Each French vintage contains monthly and daily versions of the Fama–French
-three factors, momentum, short-term reversal, and ten prior-month-return portfolios.
-The factors are supplied in percent. A historical archive is not the same as the
-authors' original database vintage.
+The 2005 archives are historical snapshots, not current downloads. A current
+French or WRDS release can differ from the reference vintage. Do not replace a
+reference manifest merely because an upstream provider publishes newer bytes.
 
-## Retrieve the committed archives
+## Clean teammate setup
 
-Install [Git LFS](https://git-lfs.com/) once, then run from the repository root:
+Use Python 3.12 and the committed dependency files:
 
 ```sh
 git lfs install
-git lfs pull
+git lfs pull --include="data/raw/french/**,data/raw/french_legacy_202412/**,data/raw/french_vintage_2005/**,data/raw/goyal_welch/**"
+make setup
+make test
 ```
 
-The full LFS download is approximately 4.67 GB. Reassemble the daily-stock archive
-using [the CRSP instructions](raw/crsp/README.md), which requires another 4.42 GB
-of disk space. The assembled archive must match its original SHA-256 checksum.
+`make setup` recreates `.venv`, installs the project and development
+requirements using `requirements.lock` as exact constraints, and validates the
+result. `make test` needs no WRDS account; tests requiring the licensed panel
+are skipped explicitly when it is absent.
 
-Check the actual archive bytes against `french_manifest.json` and
-`french_legacy_202412_manifest.json`. Plain Git blobs contain LFS pointers, so a
-clone without LFS hydration will not contain the ZIP bytes yet.
+## Acquire and build everything
 
-## Reacquire data from their sources
+Store WRDS credentials outside the repository, then run the downloader and
+panel builder:
 
-Use the SQL/query parameters in `metadata/queries/` with your own authorized
-WRDS account. Do not share credentials. WRDS query-result links expire and may
-only be accessible to their original owner; the durable reproduction inputs are
-the query definitions, field lists and date ranges. Updated vendor releases can
-produce different observations and checksums.
+```sh
+.venv/bin/python scripts/wrds_setup.py
+make data
+```
 
-The daily/monthly stock query JSON files are transcribed from saved WRDS query
-pages. Raw browser captures, personal account paths and temporary download links
-are not published. The associated source captures remain in the acquisition
-workspace. Goyal–Welch public source URLs are recorded in
-`metadata/goyal_welch_download.json`. Third-party rights and attribution remain
-with the original providers; no new data license is granted by this repository.
+`wrds_setup.py` prompts without echoing and writes `~/.pgpass` with mode 600.
+Do not copy that file, a password, or a WRDS session URL into the repository.
+The downloader uses one authorized connection, streams results to Parquet, and
+resumes by skipping existing outputs. Useful bounded runs are:
 
-[WRDS's download policy](https://wrds-www.wharton.upenn.edu/pages/about/data-download-and-analysis-policy/)
-requires private storage and adherence to vendor licenses. Public hosting of
-these files does not change those requirements or grant additional rights.
-Preserve raw files unchanged and consult the provider terms before using or
-redistributing them.
+```sh
+.venv/bin/python scripts/01_get_data.py --only public
+.venv/bin/python scripts/01_get_data.py --only daily_stocks --years 1961-1965
+.venv/bin/python scripts/02_build_dataset.py --years 1961-1965 --sic-cache
+```
 
-See the [full data inventory](../report/DATA_REQUIREMENTS.md) and
-[Table 4 source investigation](../report/IBBOTSON_DATA_SOURCES.md). Exact pre-1982
-SBBI small-stock data remain missing, and exact EnCorr-vintage equivalence has
-not been established. Acquisition checks do not constitute a completed replication.
+`--only public` downloads only the public sources and never opens a WRDS
+connection. A full `make data` requires WRDS because it includes CRSP.
+
+## Reproduction evidence
+
+The durable inputs for licensed data are the executable query definitions in
+`metadata/queries/`, the column lists and date ranges in
+`src/project/wrds_inputs.py`, and the acquisition manifests. They contain no
+passwords or licensed observations.
+
+Each WRDS run writes `data/raw/wrds_api/manifest.json` with:
+
+- exact SQL and source table;
+- row/column counts and first/last dates;
+- output size and SHA-256;
+- acquisition timestamp.
+
+The local run **does not overwrite** the committed reference receipt,
+`metadata/wrds_api_manifest.json`. Compare the local and reference records to
+identify a vendor-vintage change. If a number changes, review and document the
+new data vintage rather than silently accepting it. Exact byte comparison uses
+the locked package environment; at minimum, row counts, dates, schemas, and
+values must be reconciled when a hash differs.
+
+`metadata/crsp_manifest.json` and the other validation records describe the
+reference acquisition without publishing its observations. Account-specific
+WRDS query URLs are intentionally omitted; the SQL and parameter records are
+the durable reproduction instructions.
+
+## What is ignored
+
+- `data/raw/wrds_api/` — licensed WRDS downloads and local manifests;
+- `data/raw/crsp/*` — any optional local browser exports (only its README is tracked);
+- `data/raw/public/` — public-source re-downloads;
+- `data/processed/` — processed panels, replication/extension caches, and cost panels;
+- `results/` and `eval/` — generated research outputs.
+
+Never add `git lfs track` rules for CRSP and never force-add an ignored data
+file. Removing a file from a new commit does not erase it from existing Git or
+LFS history; contact the repository owner immediately if licensed content is
+published accidentally.
+
+See [the full data inventory](../report/DATA_REQUIREMENTS.md) and
+[Table 4 source investigation](../report/IBBOTSON_DATA_SOURCES.md). Exact
+pre-1982 SBBI small-stock data remain missing, and exact EnCorr-vintage
+equivalence has not been established; those limitations are part of the
+reported replication gaps.

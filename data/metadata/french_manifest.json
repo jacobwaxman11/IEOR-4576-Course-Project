@@ -86,5 +86,60 @@
     "retrieved_at": "2026-10-10T19:53:56.549477+00:00",
     "units": "percent",
     "vintage": "current CIZ-based French release"
+  },
+  {
+    "file": "data/raw/french/F-F_Research_Data_5_Factors_2x3_CSV.zip",
+    "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_5_Factors_2x3_CSV.zip",
+    "bytes": 11971,
+    "sha256": "17d7a575e71d6764a70ddec3f8d887756c0eebf3a60f64d6ba95d2adde3fed26",
+    "first_date": "196307",
+    "last_date": "202609",
+    "retrieved_at": "2026-11-28T05:17:37.706462+00:00",
+    "units": "percent",
+    "vintage": "current CIZ-based French release (created from the 202609 CRSP database)"
+  },
+  {
+    "file": "data/raw/french/F-F_Research_Data_5_Factors_2x3_daily_CSV.zip",
+    "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_5_Factors_2x3_daily_CSV.zip",
+    "bytes": 150489,
+    "sha256": "e58577223032aa45071a46686f7068900c371b516c9eb04e28e974c34264f84f",
+    "first_date": "19630701",
+    "last_date": "20260930",
+    "retrieved_at": "2026-11-28T05:17:37.706462+00:00",
+    "units": "percent",
+    "vintage": "current CIZ-based French release (created from the 202609 CRSP database)"
+  },
+  {
+    "file": "data/raw/french/49_Industry_Portfolios_CSV.zip",
+    "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/49_Industry_Portfolios_CSV.zip",
+    "bytes": 489861,
+    "sha256": "d1a3b0b9896e1e633ed2aa85e24ca144d7998f8ab2ff344e2379383ebeb7b836",
+    "first_date": "192607",
+    "last_date": "202609",
+    "retrieved_at": "2026-11-28T05:17:37.706462+00:00",
+    "units": "percent",
+    "vintage": "current CIZ-based French release (created from the 202609 CRSP database)"
+  },
+  {
+    "file": "data/raw/french/49_Industry_Portfolios_daily_CSV.zip",
+    "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/49_Industry_Portfolios_daily_CSV.zip",
+    "bytes": 4177116,
+    "sha256": "b9d36d571e968d71f7b03207e7fed6398554f953719b8c1bf3ee3ad8d00e7520",
+    "first_date": "19260701",
+    "last_date": "20260930",
+    "retrieved_at": "2026-11-28T05:17:37.706462+00:00",
+    "units": "percent",
+    "vintage": "current CIZ-based French release (created from the 202609 CRSP database)"
+  },
+  {
+    "file": "data/raw/french/Siccodes49.zip",
+    "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/Siccodes49.zip",
+    "bytes": 9587,
+    "sha256": "36761b4009107e11cd15cff0eb75f8837ef49f024524b7378634629bf90905d5",
+    "first_date": null,
+    "last_date": null,
+    "retrieved_at": "2026-11-28T05:23:45.802840+00:00",
+    "units": "SIC code ranges",
+    "vintage": "49-industry SIC definitions (archive dated 2020-01-08)"
   }
 ]

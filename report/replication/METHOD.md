@@ -616,16 +616,12 @@ PORTFOLIOS = {"top5": range(1, 6), "top20": range(1, 21), "101-120": range(101, 
 
 It writes `results/replication/tables/table1.csv`, `table2_panelA.csv`, `table2_panelB.csv` and `monthly_returns.parquet`, plus a markdown comparison to the paper numbers in `results/replication/tables/table1_vs_paper.md`. It supports `--start/--end` and `--workers N` (process pool; about 1.3 GB per worker). Table 3, Figure 1 and the replication check are steps of the same script (see "Driver steps" below).
 
-### Shared rules for workers
+### Development rules
 
-- **Working directory:** the repository root. Python: `.venv/bin/python`. `project` is installed in editable mode.
-- **No git commit, push or stash.** The coordinator commits, and only to the private remote.
-- **No WRDS access is needed.** Everything is local. Do not call `wrds_connection()`.
-- **Stay in your lane:** write only the files in your contract. If you need something from another module, code against the signature above, use a local stub in your tests, and `ask` if the signature is insufficient.
-- **Memory:** about 21 GB is free (other jobs share the machine). Never load more than about 2 years of the panel at once.
-- **Testing:** every function gets a pytest test in your `tests/` file. Small synthetic data with hand-checkable answers is preferred, and `ruff check` must be clean.
-- **Ask, don't guess:** if the paper is ambiguous, follow this file and record the ambiguity under "Open questions" in your `*_NOTES.md`.
-- **Done signal:** a single `orca orchestration send --type worker_done ... --outcome succeeded|failed --files-modified <csv>`, with a 3-sentence body: what works, test count, and open issues.
+Research logic belongs in `src/project/`, with thin entry points in `scripts/`.
+Use the locked `.venv`, add small synthetic regression tests, and keep licensed
+inputs and generated outputs in their ignored directories. Record genuine
+paper ambiguities in the research notes rather than guessing silently.
 
 ---
 

@@ -22,19 +22,22 @@ are in [`report/replication/SCORE_LOG.md`](report/replication/SCORE_LOG.md).
 
 ## Setup and reproduction
 
-Use Python 3.10 or later. From the repository root:
+Use Python 3.12. From the repository root:
 
 ```sh
-python -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
-make all
+git lfs install
+git lfs pull
+make setup       # clean .venv from pyproject.toml and requirements.lock
+make test        # no WRDS account needed; licensed-panel tests skip
 ```
 
-Re-run `pip install -e ".[dev]"` after pulling a change to `pyproject.toml`: Table 4's Ibbotson
-block reads the Goyal-Welch `.xls` through `xlrd`, and without it the check prints a warning and
-leaves those 24 cells unscored. `git lfs pull` fetches the factor files under `data/raw/french`
-and `data/raw/goyal_welch`; without them the factor-regression rows are not computed either.
+For a full rebuild, configure your own authorized WRDS account as below before
+running `make all`. No CRSP observations are fetched from Git or LFS.
+
+Run `make setup` again after dependency changes rather than installing into a
+dirty environment. The lock contains every tested distribution. `git lfs pull`
+fetches only the public-source French and Goyal–Welch inputs; without them the
+factor-dependent tests skip or the factor guard stops a scored run.
 
 The pipeline is implemented, in two targets. `make benchmark` reproduces the check (411.0 of 865)
 from the shared cohort caches and the four side caches and scores it into `eval/score.json`; it
@@ -58,8 +61,8 @@ The script prompts for the password without echoing it and writes it to
 `~/.pgpass` (mode 600). Code connects with `project.data.wrds_connection()`,
 which reads that file and never takes a password argument. Each new connection
 can trigger a Duo push, so reuse one connection per session. API pulls land in
-the git-ignored `data/raw/wrds_api/`. Run `pre-commit install` once to block
-commits that contain secrets.
+the git-ignored `data/raw/wrds_api/`. The publication-safety test blocks tracked CRSP payloads, course documents,
+private paths, and common credential formats.
 
 The script order is:
 
@@ -172,18 +175,16 @@ above all a reversal factor the paper's description does not pin down.
 | `results/extension/figures/` | Extension comparison figures |
 | `report/` | Write-up and slides |
 
-All 26 acquired raw download files are represented in Git LFS: 16 French archives,
-seven CRSP exports, and three Goyal–Welch source files. After cloning, install
-Git LFS and run `git lfs pull` to retrieve the files (approximately 4.67 GB total).
-The 4.42 GB daily-stock archive is stored as three lossless parts to fit GitHub's
-per-file limits; concatenate them using [the reassembly instructions](data/raw/crsp/README.md).
-See [data/README.md](data/README.md) for the download inventory, source attribution,
-checksums, and reacquisition details.
+CRSP observations are licensed and are not distributed in this public tree or
+through LFS. Each teammate reacquires them with an authorized WRDS subscription.
+Only the public-source French and Goyal–Welch inputs use Git LFS. See
+[data/README.md](data/README.md) for the clean setup, source URLs, checksums,
+query definitions, and local storage rules, and
+[the CRSP boundary](data/raw/crsp/README.md) for licensed-data handling.
 
-The blanket `data/` ignore from the course template is omitted. Hosting these
-files does not grant additional rights to third-party data; vendor licensing
-and source attribution still apply. Intermediate/processed CRSP and TAQ data
-remain ignored.
+All local CRSP exports, WRDS pulls, intermediate/processed panels, caches, and
+generated results are ignored. Never force-add them. Vendor licensing and source
+attribution continue to apply to every authorized local copy.
 See the [WRDS data policy](https://wrds-www.wharton.upenn.edu/pages/about/data-download-and-analysis-policy/).
 Generated results are ignored, apart from directory placeholders, and should be
 rebuildable once the pipeline is implemented. Never commit credentials.

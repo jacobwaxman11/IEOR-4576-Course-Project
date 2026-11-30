@@ -2,8 +2,6 @@
   {
     "file": "data/raw/crsp/daily_stocks_1961_2026q1.csv.gz",
     "status": "downloaded_and_validated",
-    "query_id": 11771134,
-    "query_url": "https://wrds-www.wharton.upenn.edu/query-manager/query/11771134/",
     "query_file": "data/metadata/queries/daily_stocks_query.json",
     "bytes": 4418976684,
     "sha256": "345fcf6bb2473ded89377e18aa8b15ecf79dd3942d71fdeb8e3bdd7d3faab057",
@@ -89,16 +87,12 @@
     "requested_end": "2026-03-31",
     "gzip_integrity": "validated by reading to EOF",
     "downloaded_on": "2026-10-10",
-    "publication": "github_lfs",
-    "license_note": "Third-party vendor licensing remains applicable; repository hosting grants no additional rights.",
-    "storage_manifest": "data/metadata/daily_stocks_storage_parts.json",
-    "storage": "three consecutive binary parts; reassemble to reproduce the original archive"
+    "publication": "not_published_licensed",
+    "license_note": "Licensed CRSP observations are not distributed. Reacquire with an authorized WRDS subscription using the recorded query definition."
   },
   {
     "file": "data/raw/crsp/monthly_stocks_1961_2026q2.csv.gz",
     "status": "downloaded_and_validated",
-    "query_id": 11771141,
-    "query_url": "https://wrds-www.wharton.upenn.edu/query-manager/query/11771141/",
     "query_file": "data/metadata/queries/monthly_stocks_query.json",
     "bytes": 229128320,
     "sha256": "ddbdc7fe9afdbe041698f864bc049c054324de983611685a0872e2e89c56e9d7",
@@ -177,14 +171,12 @@
     "requested_end": "2026-06-30",
     "gzip_integrity": "validated by reading to EOF",
     "downloaded_on": "2026-10-10",
-    "publication": "github_lfs",
-    "license_note": "Third-party vendor licensing remains applicable; repository hosting grants no additional rights."
+    "publication": "not_published_licensed",
+    "license_note": "Licensed CRSP observations are not distributed. Reacquire with an authorized WRDS subscription using the recorded query definition."
   },
   {
     "file": "data/raw/crsp/delisting_1961_2026q2.csv.gz",
     "status": "downloaded_and_validated",
-    "query_id": 11771161,
-    "query_url": "https://wrds-www.wharton.upenn.edu/query-manager/query/11771161/",
     "query_file": "data/metadata/queries/delisting.sql",
     "bytes": 958764,
     "sha256": "a274f3bae7d57177bf79ec792d2a1fc949b9de76ea3be981cc79e742cb489c14",
@@ -217,14 +209,12 @@
     "first_date": "1961-01-20",
     "last_date": "2026-06-29",
     "downloaded_on": "2026-10-10",
-    "publication": "github_lfs",
-    "license_note": "Third-party vendor licensing remains applicable; repository hosting grants no additional rights."
+    "publication": "not_published_licensed",
+    "license_note": "Licensed CRSP observations are not distributed. Reacquire with an authorized WRDS subscription using the recorded query definition."
   },
   {
     "file": "data/raw/crsp/distributions_1961_2026q2.csv.gz",
     "status": "downloaded_and_validated",
-    "query_id": 11771165,
-    "query_url": "https://wrds-www.wharton.upenn.edu/query-manager/query/11771165/",
     "query_file": "data/metadata/queries/distributions.sql",
     "bytes": 15337201,
     "sha256": "28a144049d02a3108ffca750d7d74da97935128c4282396ea0d78e59d118c678",
@@ -257,14 +247,12 @@
     "first_date": "1961-01-03",
     "last_date": "2026-06-30",
     "downloaded_on": "2026-10-10",
-    "publication": "github_lfs",
-    "license_note": "Third-party vendor licensing remains applicable; repository hosting grants no additional rights."
+    "publication": "not_published_licensed",
+    "license_note": "Licensed CRSP observations are not distributed. Reacquire with an authorized WRDS subscription using the recorded query definition."
   },
   {
     "file": "data/raw/crsp/daily_indexes_1961_2026q2.csv.gz",
     "status": "downloaded_and_validated",
-    "query_id": 11771207,
-    "query_url": "https://wrds-www.wharton.upenn.edu/query-manager/query/11771207/",
     "query_file": "data/metadata/queries/daily_indexes.sql",
     "bytes": 823644,
     "sha256": "c838a658bbf81b3b2a7d31e1d08e003d99cbe58db9bace9b8a7a73d96c78a1eb",
@@ -290,14 +278,12 @@
     "first_date": "1961-01-03",
     "last_date": "2026-06-30",
     "downloaded_on": "2026-10-10",
-    "publication": "github_lfs",
-    "license_note": "Third-party vendor licensing remains applicable; repository hosting grants no additional rights."
+    "publication": "not_published_licensed",
+    "license_note": "Licensed CRSP observations are not distributed. Reacquire with an authorized WRDS subscription using the recorded query definition."
   },
   {
     "file": "data/raw/crsp/monthly_indexes_1961_2026q2.csv.gz",
     "status": "downloaded_and_validated",
-    "query_id": 11771212,
-    "query_url": "https://wrds-www.wharton.upenn.edu/query-manager/query/11771212/",
     "query_file": "data/metadata/queries/monthly_indexes.sql",
     "bytes": 45687,
     "sha256": "b597049e90283750dfcb5b175b5c0faae324f187126304272139f50ff1d0486e",
@@ -323,14 +309,12 @@
     "first_date": "1961-01-31",
     "last_date": "2026-06-30",
     "downloaded_on": "2026-10-10",
-    "publication": "github_lfs",
-    "license_note": "Third-party vendor licensing remains applicable; repository hosting grants no additional rights."
+    "publication": "not_published_licensed",
+    "license_note": "Licensed CRSP observations are not distributed. Reacquire with an authorized WRDS subscription using the recorded query definition."
   },
   {
     "file": "data/raw/crsp/dfscx_monthly_1981_2026q2.csv",
     "status": "downloaded_and_validated",
-    "query_id": 11771343,
-    "query_url": "https://wrds-www.wharton.upenn.edu/query-manager/query/11771343/",
     "query_file": "data/metadata/queries/dfscx_monthly_query.json",
     "bytes": 27467,
     "sha256": "3e8222bb689dd6f32f7d76048b992304e7ef479d044078880d23ddf3d543fcc0",

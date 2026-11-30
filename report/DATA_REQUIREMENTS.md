@@ -1,108 +1,86 @@
 # Data required for replication and the updated daily sample
 
-Requested acquisition: January 1961 (warm-up buffer) through the latest available observations.
-The paper's source sample is 1962–December 2002; its main performance sample begins July 1963.
-Access and cutoff checks below were made on October 10, 2026.
+Requested acquisition begins in January 1961 to provide the paper's warm-up
+buffer and continues through the latest recorded observations. The paper's
+source sample begins in 1962 and its main performance sample runs from July
+1963 through December 2002. The reference acquisition was reviewed in October
+2026; a later provider release is a new vintage.
 
-| Dataset | Required fields and use | Source / observed coverage |
+| Dataset | Required fields and use | Source / recorded coverage |
 | --- | --- | --- |
-| Daily stock panel, all historical securities | PERMNO/PERMCO; prices, price/trading flags; total and ex-distribution returns; volume; capitalization and shares | WRDS CRSP quarterly CIZ: validated from January 3, 1961 through March 31, 2026. |
-| Historical identity/classification | Effective dates, ticker, CUSIP, company name, SIC, exchange, security/share type | CRSP names/history; history fields also selected in daily export |
-| Corporate actions | Dividends, splits, adjustment factors, ex/payment dates and action types | CRSP distributions; daily summary amounts/factors also selected |
-| Delisting events | Dates, reason, delisting return/value/last price and successor mapping | CRSP delisting records. CIZ and legacy return handling differ; avoid double counting. |
-| Monthly stock panel | Returns, prices, capitalization, shares and historical identifiers | CRSP monthly CIZ: through June 30, 2026; lagged-return sorts and reversal/momentum checks |
-| Benchmarks | Broad equal/value-weighted market returns and S&P 500 price returns | Daily/monthly index files downloaded through June 30, 2026. `sprtrn` is a price return. Goyal–Welch workbooks now supply a CRSP S&P 500 total-return candidate through December 2025; equality to the paper's EnCorr input remains unverified. |
-| Risk factors | Market excess return, SMB, HML, momentum, risk-free return; short-term reversal and prior-month return deciles for comparison | [Kenneth French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html); actual file cutoffs recorded in the local manifest |
-| Additional Table 4 factor inputs | Large/small-company, long-term corporate/government bond, and Treasury-bill **total returns** | Historical Ibbotson bond returns recovered through Goyal–Welch; French RF has Ibbotson provenance during the paper sample; underlying DFA small-stock fund recovered from 1982. Pre-1982 small-stock history and exact EnCorr equivalence remain unresolved. See [source investigation](IBBOTSON_DATA_SOURCES.md). |
+| Daily stock panel, all historical securities | PERMNO/PERMCO; prices and flags; total and ex-distribution returns; volume; capitalization and shares | Authorized WRDS CRSP quarterly CIZ; exact query and hashes in `data/metadata/` |
+| Historical identity/classification | Effective dates, ticker, CUSIP, company name, SIC, exchange, security/share type | CRSP names/history fields selected in the daily export |
+| Corporate actions | Dividends, splits, adjustment factors, ex/payment dates and action types | CRSP distributions, kept separate from the daily panel |
+| Delisting events | Dates, reason, delisting return/value/last price and successor mapping | CRSP delisting records; CIZ and legacy handling differ |
+| Monthly stock panel | Returns, prices, capitalization, shares and historical identifiers | Authorized WRDS CRSP monthly CIZ |
+| Benchmarks | Broad equal/value-weighted market returns and S&P 500 price returns | CRSP daily/monthly indexes; `sprtrn` is a price return |
+| Risk factors | Market excess return, SMB, HML, momentum, risk-free return, short-term reversal and prior-return deciles | [Kenneth French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html); URLs and hashes in `data/metadata/` |
+| Additional Table 4 factors | Large/small-company, corporate/government bond and Treasury-bill total returns | Goyal–Welch workbooks plus CRSP series; see [source investigation](IBBOTSON_DATA_SOURCES.md) |
 
 ## Vintage and extraction controls
 
-- Include delisted firms and historical identifiers; do not start from today's ticker list.
-- Select the entire CRSP database without a present-day market-cap or S&P 500 constituent filter.
-- Retain signed legacy price flags and current CIZ flags; a quote-derived price is not an actual trade.
-- Preserve raw archives unchanged. Write hashes, row counts, schema and observed date bounds under
-  `data/metadata/`. Do not infer successful download from an export submission.
-- Keep event records separate from the daily panel to avoid multiplying daily observations when
-  several distributions occur on one date.
-- CIZ monthly returns compound daily returns and reinvest dividends on ex-dates. Legacy monthly
-  conventions differ. Contemporary data are not the authors' original 2006 database vintage.
-- Download the CRSP legacy SIZ sample separately if needed to diagnose convention differences.
-  Its observed endpoint is December 31, 2024; it cannot provide the 2025–2026 update.
-- “Through present day” is bounded by provider releases. The daily CRSP query reports March 2026; the monthly query reports June 2026.
-  FMP/Alpha Vantage updates would introduce another vendor/universe and must be labeled separately.
+- Include delisted firms and historical identifiers; never start from today's
+  ticker or index-constituent list.
+- Select the entire authorized CRSP database without a present-day size,
+  market-cap, S&P 500, ticker, or company-code filter.
+- Retain signed legacy price flags and current CIZ flags; a quote-derived price
+  is not an actual trade.
+- Preserve raw inputs unchanged in ignored local storage. Record hashes, row
+  counts, schemas, SQL, and observed date bounds under `data/metadata/` for the
+  reviewed reference and under `data/raw/wrds_api/` for each new local run.
+- Keep distribution events separate from daily observations so multiple events
+  on one date cannot multiply returns.
+- Do not compound a delisting return onto a daily return that already includes
+  it. Legacy and CIZ conventions must not be mixed silently.
+- Do not describe contemporary data as the authors' original 2006 database
+  vintage. Updated provider releases require a documented comparison.
+- Bounded legacy downloads are useful only for diagnosing convention changes;
+  they do not provide later observations.
 
-## What is derived rather than downloaded
+## Derived rather than downloaded values
 
-Normalized cumulative total-return paths, distances/correlations/cointegration statistics,
-formation-period eligibility, staggered-cohort returns, trading costs, regime features,
-performance statistics, and the paper's custom reversal portfolios are computed from the inputs.
-Table 4 size/default/horizon premia use geometric differences of the relevant total-return series.
-Exact factor definitions and the paper's reversal-sign ambiguity need to be resolved before reporting.
+Normalized cumulative total-return paths, distances, correlations,
+cointegration statistics, formation eligibility, staggered-cohort returns,
+trading costs, regime features, performance statistics, and custom reversal
+portfolios are computed by the pipeline. Table 4 size/default/horizon premia
+use geometric differences of the relevant total-return series. The paper's
+reversal-sign and factor-definition ambiguities are documented rather than
+silently tuned.
 
-Intraday TAQ access was verified with small 2020 and 2025 queries. A minute/hour extension still
-requires a bounded historical universe, quote/trade cleaning, and explicit bar construction; it is
-not part of the original paper's required daily download.
+Intraday TAQ access was checked during acquisition review, but a minute/hour
+extension would require a separate bounded universe, quote/trade cleaning, and
+bar-construction specification. It is not part of this daily replication.
 
-## Local acquisition status
+## Public and licensed storage
 
-All six core CRSP archives are saved in `data/raw/crsp/`:
+CRSP observations are not distributed in the public repository or through its
+LFS storage. Each teammate reacquires them through an authorized WRDS account:
 
-| Archive | Rows | Observed date range | Query | Validation |
-| --- | ---: | --- | --- | --- |
-| `daily_stocks_1961_2026q1.csv.gz` | 102,464,776 | 1961-01-03–2026-03-31 | 11771134 | Passed |
-| `monthly_stocks_1961_2026q2.csv.gz` | 5,003,530 | 1961-01-31–2026-06-30 | 11771141 | Passed |
-| `delisting_1961_2026q2.csv.gz` | 29,727 | 1961-01-20–2026-06-29 | 11771161 | Passed |
-| `distributions_1961_2026q2.csv.gz` | 1,023,403 | 1961-01-03–2026-06-30 | 11771165 | Passed |
-| `daily_indexes_1961_2026q2.csv.gz` | 16,481 | 1961-01-03–2026-06-30 | 11771207 | Passed |
-| `monthly_indexes_1961_2026q2.csv.gz` | 786 | 1961-01-31–2026-06-30 | 11771212 | Passed |
+```sh
+.venv/bin/python scripts/wrds_setup.py
+make data
+```
 
-The daily stock panel contains 40,427 distinct PERMNOs and 70 fields; the monthly
-panel contains 41,016 distinct PERMNOs and 63 fields. Both include
-historical identifier/classification and shares-effective-date fields. Separate
-names and shares downloads are not needed to obtain those selected panel fields.
-The event files remain separate; their header identifiers must not be mistaken
-for time-varying classifications.
+Credentials stay in `~/.pgpass` outside the checkout. Licensed downloads go to
+`data/raw/wrds_api/`; optional local browser exports under `data/raw/crsp/` are
+also ignored. Processed panels, caches, cost panels, generated results, and
+public-source re-downloads remain local as documented in `data/README.md`.
 
-Eight current public French archives are validated through August 2026 in
-`data/raw/french/`. Eight additional archives in `data/raw/french_legacy_202412/`
-provide the December 2024 legacy FIZ version for sensitivity checks. They do not
-recreate the authors' original 2006 database vintage. See the
-[official legacy archive](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library_202412_archive.html).
+The French and Goyal–Welch public-source inputs have source URLs, sizes,
+SHA-256 hashes, and vintage records under `data/metadata/`. Historical French
+snapshots are not interchangeable with current downloads. The Goyal–Welch
+workbook changes bond providers in 2022, and exact EnCorr-vintage equivalence
+has not been established.
 
-Additional Table 4 inputs were recovered on October 10, 2026:
+## Known limitations
 
-- `data/raw/goyal_welch/PredictorData_original_2005.xls` and `PredictorData2025.xlsx`
-  contain Ibbotson-sourced historical corporate/government bond returns. Both have
-  all 475 months from June 1963 through December 2002, and the bond columns agree
-  exactly across those vintages. The current file changes to Bloomberg bond
-  indices from 2022 and ends in December 2025.
-- The French monthly `RF` source is Ibbotson through May 2024, then ICE BofA.
-  The exact original EnCorr values and precision have not been compared.
-- `data/raw/crsp/dfscx_monthly_1981_2026q2.csv` contains 535 rows for fund 008296:
-  one nonnumeric December 1981 inception-period return (`R`) and 534 monthly
-  returns from January 1982 through June 2026. The 252 returns from January 1982
-  through December 2002 have no missing values. WRDS query: 11771343.
+The exact pre-1982 SBBI small-stock series remains unavailable. The recovered
+DFA fund begins in 1982; recovered bond, bill, and large-stock inputs still
+require caution against the authors' EnCorr series. Do not substitute Treasury
+yields for total returns or relabel CRSP `sprtrn` as a total return.
 
-The full exact Table 4 Ibbotson panel is still incomplete. The pre-1982 historical
-small-stock component remains missing; the recovered fund, bill and large-stock
-inputs require comparison against the authors' EnCorr series. WRDS global search
-did not locate SBBI, but a direct CRSP mutual-fund query did recover DFSCX.
-See [IBBOTSON_DATA_SOURCES.md](IBBOTSON_DATA_SOURCES.md) for source definitions,
-evidence and remaining gaps. Do not substitute Treasury yields or label CRSP
-`sprtrn` as a total return.
-
-The manifests in `data/metadata/` contain hashes, counts and coverage.
-SQL exports are retained where WRDS supplies them; the daily/monthly stock
-parameters are transcribed as JSON from the saved WRDS output pages in
-`data/metadata/queries/`. All acquired raw downloads are represented in Git LFS.
-The daily-stock archive is split into three consecutive binary parts; its original
-file checksum is preserved and `data/metadata/daily_stocks_storage_parts.json`
-records each part's size and checksum. See `data/raw/crsp/README.md` for reassembly.
-Third-party data remain subject to their vendor licenses.
-
-Validation read both full stock archives to the end, confirming gzip integrity,
-WRDS row counts, observed date bounds, and no missing dates; SHA-256 checksums
-are recorded. The six CRSP archives total 4,665,270,300 compressed bytes.
-These are acquisition checks, not a completed analysis of missing returns,
-security eligibility, or duplicate security-date keys. Those belong in the dataset
-construction stage before a backtest is reported.
+The reference manifests contain only provenance and aggregate validation
+metadata, not licensed observations. Account-specific WRDS query links are
+omitted; executable SQL and parameter records are the durable reproduction
+instructions. Acquisition checks alone do not establish numerical replication;
+the full pipeline and test suite must still run.

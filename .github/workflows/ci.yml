@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  locked-environment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the commit (no Git LFS data)
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+      # The unit tests read only the small factor archives and the Goyal-Welch
+      # workbook, so fetch exactly those: about 9.6 MB against 4.6 GB of CRSP
+      # LFS objects and the multi-gigabyte WRDS-API extract.  Pulling the large
+      # trees here would spend LFS bandwidth on data the tests skip without, on
+      # every push.
+      - name: Fetch the small LFS inputs the unit tests read
+        run: |
+          git lfs install --local
+          git lfs pull --include="data/raw/french/**,data/raw/french_legacy_202412/**,data/raw/french_vintage_2005/**,data/raw/goyal_welch/**"
+      - name: Use Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Bootstrap the locked environment
+        run: make setup
+      - name: Full non-data test suite
+        run: make test
+      - name: Replication smoke test (synthetic panel, no LFS data)
+        run: .venv/bin/python -m pytest tests/test_replicate.py::test_cohort_job_caches_everything_the_tables_need -q

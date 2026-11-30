@@ -1,21 +1,33 @@
 """Repository paths, resolved from this file so scripts work from any directory.
 
-A checkout can run against a shared data tree instead of its own: when the
-local ``data/raw`` is absent, the tree named by ``GGR_SHARED_DATA_RAW`` is used.
-Behaviour is unchanged in a checkout that keeps its own data tree.
+Every path here is inside this checkout: no absolute path is compiled in and no
+path is read from the environment, so the same tree runs from any directory on
+any machine.  A machine that keeps its data elsewhere points ``data/`` (or
+``data/raw`` / ``data/processed``) at it with a symlink; see the README's setup
+section.  Nothing here falls back to another tree.
 """
 
-import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-_SHARED_DATA_RAW = Path(os.environ.get(
-    "GGR_SHARED_DATA_RAW",
-    str(ROOT / "data" / "raw"),
-))
 
-_DATA_RAW = ROOT / "data" / "raw"
-if not (_DATA_RAW / "crsp" / "crsp").exists() and (_SHARED_DATA_RAW / "crsp").exists():
-    _DATA_RAW = _SHARED_DATA_RAW
-DATA_RAW = _DATA_RAW
+#: The data tree, split into the committed archives and the generated panels.
+DATA_DIR = ROOT / "data"
+DATA_RAW = DATA_DIR / "raw"
+DATA_PROCESSED = DATA_DIR / "processed"
+
+#: WRDS downloads and the CIZ security header, under the raw tree.
 WRDS_API_DIR = DATA_RAW / "wrds_api"
+
+#: The processed CRSP panel: one parquet per year under ``daily/``.
+PROCESSED_CRSP_DIR = DATA_PROCESSED / "crsp"
+PROCESSED_PANEL_DIR = PROCESSED_CRSP_DIR / "daily"
+
+#: The shipped replication caches (``vol_common`` and the four side caches).
+REPLICATION_DIR = DATA_PROCESSED / "replication"
+
+#: The extension experiments' caches.
+EXTENSION_DIR = DATA_PROCESSED / "extension"
+
+#: The generated tables, figures and checks.
+RESULTS_DIR = ROOT / "results"
