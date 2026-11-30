@@ -8,6 +8,9 @@ different layout and is used only as a negative control by the tests).
 
     python scripts/verify_paper_targets.py [--pdf PATH]
 
+The third-party PDF is not distributed. Supply a lawfully obtained local copy
+with ``--pdf``; PDF-dependent tests skip when it is absent.
+
 The check compares our engine with numbers that were typed from the published
 article by hand. This script re-reads those numbers out of the PDF (layout text
 via ``pdftotext``), parses Tables 1-3 positionally and compares them with

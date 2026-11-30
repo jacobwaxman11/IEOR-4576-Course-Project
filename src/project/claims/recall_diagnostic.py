@@ -1,4 +1,4 @@
-"""Contract R6-D: what the positions a high-volume recall closes earn afterwards.
+"""What positions closed by a high-volume recall earn afterwards.
 
 GGR (2006) Table 9 Panel B, claim 20 (b), p. 824: "The profits decline slightly by
 4-13 bp per month, yet they remain large and positive." Twelve recall readings
@@ -7,7 +7,7 @@ our fully invested series, and the paper's sign appears only on committed
 capital. None of them measured the quantity that decides the question -- what a
 recalled position itself earns in the days a recall takes away from it.
 
-PRE-REGISTERED DECISION RULE (fixed by the contract before the run)
+PRE-REGISTERED DECISION RULE (fixed before the run)
 
     Measure the mean post-recall-day return of the positions the R1 recall rule
     would have closed, on the no-recall path. If that return is NEGATIVE on
@@ -50,7 +50,7 @@ this script writes outside ``--out-root`` and the two report files.
 REPRODUCE (deterministic; no random number is drawn)
 
     python scripts/claims/recall_diagnostic.py run --workers 8 \\
-        --out-root /tmp/R1/out \\
+        --out-root results/replication/recall_diagnostic \\
         --report report/replication/claims/RECALL_DIAGNOSTIC.md \\
         --csv report/replication/claims/recall_diagnostic.csv
 
@@ -1174,7 +1174,7 @@ def write_report(cohorts: list, data: dict, changes: dict, engine: dict, paper: 
     lines.append("")
     lines.append("```sh")
     lines.append("python scripts/claims/recall_diagnostic.py run --workers 8 \\")
-    lines.append("    --out-root /tmp/R1/out \\")
+    lines.append("    --out-root results/replication/recall_diagnostic \\")
     lines.append("    --report report/replication/claims/RECALL_DIAGNOSTIC.md \\")
     lines.append("    --csv report/replication/claims/recall_diagnostic.csv")
     lines.append("```")
@@ -1206,8 +1206,10 @@ def parse_month(text: str) -> tuple[int, int]:
 
 
 def add_common(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--out-root", default="/tmp/R1/out",
-                        help="run directory (outside the repository)")
+    parser.add_argument(
+        "--out-root", default=str(ROOT / "results/replication/recall_diagnostic"),
+        help="git-ignored run directory inside this checkout",
+    )
     parser.add_argument("--start", default="1963-07", help="first cohort month")
     parser.add_argument("--end", default="2002-12", help="last cohort month")
     parser.add_argument("--stride", type=int, default=1, help="build every Nth cohort (smoke)")

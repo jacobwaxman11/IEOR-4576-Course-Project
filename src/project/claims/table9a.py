@@ -7,16 +7,16 @@ formation universe; this script is the reproducible front end:
 
     # 1. build both caches (control first: the screen off must be the shipped one)
     python scripts/03_replicate.py --steps tables --force \\
-        --cache-root .private/t9a/ctl --out-root .private/t9a/ctlout --workers 8
+        --cache-root data/processed/replication/vol_common --out-root data/processed/replication/vol_common_out --workers 4
     python scripts/03_replicate.py --steps tables --force --size-deciles-top 3 \\
-        --cache-root .private/t9a/top3 --out-root .private/t9a/top3out --workers 8
+        --cache-root data/processed/replication/vol_common_top3 --out-root data/processed/replication/vol_common_top3_out --workers 4
 
     # 2. hand-check one cohort's universe against a direct recomputation
     python scripts/claims/table9a.py --check-cohort 1963-07
 
     # 3. write the report's tables from the two aggregated caches
-    python scripts/claims/table9a.py --screened .private/t9a/top3out \\
-        --baseline .private/t9a/ctlout
+    python scripts/claims/table9a.py --screened data/processed/replication/vol_common_top3_out \\
+        --baseline data/processed/replication/vol_common_out
 
 ``--check-cohort`` re-derives the formation universe, the formation-end day's
 breakpoints and every cached pair's size decile straight from the panel, so the
@@ -278,9 +278,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="--out-root of the --size-deciles-top 3 build")
     parser.add_argument("--baseline", default=None, metavar="OUT_ROOT",
                         help="--out-root of the default (unscreened) build")
-    parser.add_argument("--screened-cache", default=str(ROOT / ".private/t9a/top3"),
+    parser.add_argument("--screened-cache", default=str(ROOT / "data/processed/replication/vol_common_top3"),
                         metavar="CACHE_ROOT", help="--cache-root of the screened build")
-    parser.add_argument("--baseline-cache", default=str(ROOT / ".private/t9a/ctl"),
+    parser.add_argument("--baseline-cache", default=str(ROOT / "data/processed/replication/vol_common"),
                         metavar="CACHE_ROOT", help="--cache-root of the default build")
     parser.add_argument("--out-dir", default=str(ROOT / "report" / "replication" / "claims"))
     parser.add_argument("--check-cohort", default=None, metavar="YYYY-MM")
@@ -295,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {target}")
 
     if args.check_cohort:
-        print(check_cohort(Path(args.cache_root or ROOT / ".private/t9a/top3"),
+        print(check_cohort(Path(args.cache_root or ROOT / "data/processed/replication/vol_common_top3"),
                            args.check_cohort))
 
     if args.screened and args.baseline:

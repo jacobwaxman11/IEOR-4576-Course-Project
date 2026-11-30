@@ -1368,7 +1368,7 @@ def build_cohort(job: Job) -> tuple[int, int]:
     )
     del trd
     if job.delist_last_px != "off":
-        # REVIEW_NOTES 94 / contract R10-A: read "using the delisting return, or the last
+        # Delisting-code sensitivity: read "using the delisting return, or the last
         # available price" (p. 804) by delisting-code class. The selected classes book a
         # zero return on their terminal row -- the last available price -- instead of
         # CRSP's delisting return; every other class keeps the shipped treatment.
@@ -4143,28 +4143,28 @@ def main() -> None:
         "--moments", choices=("raw", "sample"), default="raw",
         help="skewness and kurtosis of the moment rows: raw Pearson central moments "
              "(default; the caption's 'Absolute kurtosis is reported', p. 807) or the "
-             "bias-corrected spreadsheet moments (contract R10-B)",
+             "bias-corrected spreadsheet moments (documented sensitivity)",
     )
     parser.add_argument(
         "--quantile-method", choices=QUANTILE_METHODS, default="linear",
         help="interpolation of Table 5's VaR percentiles: pandas' linear default (the "
-             "shipped reading) or another numpy method (contract R10-B)",
+             "shipped reading) or another numpy method (documented sensitivity)",
     )
     parser.add_argument(
         "--sign-zero", choices=("strict", "nonpositive"), default="strict",
         help="the 'Observations with excess return < 0' boundary: a strictly negative "
-             "month (default, the printed label) or also a zero month (R10-B)",
+             "month (default, the printed label) or also a zero month (documented sensitivity)",
     )
     parser.add_argument(
         "--nw-correction", choices=("none", "df"), default="none",
         help="Newey-West standard errors without (default) or with statsmodels' n/(n-k) "
-             "small-sample factor; the paper states neither (contract R10-B)",
+             "small-sample factor; the paper states neither (documented sensitivity)",
     )
     parser.add_argument(
         "--ibbotson-market", choices=("geometric", "excess"), default="geometric",
         help="Table 4's Ibbotson market leg: a geometric difference like the other three "
              "premia (default) or the arithmetic S&P 500 minus T-bill the caption's "
-             "'in excess of' reads as (contract R10-B)",
+             "'in excess of' reads as (documented sensitivity)",
     )
     parser.add_argument(
         "--capital-base", choices=("book", "count", "gross", "long"), default="book",
