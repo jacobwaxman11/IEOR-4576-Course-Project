@@ -1,32 +1,39 @@
-# CRSP raw downloads
+# CRSP raw downloads — licensed, not distributed
 
-Run `git lfs pull` from the repository root to obtain the LFS objects. Six exports
-are stored intact. The daily-stock gzip archive is stored as three consecutive
-binary parts because its 4,418,976,684 bytes exceed GitHub's individual-account
-LFS per-file limit. Each part is smaller than 2 GB. The parts are not standalone
-gzip files; concatenate them before reading the archive.
+CRSP observations are not stored in this public repository, including through
+Git LFS. Everything in this directory except this README is ignored by Git.
+Do not force-add an export or upload it to another public release, issue, pull
+request, or artifact store.
 
-From the repository root:
+## Reacquire with your own WRDS subscription
+
+From the repository root after `make setup`:
 
 ```sh
-cat data/raw/crsp/daily_stocks_1961_2026q1.csv.gz.part-001 \
-    data/raw/crsp/daily_stocks_1961_2026q1.csv.gz.part-002 \
-    data/raw/crsp/daily_stocks_1961_2026q1.csv.gz.part-003 \
-    > data/raw/crsp/daily_stocks_1961_2026q1.csv.gz
-shasum -a 256 data/raw/crsp/daily_stocks_1961_2026q1.csv.gz
-gzip -t data/raw/crsp/daily_stocks_1961_2026q1.csv.gz
+.venv/bin/python scripts/wrds_setup.py
+make data
 ```
 
-Expected SHA-256:
+Credentials are prompted for without echo and stored in `~/.pgpass` (mode 600),
+outside the checkout. The downloader writes licensed Parquet files to the
+git-ignored `data/raw/wrds_api/` tree. It uses the exact SQL, schemas, and date
+ranges recorded in `data/metadata/queries/` and `src/project/wrds_inputs.py`.
 
-```text
-345fcf6bb2473ded89377e18aa8b15ecf79dd3942d71fdeb8e3bdd7d3faab057
+To bound an initial or diagnostic download:
+
+```sh
+.venv/bin/python scripts/01_get_data.py --only daily_stocks --years 1961-1965
 ```
 
-The assembled file is ignored by Git to avoid storing a duplicate object.
-Allow approximately 4.42 GB of additional disk space for reassembly. Part checksums
-and the exact original size are in `data/metadata/daily_stocks_storage_parts.json`.
-Raw source bytes have not been cleaned, recompressed or otherwise changed.
+Each run writes a local manifest containing the exact SQL, row counts, date
+bounds, sizes, and SHA-256 hashes. Compare it with the committed reference
+manifest `data/metadata/wrds_api_manifest.json`. A changed vendor release is a
+new data vintage, not a silent drop-in replacement for the reported run.
 
-These data are sourced from WRDS/CRSP and remain subject to vendor licenses.
-The repository does not grant a separate license to use or redistribute them.
+## If licensed content was previously published
+
+Deleting the files in a later commit does not remove them from existing Git
+history or server-side LFS storage. The repository owner must coordinate
+history/LFS remediation with the data provider as appropriate. Do not clone,
+download, or redistribute previously published licensed objects merely to test
+whether they remain accessible.

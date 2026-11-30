@@ -1,19 +1,19 @@
 # Data review: CRSP/WRDS inputs for the GGR (2006) replication and extensions
 
-Reviewed 2026-10-15 against live WRDS. The review had two parts:
-
-- **Worker A** (data fit for the paper): `report/archive/data_review/A_FINDINGS.md`.
-- **Worker B** (provenance and gaps): `report/archive/data_review/B_FINDINGS.md`.
-
-The contracts the workers ran under, every SQL statement and the aggregate results are in `report/archive/data_review/`. Numbers in this summary trace to a query ID there, or to the download manifest `data/metadata/wrds_api_manifest.json`, which `scripts/01_get_data.py` writes.
+Reviewed 2026-10-15 against authorized WRDS inputs. This curated page retains the
+conclusions relevant to the replication. Historical worker protocols, account
+metadata, discovery dumps, and acquisition-audit result files are not published.
+Durable reproduction inputs are the query definitions under
+`data/metadata/queries/` and the reference manifest
+`data/metadata/wrds_api_manifest.json`. Each new acquisition writes a separate
+local manifest under the ignored `data/raw/wrds_api/` tree.
 
 ## Headline issues (worst first)
 
-1. **Licensing: the repository is public and hosts raw CRSP exports.**
-   - The repo is `jacobwaxman11/IEOR-4576-Course-Project`, visibility PUBLIC. The exports are in Git LFS under `data/raw/crsp/`.
-   - The WRDS terms require private storage and forbid redistribution.
-   - **Team decision needed:** make the repository private, or remove the CRSP files from LFS. Removal also requires purging LFS history.
-   - The new API pulls are written only to git-ignored folders.
+1. **Licensing: raw CRSP exports must never be publicly distributed.**
+   - The current public tree carries no CRSP observations. `data/raw/crsp/*` and `data/raw/wrds_api/` are ignored, and acquisition requires each researcher's authorized WRDS subscription.
+   - Historical public commits/LFS objects require separate owner-led history and server-side remediation; deleting files in a new commit does not erase them.
+   - The durable public records are SQL, schemas, aggregate coverage, and hashes, never licensed rows.
 2. **Delisting returns are already in the daily return. Adding them again double counts.** (A15, B3c3)
    - In the CIZ data, `dlyret` on the row flagged `dlydelflg = 'Y'` equals `stkdelists.delret` in 100% of testable cases. That row is dated a median of one day after `delistingdt`.
    - **Rule:** never compound `delret` onto the daily panel.
@@ -71,7 +71,7 @@ The full spec is in A_FINDINGS §4.
 - **Where data goes:**
   - CRSP data goes to the git-ignored `data/raw/wrds_api/`.
   - Public files go to `data/raw/public/`, also git-ignored.
-  - Only the manifest (counts, dates, SHA-256 and SQL) is committed.
+  - Each run writes a local receipt; only the reviewed reference manifest (counts, dates, SHA-256 and SQL) is committed.
 
 ## Still open
 

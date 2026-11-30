@@ -41,7 +41,7 @@ and if a shipped convention moves, the row that describes it has to move with it
 Row numbers are stable, so `REVIEW_NOTES` and PR reviews can cite "row 19" without
 retyping a quote.
 
-Sources, all on disk:
+Sources (third-party PDFs are supplied locally and ignored, not committed):
 
 | file | role here |
 |---|---|
@@ -69,7 +69,7 @@ Verdict classes:
 | 2 | overlapping cohorts | p. 806: "trading the pairs at the beginning of every month in the sample period, with the exception of the first 12 months ... The result is a time series of overlapping six-month trading period excess returns. We correct for the correlation induced by overlap by averaging monthly returns across trading strategies that start one month apart as in Jegadeesh and Titman (1993)" | `evaluation.py` equal-weights the cohorts whose trading window covers month *m* | **MATCH**. This is the rule that makes 474 observations out of 474 cohorts; the reproduction of 474 is itself the evidence |
 | 3 | liquidity screen | p. 803: "we screen out all stocks from the CRSP daily files that have one or more days with no trade. This serves to identify relatively liquid stocks as well as to facilitate pairs formation" | no-trade day = recorded zero volume (`vol_common`); plus two exclusions the paper does not have (never-moving price; no volume and unchanged price on >95% of formation days) | **DEVIATION, disclosed** ("The paper states none of these three exclusions beyond screening out stocks with a no-trade day") |
 | 4 | normalization | p. 803: "construct a cumulative total returns index for each stock over the formation period ... normalized daily 'price' space, where price includes reinvested dividends" | cumulative total-return index, dividends reinvested | **MATCH** |
-| 5 | pairing | p. 803: "choose a matching partner **for each stock** by finding the security that minimizes the sum of squared deviations between the two normalized price series. Pairs are thus formed by exhaustive matching" | `select_pairs`: nearest neighbour per stock, duplicate legs allowed, ranked by distance | **MATCH**. "For each stock" settles the duplicate-leg question textually, which section 2.2 of this page had settled only by measurement (0.876 pairs per stock, 2,009 from 2,293, against the paper's 2,057 / 2,317 = 0.888; a one-pair-per-stock rule would give at most 0.5) |
+| 5 | pairing | p. 803: "choose a matching partner **for each stock** by finding the security that minimizes the sum of squared deviations between the two normalized price series. Pairs are thus formed by exhaustive matching" | `select_pairs`: nearest neighbour per stock, duplicate legs allowed, ranked by distance | **MATCH**. "For each stock" settles the duplicate-leg question textually, which section 2.2 of this page had settled only by measurement (the pairs-per-stock and stock ratios are in `GAPS.md` section 5.1's generated block, against the paper's 2,057 / 2,317 = 0.888; a one-pair-per-stock rule would give at most 0.5) |
 | 6 | sector-restricted pairs | p. 803: "we restrict both stocks to belong to the same broad industry categories defined by Standard and Poors: Utilities, Transportation, Financial, and Industrials. Each stock is assigned to one of these four groups, based on the stock's SIC code. The minimum-distance criterion is then used to match stocks within each of the groups" | `select_pairs_within_groups`, same four labels; SIC membership from `sectors.py` (4811 telephone -> Utilities, 495x -> Industrials) | **MATCH** on the method. The SIC ranges are ours: "the paper gives no SIC ranges" (disclosed) |
 | 7 | portfolio definitions | p. 803: "the top 5 and 20 pairs with the smallest historical distance measure, in addition to the 20 pairs after the top 100 (pairs 101-120)"; Table 2 note: "the portfolio '101-120' includes the 20 pairs after the top 100" | `pair_counts: [5, 20, 100]`; 101-120 = ranks 101-120, left empty when the sector has 101-119 | **MATCH** |
 
@@ -616,16 +616,12 @@ PORTFOLIOS = {"top5": range(1, 6), "top20": range(1, 21), "101-120": range(101, 
 
 It writes `results/replication/tables/table1.csv`, `table2_panelA.csv`, `table2_panelB.csv` and `monthly_returns.parquet`, plus a markdown comparison to the paper numbers in `results/replication/tables/table1_vs_paper.md`. It supports `--start/--end` and `--workers N` (process pool; about 1.3 GB per worker). Table 3, Figure 1 and the replication check are steps of the same script (see "Driver steps" below).
 
-### Shared rules for workers
+### Development rules
 
-- **Working directory:** the repository root. Python: `.venv/bin/python`. `project` is installed in editable mode.
-- **No git commit, push or stash.** The coordinator commits, and only to the private remote.
-- **No WRDS access is needed.** Everything is local. Do not call `wrds_connection()`.
-- **Stay in your lane:** write only the files in your contract. If you need something from another module, code against the signature above, use a local stub in your tests, and `ask` if the signature is insufficient.
-- **Memory:** about 21 GB is free (other jobs share the machine). Never load more than about 2 years of the panel at once.
-- **Testing:** every function gets a pytest test in your `tests/` file. Small synthetic data with hand-checkable answers is preferred, and `ruff check` must be clean.
-- **Ask, don't guess:** if the paper is ambiguous, follow this file and record the ambiguity under "Open questions" in your `*_NOTES.md`.
-- **Done signal:** a single `orca orchestration send --type worker_done ... --outcome succeeded|failed --files-modified <csv>`, with a 3-sentence body: what works, test count, and open issues.
+Research logic belongs in `src/project/`, with thin entry points in `scripts/`.
+Use the locked `.venv`, add small synthetic regression tests, and keep licensed
+inputs and generated outputs in their ignored directories. Record genuine
+paper ambiguities in the research notes rather than guessing silently.
 
 ---
 
