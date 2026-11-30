@@ -335,8 +335,8 @@ The replication reads three sources:
 
 What is committed, and what is not:
 
-- **No CRSP observations are committed or distributed through Git LFS.** Every researcher uses an
-  authorized WRDS subscription. The durable public records are executable queries, schemas,
+- **The current tree contains no CRSP observations and no CRSP LFS pointers.** Every researcher
+  uses an authorized WRDS subscription. The durable public records are executable queries, schemas,
   coverage, and hashes.
 - The public-source French and Goyal–Welch inputs are available through Git LFS and through the
   source URLs in their manifests. Historical vintages are not interchangeable with current files.
