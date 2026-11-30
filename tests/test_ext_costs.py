@@ -648,3 +648,34 @@ def test_run_switches_the_costs_off_exactly(tmp_path, monkeypatch):
     net = charged["frames"][("S3", "all", "committed")]
     gross = charged["frames"][("S1", "all", "committed")]
     assert (gross - net).max() > 0.0
+
+
+def test_quote_year_overlap_uses_date_extrema_not_permnomajor_edge_rows():
+    """A delisted final permno must not make later dates of earlier permnos invisible."""
+    indexed = {
+        "permnos": np.array([10001, 10002]),
+        "starts": np.array([0, 2]),
+        "ends": np.array([2, 3]),
+        "lookup": np.full(10003, -1, dtype=np.int64),
+        "date_days": np.array([
+            np.datetime64("2000-01-03").astype("datetime64[D]").astype(np.int64),
+            np.datetime64("2000-04-11").astype("datetime64[D]").astype(np.int64),
+            np.datetime64("2000-02-01").astype("datetime64[D]").astype(np.int64),
+        ]),
+        "first_day": int(np.datetime64("2000-01-03").astype("datetime64[D]").astype(np.int64)),
+        "last_day": int(np.datetime64("2000-04-11").astype("datetime64[D]").astype(np.int64)),
+        "dlyprc": np.array([10.0, 11.0, 20.0]),
+        "dlybid": np.array([9.0, 10.5, 19.0]),
+        "dlyask": np.array([11.0, 11.5, 21.0]),
+        "dlyhigh": np.array([11.0, 12.0, 22.0]),
+        "dlylow": np.array([9.0, 10.0, 18.0]),
+    }
+    indexed["lookup"][10001] = 0
+    indexed["lookup"][10002] = 1
+
+    out = costs._slice_quote_years(
+        [indexed], pd.DatetimeIndex(["2000-04-11"]), [10001]
+    )
+
+    assert out["dlyhigh"][0, 0] == 12.0
+    assert out["dlybid"][0, 0] == 10.5

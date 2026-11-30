@@ -357,6 +357,36 @@ def quoted_spread(bid, ask, max_spread: float = MAX_QUOTE_SPREAD) -> np.ndarray:
     return np.where(ok, spread, np.nan)
 
 
+
+@numba.njit(cache=True, error_model="numpy")
+def _corwin_schultz_kernel(high, low, out):
+    """Scalar Corwin-Schultz estimates in the reference formula's operation order."""
+    for t in range(high.shape[0]):
+        for j in range(high.shape[1]):
+            h = high[t, j]
+            lo = low[t, j]
+            usable = (np.isfinite(h) and np.isfinite(lo) and h > 0.0 and lo > 0.0
+                      and h >= lo)
+            if not usable:
+                out[t, j] = np.nan
+                continue
+            ph = high[t - 1, j] if t > 0 else np.nan
+            pl = low[t - 1, j] if t > 0 else np.nan
+            prev_usable = (np.isfinite(ph) and np.isfinite(pl) and ph > 0.0 and pl > 0.0
+                           and ph >= pl)
+            if not prev_usable:
+                out[t, j] = np.nan
+                continue
+            beta = np.log(h / lo) ** 2 + np.log(ph / pl) ** 2
+            gamma = np.log(max(h, ph) / min(lo, pl)) ** 2
+            alpha = (np.sqrt(2.0 * beta) - np.sqrt(beta)) / _CS_K - np.sqrt(gamma / _CS_K)
+            clipped = min(50.0, max(-50.0, alpha))
+            estimate = 2.0 * (np.exp(clipped) - 1.0) / (1.0 + np.exp(clipped))
+            if alpha < 0.0:
+                estimate = 0.0
+            out[t, j] = estimate if np.isfinite(estimate) else np.nan
+
+
 def corwin_schultz_spread(high, low) -> np.ndarray:
     """Corwin and Schultz (2012) two-day high-low spread, date-sorted along axis 0.
 
@@ -373,23 +403,10 @@ def corwin_schultz_spread(high, low) -> np.ndarray:
         low = low[:, None]
     if high.shape != low.shape:
         raise ValueError(f"high {high.shape} and low {low.shape} must have one shape")
-    usable = (
-        np.isfinite(high) & np.isfinite(low) & (high > 0.0) & (low > 0.0) & (high >= low)
-    )
-    high = np.where(usable, high, np.nan)
-    low = np.where(usable, low, np.nan)
-    prev_high = np.vstack([np.full((1, high.shape[1]), np.nan), high[:-1]])
-    prev_low = np.vstack([np.full((1, low.shape[1]), np.nan), low[:-1]])
-    with np.errstate(invalid="ignore", divide="ignore"):
-        beta = np.log(high / low) ** 2 + np.log(prev_high / prev_low) ** 2
-        gamma = np.log(np.maximum(high, prev_high) / np.minimum(low, prev_low)) ** 2
-        alpha = (np.sqrt(2.0 * beta) - np.sqrt(beta)) / _CS_K - np.sqrt(gamma / _CS_K)
     # exp(alpha) overflows only for absurd ranges, and the estimator is bounded by 2.
-    clipped = np.clip(alpha, -50.0, 50.0)
-    with np.errstate(over="ignore", invalid="ignore"):
-        estimate = 2.0 * (np.exp(clipped) - 1.0) / (1.0 + np.exp(clipped))
-    estimate = np.where(alpha < 0.0, 0.0, estimate)
-    return np.where(np.isfinite(estimate), estimate, np.nan)
+    out = np.empty_like(high, dtype=float)
+    _corwin_schultz_kernel(np.ascontiguousarray(high), np.ascontiguousarray(low), out)
+    return out
 
 
 def roll_spread(returns) -> np.ndarray:
@@ -415,14 +432,241 @@ def roll_spread(returns) -> np.ndarray:
     return 2.0 * np.sqrt(np.maximum(-covariance, 0.0))
 
 
+
+@numba.njit(cache=True)
+def _fill_dense_kernel(values, rows, cols, out):
+    """Scatter a year's long column into its dense stock-day matrix."""
+    for i in range(values.shape[0]):
+        out[rows[i], cols[i]] = values[i]
+
+
+def _dense_year_fast(frame_dates: np.ndarray, frame_permnos: np.ndarray,
+                     year: int, columns: dict[str, np.ndarray]) -> dict:
+    """Dense ``(trading day x permno)`` matrices using direct lookup tables."""
+    frame_permnos = np.ascontiguousarray(frame_permnos)
+    start_day = np.datetime64(pd.Timestamp(year=year, month=1, day=1).date()).astype("datetime64[D]").astype(np.int64)
+    day_numbers = frame_dates.astype("datetime64[D]").astype(np.int64) - start_day
+    dates = trading_calendar(pd.Timestamp(year=year, month=1, day=1).date(),
+                             pd.Timestamp(year=year, month=12, day=31).date()).to_numpy()
+    day_lookup = np.full(367, -1, dtype=np.int64)
+    day_lookup[dates.astype("datetime64[D]").astype(np.int64) - start_day] = np.arange(len(dates), dtype=np.int64)
+    if len(day_numbers) == 0 or day_numbers.min() < 0 or day_numbers.max() >= len(day_lookup):
+        raise ValueError(f"panel year {year}: date outside its calendar year")
+    rows = day_lookup[day_numbers]
+    if len(rows) and rows.min() < 0:
+        raise ValueError(f"panel year {year}: non-trading date in a cached panel")
+    max_permno = int(frame_permnos.max(initial=-1))
+    if max_permno < 0 or max_permno > 1_000_000:
+        raise ValueError(f"panel year {year}: invalid permno range")
+    present = np.zeros(max_permno + 1, dtype=np.bool_)
+    present[frame_permnos] = True
+    permnos = np.flatnonzero(present)
+    permno_lookup = np.full(max_permno + 1, -1, dtype=np.int64)
+    permno_lookup[permnos] = np.arange(len(permnos), dtype=np.int64)
+    cols = permno_lookup[frame_permnos]
+    out = {"dates": dates, "permnos": permnos}
+    for column, values in columns.items():
+        wide = np.full((len(dates), len(permnos)), np.nan, dtype=np.float64)
+        _fill_dense_kernel(np.ascontiguousarray(values, dtype=np.float64), rows, cols, wide)
+        out[column] = wide
+    return out
+
+
+
+@numba.njit(cache=True)
+def _copy_dense_slice_kernel(source, out, source_rows, source_cols, dest_rows, dest_cols):
+    """Copy a reindexed stock-day block without a temporary advanced-index array."""
+    for i in range(len(source_rows)):
+        for j in range(len(source_cols)):
+            out[dest_rows[i], dest_cols[j]] = source[source_rows[i], source_cols[j]]
+
+
+def _slice_dense_years(cached_years: list[dict], calendar, permnos, column: str) -> np.ndarray:
+    """Reindex dense year matrices on ``calendar x permnos`` without a long frame."""
+    calendar64 = pd.DatetimeIndex(calendar).to_numpy()
+    wanted = np.asarray(permnos)
+    out = np.full((len(calendar64), len(wanted)), np.nan, dtype=np.float64)
+    if len(calendar64) == 0 or len(wanted) == 0:
+        return out
+    for wide in cached_years:
+        dates = wide["dates"]
+        if dates[-1] < calendar64[0] or dates[0] > calendar64[-1]:
+            continue
+        lo = np.searchsorted(dates, calendar64[0], side="left")
+        hi = np.searchsorted(dates, calendar64[-1], side="right")
+        if lo >= hi:
+            continue
+        source_dates = dates[lo:hi]
+        cal_pos = np.searchsorted(calendar64, source_dates)
+        ok = cal_pos < len(calendar64)
+        source_rows = lo + np.flatnonzero(ok)
+        cal_pos = cal_pos[ok]
+        if len(cal_pos) == 0:
+            continue
+        source_cols_all = np.searchsorted(wide["permnos"], wanted)
+        in_range = source_cols_all < len(wide["permnos"])
+        col_ok = np.zeros(len(wanted), dtype=bool)
+        col_ok[in_range] = wide["permnos"][source_cols_all[in_range]] == wanted[in_range]
+        if not col_ok.any():
+            continue
+        dest_cols = np.flatnonzero(col_ok)
+        source_cols = source_cols_all[col_ok]
+        _copy_dense_slice_kernel(wide[column], out, source_rows, source_cols, cal_pos, dest_cols)
+    return out
+
+
+
+@numba.njit(cache=True)
+def _quote_extract_kernel(date_days, starts, ends, permno_pos, wanted_pos,
+                          day_lookup, prc, bid, ask, high, low,
+                          out_high, out_low, out_bid, out_ask):
+    """Extract quote columns from permno-major year storage."""
+    for j in range(len(wanted_pos)):
+        pos = wanted_pos[j]
+        if pos < 0:
+            continue
+        start = starts[pos]
+        end = ends[pos]
+        for i in range(start, end):
+            day = date_days[i]
+            if day >= 0 and day < len(day_lookup):
+                row = day_lookup[day]
+                if row >= 0:
+                    out_high[row, j] = high[i]
+                    out_low[row, j] = low[i]
+                    out_bid[row, j] = bid[i]
+                    out_ask[row, j] = ask[i]
+
+
+def _quote_year_index(columns: dict[str, np.ndarray]) -> dict:
+    """Permno-major row ranges and arrays of one raw quote year."""
+    permnos = np.ascontiguousarray(columns["permno"], dtype=np.int64)
+    if len(permnos) == 0:
+        return {"permnos": permnos, "starts": permnos, "ends": permnos}
+    if (permnos[1:] < permnos[:-1]).any():
+        raise ValueError("raw quote year is not permno-major")
+    change = np.flatnonzero(permnos[1:] != permnos[:-1]) + 1
+    starts = np.concatenate(([0], change)).astype(np.int64)
+    ends = np.concatenate((change, [len(permnos)])).astype(np.int64)
+    unique = permnos[starts]
+    max_permno = int(unique.max(initial=-1))
+    lookup = np.full(max_permno + 1, -1, dtype=np.int64)
+    lookup[unique] = np.arange(len(unique), dtype=np.int64)
+    raw_dates = columns["date"]
+    dates = (raw_dates.astype("datetime64[D]").astype(np.int64)
+             if raw_dates.dtype.kind == "M" else raw_dates.astype(np.int64))
+    date_days = np.ascontiguousarray(dates)
+    return {
+        "permnos": unique, "starts": starts, "ends": ends, "lookup": lookup,
+        "date_days": date_days,
+        # Rows are permno-major, not globally date sorted: the first/last row cannot
+        # bound the year.  These extrema are the overlap test's actual date range.
+        "first_day": int(date_days.min()) if len(date_days) else 0,
+        "last_day": int(date_days.max()) if len(date_days) else -1,
+        "dlyprc": np.ascontiguousarray(columns["dlyprc"], dtype=np.float64),
+        "dlybid": np.ascontiguousarray(columns["dlybid"], dtype=np.float64),
+        "dlyask": np.ascontiguousarray(columns["dlyask"], dtype=np.float64),
+        "dlyhigh": np.ascontiguousarray(columns["dlyhigh"], dtype=np.float64),
+        "dlylow": np.ascontiguousarray(columns["dlylow"], dtype=np.float64),
+    }
+
+
+def _slice_quote_years(indexed_years: list[dict], calendar, permnos) -> dict[str, np.ndarray]:
+    """Wide high/low/bid/ask matrices direct from permno-major quote years."""
+    calendar_days = pd.DatetimeIndex(calendar).to_numpy().astype("datetime64[D]").astype(np.int64)
+    wanted = np.asarray(permnos, dtype=np.int64)
+    shape = (len(calendar_days), len(wanted))
+    out = {name: np.full(shape, np.nan) for name in ("dlyhigh", "dlylow", "dlybid", "dlyask")}
+    if not len(calendar_days) or not len(wanted):
+        return out
+    lo_day = int(calendar_days[0])
+    span = int(calendar_days[-1] - calendar_days[0] + 1)
+    base_lookup = np.full(span + 2, -1, dtype=np.int64)
+    base_lookup[calendar_days - lo_day] = np.arange(len(calendar_days), dtype=np.int64)
+    for indexed in indexed_years:
+        if len(indexed["date_days"]) == 0:
+            continue
+        first = int(indexed["first_day"])
+        last = int(indexed["last_day"])
+        if last < lo_day or first > calendar_days[-1]:
+            continue
+        # Rebase dates at the first requested day; out-of-window rows are skipped by
+        # the kernel's bounds check before the lookup is read.
+        rebased = indexed["date_days"] - lo_day
+        max_day = int(rebased.max()) + 2 if len(rebased) else 1
+        direct = np.full(max_day + 1, -1, dtype=np.int64)
+        valid = (rebased >= 0) & (rebased < span)
+        direct[rebased[valid]] = base_lookup[rebased[valid]]
+        wanted_pos = indexed["lookup"][wanted] if int(wanted.max(initial=-1)) < len(indexed["lookup"]) else np.full(len(wanted), -1, dtype=np.int64)
+        if int(wanted.max(initial=-1)) >= len(indexed["lookup"]):
+            in_range = wanted < len(indexed["lookup"])
+            wanted_pos = np.full(len(wanted), -1, dtype=np.int64)
+            candidates = np.flatnonzero(in_range)
+            wanted_pos[candidates] = indexed["lookup"][wanted[candidates]]
+        _quote_extract_kernel(
+            rebased, indexed["starts"], indexed["ends"], indexed["lookup"], wanted_pos,
+            direct, indexed["dlyprc"], indexed["dlybid"], indexed["dlyask"],
+            indexed["dlyhigh"], indexed["dlylow"],
+            out["dlyhigh"], out["dlylow"], out["dlybid"], out["dlyask"],
+        )
+    return out
+
 # --------------------------------------------------------------------------------------
 # Panel access
 # --------------------------------------------------------------------------------------
+_COST_PANEL_DIR = PROCESSED_DIR.parents[1] / "cost_panels"
+
+
+def _panel_cache_valid(directory: Path, source: Path) -> bool:
+    """Whether a memory-mapped panel cache matches its source parquet exactly by identity."""
+    try:
+        meta = json.loads((directory / "source.json").read_text())
+        stat = source.stat()
+        return (meta.get("size") == stat.st_size and meta.get("mtime_ns") == stat.st_mtime_ns)
+    except (OSError, json.JSONDecodeError):
+        return False
+
+
+def _write_panel_cache(directory: Path, source: Path, arrays: dict[str, np.ndarray]) -> None:
+    """Atomically write one year's arrays as individually memory-mappable ``.npy`` files."""
+    import fcntl
+
+    directory.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = directory.parent / f".{directory.name}.lock"
+    with lock_path.open("w") as lock_handle:
+        fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX)
+        # Another shard may have built the same boundary year while this one read its
+        # source parquet.  In that common case there is nothing left to write.
+        if _panel_cache_valid(directory, source):
+            return
+        tmp = Path(tempfile.mkdtemp(prefix=f".{directory.name}-", dir=directory.parent))
+        try:
+            for name, array in arrays.items():
+                with (tmp / f"{name}.npy").open("wb") as handle:
+                    np.save(handle, array)
+            stat = source.stat()
+            (tmp / "source.json").write_text(json.dumps({"size": stat.st_size, "mtime_ns": stat.st_mtime_ns}))
+            if directory.exists():
+                shutil.rmtree(directory)
+            os.replace(tmp, directory)
+        except BaseException:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise
+
+
+def _mmap_panel_arrays(directory: Path, names: tuple[str, ...]) -> dict[str, np.ndarray]:
+    """Read-only memory maps of one cached panel; no array payload copy or decompression."""
+    return {
+        name: np.load(directory / f"{name}.npy", mmap_mode="r", allow_pickle=False)
+        for name in names
+    }
+
+
 _QUOTE_COLUMNS = ["permno", "date", "dlyprc", "dlybid", "dlyask", "dlyhigh", "dlylow"]
 _QUOTE_RAW_COLUMNS = ["permno", "dlycaldt", "dlyprc", "dlybid", "dlyask", "dlyhigh", "dlylow"]
 # Consecutive cohorts share almost all of their roughly fifteen-month quote window.
 # Three years are the most such a window can touch; this is per shard worker.
-_QUOTE_YEAR_CACHE: OrderedDict[tuple, pd.DataFrame] = OrderedDict()
+_QUOTE_YEAR_CACHE: OrderedDict[tuple, tuple] = OrderedDict()
 _QUOTE_YEAR_CACHE_SIZE = 3
 
 
@@ -439,26 +683,48 @@ def _empty_quote_frame() -> pd.DataFrame:
     })
 
 
-def _quote_year_frame(path: Path, year: int) -> pd.DataFrame:
-    """One raw year's quote columns, cached by file identity in this process."""
+def _quote_year_frame(path: Path, year: int) -> tuple:
+    """One raw year's quote columns, cached as memory-mapped NumPy arrays."""
     stat = path.stat()
     key = (str(path.resolve()), year, stat.st_size, stat.st_mtime_ns)
     hit = _QUOTE_YEAR_CACHE.get(key)
     if hit is not None:
         _QUOTE_YEAR_CACHE.move_to_end(key)
         return hit
-    import pyarrow.parquet as pq
 
-    frame = pq.read_table(path, columns=_QUOTE_RAW_COLUMNS).to_pandas(self_destruct=True)
-    frame = frame.rename(columns={"dlycaldt": "date"})
-    frame["date"] = frame["date"].astype("datetime64[ns]")
-    frame = frame.loc[:, _QUOTE_COLUMNS]
+    cache_dir = _COST_PANEL_DIR / "quotes" / str(year)
+    names = ("permno", "date", "dlyprc", "dlybid", "dlyask", "dlyhigh", "dlylow")
+    if _panel_cache_valid(cache_dir, path):
+        columns = _mmap_panel_arrays(cache_dir, names)
+    else:
+        import pyarrow.parquet as pq
+
+        table = pq.read_table(path, columns=_QUOTE_RAW_COLUMNS)
+
+        def column(name: str) -> np.ndarray:
+            return np.ascontiguousarray(table[name].combine_chunks().to_numpy(zero_copy_only=False))
+
+        date = column("dlycaldt").astype("datetime64[D]").astype(np.int64)
+        columns = {
+            "permno": column("permno"), "date": date,
+            "dlyprc": column("dlyprc"), "dlybid": column("dlybid"),
+            "dlyask": column("dlyask"), "dlyhigh": column("dlyhigh"),
+            "dlylow": column("dlylow"),
+        }
+        try:
+            _write_panel_cache(cache_dir, path, columns)
+            columns = _mmap_panel_arrays(cache_dir, names)
+        except OSError:
+            # Cache generation must never make the cost run fail; uncached arrays are exact.
+            pass
+
+    cached = (None, _quote_year_index(columns))
     for stale_key in [k for k in _QUOTE_YEAR_CACHE if k[:2] == key[:2]]:
         _QUOTE_YEAR_CACHE.pop(stale_key, None)
-    _QUOTE_YEAR_CACHE[key] = frame
+    _QUOTE_YEAR_CACHE[key] = cached
     while len(_QUOTE_YEAR_CACHE) > _QUOTE_YEAR_CACHE_SIZE:
         _QUOTE_YEAR_CACHE.popitem(last=False)
-    return frame
+    return cached
 
 
 def read_quotes(start, end, permnos) -> pd.DataFrame:
@@ -477,26 +743,39 @@ def read_quotes(start, end, permnos) -> pd.DataFrame:
     if wanted.empty or not files:
         return _empty_quote_frame()
     pieces = []
+    start_day = np.datetime64(start_ts.date()).astype("datetime64[D]").astype(np.int64)
+    end_day = np.datetime64(end_ts.date()).astype("datetime64[D]").astype(np.int64)
     for path in files:
-        frame = _quote_year_frame(path, int(path.stem))
-        rows = frame.loc[
-            frame["permno"].isin(wanted)
-            & frame["date"].between(start_ts, end_ts, inclusive="both")
-        ]
-        if not rows.empty:
-            pieces.append(rows)
+        _frame, indexed = _quote_year_frame(path, int(path.stem))
+        row_permnos = np.repeat(indexed["permnos"], indexed["ends"] - indexed["starts"])
+        keep = (
+            np.isin(row_permnos, wanted.to_numpy(np.int64))
+            & (indexed["date_days"] >= start_day)
+            & (indexed["date_days"] <= end_day)
+        )
+        rows = np.flatnonzero(keep)
+        if len(rows):
+            pieces.append(pd.DataFrame({
+                "permno": row_permnos[rows],
+                "date": indexed["date_days"][rows].astype("datetime64[D]").astype("datetime64[ns]"),
+                "dlyprc": indexed["dlyprc"][rows],
+                "dlybid": indexed["dlybid"][rows],
+                "dlyask": indexed["dlyask"][rows],
+                "dlyhigh": indexed["dlyhigh"][rows],
+                "dlylow": indexed["dlylow"][rows],
+            }))
     if not pieces:
         return _empty_quote_frame()
     return pd.concat(pieces, ignore_index=True, copy=False)
 
 
 _RETURN_COLUMNS = ["permno", "date", "ret"]
-_RETURN_YEAR_CACHE: OrderedDict[tuple, pd.DataFrame] = OrderedDict()
+_RETURN_YEAR_CACHE: OrderedDict[tuple, tuple] = OrderedDict()
 _RETURN_YEAR_CACHE_SIZE = 3
 
 
-def _return_year_frame(year: int) -> pd.DataFrame:
-    """One processed year's return columns, sorted once and cached per worker."""
+def _return_year_frame(year: int) -> tuple:
+    """One processed year's dense return matrix as a memory-mapped cache."""
     path = PROCESSED_DIR / f"{year}.parquet"
     stat = path.stat()
     key = (str(path.resolve()), year, stat.st_size, stat.st_mtime_ns)
@@ -504,17 +783,37 @@ def _return_year_frame(year: int) -> pd.DataFrame:
     if hit is not None:
         _RETURN_YEAR_CACHE.move_to_end(key)
         return hit
-    import pyarrow.parquet as pq
 
-    frame = pq.read_table(path, columns=_RETURN_COLUMNS).to_pandas(self_destruct=True)
-    frame["date"] = frame["date"].astype("datetime64[ns]")
-    frame = frame.sort_values(["date", "permno"], kind="stable").reset_index(drop=True)
+    cache_dir = _COST_PANEL_DIR / "returns" / str(year)
+    names = ("dates", "permnos", "ret")
+    if _panel_cache_valid(cache_dir, path):
+        arrays = _mmap_panel_arrays(cache_dir, names)
+        dense = {"dates": arrays["dates"], "permnos": arrays["permnos"], "ret": arrays["ret"]}
+    else:
+        import pyarrow.parquet as pq
+
+        table = pq.read_table(path, columns=_RETURN_COLUMNS)
+
+        def column(name: str) -> np.ndarray:
+            return np.ascontiguousarray(table[name].combine_chunks().to_numpy(zero_copy_only=False))
+
+        dense = _dense_year_fast(column("date"), column("permno"), year, {"ret": column("ret")})
+        try:
+            _write_panel_cache(cache_dir, path, {
+                "dates": dense["dates"], "permnos": dense["permnos"], "ret": dense["ret"]
+            })
+            arrays = _mmap_panel_arrays(cache_dir, names)
+            dense = {"dates": arrays["dates"], "permnos": arrays["permnos"], "ret": arrays["ret"]}
+        except OSError:
+            pass
+
+    cached = (None, dense)
     for stale_key in [k for k in _RETURN_YEAR_CACHE if k[:2] == key[:2]]:
         _RETURN_YEAR_CACHE.pop(stale_key, None)
-    _RETURN_YEAR_CACHE[key] = frame
+    _RETURN_YEAR_CACHE[key] = cached
     while len(_RETURN_YEAR_CACHE) > _RETURN_YEAR_CACHE_SIZE:
         _RETURN_YEAR_CACHE.popitem(last=False)
-    return frame
+    return cached
 
 
 def read_returns(start, end, permnos) -> pd.DataFrame:
@@ -532,7 +831,10 @@ def read_returns(start, end, permnos) -> pd.DataFrame:
         path = PROCESSED_DIR / f"{year}.parquet"
         if not path.exists():
             continue
-        frame = _return_year_frame(year)
+        import pyarrow.parquet as pq
+
+        frame = pq.read_table(path, columns=_RETURN_COLUMNS).to_pandas(self_destruct=True)
+        frame["date"] = frame["date"].astype("datetime64[ns]")
         rows = frame.loc[
             frame["permno"].isin(wanted)
             & frame["date"].between(start_ts, end_ts, inclusive="both")
@@ -542,6 +844,13 @@ def read_returns(start, end, permnos) -> pd.DataFrame:
     if not pieces:
         return pd.DataFrame(columns=_RETURN_COLUMNS)
     return pd.concat(pieces, ignore_index=True, copy=False)
+
+
+# Panel accessor identity is a deliberate test seam.  Production uses the dense yearly
+# caches below; monkeypatched accessors switch cohort construction back to the exact
+# long-frame reference path.
+_DEFAULT_READ_RETURNS = read_returns
+_DEFAULT_READ_QUOTES = read_quotes
 
 
 # --------------------------------------------------------------------------------------
@@ -559,6 +868,31 @@ def _wide(frame: pd.DataFrame, dates, permnos, column: str) -> np.ndarray:
     keep = (rows >= 0) & (cols >= 0)
     wide[rows[keep], cols[keep]] = frame[column].to_numpy(dtype=float)[keep]
     return wide
+
+
+
+def spread_panel_arrays(high: np.ndarray, low: np.ndarray, bid: np.ndarray,
+                        ask: np.ndarray, formation: np.ndarray, dates, permnos,
+                        sources=SPREAD_SOURCES) -> tuple[np.ndarray, np.ndarray]:
+    """``spread_panel`` estimator combination from already-wide inputs."""
+    unknown = [name for name in sources if name not in SPREAD_SOURCES]
+    if unknown:
+        raise ValueError(f"unknown spread sources {unknown}; known: {SPREAD_SOURCES}")
+    shape = (len(pd.DatetimeIndex(dates)), len(permnos))
+    roll = roll_spread(formation) if formation.size else np.full(len(permnos), np.nan)
+    estimates = {
+        "crsp_quoted": quoted_spread(bid, ask),
+        "corwin_schultz": corwin_schultz_spread(high, low),
+        "roll": np.broadcast_to(roll, shape),
+    }
+    spread = np.zeros(shape)
+    source = np.full(shape, -1, dtype=np.int8)
+    for name in sources:
+        value = estimates[name]
+        take = (source < 0) & np.isfinite(value)
+        spread[take] = value[take]
+        source[take] = SPREAD_SOURCES.index(name)
+    return spread, source
 
 
 def spread_panel(quotes: pd.DataFrame, formation_returns: pd.DataFrame, dates,
@@ -888,7 +1222,6 @@ def _portfolio_day_series(values: dict, dollars: dict, masks: dict[str, np.ndarr
     long_start, long_end = values["long_start"], values["long_end"]
     short_start, short_end = values["short_start"], values["short_end"]
     position = values["short_position_start"]
-    payoff = (long_end - long_start) - (short_end - short_start)
     stock_return = _safe_ratio(short_end - short_start, short_start)
     weight = _safe_ratio(position, short_start)
     accrual_dates = pd.DatetimeIndex(month_end["date"])
@@ -900,42 +1233,52 @@ def _portfolio_day_series(values: dict, dollars: dict, masks: dict[str, np.ndarr
         n_selected = int(selected.get(name, 0))
         if n_selected <= 0:
             continue
+        # Boolean selection copies the chosen rows in input order.  Copying those rows
+        # once preserves both the values and the reduction order of the reference
+        # expressions while avoiding a dozen repeated full-width temporary arrays.
+        ls = long_start[mask]
+        le = long_end[mask]
+        ss = short_start[mask]
+        se = short_end[mask]
+        pos = position[mask]
+        stock_sel = stock_return[mask]
+        weight_sel = weight[mask]
+        spread_l = dollars["spread_long"][mask]
+        spread_s = dollars["spread_short"][mask]
+        commission_l = dollars["commission_long"][mask]
+        commission_s = dollars["commission_short"][mask]
+        borrow_s = dollars["borrow_short"][mask]
+        accrual_sel = accrual_dollars[:, mask] if accrual_dollars.size else accrual_dollars
+
         accruals = []
         for i, t in enumerate(source_days):
-            day_dollars = accrual_dollars[i]
-            committed = float(day_dollars[mask].sum()) / n_selected
-            short_book = float(position[mask, t].sum())
-            numerator = float((day_dollars[mask] * weight[mask, t]).sum())
+            day_dollars = accrual_sel[i]
+            committed = float(day_dollars.sum()) / n_selected
+            short_book_accrual = float(pos[:, t].sum())
+            numerator = float((day_dollars * weight_sel[:, t]).sum())
             accruals.append(
                 (accrual_dates[i], int(t), committed,
-                 numerator / short_book if short_book > 0 else 0.0)
+                 numerator / short_book_accrual if short_book_accrual > 0 else 0.0)
             )
+        payoff_sel = (le - ls) - (se - ss)
         out[(name, "committed")] = {
-            "gross": payoff[mask].sum(axis=0) / n_selected,
-            "spread": (dollars["spread_long"][mask] + dollars["spread_short"][mask]).sum(axis=0)
-            / n_selected,
-            "commission": (
-                dollars["commission_long"][mask] + dollars["commission_short"][mask]
-            ).sum(axis=0) / n_selected,
-            "borrow": dollars["borrow_short"][mask].sum(axis=0) / n_selected,
+            "gross": payoff_sel.sum(axis=0) / n_selected,
+            "spread": (spread_l + spread_s).sum(axis=0) / n_selected,
+            "commission": (commission_l + commission_s).sum(axis=0) / n_selected,
+            "borrow": borrow_s.sum(axis=0) / n_selected,
             "month_end": accruals,
         }
-        long_book = long_start[mask].sum(axis=0)
-        short_book = short_start[mask].sum(axis=0)
-        short_position = position[mask].sum(axis=0)
+        long_book = ls.sum(axis=0)
+        short_book = ss.sum(axis=0)
+        short_position = pos.sum(axis=0)
         out[(name, "employed")] = {
-            "long_gross": _safe_ratio((long_end - long_start)[mask].sum(axis=0), long_book),
-            "short_gross": _safe_ratio(
-                (position[mask] * stock_return[mask]).sum(axis=0), short_position),
-            "long_spread": _safe_ratio(dollars["spread_long"][mask].sum(axis=0), long_book),
-            "long_commission": _safe_ratio(
-                dollars["commission_long"][mask].sum(axis=0), long_book),
-            "short_spread": _safe_ratio(
-                (dollars["spread_short"][mask] * weight[mask]).sum(axis=0), short_position),
-            "short_commission": _safe_ratio(
-                (dollars["commission_short"][mask] * weight[mask]).sum(axis=0), short_position),
-            "short_borrow": _safe_ratio(
-                (dollars["borrow_short"][mask] * weight[mask]).sum(axis=0), short_position),
+            "long_gross": _safe_ratio((le - ls).sum(axis=0), long_book),
+            "short_gross": _safe_ratio((pos * stock_sel).sum(axis=0), short_position),
+            "long_spread": _safe_ratio(spread_l.sum(axis=0), long_book),
+            "long_commission": _safe_ratio(commission_l.sum(axis=0), long_book),
+            "short_spread": _safe_ratio((spread_s * weight_sel).sum(axis=0), short_position),
+            "short_commission": _safe_ratio((commission_s * weight_sel).sum(axis=0), short_position),
+            "short_borrow": _safe_ratio((borrow_s * weight_sel).sum(axis=0), short_position),
             # The engine counts a position open while either leg's raw value is positive.
             "live": (long_book > 0) | (short_book > 0),
             "month_end": accruals,
@@ -955,6 +1298,87 @@ def _gross_months(series: dict, cal, capital: str) -> set:
     return set(periods[np.asarray(series["live"], dtype=bool)])
 
 
+@numba.njit(cache=True, error_model="numpy")
+def _compound_monthly_kernel(values, periods):
+    """Chronologically sorted month products in input row order within each month."""
+    if values.shape[0] == 0:
+        return np.empty(0, dtype=np.int64), np.empty(0), np.empty(0, dtype=np.int64)
+    lo = periods[0]
+    hi = periods[0]
+    for i in range(periods.shape[0]):
+        lo = min(lo, periods[i])
+        hi = max(hi, periods[i])
+    size = int(hi - lo + 1)
+    prod = np.ones(size)
+    present = np.zeros(size, dtype=np.bool_)
+    for i in range(values.shape[0]):
+        if not np.isnan(values[i]):
+            slot = int(periods[i] - lo)
+            prod[slot] *= 1.0 + values[i]
+            present[slot] = True
+    count = 0
+    for i in range(size):
+        if present[i]:
+            count += 1
+    keys = np.empty(count, dtype=np.int64)
+    out = np.empty(count)
+    at = 0
+    for i in range(size):
+        if present[i]:
+            keys[at] = i + lo
+            out[at] = prod[i] - 1.0
+            at += 1
+    return keys, out, np.empty(0, dtype=np.int64)
+
+
+
+@numba.njit(cache=True, error_model="numpy")
+def _compound_monthly_many_kernel(values, periods):
+    """Month products of many same-calendar series, each in input row order."""
+    lo = periods[0]
+    hi = periods[0]
+    for i in range(periods.shape[0]):
+        lo = min(lo, periods[i])
+        hi = max(hi, periods[i])
+    size = int(hi - lo + 1)
+    prod = np.ones((size, values.shape[1]))
+    present = np.zeros((size, values.shape[1]), dtype=np.bool_)
+    for i in range(values.shape[0]):
+        slot = int(periods[i] - lo)
+        for j in range(values.shape[1]):
+            value = values[i, j]
+            if not np.isnan(value):
+                prod[slot, j] *= 1.0 + value
+                present[slot, j] = True
+    return prod, present, lo, hi
+
+
+def _compound_monthly_many(values: np.ndarray, index) -> list[pd.Series]:
+    """Batch form of ``_compound_monthly`` for columns of ``(rows, series)``."""
+    index = pd.DatetimeIndex(index)
+    periods = (index.year.to_numpy() * 12 + index.month.to_numpy() - 1).astype(np.int64)
+    matrix = np.ascontiguousarray(np.asarray(values, dtype=float))
+    prod, present, lo, _hi = _compound_monthly_many_kernel(matrix, periods)
+    out = []
+    indexes: dict[bytes, pd.DatetimeIndex] = {}
+    for j in range(matrix.shape[1]):
+        slots = np.flatnonzero(present[:, j])
+        if len(slots):
+            signature = slots.tobytes()
+            month_index = indexes.get(signature)
+            if month_index is None:
+                keys = slots + lo
+                month_index = pd.DatetimeIndex([
+                    pd.Period(year=int(key) // 12, month=int(key) % 12 + 1, freq="M").to_timestamp(how="end").normalize()
+                    for key in keys
+                ])
+                indexes[signature] = month_index
+            out.append(pd.Series(prod[slots, j] - 1.0, index=month_index, dtype=float))
+        else:
+            out.append(pd.Series(dtype=float))
+    return out
+
+
 def _compound_monthly(values, index) -> pd.Series:
     """``cohort_monthly`` without building a pandas groupby for every scenario.
 
@@ -964,28 +1388,20 @@ def _compound_monthly(values, index) -> pd.Series:
     scenarios and the stress grid), where the groupby fixed cost dominates.
     """
     index = pd.DatetimeIndex(index)
-    products: dict[pd.Period, float] = {}
-    has_value: dict[pd.Period, bool] = {}
     periods = (index.year.to_numpy() * 12 + index.month.to_numpy() - 1).astype(np.int64)
-    for value, period in zip(np.asarray(values, dtype=float), periods):
-        if np.isnan(value):
-            continue
-        period = int(period)
-        if period not in products:
-            products[period] = 1.0
-            has_value[period] = False
-        products[period] *= 1.0 + value
-        has_value[period] = True
-    keys = sorted(period for period in products if has_value[period])
-    month_ends = [
-        pd.Period(year=key // 12, month=key % 12 + 1, freq="M").to_timestamp(how="end").normalize()
-        for key in keys
-    ]
-    return pd.Series(
-        [products[period] - 1.0 for period in keys],
-        index=pd.DatetimeIndex(month_ends),
-        dtype=float,
-    )
+    keys_arr, values_out, _ = _compound_monthly_kernel(
+        np.asarray(values, dtype=float), periods)
+    keys = [int(key) for key in keys_arr]
+    if len(keys):
+        return pd.Series(
+            values_out,
+            index=pd.DatetimeIndex([
+                pd.Period(year=key // 12, month=key % 12 + 1, freq="M").to_timestamp(how="end").normalize()
+                for key in keys
+            ]),
+            dtype=float,
+        )
+    return pd.Series(dtype=float)
 
 
 def scenario_monthly(series: dict, cal, capital: str, spread_scale: float = 1.0,
@@ -1051,6 +1467,98 @@ def scenario_monthly(series: dict, cal, capital: str, spread_scale: float = 1.0,
         index.append(pd.DatetimeIndex(extra_index)),
     )
     return long_month - short_month
+
+
+
+def scenario_monthly_batch(series_by_key: dict, cal, scenarios: list[tuple]) -> dict:
+    """Many scenario series through one compounding pass where exactness allows it.
+
+    Every column uses the same daily rows followed by the same month-end accrual rows,
+    exactly as the scalar ``scenario_monthly`` concatenation.  The rare fallback case --
+    an accrual whose month has no gross row for that capital -- is deliberately left to
+    the scalar path because its compounding order is different.
+    """
+    index = pd.DatetimeIndex(cal)
+    out = {(label, key): None for label, _scales in scenarios for key in series_by_key}
+    blocks = []
+    columns = []
+    slow = []
+    signatures = [
+        tuple(date for date, *_rest in series.get("month_end", ()))
+        for series in series_by_key.values()
+    ]
+    shared_extras = len(set(signatures)) <= 1
+    extra_count = len(signatures[0]) if signatures else 0
+    extra_index = list(signatures[0]) if signatures else []
+    for key, series in series_by_key.items():
+        capital = key[1]
+        present = _gross_months(series, cal, capital)
+        extras = series.get("month_end", ())
+        fallback = (not shared_extras) or any(
+            date.to_period("M") not in present for date, *_rest in extras)
+        if fallback:
+            slow.append((key, series))
+            continue
+        for label, scales in scenarios:
+            spread_scale, commission_scale, borrow_scale = scales
+            if capital == "committed":
+                daily = (
+                    series["gross"]
+                    - spread_scale * series["spread"]
+                    - commission_scale * series["commission"]
+                    - borrow_scale * series["borrow"]
+                )
+                extra_values = [-borrow_scale * committed
+                                for _date, _source_day, committed, _employed in extras]
+                block = np.concatenate([daily, np.asarray(extra_values, dtype=float)])
+                blocks.append(block)
+                columns.append(("single", label, key, None))
+            else:
+                live = np.asarray(series["live"], dtype=bool)
+                long_daily = (
+                    series["long_gross"]
+                    - spread_scale * series["long_spread"]
+                    - commission_scale * series["long_commission"]
+                )
+                short_daily = (
+                    series["short_gross"]
+                    + spread_scale * series["short_spread"]
+                    + commission_scale * series["short_commission"]
+                    + borrow_scale * series["short_borrow"]
+                )
+                blocks.append(np.concatenate([
+                    np.where(live, long_daily, np.nan),
+                    np.full(extra_count, np.nan),
+                ]))
+                columns.append(("long", label, key, None))
+                extra_values = [borrow_scale * employed
+                                for _date, _source_day, _committed, employed in extras]
+                blocks.append(np.concatenate([
+                    np.where(live, short_daily, np.nan),
+                    np.asarray(extra_values, dtype=float),
+                ]))
+                columns.append(("short", label, key, None))
+    if blocks:
+        matrix = np.column_stack(blocks)
+        compounded = _compound_monthly_many(matrix, index.append(pd.DatetimeIndex(extra_index)))
+        monthly: dict[tuple, pd.Series] = {}
+        for column, series in zip(columns, compounded, strict=True):
+            kind, label, key, _none = column
+            if kind == "single":
+                out[(label, key)] = series
+            elif kind == "long":
+                monthly[(label, key, "long")] = series
+            else:
+                monthly[(label, key, "short")] = series
+        for label, _scales in scenarios:
+            for key, series in series_by_key.items():
+                if (key[1] == "employed" and out[(label, key)] is None
+                        and (label, key, "long") in monthly):
+                    out[(label, key)] = monthly[(label, key, "long")] - monthly[(label, key, "short")]
+    for key, series in slow:
+        for label, scales in scenarios:
+            out[(label, key)] = scenario_monthly(series, cal, key[1], *scales)
+    return out
 
 
 def _unit_spread_monthly(series: dict, cal, capital: str) -> pd.Series:
@@ -1120,6 +1628,7 @@ def trade_costs(
     masks: dict[str, np.ndarray] | None = None,
     *,
     cal,
+    include_daily: bool = True,
 ) -> dict:
     """Per-trade and per-portfolio-per-day costs of one cohort's trades.
 
@@ -1161,7 +1670,7 @@ def trade_costs(
     daily = {
         name: {key: dollars[key][mask].sum(axis=0) for key in COST_KEYS}
         for name, mask in masks.items()
-    }
+    } if include_daily else {}
     if len(trades) == 0:
         return {
             "per_trade": pd.DataFrame({column: np.zeros(0) for column in columns}),
@@ -1380,25 +1889,60 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
 
     form_start = start - pd.DateOffset(months=12)
     form_end = start - pd.DateOffset(days=1)
-    # Formation and trading are contiguous windows over mostly the same yearly
-    # files.  One scan feeds both; the split and pivots below are unchanged.
-    panel_returns = read_returns(form_start, cal[-1], permnos)
+    # Formation, trading and quotes come straight from dense per-worker year
+    # matrices.  This is the same stock-day data the long-frame scans fed to the
+    # pivots; extraction is indexing only, so every estimator sees identical values.
     formation_cal = trading_calendar(form_start, form_end)
-    formation = panel_returns[
-        (panel_returns["date"] <= pd.Timestamp(form_end))
-        & panel_returns["date"].isin(formation_cal)
+    return_years = [
+        _return_year_frame(year)[1]
+        for year in range(pd.Timestamp(form_start).year, pd.Timestamp(cal[-1]).year + 1)
+        if (PROCESSED_DIR / f"{year}.parquet").exists()
     ]
-    trading = panel_returns[panel_returns["date"] >= pd.Timestamp(cal[0])]
-    quotes = read_quotes(extended[0], cal[-1], permnos)
-
-    spread_ext, source_ext = spread_panel(
-        quotes, formation, extended, permnos,
-        sources=tuple(cfg.get("spread_sources", SPREAD_SOURCES)),
-        formation_dates=formation_cal,
+    formation = _slice_dense_years(return_years, formation_cal, permnos, "ret")
+    quote_years = []
+    for year in range(pd.Timestamp(extended[0]).year, pd.Timestamp(cal[-1]).year + 1):
+        path = RAW_DAILY_DIR / f"{year}.parquet"
+        if path.exists():
+            quote_years.append(_quote_year_frame(path, year)[1])
+    arrays = _slice_quote_years(quote_years, extended, permnos)
+    dense_missing = (
+        read_returns is not _DEFAULT_READ_RETURNS
+        or read_quotes is not _DEFAULT_READ_QUOTES
+        or not np.isfinite(formation).any()
+        or all(
+            not np.isfinite(arrays[name]).any()
+            for name in ("dlyhigh", "dlylow", "dlybid", "dlyask")
+        )
     )
+    if dense_missing:
+        # Unit tests and external callers can legitimately use cohorts whose permnos are
+        # not in the repository's real panels.  The long-frame accessors remain the exact
+        # compatibility path for that case; production cohorts take the dense path above.
+        panel_returns = read_returns(form_start, cal[-1], permnos)
+        formation_returns = panel_returns[
+            (panel_returns["date"] <= pd.Timestamp(form_end))
+            & panel_returns["date"].isin(formation_cal)
+        ]
+        trading_returns = panel_returns[panel_returns["date"] >= pd.Timestamp(cal[0])]
+        quotes = read_quotes(extended[0], cal[-1], permnos)
+        spread_ext, source_ext = spread_panel(
+            quotes, formation_returns, extended, permnos,
+            sources=tuple(cfg.get("spread_sources", SPREAD_SOURCES)),
+            formation_dates=formation_cal,
+        )
+        returns = _wide(trading_returns, cal, permnos, "ret")
+    else:
+        # pandas' pivot/reindex passes a Fortran-ordered formation matrix to Roll;
+        # covariance summation is float-order sensitive, so keep that layout exactly.
+        formation = np.asfortranarray(formation)
+        spread_ext, source_ext = spread_panel_arrays(
+            arrays["dlyhigh"], arrays["dlylow"], arrays["dlybid"], arrays["dlyask"],
+            formation, extended, permnos,
+            sources=tuple(cfg.get("spread_sources", SPREAD_SOURCES)),
+        )
+        returns = _slice_dense_years(return_years, cal, permnos, "ret")
     spread = spread_ext[offset:]
     source = source_ext[offset:]
-    returns = _wide(trading, cal, permnos, "ret")
 
     commission_bp = commission_one_way_bp(cal, cfg["commission_one_way_bp"])
     borrow_bp = 0.0 if zero_costs else base_fee
@@ -1409,6 +1953,7 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
     costs = trade_costs(
         frame, spread, returns, commission_bp, borrow_bp,
         float(cfg["borrow_fee_day_count"]), masks=masks, cal=cal,
+        include_daily=False,
     )
     result["trades"][1] = frame.join(costs["per_trade"])
     result["payoff_error"] = float(
@@ -1432,12 +1977,11 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
         "S2": (1.0, 1.0, 0.0),
         "S3": (1.0, 1.0, 1.0),
     }
+    scenario_specs = [(label, scales) for label, scales in scenarios.items()]
+    batched = scenario_monthly_batch(day_series, cal, scenario_specs)
     monthly_rows = {
-        label: {
-            key: scenario_monthly(value, cal, key[1], *scales)
-            for key, value in day_series.items()
-        }
-        for label, scales in scenarios.items()
+        label: {key: batched[(label, key)] for key in day_series}
+        for label, _scales in scenario_specs
     }
     result["gross"] = monthly_rows["gross"]
     result["net"] = {"S1": monthly_rows["gross"], "S2": monthly_rows["S2"],
@@ -1477,13 +2021,18 @@ def cohort_costs(cohort_dir: Path, cohort: str, cfg: dict, zero_costs: bool = Fa
             )
         result["unit_spread"][key] = exposure
 
+    stress_specs = []
+    stress_keys = []
     for multiplier in result["stress_multipliers"]:
         for fee in result["stress_fees"]:
             borrow_scale = float(fee) / base_fee if base_fee else 0.0
-            for key, value in day_series.items():
-                result["stress"][(float(multiplier), float(fee), *key)] = scenario_monthly(
-                    value, cal, key[1], float(multiplier), 1.0, borrow_scale
-                )
+            stress_specs.append(((float(multiplier), float(fee)),
+                                 (float(multiplier), 1.0, borrow_scale)))
+            stress_keys.append((float(multiplier), float(fee)))
+    stress_batched = scenario_monthly_batch(day_series, cal, stress_specs)
+    for multiplier, fee in stress_keys:
+        for key in day_series:
+            result["stress"][(multiplier, fee, *key)] = stress_batched[((multiplier, fee), key)]
     return result
 
 
@@ -1665,24 +2214,68 @@ def _figure(frames: dict, path: Path, label: str) -> Path:
     return path
 
 
+def _pack_series(series) -> tuple[np.ndarray, np.ndarray]:
+    """Compact, pickle-friendly representation of a monthly series.
+
+    ``gross`` and ``net['S1']`` intentionally share one dictionary in ``cohort_costs``;
+    packing therefore has to be idempotent rather than assume a Series twice.
+    """
+    if not isinstance(series, pd.Series):
+        return series
+    return (series.index.to_numpy(), series.to_numpy(float))
+
+
+def _series_parts(value) -> tuple[pd.DatetimeIndex, np.ndarray]:
+    """Datetime index and values of either a Series or its packed representation."""
+    if isinstance(value, pd.Series):
+        return pd.DatetimeIndex(value.index), value.to_numpy(float)
+    index, values = value
+    return pd.DatetimeIndex(index), np.asarray(values, dtype=float)
+
+
+def _unpack_series(value) -> pd.Series:
+    """Rebuild a Series only where scalar timestamp arithmetic needs one."""
+    if isinstance(value, pd.Series):
+        return value
+    index, values = _series_parts(value)
+    return pd.Series(values, index=index, dtype=float)
+
+
+def _pack_result_series(info: dict) -> None:
+    """Replace per-cohort monthly Series in a shard result by array pairs."""
+    for by_key in info["net"].values():
+        for key, series in list(by_key.items()):
+            by_key[key] = _pack_series(series)
+    for key, series in list(info["gross"].items()):
+        info["gross"][key] = _pack_series(series)
+    for key, series in list(info["stress"].items()):
+        info["stress"][key] = _pack_series(series)
+    for key, series in list(info["unit_spread"].items()):
+        info["unit_spread"][key] = _pack_series(series)
+
+
 def _strategy_rows(rows: dict, end_ts: pd.Timestamp) -> pd.Series:
-    """Overlap-average per-cohort monthly rows, the same call that builds gross."""
+    """Overlap-average per-cohort monthly rows in exact cohort/month insertion order."""
     if not rows:
         return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
-    frame = pd.concat(
-        [
-            pd.DataFrame(
-                {
-                    "cohort": cohort_key,
-                    "month_end": pd.DatetimeIndex(series.index),
-                    "ret": series.to_numpy(float),
-                }
-            )
-            for cohort_key, series in rows.items()
-        ],
-        ignore_index=True,
+    buckets: dict[pd.Timestamp, list[float]] = defaultdict(list)
+    for value in rows.values():
+        if isinstance(value, pd.Series):
+            iterator = value.items()
+        else:
+            index, values = value
+            iterator = zip(index, values)
+        for ts, val in iterator:
+            if pd.notna(val):
+                buckets[pd.Timestamp(ts)].append(float(val))
+    if not buckets:
+        return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+    idx = sorted(buckets)
+    out = pd.Series(
+        [float(np.mean(buckets[ts])) for ts in idx],
+        index=pd.DatetimeIndex(idx), dtype=float,
     )
-    return strategy_series(frame, end_ts)
+    return out[out.index <= end_ts]
 
 
 @dataclass
@@ -1759,17 +2352,28 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
     shard_dir: Path | None = None
     try:
         if workers > 1:
-            shard_dir = _run_shards(cohorts_root, cohorts, cfg, zero_costs, workers, label)
-            infos = _shard_results(shard_dir, cohorts)
+            merged = 0
+
+            def consume(cohort: str, info: dict) -> None:
+                nonlocal merged
+                _accumulate_cohort(state, cohort, info)
+                merged += 1
+                if merged % 50 == 0:
+                    print(f"  {merged}/{len(cohorts)} cohorts", flush=True)
+
+            shard_dir = _run_shards(cohorts_root, cohorts, cfg, zero_costs, workers, label,
+                                    consume=consume)
+            infos = iter(())
         else:
             infos = (
                 cohort_costs(cohorts_root / cohort, cohort, cfg, zero_costs=zero_costs)
                 for cohort in cohorts
             )
-        for index, (cohort, info) in enumerate(zip(cohorts, infos, strict=True), start=1):
-            _accumulate_cohort(state, cohort, info)
-            if index % 50 == 0:
-                print(f"  {index}/{len(cohorts)} cohorts", flush=True)
+        if workers == 1:
+            for index, (cohort, info) in enumerate(zip(cohorts, infos, strict=True), start=1):
+                _accumulate_cohort(state, cohort, info)
+                if index % 50 == 0:
+                    print(f"  {index}/{len(cohorts)} cohorts", flush=True)
     finally:
         if shard_dir is not None:
             shutil.rmtree(shard_dir, ignore_errors=True)
@@ -1891,14 +2495,38 @@ def run(cohorts_root: Path, start: str, end: str, label: str,
 # --------------------------------------------------------------------------------------
 # Shard workers: the same cohort_costs, one child per shard
 # --------------------------------------------------------------------------------------
-def _shard_cohorts(cohorts: list[str], workers: int) -> list[list[str]]:
-    """Deal the cohorts into small round-robin shards, as the runner deals its cohorts."""
-    size = max(1, min(SHARD_COHORTS, -(-len(cohorts) // (max(1, workers) * 4))))
-    count = max(1, -(-len(cohorts) // size))
-    batches: list[list[str]] = [[] for _ in range(count)]
-    for index, cohort in enumerate(cohorts):
-        batches[index % count].append(cohort)
-    return batches
+def _shard_cohorts(cohorts: list[str], workers: int,
+                   cohorts_root: Path | None = None) -> list[list[str]]:
+    """Partition cohorts into contiguous, approximately cost-balanced shards.
+
+    Round-robin shards balance the monotone workload but destroy the per-year panel
+    caches: adjacent cohorts share almost their whole CRSP window, while round-robin
+    neighbours are years apart.  Cohort cost grows with the size of its pair cache, but
+    the vectorized kernels scale sublinearly; a square root of the file size is a better
+    wall-clock proxy than the raw byte count.  Without file sizes (the synthetic test
+    caches), contiguous equal-count blocks still preserve locality and exact coverage.
+    """
+    workers = max(1, min(workers, len(cohorts)))
+    if not cohorts:
+        return []
+    weights = np.ones(len(cohorts))
+    if cohorts_root is not None:
+        for index, cohort in enumerate(cohorts):
+            try:
+                size = (Path(cohorts_root) / cohort / "pairs.parquet").stat().st_size
+                weights[index] = max(1.0, float(size))
+            except OSError:
+                weights[index] = 1
+    total = float(weights.sum())
+    cumulative = np.cumsum(weights)
+    cuts = [0]
+    for shard in range(1, workers):
+        target = total * shard / workers
+        cut = int(np.searchsorted(cumulative, target, side="left"))
+        cut = max(cuts[-1], min(cut, len(cohorts) - (workers - shard)))
+        cuts.append(cut)
+    cuts.append(len(cohorts))
+    return [cohorts[cuts[index]:cuts[index + 1]] for index in range(workers)]
 
 
 def _shard_command(path: Path) -> list[str]:
@@ -1928,7 +2556,7 @@ def _tail(path: Path, lines: int = 20) -> str:
 
 
 def _run_shards(cohorts_root: Path, cohorts: list[str], cfg: dict, zero_costs: bool,
-                workers: int, label: str) -> Path:
+                workers: int, label: str, consume=None) -> Path:
     """Cost the cohorts in at most ``workers`` children, one shard of cohorts per child.
 
     Each child pickles every cohort's ``cohort_costs`` result to ``<cohort>.pkl`` in a
@@ -1939,7 +2567,7 @@ def _run_shards(cohorts_root: Path, cohorts: list[str], cfg: dict, zero_costs: b
     parent = results_dir("costs", "tables").parent
     shard_dir = Path(tempfile.mkdtemp(prefix=f".{label}-shards-", dir=parent))
     payloads: list[tuple[Path, list[str]]] = []
-    for index, batch in enumerate(_shard_cohorts(cohorts, workers)):
+    for index, batch in enumerate(_shard_cohorts(cohorts, workers, cohorts_root)):
         path = shard_dir / f"shard-{index:02d}.json"
         path.write_text(json.dumps({
             "cohorts_root": str(cohorts_root),
@@ -1953,6 +2581,19 @@ def _run_shards(cohorts_root: Path, cohorts: list[str], cfg: dict, zero_costs: b
     running: list[tuple[subprocess.Popen, Path, list[str], Path]] = []
     pending = list(payloads)
     errors: list[str] = []
+    next_result = 0
+
+    def consume_ready() -> None:
+        nonlocal next_result
+        if consume is None:
+            return
+        while next_result < len(cohorts):
+            cohort = cohorts[next_result]
+            if not (shard_dir / f"{cohort}.pkl").exists():
+                break
+            consume(cohort, _read_shard_result(shard_dir, cohort))
+            next_result += 1
+
     try:
         with contextlib.ExitStack() as logs:
             while pending or running:
@@ -1966,6 +2607,7 @@ def _run_shards(cohorts_root: Path, cohorts: list[str], cfg: dict, zero_costs: b
                     running.append((proc, path, batch, log))
                 if not running:
                     break
+                consume_ready()
                 time.sleep(0.1)
                 for entry in list(running):
                     proc, path, batch, log = entry
@@ -1978,6 +2620,7 @@ def _run_shards(cohorts_root: Path, cohorts: list[str], cfg: dict, zero_costs: b
                     errors.append(
                         f"costs shard {path.name} exited {code} for cohorts "
                         f"{', '.join(batch)}; see {log}\n{_tail(log)}")
+            consume_ready()
     except BaseException:
         for proc, _, _, _ in running:
             if proc.poll() is None:
@@ -1987,20 +2630,32 @@ def _run_shards(cohorts_root: Path, cohorts: list[str], cfg: dict, zero_costs: b
     if errors:
         print(f"shard logs kept in {shard_dir}", file=sys.stderr)
         raise RuntimeError(f"{len(errors)} costs shard(s) failed; first:\n{errors[0]}")
+    consume_ready()
+    if consume is not None and next_result != len(cohorts):
+        raise RuntimeError(f"costs shards finished without {len(cohorts) - next_result} cohort result(s)")
     return shard_dir
 
 
+def _read_shard_result(shard_dir: Path, cohort: str) -> dict:
+    """Load one cohort result and its columnar per-trade sidecar."""
+    path = shard_dir / f"{cohort}.pkl"
+    try:
+        with path.open("rb") as handle:
+            info = pickle.load(handle)
+    except (OSError, EOFError, pickle.UnpicklingError) as error:
+        raise RuntimeError(f"costs shard did not write cohort {cohort}: {path}") from error
+    trades_path = shard_dir / f"{cohort}.trades.parquet"
+    if trades_path.exists():
+        info["trades"][1] = pd.read_parquet(trades_path)
+    path.unlink(missing_ok=True)
+    trades_path.unlink(missing_ok=True)
+    return info
+
+
 def _shard_results(shard_dir: Path, cohorts: list[str]):
-    """Load the pickles in the original cohort order, deleting each as it is read."""
+    """Load the results in the original cohort order, deleting each as it is read."""
     for cohort in cohorts:
-        path = shard_dir / f"{cohort}.pkl"
-        try:
-            with path.open("rb") as handle:
-                info = pickle.load(handle)
-        except (OSError, EOFError, pickle.UnpicklingError) as error:
-            raise RuntimeError(f"costs shard did not write cohort {cohort}: {path}") from error
-        path.unlink(missing_ok=True)
-        yield info
+        yield _read_shard_result(shard_dir, cohort)
 
 
 def _run_shard(path: Path) -> int:
@@ -2009,14 +2664,29 @@ def _run_shard(path: Path) -> int:
     root = Path(payload["cohorts_root"])
     output = Path(path).parent
     for cohort in payload["cohorts"]:
+        started = time.time()
         try:
             info = cohort_costs(root / cohort, cohort, payload["cfg"],
                                 zero_costs=bool(payload["zero_costs"]))
         except Exception:
             print(f"costs shard: cohort {cohort} failed", file=sys.stderr, flush=True)
             raise
-        with (output / f"{cohort}.pkl").open("wb") as handle:
+        _pack_result_series(info)
+        trades = info["trades"].get(1)
+        trades_path = output / f"{cohort}.trades.parquet"
+        if trades is not None and not trades.empty:
+            trades_tmp = output / f"{cohort}.trades.parquet.tmp"
+            trades.to_parquet(trades_tmp)
+            os.replace(trades_tmp, trades_path)
+            # Moving the wide cost columns as columnar parquet avoids most of the
+            # pickle/object serialization cost.  The pickle is written last and is
+            # therefore the completion marker for both files.
+            info["trades"][1] = trades.iloc[0:0].copy()
+        pkl_tmp = output / f"{cohort}.pkl.tmp"
+        with pkl_tmp.open("wb") as handle:
             pickle.dump(info, handle, protocol=pickle.HIGHEST_PROTOCOL)
+        os.replace(pkl_tmp, output / f"{cohort}.pkl")
+        print(f"[costed] {cohort} {time.time() - started:.2f}s", flush=True)
     return 0
 
 
@@ -2102,7 +2772,7 @@ def _net_at_breakeven(daily: dict, capital: str, months, spread: float,
     rows = {}
     for cohort_key, (cal, series) in daily.items():
         if cal is None:
-            rows[cohort_key] = series
+            rows[cohort_key] = _unpack_series(series)
         else:
             rows[cohort_key] = scenario_monthly(series, cal, capital, spread, 0.0, 0.0)
     net = _strategy_rows(rows, end_ts)

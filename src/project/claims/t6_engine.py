@@ -402,6 +402,133 @@ def account_rank_books(
     return out
 
 
+
+@numba.njit(cache=True, error_model="numpy")
+def _fused_books_kernel(open_days, close_days, long_ids, short_ids, returns,
+                        trade_rank, n_reps, trade_order, port_lo, port_hi,
+                        pay_sum, long_pay, long_val, short_pay, short_val, n_open):
+    """Accumulate rank-contiguous portfolio books directly from independent positions.
+
+    For a non-overlapping trade log each active position is exactly its rank's book on
+    that day.  Visiting trades in ascending rank order therefore reproduces the rank
+    order of the dense-book ``sum(axis=1)`` reductions, while never materialising the
+    six ``(day, rank, replication)`` arrays.
+    """
+    n_trade = trade_order.shape[0]
+    n_port = port_lo.shape[0]
+    for ti in range(n_trade):
+        trade = trade_order[ti]
+        rank = trade_rank[trade]
+        for rep in range(n_reps):
+            j = trade * n_reps + rep
+            L = 1.0
+            S = 1.0
+            Q = 1.0
+            for t in range(open_days[j] + 1, close_days[j] + 1):
+                rl = returns[t, long_ids[j]]
+                rs = returns[t, short_ids[j]]
+                if np.isnan(rl):
+                    rl = 0.0
+                if np.isnan(rs):
+                    rs = 0.0
+                nl = L * (1.0 + rl)
+                ns = S * (1.0 + rs)
+                lp = nl - L
+                sp = ns - S
+                denom = S
+                if denom <= 0.0:
+                    denom = 1.0
+                weighted_short = Q * (sp / denom)
+                open_now = (L > 0.0) or (S > 0.0)
+                for p in range(n_port):
+                    if rank >= port_lo[p] and rank <= port_hi[p]:
+                        pay_sum[p, t, rep] += (nl - L) - (ns - S)
+                        long_pay[p, t, rep] += lp
+                        long_val[p, t, rep] += L
+                        short_pay[p, t, rep] += weighted_short
+                        short_val[p, t, rep] += Q
+                        if open_now:
+                            n_open[p, t, rep] += 1.0
+                L = nl
+                S = ns
+                q = Q * (1.0 - rs)
+                Q = max(0.0, q)
+
+
+def fused_portfolio_monthly(
+    open_days: np.ndarray,
+    close_days: np.ndarray,
+    long_ids: np.ndarray,
+    short_ids: np.ndarray,
+    returns: np.ndarray,
+    trade_rank: np.ndarray,
+    n_reps: int,
+    portfolio_ranges: list[tuple[int, int]],
+    month_of_day: np.ndarray,
+) -> tuple[np.ndarray, list[dict[str, np.ndarray]]]:
+    """Employed and literal-committed monthly series without dense rank books.
+
+    The result is bitwise identical to ``book_months``/``payoff_months`` over
+    ``account_rank_books`` when same-rank positions do not overlap, the bootstrap's
+    normal case.  The caller keeps the dense path as the overlap fallback.
+    """
+    open_f = np.asarray(open_days, dtype=np.int64).ravel()
+    close_f = np.asarray(close_days, dtype=np.int64).ravel()
+    long_f = np.asarray(long_ids, dtype=np.int64).ravel()
+    short_f = np.asarray(short_ids, dtype=np.int64).ravel()
+    ranks = np.asarray(trade_rank, dtype=np.int64)
+    n_port = len(portfolio_ranges)
+    T = returns.shape[0]
+    shape = (n_port, T, int(n_reps))
+    pay_sum = np.zeros(shape)
+    long_pay = np.zeros(shape)
+    long_val = np.zeros(shape)
+    short_pay = np.zeros(shape)
+    short_val = np.zeros(shape)
+    n_open = np.zeros(shape)
+    if len(open_f):
+        # Stable ascending-rank order.  For every replication this is the rank order
+        # of the reference reductions; positions of one rank are non-overlapping.
+        trade_order = np.argsort(ranks, kind="stable")
+        lo = np.asarray([x[0] for x in portfolio_ranges], dtype=np.int64)
+        hi = np.asarray([x[1] for x in portfolio_ranges], dtype=np.int64)
+        _fused_books_kernel(
+            open_f, close_f, long_f, short_f, np.asarray(returns, dtype=float), ranks,
+            int(n_reps), trade_order, lo, hi,
+            pay_sum, long_pay, long_val, short_pay, short_val, n_open,
+        )
+
+    keys = np.unique(month_of_day)
+    out: list[dict[str, np.ndarray]] = []
+    month_arr = np.asarray(month_of_day)
+    for p, (lo, hi) in enumerate(portfolio_ranges):
+        n_selected = hi - lo + 1
+        with np.errstate(invalid="ignore", divide="ignore"):
+            long_ret = np.where(long_val[p] > 0, long_pay[p] / long_val[p], 0.0)
+            short_ret = np.where(short_val[p] > 0, short_pay[p] / short_val[p], 0.0)
+        live = n_open[p] > 0
+        # monthly_returns expects (day, series); the copy is only days x 4 x chunk,
+        # not the dense rank books this path replaces.
+        daily = np.empty((T, n_reps * 4))
+        daily[:, 0:n_reps] = np.where(live, long_ret, np.nan)
+        daily[:, n_reps:2 * n_reps] = np.where(live, short_ret, np.nan)
+        daily[:, 2 * n_reps:3 * n_reps] = pay_sum[p] / n_selected
+        # The fourth block is unused; keeping it out of the compounding calls below
+        # avoids changing their arithmetic or allocating another temporary here.
+        _, lm = monthly_returns(daily[:, 0:n_reps], month_arr)
+        _, sm = monthly_returns(daily[:, n_reps:2 * n_reps], month_arr)
+        _, cm = monthly_returns(daily[:, 2 * n_reps:3 * n_reps], month_arr)
+        scale = n_open[p] / n_selected
+        _, lc = monthly_returns(long_ret * scale, month_arr)
+        _, sc = monthly_returns(short_ret * scale, month_arr)
+        out.append({
+            "employed": lm - sm,
+            "committed_literal": cm,
+            "committed_bookshare": lc - sc,
+        })
+    return keys, out
+
+
 def book_returns(
     books: dict[str, np.ndarray],
     ranks: np.ndarray | list,

@@ -435,6 +435,71 @@ def monthly_frame() -> pd.DataFrame:
     return _MONTHLY
 
 
+def _dense_year_wide(frame: pd.DataFrame, columns: dict[str, tuple]) -> dict:
+    """Dense ``(panel date x panel permno)`` matrices of one sorted processed year."""
+    dates = np.unique(frame["date"].to_numpy())
+    permnos = np.unique(frame["permno"].to_numpy())
+    rows = np.searchsorted(dates, frame["date"].to_numpy())
+    cols = np.searchsorted(permnos, frame["permno"].to_numpy())
+    out = {"dates": dates, "permnos": permnos}
+    for column, (fill_value, dtype) in columns.items():
+        wide = np.full((len(dates), len(permnos)), fill_value, dtype=dtype)
+        wide[rows, cols] = frame[column].to_numpy()
+        out[column] = wide
+    return out
+
+
+def _extract_wide(cached_years: list[dict], calendar, permnos, column: str,
+                  fill_value=np.nan, dtype=np.float64) -> np.ndarray:
+    """Reindex cached year matrices on ``calendar x permnos`` without a long frame."""
+    calendar64 = pd.DatetimeIndex(calendar).to_numpy()
+    wanted = np.asarray(permnos)
+    out = np.full((len(calendar64), len(wanted)), fill_value, dtype=dtype)
+    if len(calendar64) == 0 or len(wanted) == 0:
+        return out
+    for wide in cached_years:
+        dates = wide["dates"]
+        if dates[-1] < calendar64[0] or dates[0] > calendar64[-1]:
+            continue
+        lo = np.searchsorted(dates, calendar64[0], side="left")
+        hi = np.searchsorted(dates, calendar64[-1], side="right")
+        if lo >= hi:
+            continue
+        source_dates = dates[lo:hi]
+        cal_pos = np.searchsorted(calendar64, source_dates)
+        ok = cal_pos < len(calendar64)
+        if not ok.all():
+            source_dates = source_dates[ok]
+            source_rows = lo + np.flatnonzero(ok)
+            cal_pos = cal_pos[ok]
+        else:
+            source_rows = lo + np.arange(len(source_dates))
+        if len(cal_pos) == 0:
+            continue
+        source_cols_all = np.searchsorted(wide["permnos"], wanted)
+        in_range = source_cols_all < len(wide["permnos"])
+        col_ok = np.zeros(len(wanted), dtype=bool)
+        col_ok[in_range] = wide["permnos"][source_cols_all[in_range]] == wanted[in_range]
+        if not col_ok.any():
+            continue
+        dest_cols = np.flatnonzero(col_ok)
+        source_cols = source_cols_all[col_ok]
+        out[np.ix_(cal_pos, dest_cols)] = wide[column][np.ix_(source_rows, source_cols)]
+    return out
+
+
+def _year_row_slices(wide: dict, calendar) -> tuple[np.ndarray, np.ndarray]:
+    """(source rows, calendar positions) of one wide year inside a trading calendar."""
+    calendar64 = pd.DatetimeIndex(calendar).to_numpy()
+    dates = wide["dates"]
+    lo = np.searchsorted(dates, calendar64[0], side="left")
+    hi = np.searchsorted(dates, calendar64[-1], side="right")
+    source_dates = dates[lo:hi]
+    cal_pos = np.searchsorted(calendar64, source_dates)
+    ok = cal_pos < len(calendar64)
+    return lo + np.flatnonzero(ok), cal_pos[ok]
+
+
 #: Per-worker processed panel years.  A cohort reads its formation and trading
 #: windows, and adjacent cohorts share almost all of both.
 _T6_YEAR_CACHE: OrderedDict[tuple, pd.DataFrame] = OrderedDict()
@@ -458,6 +523,12 @@ def _t6_year_frame(year: int) -> pd.DataFrame:
     frame = pq.read_table(path, columns=_T6_COLUMNS).to_pandas(self_destruct=True)
     frame["date"] = frame["date"].astype("datetime64[ns]")
     frame = frame.sort_values(["date", "permno"], kind="stable").reset_index(drop=True)
+    wide = _dense_year_wide(frame, {
+        "ret": (np.nan, np.float64), "terminal": (False, np.bool_),
+        "common": (False, np.bool_), "prc_ok": (False, np.bool_),
+        "vol_zero": (False, np.bool_), "vol_pos": (False, np.bool_),
+    })
+    frame = (frame, wide)
     for stale_key in [k for k in _T6_YEAR_CACHE if k[:2] == key[:2]]:
         _T6_YEAR_CACHE.pop(stale_key, None)
     _T6_YEAR_CACHE[key] = frame
@@ -478,7 +549,7 @@ def load_t6_panel(start, end, columns: list[str], permnos=None) -> pd.DataFrame:
         return pd.DataFrame(columns=columns)
     pieces = []
     for year in years:
-        frame = _t6_year_frame(year)
+        frame, _wide = _t6_year_frame(year)
         mask = frame["date"].between(start_ts, end_ts, inclusive="both")
         if wanted is not None:
             mask &= frame["permno"].isin(wanted)
@@ -533,6 +604,8 @@ def cohort_panel(cache_root: Path, year: int, month: int, pool: str = "formation
         raise ValueError(f"prior must be one of {PRIOR_MODES}, got {prior!r}")
     if decile_breaks not in DECILE_MODES:
         raise ValueError(f"decile_breaks must be one of {DECILE_MODES}")
+    if pool == "formation" and prior == "calendar" and extra is None:
+        return cohort_panel_fast(cache_root, year, month, decile_breaks=decile_breaks)
     start, end = trade_window(year, month)
     dates = trading_calendar(start, end)
     if pool == "panel":
@@ -640,6 +713,116 @@ def cohort_panel(cache_root: Path, year: int, month: int, pool: str = "formation
         deciles=deciles, dates=dates,
         month_of_day=np.array([month_of(d) for d in dates]),
         prior_tables=prior_tables,
+    )
+
+
+def _t6_wides(start, end) -> list[dict]:
+    """Cached dense year matrices overlapping ``[start, end]``."""
+    start_ts, end_ts = pd.Timestamp(start), pd.Timestamp(end)
+    return [
+        _t6_year_frame(year)[1]
+        for year in range(start_ts.year, end_ts.year + 1)
+        if (PROCESSED_DIR / f"{year}.parquet").exists()
+    ]
+
+
+def formation_universe_fast(start, end, max_stale_share: float) -> pd.Index:
+    """``formation_universe(..., vol_common)`` from the dense year matrices.
+
+    The selection is integer/boolean exact: a kept stock has a qualifying row on
+    every calendar day, so the qualifying-row denominators in the reference
+    groupby path are all the window length.  The stale share is therefore the
+    same integer count divided by the same count.
+    """
+    calendar = trading_calendar(start, end)
+    n_days = len(calendar)
+    if n_days == 0:
+        return pd.Index([], name="permno")
+    wides = _t6_wides(start, end)
+    if not wides:
+        return pd.Index([], name="permno")
+    all_permnos = np.unique(np.concatenate([wide["permnos"] for wide in wides]))
+    counts = np.zeros(len(all_permnos), dtype=np.int64)
+    moved = np.zeros(len(all_permnos), dtype=bool)
+    stale = np.zeros(len(all_permnos), dtype=np.int64)
+    for wide in wides:
+        rows, _cal_pos = _year_row_slices(wide, calendar)
+        if len(rows) == 0:
+            continue
+        cols = np.searchsorted(all_permnos, wide["permnos"])
+        qual = wide["prc_ok"][rows] & ~wide["vol_zero"][rows] & wide["common"][rows]
+        np.add.at(counts, cols, qual.sum(axis=0))
+        ret = wide["ret"][rows]
+        zeroed = np.where(np.isnan(ret), 0.0, ret)
+        moved[cols] |= (zeroed != 0.0).any(axis=0)
+        stale_day = (~wide["vol_zero"][rows] & ~wide["vol_pos"][rows]
+                     & (zeroed == 0.0))
+        np.add.at(stale, cols, stale_day.sum(axis=0))
+    keep = ((counts == n_days) & moved
+            & (stale / n_days <= float(max_stale_share)))
+    return pd.Index(all_permnos[keep], name="permno")
+
+
+def cohort_panel_fast(cache_root: Path, year: int, month: int,
+                      decile_breaks: str = "universe") -> CohortPanel:
+    """The default formation/calendar cohort panel without long-frame scans."""
+    del cache_root  # the panel is derived from the processed CRSP years alone
+    start, end = trade_window(year, month)
+    dates = trading_calendar(start, end)
+    form_start = month_start(*shift_month(year, month, -12))
+    form_end = month_end(*shift_month(year, month, -1))
+    form_days = trading_calendar(form_start, form_end)
+    form_wides = _t6_wides(form_start, form_end)
+    trade_wides = _t6_wides(dates[0], dates[-1])
+
+    universe = formation_universe_fast(form_start, form_end, MAX_STALE_SHARE)
+    permnos = np.asarray(universe, dtype=np.int64)
+    formation = _extract_wide(form_wides, form_days, permnos, "ret")
+    growth = np.nan_to_num(formation, nan=0.0) + 1.0
+    prices = np.cumprod(growth, axis=0)
+    levels = prices[-1] / prices[0]
+
+    R = _extract_wide(trade_wides, dates, permnos, "ret")
+    term = _extract_wide(trade_wides, dates, permnos, "terminal",
+                         fill_value=False, dtype=np.bool_)
+
+    months = {month_of(d) for d in dates}
+    months |= {min(months) - 1}
+    monthly = monthly_frame()
+    monthly = monthly[monthly["month_code"].isin(months)
+                      & monthly["permno"].isin(set(permnos.tolist()))]
+    col_of = {int(p): i for i, p in enumerate(permnos)}
+    all_monthly = monthly_frame()
+    all_monthly = all_monthly[all_monthly["month_code"].isin(months)]
+    all_monthly = all_monthly.dropna(subset=["mthret"])
+    deciles: dict[int, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+    for code, group in monthly.groupby("month_code", sort=True):
+        group = group.dropna(subset=["mthret"]).sort_values(["mthret", "permno"])
+        cols = np.array([col_of[int(p)] for p in group["permno"]], dtype=np.int64)
+        n = cols.size
+        if decile_breaks == "panel":
+            every = all_monthly.loc[all_monthly["month_code"].eq(int(code)), "mthret"]
+            cuts = np.quantile(every.to_numpy(float),
+                               np.arange(1, DECILES) / DECILES)
+            values = group["mthret"].to_numpy(float)
+            dec = np.searchsorted(cuts, values, side="right")
+            order = np.lexsort((values, dec))
+            cols = cols[order]
+            counts = np.bincount(dec, minlength=DECILES)
+            edges = np.concatenate(([0], np.cumsum(counts))).astype(np.int64)
+        else:
+            edges = (np.arange(DECILES + 1) * n) // DECILES
+        rank_of = np.full(permnos.size, -1, dtype=np.int64)
+        rank_of[cols] = np.arange(n, dtype=np.int64)
+        deciles[int(code)] = (cols, edges, rank_of)
+
+    return CohortPanel(
+        year=year, month=month, permnos=permnos,
+        levels=levels,
+        returns=R, terminal=term, last_valid=eng.last_valid_rows(R, term),
+        deciles=deciles, dates=dates,
+        month_of_day=np.array([month_of(d) for d in dates]),
+        prior_tables={},
     )
 
 
@@ -764,6 +947,22 @@ def draw_legs(rng: np.random.Generator, events: pd.DataFrame, panel: CohortPanel
     return c1, c2, usable, stats
 
 
+def _nonoverlapping_rank_positions(ranks: np.ndarray, opens: np.ndarray,
+                                   closes: np.ndarray) -> bool:
+    """Whether no two same-rank positions overlap, the fused engine's exactness case."""
+    order = sorted(range(len(ranks)), key=lambda i: (int(ranks[i]), int(opens[i])))
+    last_rank = -1
+    last_close = -1
+    for i in order:
+        rank = int(ranks[i])
+        if rank != last_rank:
+            last_rank, last_close = rank, -1
+        if int(opens[i]) < last_close:
+            return False
+        last_close = max(last_close, int(closes[i]))
+    return True
+
+
 def true_pair_series(cache_root: Path, panel: CohortPanel, wait: int,
                      committed: str = "literal") -> tuple[np.ndarray, int]:
     """The true pairs' monthly series for Table 6's four portfolios.
@@ -777,21 +976,38 @@ def true_pair_series(cache_root: Path, panel: CohortPanel, wait: int,
     n_pairs = len(pd.read_parquet(coh / "pairs.parquet"))
     keep = all_trades[all_trades["rank"] <= N_RANKS].reset_index(drop=True)
     pos = {int(p): i for i, p in enumerate(panel.permnos)}
-    books = eng.account_rank_books(
-        keep["open_day"].to_numpy(np.int64), keep["close_day"].to_numpy(np.int64),
-        np.array([pos[int(p)] for p in keep["long_permno"]], dtype=np.int64),
-        np.array([pos[int(p)] for p in keep["short_permno"]], dtype=np.int64),
-        panel.returns, keep["rank"].to_numpy(np.int64), n_pairs, 1)
+    opens = keep["open_day"].to_numpy(np.int64)
+    closes = keep["close_day"].to_numpy(np.int64)
+    long_cols = np.array([pos[int(p)] for p in keep["long_permno"]], dtype=np.int64)
+    short_cols = np.array([pos[int(p)] for p in keep["short_permno"]], dtype=np.int64)
+    ranks_arr = keep["rank"].to_numpy(np.int64)
     months = np.unique(panel.month_of_day)
     block = np.full((len(months), len(SERIES)), np.nan)
-    for portfolio, (lo, hi) in PORTFOLIOS.items():
-        keys, values = vector_monthly_block(
-            books, list(range(lo, hi + 1)), panel.month_of_day, committed)
+    use_fused = _nonoverlapping_rank_positions(ranks_arr, opens, closes)
+    if use_fused:
+        keys, fused = eng.fused_portfolio_monthly(
+            opens, closes, long_cols, short_cols, panel.returns, ranks_arr, 1,
+            list(PORTFOLIOS.values()), panel.month_of_day)
         if not np.array_equal(keys, months):
-            raise AssertionError("vector month keys differ from the trading calendar")
-        for capital in CAPITALS:
-            j = SERIES.index((wait, portfolio, capital))
-            block[:, j] = values[capital][:, 0]
+            raise AssertionError("fused month keys differ from the trading calendar")
+        for pi, (portfolio, _range) in enumerate(PORTFOLIOS.items()):
+            for capital in CAPITALS:
+                j = SERIES.index((wait, portfolio, capital))
+                key = capital if capital == "employed" else (
+                    "committed_bookshare" if committed == "book-share" else "committed_literal")
+                block[:, j] = fused[pi][key][:, 0]
+    else:
+        books = eng.account_rank_books(
+            opens, closes, long_cols, short_cols,
+            panel.returns, ranks_arr, n_pairs, 1)
+        for portfolio, (lo, hi) in PORTFOLIOS.items():
+            keys, values = vector_monthly_block(
+                books, list(range(lo, hi + 1)), panel.month_of_day, committed)
+            if not np.array_equal(keys, months):
+                raise AssertionError("vector month keys differ from the trading calendar")
+            for capital in CAPITALS:
+                j = SERIES.index((wait, portfolio, capital))
+                block[:, j] = values[capital][:, 0]
     return block, len(keep)
 
 
@@ -884,17 +1100,34 @@ def run_cohort(cache_root: Path, year: int, month: int, reps: int, seed: int,
                 stats["waits"][str(wait)]["forced_before_true_close"] = (
                     stats["waits"][str(wait)].get("forced_before_true_close", 0) + cut)
             close = np.where(live, close, opens)
-            books = eng.account_rank_books(
-                opens, close, ids_l.ravel(), ids_s.ravel(), panel.returns,
-                events["rank"].to_numpy(np.int64), N_RANKS, c)
-            for portfolio, (lo, hi) in PORTFOLIOS.items():
-                keys, values = vector_monthly_block(
-                    books, list(range(lo, hi + 1)), panel.month_of_day, committed)
+            ranks_arr = events["rank"].to_numpy(np.int64)
+            use_fused = _nonoverlapping_rank_positions(
+                ranks_arr, events["open_day"].to_numpy(np.int64),
+                trades["close_day"].to_numpy(np.int64))
+            if use_fused:
+                keys, fused = eng.fused_portfolio_monthly(
+                    opens, close, ids_l.ravel(), ids_s.ravel(), panel.returns,
+                    ranks_arr, c, list(PORTFOLIOS.values()), panel.month_of_day)
                 if not np.array_equal(keys, months):
-                    raise AssertionError("vector month keys differ from the trading calendar")
-                for capital in CAPITALS:
-                    j = SERIES.index((wait, portfolio, capital))
-                    random[start:stop, :, j] = values[capital].T
+                    raise AssertionError("fused month keys differ from the trading calendar")
+                for pi, (portfolio, _range) in enumerate(PORTFOLIOS.items()):
+                    for capital in CAPITALS:
+                        j = SERIES.index((wait, portfolio, capital))
+                        key = capital if capital == "employed" else (
+                            "committed_bookshare" if committed == "book-share" else "committed_literal")
+                        random[start:stop, :, j] = fused[pi][key].T
+            else:
+                books = eng.account_rank_books(
+                    opens, close, ids_l.ravel(), ids_s.ravel(), panel.returns,
+                    ranks_arr, N_RANKS, c)
+                for portfolio, (lo, hi) in PORTFOLIOS.items():
+                    keys, values = vector_monthly_block(
+                        books, list(range(lo, hi + 1)), panel.month_of_day, committed)
+                    if not np.array_equal(keys, months):
+                        raise AssertionError("vector month keys differ from the trading calendar")
+                    for capital in CAPITALS:
+                        j = SERIES.index((wait, portfolio, capital))
+                        random[start:stop, :, j] = values[capital].T
     return {"months": months, "random": random, "true": true,
             "stats": np.array(json.dumps(stats))}
 

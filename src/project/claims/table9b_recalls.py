@@ -53,6 +53,7 @@ for _var in (
 ):
     os.environ.setdefault(_var, "1")
 
+import numba
 import numpy as np
 import pandas as pd
 
@@ -71,7 +72,12 @@ from project.evaluation import (
     summary_stats,
 )
 from project.features import normalized_prices
-from project.models import simulate_cohort
+from project.models import (
+    kernel_trades,
+    prepare_cohort_arrays,
+    simulate_cohort,
+    simulate_prepared_cohort,
+)
 from project.paths import ROOT
 from project.recalls import (
     adjusted_volume,
@@ -233,6 +239,156 @@ def _select_year_rows(frame: pd.DataFrame, groups: dict[int, np.ndarray], dates:
     return frame.iloc[rows]
 
 
+
+@numba.njit(cache=True)
+def _fill_wide_kernel(values, rows, cols, out):
+    """Scatter one long column into its dense matrix in input row order."""
+    for i in range(values.shape[0]):
+        out[rows[i], cols[i]] = values[i]
+
+
+@numba.njit(cache=True)
+def _fill_counted_wide_kernel(values, rows, cols, out, counts):
+    """Scatter one column and count observations per stock-day in one pass."""
+    for i in range(values.shape[0]):
+        row = rows[i]
+        col = cols[i]
+        out[row, col] = values[i]
+        if counts[row, col] < 255:
+            counts[row, col] += 1
+
+
+
+def _year_wide_fast(frame: pd.DataFrame, year: int, columns: dict[str, tuple],
+                    include_counts: bool = False) -> dict:
+    """Dense year matrices using small direct lookup tables.
+
+    CRSP permnos and day-of-year are dense enough that direct lookup beats two
+    million binary searches and hash-table ``unique`` calls.  The date axis is the
+    exchange calendar; empty calendar sessions, if a source ever omitted one, carry
+    the fill values and therefore do not change any reindexed cohort output.
+    """
+    frame_dates = frame["date"].to_numpy()
+    frame_permnos = np.ascontiguousarray(frame["permno"].to_numpy())
+    start_day = np.datetime64(dt.date(year, 1, 1)).astype("datetime64[D]").astype(np.int64)
+    day_numbers = (frame_dates.astype("datetime64[D]").astype(np.int64) - start_day)
+    dates = trading_calendar(dt.date(year, 1, 1), dt.date(year, 12, 31)).to_numpy()
+    day_lookup = np.full(367, -1, dtype=np.int64)
+    calendar_days = dates.astype("datetime64[D]").astype(np.int64) - start_day
+    day_lookup[calendar_days] = np.arange(len(dates), dtype=np.int64)
+    if len(day_numbers) == 0 or day_numbers.min() < 0 or day_numbers.max() >= len(day_lookup):
+        return _year_wide(frame, columns, include_counts=include_counts)
+    rows = day_lookup[day_numbers]
+
+    max_permno = int(frame_permnos.max(initial=-1))
+    if max_permno < 0 or max_permno > 1_000_000 or rows.min() < 0:
+        return _year_wide(frame, columns, include_counts=include_counts)
+    present = np.zeros(max_permno + 1, dtype=np.bool_)
+    present[frame_permnos] = True
+    permnos = np.flatnonzero(present)
+    permno_lookup = np.full(max_permno + 1, -1, dtype=np.int64)
+    permno_lookup[permnos] = np.arange(len(permnos), dtype=np.int64)
+    cols = permno_lookup[frame_permnos]
+
+    out = {"dates": dates, "permnos": permnos}
+    counts = None
+    if include_counts:
+        counts = np.zeros((len(dates), len(permnos)), dtype=np.uint8)
+        out["counts"] = counts
+    for column, (fill_value, dtype) in columns.items():
+        wide = np.full((len(dates), len(permnos)), fill_value, dtype=dtype)
+        values = np.ascontiguousarray(frame[column].to_numpy())
+        if counts is None:
+            _fill_wide_kernel(values, rows, cols, wide)
+        else:
+            _fill_counted_wide_kernel(values, rows, cols, wide, counts)
+        out[column] = wide
+    return out
+
+
+def _year_wide(frame: pd.DataFrame, columns: dict[str, tuple],
+               include_counts: bool = False) -> dict:
+    """Dense ``(panel date x panel permno)`` arrays of one sorted year.
+
+    Building the dense layout once per worker-year replaces hundreds of repeated
+    million-row boolean scans and pivots.  Missing cells use each column's fill value.
+    A uint8 count matrix records duplicate source rows so the volume path can preserve
+    its conflicting-observation contract for the selected subset.
+    """
+    dates = np.sort(frame["date"].to_numpy().copy())
+    dates = np.unique(dates)
+    permnos = np.sort(frame["permno"].to_numpy().copy())
+    permnos = np.unique(permnos)
+    rows = np.searchsorted(dates, frame["date"].to_numpy())
+    cols = np.searchsorted(permnos, frame["permno"].to_numpy())
+    out = {"dates": dates, "permnos": permnos}
+    counts = None
+    if include_counts:
+        counts = np.zeros((len(dates), len(permnos)), dtype=np.uint8)
+        out["counts"] = counts
+    for column, (fill_value, dtype) in columns.items():
+        wide = np.full((len(dates), len(permnos)), fill_value, dtype=dtype)
+        values = np.ascontiguousarray(frame[column].to_numpy())
+        if counts is None:
+            _fill_wide_kernel(values, rows, cols, wide)
+        else:
+            _fill_counted_wide_kernel(values, rows, cols, wide, counts)
+        out[column] = wide
+    return out
+
+
+def _slice_wide(wide: dict, calendar, permnos: list[int], column: str,
+                fill_value=np.nan, dtype=np.float64) -> np.ndarray:
+    """One year-wide matrix reindexed exactly as the cohort pivot/reindex did."""
+    calendar64 = pd.DatetimeIndex(calendar).to_numpy()
+    wanted = np.asarray(permnos)
+    out = np.full((len(calendar64), len(wanted)), fill_value, dtype=dtype)
+    if len(calendar64) == 0 or len(wanted) == 0:
+        return out
+    dates = wide["dates"]
+    lo = np.searchsorted(dates, calendar64[0], side="left")
+    hi = np.searchsorted(dates, calendar64[-1], side="right")
+    if lo >= hi:
+        return out
+    source_dates = dates[lo:hi]
+    cal_pos = np.searchsorted(calendar64, source_dates)
+    cal_ok = (cal_pos < len(calendar64)) & (calendar64[np.minimum(cal_pos, len(calendar64) - 1)] == source_dates)
+    cal_pos = cal_pos[cal_ok]
+    source_rows = lo + np.flatnonzero(cal_ok)
+    if len(cal_pos) == 0:
+        return out
+    source_cols_all = np.searchsorted(wide["permnos"], wanted)
+    in_range = source_cols_all < len(wide["permnos"])
+    col_ok = np.zeros(len(wanted), dtype=bool)
+    col_ok[in_range] = wide["permnos"][source_cols_all[in_range]] == wanted[in_range]
+    if not col_ok.any():
+        return out
+    dest_cols = np.flatnonzero(col_ok)
+    source_cols = source_cols_all[col_ok]
+    out[np.ix_(cal_pos, dest_cols)] = wide[column][np.ix_(source_rows, source_cols)]
+    return out
+
+
+def _slice_wide_years(cached_years: list[dict], calendar, permnos: list[int], column: str,
+                      fill_value=np.nan, dtype=np.float64) -> np.ndarray:
+    """Concatenate year-wide slices on an exact output calendar."""
+    calendar64 = pd.DatetimeIndex(calendar).to_numpy()
+    out = np.full((len(calendar64), len(permnos)), fill_value, dtype=dtype)
+    if len(calendar64) == 0:
+        return out
+    for wide in cached_years:
+        dates = wide["dates"]
+        overlap = (dates[-1] >= calendar64[0]) and (dates[0] <= calendar64[-1])
+        if not overlap:
+            continue
+        # Reuse the same output rows for every year; non-overlapping source rows simply
+        # leave their cells at the fill value.
+        piece = _slice_wide(wide, calendar64, permnos, column, fill_value, dtype)
+        present = ~np.isnan(piece) if np.issubdtype(np.dtype(dtype), np.floating) else piece != fill_value
+        out[present] = piece[present]
+    return out
+
+
 #: Per-worker processed-panel years for ``price_inputs``.  The four columns of
 #: one year are much smaller than the raw quote/volume files, and adjacent
 #: cohorts re-read almost the same contiguous window.
@@ -250,12 +406,18 @@ def _price_year_frame(year: int) -> tuple:
     if hit is not None:
         _PRICE_YEAR_CACHE.move_to_end(key)
         return hit
+    import pyarrow as pa
+    import pyarrow.compute as pc
     import pyarrow.parquet as pq
 
-    frame = pq.read_table(path, columns=_PRICE_COLUMNS).to_pandas(self_destruct=True)
-    frame["date"] = frame["date"].astype("datetime64[ns]")
-    frame = frame.sort_values(["date", "permno"], kind="stable").reset_index(drop=True)
-    cached = (frame, *_positions_by_permno(frame))
+    table = pq.read_table(path, columns=_PRICE_COLUMNS)
+    date_index = table.schema.get_field_index("date")
+    table = table.set_column(date_index, "date", pc.cast(table["date"], pa.timestamp("ns")))
+    frame = table.to_pandas(self_destruct=True)
+    wide = _year_wide_fast(frame, year, {"ret": (np.nan, np.float64), "terminal": (False, np.bool_)})
+    # The dense matrix is the hot path; permno groups were only used by an older
+    # long-frame selector and cost a substantial fraction of every cold year.
+    cached = (frame, None, None, wide)
     for stale_key in [k for k in _PRICE_YEAR_CACHE if k[:2] == key[:2]]:
         _PRICE_YEAR_CACHE.pop(stale_key, None)
     _PRICE_YEAR_CACHE[key] = cached
@@ -276,7 +438,7 @@ def load_price_panel(permnos: list[int], start: dt.date, end: dt.date) -> pd.Dat
         return pd.DataFrame(columns=_PRICE_COLUMNS)
     pieces = []
     for year in years:
-        frame, _groups, _dates = _price_year_frame(year)
+        frame, _groups, _dates, _wide = _price_year_frame(year)
         rows = frame.loc[
             frame["permno"].isin(wanted)
             & frame["date"].between(start_ts, end_ts, inclusive="both")
@@ -341,6 +503,33 @@ def price_inputs(
     return levels, days, rets, term
 
 
+def price_inputs_fast(
+    permnos: list[int], form_start: dt.date, form_end: dt.date,
+    trade_start: dt.date, trade_end: dt.date,
+) -> tuple[pd.Series, pd.DatetimeIndex, pd.DataFrame, pd.DataFrame]:
+    """``price_inputs`` from the cached dense year matrices rather than long scans."""
+    years = sorted({form_start.year, form_end.year, trade_start.year, trade_end.year} |
+                   set(range(form_start.year, trade_end.year + 1)))
+    cached = [_price_year_frame(year)[3] for year in years
+              if (PROCESSED_DIR / f"{year}.parquet").exists()]
+    form_days = trading_calendar(form_start, form_end)
+    formation = _slice_wide_years(cached, form_days, permnos, "ret")
+    growth = np.nan_to_num(formation, nan=0.0) + 1.0
+    prices = np.cumprod(growth, axis=0)
+    level_values = prices[-1] / prices[0]
+    levels = pd.Series(level_values, index=pd.Index(permnos), name=form_days[-1])
+
+    days = trading_calendar(trade_start, trade_end)
+    if len(days) == 0:
+        raise ValueError(f"no trading days in {trade_start}..{trade_end}")
+    rets = pd.DataFrame(
+        _slice_wide_years(cached, days, permnos, "ret"), index=days, columns=permnos)
+    term = pd.DataFrame(
+        _slice_wide_years(cached, days, permnos, "terminal", fill_value=False, dtype=np.bool_),
+        index=days, columns=permnos)
+    return levels, days, rets, term
+
+
 def trading_inputs(
     permnos: list[int], start: dt.date, end: dt.date
 ) -> tuple[pd.DatetimeIndex, pd.DataFrame, pd.DataFrame]:
@@ -376,14 +565,19 @@ def _volume_year_frame(raw_dir: Path, year: int) -> tuple:
     if hit is not None:
         _VOLUME_YEAR_CACHE.move_to_end(key)
         return hit
+    import pyarrow as pa
+    import pyarrow.compute as pc
     import pyarrow.parquet as pq
 
     table = pq.read_table(path, columns=VolumeSource.COLUMNS)
+    date_index = table.schema.get_field_index("dlycaldt")
+    table = table.set_column(date_index, "dlycaldt", pc.cast(table["dlycaldt"], pa.timestamp("ns")))
     frame = table.to_pandas(self_destruct=True)
     frame["adjvol"] = adjusted_volume(frame["dlyvol"], frame["dlycumfacshr"])
-    frame["date"] = pd.to_datetime(frame["dlycaldt"])
+    frame["date"] = frame["dlycaldt"]
     frame = frame.loc[:, ["permno", "date", "adjvol"]]
-    cached = (frame, *_positions_by_permno(frame))
+    wide = _year_wide_fast(frame, year, {"adjvol": (np.nan, np.float64)}, include_counts=True)
+    cached = (frame, None, None, wide)
     for stale_key in [k for k in _VOLUME_YEAR_CACHE if k[:2] == key[:2]]:
         _VOLUME_YEAR_CACHE.pop(stale_key, None)
     _VOLUME_YEAR_CACHE[key] = cached
@@ -419,7 +613,7 @@ class VolumeSource:
         start_ts, end_ts = pd.Timestamp(start), pd.Timestamp(end)
         pieces = []
         for year in range(start.year, end.year + 1):
-            frame, _groups, _dates = _volume_year_frame(self.raw_dir, year)
+            frame, _groups, _dates, _wide = _volume_year_frame(self.raw_dir, year)
             rows = frame.loc[
                 frame["permno"].isin(wanted)
                 & frame["date"].between(start_ts, end_ts, inclusive="both")
@@ -429,6 +623,55 @@ class VolumeSource:
         if not pieces:
             return empty
         return pd.concat(pieces, ignore_index=True, copy=False)
+
+
+def volume_wide_fast(raw_dir: Path | str | None, permnos: list[int],
+                     start: dt.date, end: dt.date) -> tuple[pd.DataFrame, int]:
+    """The cohort's wide adjusted volume direct from cached dense year matrices.
+
+    Returns ``(wide, long-row-count)``.  If a selected stock-day has duplicate source
+    rows, fall back to the long-frame path so identical duplicates are accepted and
+    conflicting duplicates raise exactly as ``volume_wide`` does.
+    """
+    source = VolumeSource(raw_dir)
+    start64, end64 = np.datetime64(start), np.datetime64(end)
+    wanted = np.asarray(permnos)
+    pieces: list[np.ndarray] = []
+    date_pieces: list[np.ndarray] = []
+    row_count = 0
+    duplicated = False
+    for year in range(start.year, end.year + 1):
+        wide = _volume_year_frame(source.raw_dir, year)[3]
+        dates = wide["dates"]
+        lo = np.searchsorted(dates, start64, side="left")
+        hi = np.searchsorted(dates, end64, side="right")
+        if lo >= hi:
+            continue
+        source_cols_all = np.searchsorted(wide["permnos"], wanted)
+        in_range = source_cols_all < len(wide["permnos"])
+        col_ok = np.zeros(len(wanted), dtype=bool)
+        col_ok[in_range] = wide["permnos"][source_cols_all[in_range]] == wanted[in_range]
+        rows = np.arange(lo, hi)
+        counts = np.zeros((len(rows), len(wanted)), dtype=np.uint8)
+        if col_ok.any():
+            dest_cols = np.flatnonzero(col_ok)
+            source_cols = source_cols_all[col_ok]
+            counts[:, dest_cols] = wide["counts"][np.ix_(rows, source_cols)]
+        row_count += int(counts.sum())
+        duplicated = duplicated or bool((counts > 1).any())
+        piece = np.full((len(rows), len(wanted)), np.nan)
+        if col_ok.any():
+            piece[:, dest_cols] = wide["adjvol"][np.ix_(rows, source_cols)]
+        pieces.append(piece)
+        date_pieces.append(dates[lo:hi])
+    if duplicated:
+        volume = source.window(permnos, start, end)
+        return volume_wide(volume, permnos), len(volume)
+    if not pieces:
+        return pd.DataFrame(columns=permnos).astype(float), 0
+    matrix = np.concatenate(pieces, axis=0)
+    dates = pd.DatetimeIndex(np.concatenate(date_pieces))
+    return pd.DataFrame(matrix, index=dates, columns=permnos), row_count
 
 
 def volume_wide(volume: pd.DataFrame, permnos: list[int]) -> pd.DataFrame:
@@ -541,23 +784,57 @@ def cohort_out_dir(cfg: Config, year: int, month: int) -> Path:
     return Path(cfg.out_root) / "cohorts" / f"{year:04d}-{month:02d}"
 
 
-def _compound_monthly(values, index) -> pd.Series:
-    """``cohort_monthly``'s arithmetic without pandas groupby fixed costs."""
+@numba.njit(cache=True, error_model="numpy")
+def _compound_monthly_kernel(values, periods):
+    """Month products in input row order within each month, sorted by month."""
+    if values.shape[0] == 0:
+        return np.empty(0, dtype=np.int64), np.empty(0)
+    lo = periods[0]
+    hi = periods[0]
+    for i in range(periods.shape[0]):
+        lo = min(lo, periods[i])
+        hi = max(hi, periods[i])
+    size = int(hi - lo + 1)
+    prod = np.ones(size)
+    present = np.zeros(size, dtype=np.bool_)
+    for i in range(values.shape[0]):
+        if not np.isnan(values[i]):
+            slot = int(periods[i] - lo)
+            prod[slot] *= 1.0 + values[i]
+            present[slot] = True
+    count = 0
+    for i in range(size):
+        if present[i]:
+            count += 1
+    keys = np.empty(count, dtype=np.int64)
+    out = np.empty(count)
+    at = 0
+    for i in range(size):
+        if present[i]:
+            keys[at] = i + lo
+            out[at] = prod[i] - 1.0
+            at += 1
+    return keys, out
+
+
+def _month_periods(index) -> np.ndarray:
+    """Integer month keys (year * 12 + month - 1), cheap enough to reuse."""
     index = pd.DatetimeIndex(index)
-    products: dict[pd.Period, float] = {}
-    present: dict[pd.Period, bool] = {}
-    for value, period in zip(np.asarray(values, dtype=float), index.to_period("M")):
-        if np.isnan(value):
-            continue
-        if period not in products:
-            products[period] = 1.0
-            present[period] = False
-        products[period] *= 1.0 + value
-        present[period] = True
-    keys = sorted(period for period in products if present[period])
+    return (index.year.to_numpy() * 12 + index.month.to_numpy() - 1).astype(np.int64)
+
+
+def _compound_monthly(values, index, periods=None) -> pd.Series:
+    """``cohort_monthly``'s arithmetic without pandas groupby fixed costs."""
+    if periods is None:
+        periods = _month_periods(index)
+    keys, out = _compound_monthly_kernel(np.asarray(values, dtype=float), periods)
     return pd.Series(
-        [products[period] - 1.0 for period in keys],
-        index=pd.DatetimeIndex([period.to_timestamp(how="end").normalize() for period in keys]),
+        out,
+        index=pd.DatetimeIndex([
+            pd.Period(year=int(key) // 12, month=int(key) % 12 + 1, freq="M")
+            .to_timestamp(how="end").normalize()
+            for key in keys
+        ]),
         dtype=float,
     )
 
@@ -573,17 +850,29 @@ class ResultMonthly:
     fall back to ``portfolio_monthly``.
     """
 
-    def __init__(self, result):
+    def __init__(self, result=None, *, kernel_result=None, index=None, columns=None):
         self.result = result
-        self.index = pd.DatetimeIndex(result.pair_returns.index)
-        self.columns = list(result.pair_returns.columns)
+        if kernel_result is None:
+            self.index = pd.DatetimeIndex(result.pair_returns.index)
+            self.columns = list(result.pair_returns.columns)
+            self.pay = result.pair_payoffs.to_numpy(dtype=float)
+            self.lpay = result.long_payoffs.to_numpy(dtype=float)
+            self.lval = result.long_values.to_numpy(dtype=float)
+            self.spay = result.short_payoffs.to_numpy(dtype=float)
+            self.sval = result.short_values.to_numpy(dtype=float)
+            self.qval = result.short_position_values.to_numpy(dtype=float)
+            self.has_trades = getattr(result, "trades", None) is not None and len(result.trades) > 0
+        else:
+            # Table 9B uses the raw kernel arrays directly.  The reductions below are
+            # the same NumPy calls in the same column order as the pandas path, but the
+            # five recall scenarios no longer pay the fixed cost of seven wide frames each.
+            (_pair_ret, self.pay, self.lpay, self.lval, self.spay, self.sval,
+             self.qval) = kernel_result[:7]
+            self.index = pd.DatetimeIndex(index)
+            self.columns = list(columns)
+            self.has_trades = len(kernel_result[8]) > 0
         self.position = {column: i for i, column in enumerate(self.columns)}
-        self.pay = result.pair_payoffs.to_numpy(dtype=float)
-        self.lpay = result.long_payoffs.to_numpy(dtype=float)
-        self.lval = result.long_values.to_numpy(dtype=float)
-        self.spay = result.short_payoffs.to_numpy(dtype=float)
-        self.sval = result.short_values.to_numpy(dtype=float)
-        self.qval = result.short_position_values.to_numpy(dtype=float)
+        self.periods = _month_periods(self.index)
 
     def _slice(self, ranks) -> slice | None:
         """Column slice of the selected ranks, or None when not a contiguous block."""
@@ -606,10 +895,9 @@ class ResultMonthly:
         n_sel = selected.stop - selected.start
         if n_sel == 0:
             return pd.Series(dtype=float)
-        trades = getattr(self.result, "trades", None)
-        if capital == "committed" and trades is not None and len(trades) > 0:
+        if capital == "committed" and self.has_trades:
             daily = np.nansum(self.pay[:, selected], axis=1) / n_sel
-            return _compound_monthly(daily, self.index)
+            return _compound_monthly(daily, self.index, self.periods)
 
         lp = self.lpay[:, selected].sum(axis=1)
         lv_raw = self.lval[:, selected]
@@ -631,8 +919,8 @@ class ResultMonthly:
             live = n_open > 0
             long_ret = np.where(live, long_ret, np.nan)
             short_ret = np.where(live, short_ret, np.nan)
-        return (_compound_monthly(long_ret, self.index)
-                - _compound_monthly(short_ret, self.index))
+        return (_compound_monthly(long_ret, self.index, self.periods)
+                - _compound_monthly(short_ret, self.index, self.periods))
 
 
 def monthly_rows(run: str, portfolio: str, capital: str, monthly: pd.Series) -> list[dict]:
@@ -642,43 +930,50 @@ def monthly_rows(run: str, portfolio: str, capital: str, monthly: pd.Series) -> 
     ]
 
 
-def trade_counts(result, short_no_volume: set[int]) -> dict:
+def trade_counts(trades: pd.DataFrame, short_no_volume: set[int]) -> dict:
     """Trade-log counts and payoff sums by reason and era (1983 = Nasdaq volume starts)."""
-    trades = result.trades
     out: dict = {"trades": len(trades)}
-    for reason, group in trades.groupby("reason"):
-        out[f"n_{reason}"] = len(group)
-        out[f"payoff_{reason}"] = float(group["payoff"].sum())
-    close = pd.to_datetime(trades["close_date"])
-    pre = trades[close < pd.Timestamp("1983-01-01")]
-    recalled = int(trades["reason"].eq("recalled").sum())
-    out["trades_pre1983"] = len(pre)
-    out["recalled_pre1983"] = int(pre["reason"].eq("recalled").sum())
-    out["trades_post1983"] = int(len(trades) - len(pre))
+    reason_values = trades["reason"].to_numpy()
+    payoff_values = trades["payoff"].to_numpy(dtype=float)
+    for reason in np.unique(reason_values):
+        mask = reason_values == reason
+        out[f"n_{reason}"] = int(mask.sum())
+        out[f"payoff_{reason}"] = float(payoff_values[mask].sum())
+    close = trades["close_date"].to_numpy()
+    open_dates = trades["open_date"].to_numpy()
+    pre = close < np.datetime64("1983-01-01")
+    recalled_values = reason_values == "recalled"
+    recalled = int(recalled_values.sum())
+    out["trades_pre1983"] = int(pre.sum())
+    out["recalled_pre1983"] = int((pre & recalled_values).sum())
+    out["trades_post1983"] = int(len(trades) - out["trades_pre1983"])
     out["recalled_post1983"] = recalled - out["recalled_pre1983"]
-    out["trades_short_without_volume"] = int(trades["short_permno"].isin(short_no_volume).sum())
+    out["trades_short_without_volume"] = int(
+        np.isin(trades["short_permno"].to_numpy(), list(short_no_volume)).sum()
+    )
     out["open_days"] = int(
-        (pd.to_datetime(trades["close_date"]) - pd.to_datetime(trades["open_date"])).dt.days.sum()
+        ((close - open_dates) / np.timedelta64(1, "D")).sum()
     )
     return out
 
 
-def control_check(result, cfg: Config, year: int, month: int) -> dict:
+def control_check(trades: pd.DataFrame, monthlies: dict,
+                  cfg: Config, year: int, month: int) -> dict:
     """Compare the control run with the shipped cache: trade log and monthly returns."""
     cache = cohort_cache_dir(cfg, year, month)
     out: dict = {}
     want_trades = pd.read_parquet(cache / "w1_trades.parquet")
     out["trades_identical"] = bool(
-        len(want_trades) == len(result.trades)
-        and want_trades.reset_index(drop=True).equals(result.trades.reset_index(drop=True))
+        len(want_trades) == len(trades)
+        and want_trades.reset_index(drop=True).equals(trades.reset_index(drop=True))
     )
     want = pd.read_parquet(cache / "monthly.parquet")
     want = want[(want["table"] == "t1") & (want["wait"] == WAIT)]
     gap = 0.0
     miss = 0
-    for pname, ranks in PORTFOLIOS.items():
+    for pname in PORTFOLIOS:
         for capital in ("employed", "committed"):
-            monthly = portfolio_monthly(result, ranks, capital, SHORT_WEIGHTS)
+            monthly = monthlies[(pname, capital)]
             got = pd.Series(monthly.to_numpy(), index=pd.DatetimeIndex(monthly.index))
             part = want[(want["portfolio"] == pname) & (want["capital"] == capital)]
             ref = pd.Series(part["ret"].to_numpy(), index=pd.DatetimeIndex(part["month_end"]))
@@ -698,17 +993,16 @@ def build_cohort(cfg: Config, year: int, month: int) -> dict:
     permnos = sorted(set(pairs["permno_1"]) | set(pairs["permno_2"]))
     form_start, form_end, trade_start, trade_end = cohort_class(year, month, cfg.end)
 
-    levels, days, rets, term = price_inputs(
+    levels, days, rets, term = price_inputs_fast(
         permnos, form_start, form_end, trade_start, trade_end)
     # The rolling reading compares a day with the 18 months before it, so its
     # volume has to reach back 18 months from the first trading day; on the
     # shipped reading that start is exactly the formation start, as before.
     vol_year, vol_month = shift_month(trade_start.year, trade_start.month,
                                       -18 if features["rolling"] else -12)
-    volume = VolumeSource(cfg.raw_dir).window(
-        permnos, dt.date(vol_year, vol_month, 1), trade_end)
+    wide, volume_rows = volume_wide_fast(
+        cfg.raw_dir, permnos, dt.date(vol_year, vol_month, 1), trade_end)
 
-    wide = volume_wide(volume, permnos)
     own = wide.loc[(wide.index >= pd.Timestamp(form_start))
                    & (wide.index <= pd.Timestamp(trade_end))]
     thresholds = volume_thresholds(own, cfg.sd_multiple)
@@ -734,24 +1028,40 @@ def build_cohort(cfg: Config, year: int, month: int) -> dict:
     rearm_runs = (RUN_REARM, RUN_WINDOW)
     lock_runs = (RUN_LOCK,)
 
+    prepared = prepare_cohort_arrays(pairs, rets, term, levels)
+    aligned: dict[str, np.ndarray | None] = {}
+    for run in runs:
+        frame = flags[run]
+        if frame is None:
+            aligned[run] = None
+        else:
+            aligned[run] = (pd.DataFrame(frame)
+                            .reindex(index=days, columns=prepared.permnos)
+                            .fillna(False).to_numpy(dtype=bool))
+
     rows: list[dict] = []
     counts: dict[str, dict] = {}
     control: dict = {}
+    off_monthlies: dict = {}
     for run in runs:
-        result = simulate_cohort(
-            pairs, rets, term, wait=WAIT, start_levels=levels, recall=flags[run],
+        kernel_result = simulate_prepared_cohort(
+            prepared, wait=WAIT, recall=aligned[run],
             recall_rearm=run in rearm_runs, recall_lock=run in lock_runs,
             recall_immediate=features["immediate"] and run == RUN_REARM,
             recall_either=features["either"] and run == RUN_REARM,
         )
-        computer = ResultMonthly(result)
+        trades = kernel_trades(prepared, kernel_result)
+        computer = ResultMonthly(kernel_result=kernel_result,
+                                 index=days, columns=prepared.ranks)
         for pname, ranks in PORTFOLIOS.items():
             for capital in ("employed", "committed"):
                 monthly = computer.monthly(ranks, capital)
+                if run == RUN_OFF:
+                    off_monthlies[(pname, capital)] = monthly
                 rows += monthly_rows(run, pname, capital, monthly)
-        counts[run] = trade_counts(result, no_volume)
+        counts[run] = trade_counts(trades, no_volume)
         if run == RUN_OFF:
-            control = control_check(result, cfg, year, month)
+            control = control_check(trades, off_monthlies, cfg, year, month)
 
     out_dir = cohort_out_dir(cfg, year, month)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -766,7 +1076,7 @@ def build_cohort(cfg: Config, year: int, month: int) -> dict:
         "legs_without_volume": len(no_volume),
         "formation": [str(form_start), str(form_end)],
         "trading": [str(trade_start), str(trade_end)],
-        "volume_rows": len(volume),
+        "volume_rows": volume_rows,
         "reading": cfg.reading,
         "reading_features": features,
         "recall_days": {
@@ -821,9 +1131,25 @@ def run_jobs(cfg: Config, jobs: list[tuple[int, int]], workers: int) -> None:
     shard_dir.mkdir(parents=True, exist_ok=True)
     workers = max(1, min(workers, len(jobs)))
     # Later cohorts scan much larger years and cost several times the earliest
-    # ones.  Round-robin shards balance that monotone workload; contiguous
-    # blocks leave the final worker with nearly all of the expensive decades.
-    blocks = [jobs[index::workers] for index in range(workers)]
+    # ones.  Pair-file size is a cheap proxy for that cost.  Contiguous
+    # approximately equal-weight blocks both balance the shards and preserve the
+    # per-year panel caches; round-robin shards throw most of that locality away.
+    weights = np.ones(len(jobs))
+    for index, (year, month) in enumerate(jobs):
+        try:
+            weights[index] = max(1, (cohort_cache_dir(cfg, year, month) / "pairs.parquet").stat().st_size)
+        except OSError:
+            pass
+    cumulative = np.cumsum(weights)
+    total = float(cumulative[-1])
+    cuts = [0]
+    for shard in range(1, workers):
+        target = total * shard / workers
+        cut = int(np.searchsorted(cumulative, target, side="left"))
+        cut = max(cuts[-1], min(cut, len(jobs) - (workers - shard)))
+        cuts.append(cut)
+    cuts.append(len(jobs))
+    blocks = [jobs[cuts[index]:cuts[index + 1]] for index in range(workers)]
     size = max(len(block) for block in blocks)
     print(f"building {len(jobs)} cohorts in {len(blocks)} shards of <= {size}", flush=True)
     started = time.time()
