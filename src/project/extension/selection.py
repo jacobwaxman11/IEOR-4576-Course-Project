@@ -1,6 +1,6 @@
 """E2: refined pair selection (proposal section 7).
 
-Five methods run through the shared cohort runner
+Six methods run through the shared cohort runner
 (:mod:`project.extension.runner`), so the simulation is the replication engine's in every
 case and only the pair ranking or the trading rule changes:
 
@@ -14,6 +14,8 @@ zero_crossings from the top ``candidates`` distance pairs, rank by the number of
                crossings of the formation spread, most first; ties by smaller distance
 cointegration  from the top ``candidates`` distance pairs, keep the Engle-Granger pairs
                with an ADF p-value below ``cointegration_pvalue``, rank by distance
+johansen       from the top ``candidates`` distance pairs, keep the pairs whose Johansen
+               trace test rejects rank 0 at ``johansen_significance``, rank by distance
 copula         the top ``candidates`` distance pairs, ranked by distance, traded by the
                copula rule of Rad, Low and Faff (2016) instead of the two-sigma rule
 ============== ==========================================================================
@@ -21,7 +23,7 @@ copula         the top ``candidates`` distance pairs, ranked by distance, traded
 ``copula`` is a *trading* rule rather than a pair ranking, so it trades the distance
 method's top pairs through ``project.extension.copula:simulate_hook``.  One
 ``run_period`` call applies one simulate hook to all its selections, so ``main`` runs the
-four selection rules in one call and ``copula`` in a second call, under the same cache
+five selection rules in one call and ``copula`` in a second call, under the same cache
 name and with its own selection directory.  A cache stamped with one rule is never
 resumed under the other.
 
@@ -40,6 +42,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import warnings
 import zipfile
 from collections.abc import Callable
 from functools import lru_cache
@@ -48,6 +51,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from statsmodels.tools.sm_exceptions import MissingDataError
+from statsmodels.tsa.vector_ar.vecm import coint_johansen
 
 from project.evaluation import PORTFOLIOS, summary_stats
 from project.extension import ext_config, results_dir, runner
@@ -56,7 +60,13 @@ from project.paths import ROOT
 
 #: The methods this module implements.  ``copula`` reuses the distance pairs and swaps
 #: the trading rule, so it is built by :func:`copula_spec`, not by :func:`method_specs`.
-METHODS: tuple[str, ...] = ("distance", "industry", "zero_crossings", "cointegration", "copula")
+METHODS: tuple[str, ...] = (
+    "distance", "industry", "zero_crossings", "cointegration", "johansen", "copula",
+)
+
+#: The Johansen trace test's critical-value column for each significance level
+#: (``coint_johansen`` tabulates 90%, 95% and 99% only, so it gives no p-value).
+JOHANSEN_LEVELS: dict[float, int] = {0.10: 0, 0.05: 1, 0.01: 2}
 
 #: The copula trading rule's import path, as the runner's ``simulate`` spec.
 COPULA_SIMULATE = "project.extension.copula:simulate_hook"
@@ -326,6 +336,72 @@ def cointegration_factory(*, candidates: int = 200, pvalue: float = 0.05) -> Cal
     return select
 
 
+def _johansen_column(significance: float) -> int:
+    """The ``cvt`` column of a significance level, refusing one the table does not hold."""
+    for level, column in JOHANSEN_LEVELS.items():
+        if np.isclose(float(significance), level):
+            return column
+    raise ValueError(f"johansen_significance must be one of {sorted(JOHANSEN_LEVELS)}; "
+                     f"got {significance!r}")
+
+
+def johansen_trace(prices: pd.DataFrame, pairs: pd.DataFrame,
+                   significance: float = 0.05) -> tuple[np.ndarray, np.ndarray]:
+    """Johansen trace statistic for rank 0 and its critical value, per pair.
+
+    Each pair's two formation price series form a bivariate VECM with an unrestricted
+    constant (``det_order=0``, the Engle-Granger test's ``trend="c"``) and one lagged
+    difference (``k_ar_diff=1``).  The trace statistic tests "no cointegrating vector"
+    against "at least one"; a pair is cointegrated when it exceeds the critical value.
+    Unlike Engle-Granger, the test is symmetric in the two legs.  A pair the test cannot
+    run on (a constant or collinear leg, a missing price) gets a statistic of NaN, which
+    never exceeds the critical value.
+    """
+    column = _johansen_column(significance)
+    matrix = np.asarray(prices, dtype=float)
+    columns = {int(permno): index for index, permno in enumerate(prices.columns)}
+    statistics = np.full(len(pairs), np.nan)
+    critical = np.full(len(pairs), np.nan)
+    for position, (left, right) in enumerate(
+            zip(pairs["permno_1"].to_numpy(), pairs["permno_2"].to_numpy())):
+        endog = matrix[:, [columns[int(left)], columns[int(right)]]]
+        if not np.isfinite(endog).all():
+            continue
+        try:
+            with warnings.catch_warnings():
+                # Rounding can leave a negligible imaginary part on an eigenvalue.
+                warnings.simplefilter("ignore", np.exceptions.ComplexWarning)
+                result = coint_johansen(endog, det_order=0, k_ar_diff=1)
+        except (ValueError, np.linalg.LinAlgError):
+            continue
+        statistics[position] = float(np.real(result.lr1[0]))
+        critical[position] = float(result.cvt[0, column])
+    return statistics, critical
+
+
+def johansen(
+    prices: pd.DataFrame,
+    context: runner.SelectionContext,
+    *,
+    candidates: int = 200,
+    significance: float = 0.05,
+) -> pd.DataFrame:
+    """Keep the pairs whose Johansen trace test rejects rank 0; rank by distance."""
+    pool = _pool(context, candidates)
+    if pool.empty:
+        return _empty_like(pool)
+    statistics, critical = johansen_trace(prices, pool, significance)
+    return _renumber(pool.loc[statistics > critical])
+
+
+def johansen_factory(*, candidates: int = 200, significance: float = 0.05) -> Callable:
+    """The spec factory for :func:`johansen` with its options bound."""
+    _johansen_column(significance)
+    def select(prices: pd.DataFrame, context: runner.SelectionContext) -> pd.DataFrame:
+        return johansen(prices, context, candidates=candidates, significance=significance)
+    return select
+
+
 def copula(
     prices: pd.DataFrame,
     context: runner.SelectionContext,
@@ -397,6 +473,12 @@ def method_specs(methods=None, cfg: dict | None = None) -> dict[str, runner.Sele
                 name, "project.extension.selection:cointegration_factory",
                 {"candidates": int(cfg["candidates"]),
                  "pvalue": float(cfg["cointegration_pvalue"])},
+            )
+        elif name == "johansen":
+            specs[name] = runner.SelectionSpec(
+                name, "project.extension.selection:johansen_factory",
+                {"candidates": int(cfg["candidates"]),
+                 "significance": float(cfg["johansen_significance"])},
             )
         else:
             raise KeyError(f"unknown E2 method {name!r}; known: {', '.join(METHODS)}")
@@ -533,6 +615,15 @@ def write_configs_tried(path: Path, cfg: dict, methods) -> pd.DataFrame:
             rows.append({"method": method, "parameter": "cointegration_pvalue",
                          "value": float(cfg["cointegration_pvalue"]), "chosen_on": "config",
                          "note": "fixed rule; no alternative tried"})
+        elif method == "johansen":
+            rows.append({"method": method, "parameter": "candidates",
+                         "value": int(cfg["candidates"]), "chosen_on": "config",
+                         "note": "fixed rule; no alternative tried"})
+            rows.append({"method": method, "parameter": "johansen_significance",
+                         "value": float(cfg["johansen_significance"]),
+                         "chosen_on": "config",
+                         "note": "trace test, constant, one lagged difference; "
+                                 "same level as the Engle-Granger screen"})
         elif method == "copula":
             copula_cfg = cfg.get("copula") or {}
             rows.append({"method": method, "parameter": "candidates",
@@ -636,7 +727,7 @@ def main(argv: list[str] | None = None) -> int:
                                  cache_name=args.cache_name, workers=args.workers,
                                  simulate=simulate)
 
-    # One run_period call applies one simulate hook to all its selections, so the four
+    # One run_period call applies one simulate hook to all its selections, so the five
     # pair rankings run together and the copula rule runs in its own call, same cache name.
     frames = []
     if specs:

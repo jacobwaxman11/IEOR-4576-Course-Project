@@ -325,7 +325,7 @@ def test_e2_block_fails_loudly_when_a_method_is_absent(tmp_path: Path) -> None:
 def test_e2_block_reads_copula_from_its_own_series(tmp_path: Path) -> None:
     module = _docs_sync(tmp_path)
     rows = []
-    for method in ("distance", "industry", "zero_crossings", "cointegration"):
+    for method in ("distance", "industry", "zero_crossings", "cointegration", "johansen"):
         for period in ("validate", "test"):
             for scenario in ("S1", "S3"):
                 rows.append({

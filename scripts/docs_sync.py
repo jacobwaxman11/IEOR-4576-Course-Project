@@ -200,8 +200,9 @@ E3_SELECTION = E3_TABLES / "selection.json"
 RUN_CHECK = REPLICATION_TABLES / "replication_check.md"
 COMMITTED_CHECK = REPLICATION / "REPLICATION_CHECK.md"
 
-#: The five E2 methods, in the order the experiment reports them.
-E2_METHODS = ("distance", "industry", "zero_crossings", "cointegration", "copula")
+#: The six E2 methods, in the order the experiment reports them.
+E2_METHODS = ("distance", "industry", "zero_crossings", "cointegration", "johansen",
+              "copula")
 #: The mark characters of a replication-check cell.
 CHECK_MARKS = "✓~✗"
 
@@ -443,11 +444,11 @@ def _e2_method_rows(frame, method: str):
 
 
 def _e2_block() -> str:
-    """The five E2 methods: validate S1, test S1/S3, and the test ff5_ind gate."""
+    """The six E2 methods: validate S1, test S1/S3, and the test ff5_ind gate."""
     frame = _master()
     lines = [
         ("Top-20, one-day wait. The validate split (1996-2002) S1 mean is shown for "
-         "reference: E2's five rules are fixed in the config, so none is chosen on it. "
+         "reference: E2's six rules are fixed in the config, so none is chosen on it. "
          "The test split (2003-2026) reports S1 and S3 on "
          "both capital bases, and the test-split ff5_ind gate alpha and Newey-West t on "
          "the S3 employed series. S1 is gross; S3 is net of the spread, commissions and "

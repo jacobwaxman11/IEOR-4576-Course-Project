@@ -101,7 +101,8 @@ E3_SUMMARY = f"{E3_TABLES}/summary_by_split.csv"
 E3_RANK_IC = f"{E3_TABLES}/rank_ic.csv"
 E3_DSR = f"{E3_TABLES}/dsr.csv"
 VALIDATE_SCORES = f"{E3_TABLES}/validate_scores.csv"
-E2_METHODS = ("distance", "industry", "zero_crossings", "cointegration", "copula")
+E2_METHODS = ("distance", "industry", "zero_crossings", "cointegration", "johansen",
+              "copula")
 MODEL_NAMES = {
     "elastic_net": "elastic net",
     "logit": "logit",
@@ -114,6 +115,7 @@ METHOD_NAMES = {
     "industry": "industry",
     "zero_crossings": "zero crossings",
     "cointegration": "cointegration",
+    "johansen": "Johansen",
     "copula": "copula",
 }
 METRIC_NAMES = {"validation_top20_net_sharpe": "validate top-20 net S3 Sharpe"}
@@ -333,6 +335,7 @@ def build_registry() -> dict[str, Source]:
         "cfg.compare_wait": ("extension|compare|wait", "num0"),
         "cfg.borrow_fee_bp": ("extension|costs|borrow_fee_bp_per_year", "num0"),
         "cfg.e2_cointegration_pvalue": ("extension|e2_selection|cointegration_pvalue", "num2"),
+        "cfg.e2_johansen_significance": ("extension|e2_selection|johansen_significance", "num2"),
     }
     for key, (path, fmt) in cfg.items():
         reg[key] = Source((CONFIG,), f"yaml path={path}", "scripts/03_replicate.py", fmt=fmt)
@@ -449,9 +452,9 @@ def build_registry() -> dict[str, Source]:
         reg[f"{tag}.s3.alpha"] = _master(series, "gate_alpha_ff5_ind", period, "S3")
         reg[f"{tag}.s3.t"] = _master(series, "gate_t_ff5_ind", period, "S3", fmt="num2")
 
-    # E2: five selection methods on the shared splits, top 20, wait one.
+    # E2: six selection methods on the shared splits, top 20, wait one.
     for method in E2_METHODS:
-        # The comparison may carry copula as E2's fifth method or as its own series;
+        # The comparison may carry copula as E2's sixth method or as its own series;
         # accept either label so the deck survives the comparison refresh.
         series = "e2|copula" if method == "copula" else "e2"
         for cap in ("committed", "employed"):

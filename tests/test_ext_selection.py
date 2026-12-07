@@ -2,7 +2,8 @@
 
 The three refined rules are small functions over the paper's top-``candidates`` distance
 pairs, so they are tested directly on hand-built price panels: a spread with a known number
-of zero crossings, a built cointegrated pair against two independent random walks, and a SIC
+of zero crossings, a built cointegrated pair against two independent random walks (under
+both the Engle-Granger and the Johansen test), and a SIC
 map with known industries.  The summary tables are tested on hand-computed monthly series.
 """
 
@@ -125,6 +126,82 @@ def test_cointegration_keeps_only_the_cointegrated_pairs():
 
 
 # --------------------------------------------------------------------------------------
+# Johansen
+# --------------------------------------------------------------------------------------
+def _cointegrated_panel() -> pd.DataFrame:
+    """Columns 1-2 cointegrated (walk plus stationary noise), 3-4 independent walks.
+
+    The noise has its own seed: noise equal to the walk's own increments would make the
+    VECM fit exactly and its residual covariance singular.
+    """
+    walk = _random_walk(0)
+    rng = np.random.default_rng(1)
+    return pd.DataFrame({
+        1: walk,
+        2: 0.8 * walk + rng.normal(0.0, 1.0, len(walk)),
+        3: _random_walk(4),
+        4: _random_walk(5),
+    })
+
+
+def test_johansen_trace_accepts_a_cointegrated_pair_and_rejects_random_walks():
+    """The trace statistic for rank 0 clears the 5% critical value only for the built pair."""
+    prices = _cointegrated_panel()
+    statistics, critical = selection.johansen_trace(
+        prices, _pairs([(1, 2, 0.1), (3, 4, 0.2)]), significance=0.05)
+    assert statistics[0] > critical[0]
+    assert statistics[1] < critical[1]
+    # The 5% trace critical value of a bivariate VECM with a constant (Osterwald-Lenum).
+    assert critical == pytest.approx([15.4943, 15.4943])
+
+
+def test_johansen_trace_matches_statsmodels_and_is_symmetric_in_the_legs():
+    """The statistic is ``coint_johansen``'s own, and swapping the legs leaves it unchanged."""
+    from statsmodels.tsa.vector_ar.vecm import coint_johansen
+
+    prices = _cointegrated_panel()
+    forward, _ = selection.johansen_trace(prices, _pairs([(1, 2, 0.1)]))
+    backward, _ = selection.johansen_trace(prices, _pairs([(2, 1, 0.1)]))
+    expected = coint_johansen(prices[[1, 2]].to_numpy(), det_order=0, k_ar_diff=1).lr1[0]
+    assert forward[0] == pytest.approx(expected)
+    assert backward[0] == pytest.approx(forward[0])
+
+
+def test_johansen_trace_rejects_untestable_pairs():
+    """A constant leg, a collinear pair or a missing price gives NaN: never kept."""
+    walk = _random_walk(0)
+    with_gap = walk.copy()
+    with_gap[10] = np.nan
+    prices = pd.DataFrame({1: walk, 2: np.full(len(walk), 50.0), 3: 2.0 * walk,
+                           4: with_gap})
+    pairs = _pairs([(1, 2, 0.1), (1, 3, 0.2), (1, 4, 0.3)])
+    statistics, critical = selection.johansen_trace(prices, pairs)
+    assert np.isnan(statistics).all()
+    assert not (statistics > critical).any()
+
+
+def test_johansen_keeps_only_the_cointegrated_pairs():
+    """The rule filters the distance pool by the trace test and keeps the distance order."""
+    prices = _cointegrated_panel()
+    candidates = _pairs([(3, 4, 0.05), (1, 2, 0.10)])
+    out = selection.johansen(prices, _context(candidates), significance=0.05)
+    assert out[["permno_1", "permno_2"]].values.tolist() == [[1, 2]]
+    assert out["rank"].tolist() == [1]
+    assert selection.johansen(prices, _context(candidates), candidates=1).empty
+
+
+@pytest.mark.parametrize("level", [0.10, 0.05, 0.01])
+def test_johansen_accepts_the_tabulated_levels(level):
+    assert callable(selection.johansen_factory(significance=level))
+
+
+def test_johansen_refuses_an_untabulated_level():
+    """coint_johansen tabulates 10%, 5% and 1% only; any other level is a config error."""
+    with pytest.raises(ValueError, match="johansen_significance"):
+        selection.johansen_factory(significance=0.025)
+
+
+# --------------------------------------------------------------------------------------
 # Industry
 # --------------------------------------------------------------------------------------
 def test_parse_siccodes49():
@@ -189,15 +266,19 @@ def test_distance_is_the_paper_ranking():
 def test_method_specs_carry_the_config_and_skip_copula():
     """The specs are the configured methods; copula is a trading rule, not a selection."""
     cfg = {
-        "methods": ["distance", "industry", "zero_crossings", "cointegration", "copula"],
+        "methods": ["distance", "industry", "zero_crossings", "cointegration", "johansen",
+                    "copula"],
         "candidates": 50,
         "cointegration_pvalue": 0.10,
+        "johansen_significance": 0.01,
         "industry_map": "data/raw/french/Siccodes49.zip",
     }
     specs = selection.method_specs(cfg=cfg)
-    assert list(specs) == ["distance", "industry", "zero_crossings", "cointegration"]
+    assert list(specs) == ["distance", "industry", "zero_crossings", "cointegration",
+                           "johansen"]
     assert specs["industry"].params["candidates"] == 50
     assert specs["cointegration"].params["pvalue"] == 0.10
+    assert specs["johansen"].params == {"candidates": 50, "significance": 0.01}
     assert specs["distance"].build() is selection.distance
     with pytest.raises(KeyError, match="unknown E2 method"):
         selection.method_specs(["nonsense"], cfg)
@@ -255,12 +336,14 @@ def test_differences_are_against_the_distance_baseline():
 
 def test_configs_tried_logs_every_parameter(tmp_path):
     """The run's config log names each method and parameter, and never tunes on test."""
-    cfg = {"candidates": 200, "cointegration_pvalue": 0.05}
+    cfg = {"candidates": 200, "cointegration_pvalue": 0.05, "johansen_significance": 0.05}
     path = tmp_path / "configs_tried.csv"
     frame = selection.write_configs_tried(
-        path, cfg, ["distance", "industry", "zero_crossings", "cointegration"])
+        path, cfg, ["distance", "industry", "zero_crossings", "cointegration", "johansen"])
     assert set(frame["method"]) == {"distance", "industry", "zero_crossings",
-                                    "cointegration"}
+                                    "cointegration", "johansen"}
+    assert set(frame.loc[frame["method"] == "johansen", "parameter"]) == {
+        "candidates", "johansen_significance"}
     assert set(frame["chosen_on"]) <= {"paper", "config"}
     assert (frame["chosen_on"] != "test").all()
     assert path.exists()

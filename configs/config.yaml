@@ -93,16 +93,20 @@ extension:
     alpha_t_threshold: 1.96
 
   # E2: refined pair selection (owner: task e2-selection; runner owner: task runner).
-  # The three refinements re-rank the top `candidates` distance pairs with rules fixed
+  # The refinements re-rank the top `candidates` distance pairs with rules fixed
   # here: no value was chosen on the test months (results/extension/e2/tables/
   # configs_tried.csv logs each one). `copula` is a trading rule, not a selection, so it
   # plugs into the runner's simulate hook in its own later task.
   e2_selection:
     candidates: 200              # top pairs by distance per cohort
     portfolio_size: 20
-    methods: [distance, industry, zero_crossings, cointegration, copula]
+    methods: [distance, industry, zero_crossings, cointegration, johansen, copula]
     industry_map: data/raw/french/Siccodes49.zip
     cointegration_pvalue: 0.05
+    # Johansen trace test (constant, one lagged difference) for rank 0 on the pair's two
+    # formation price series; coint_johansen tabulates 0.10, 0.05 and 0.01 only. The same
+    # 5% level as the Engle-Granger screen, so the two tests differ only in the test.
+    johansen_significance: 0.05
     copula:
       families: [gaussian, student_t, clayton, gumbel, frank]
       # Each stock's formation-window returns give an empirical CDF (u = rank/(n+1),
@@ -222,7 +226,7 @@ extension:
         path: results/extension/e2/tables/monthly_returns.parquet
         cohorts_root: data/processed/extension/runner/e2
         cache_schema: shared          # the runner writes monthly_return, not table/ret
-        methods: [distance, industry, zero_crossings, cointegration, copula]
+        methods: [distance, industry, zero_crossings, cointegration, johansen, copula]
         costs_start: "1963-07"
         costs_end: "2026-03"
         identity_start: "1963-07"
