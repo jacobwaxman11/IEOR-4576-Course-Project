@@ -100,9 +100,17 @@ extension:
   e2_selection:
     candidates: 200              # top pairs by distance per cohort
     portfolio_size: 20
-    methods: [distance, industry, zero_crossings, cointegration, copula]
+    # correlation, cointegration_two_way and johansen were added on 2026-12-06, after the
+    # test split had first been run with the other five (configs_tried.csv flags them).
+    methods: [distance, industry, zero_crossings, cointegration, copula,
+              correlation, cointegration_two_way, johansen]
     industry_map: data/raw/french/Siccodes49.zip
+    # The level of every cointegration screen: Engle-Granger one-way and two-way, and the
+    # Johansen trace test (whose critical values exist at 0.10, 0.05 and 0.01 only).
     cointegration_pvalue: 0.05
+    # Johansen: one lagged difference in the two-variable VECM, with a constant.
+    johansen_k_ar_diff: 1
+    johansen_det_order: 0
     copula:
       families: [gaussian, student_t, clayton, gumbel, frank]
       # Each stock's formation-window returns give an empirical CDF (u = rank/(n+1),
@@ -222,7 +230,8 @@ extension:
         path: results/extension/e2/tables/monthly_returns.parquet
         cohorts_root: data/processed/extension/runner/e2
         cache_schema: shared          # the runner writes monthly_return, not table/ret
-        methods: [distance, industry, zero_crossings, cointegration, copula]
+        methods: [distance, industry, zero_crossings, cointegration, copula,
+                  correlation, cointegration_two_way, johansen]
         costs_start: "1963-07"
         costs_end: "2026-03"
         identity_start: "1963-07"

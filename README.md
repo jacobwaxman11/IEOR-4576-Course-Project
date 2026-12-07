@@ -145,11 +145,16 @@ Source: `results/extension/compare/tables/breakeven.csv`.
 ### E2: refined pair selection
 
 E2 keeps the paper's candidate pool and simulation and changes only the pair selection:
-distance, industry, zero crossings, cointegration, and a copula trading rule. Each rule is
-fixed in the config, so all five go to the locked test. Zero crossings has the largest gross
-mean on both splits, but net of S3 costs its test-split mean is not significantly different
-from zero; every method's test-split net S3 alpha under the decision rule's factor gate is negative, and the
-copula rule's is the most negative.
+distance, industry, zero crossings, cointegration, and a copula trading rule, plus three rules
+added after the test split was first run: correlation-based selection (the paper's exhaustive
+matching with formation return correlation in place of distance), the Engle-Granger screen run
+in both directions, and the Johansen trace test on the same distance pool. Each rule is fixed in
+the config, so every one goes to the locked test, and
+`results/extension/e2/tables/configs_tried.csv` flags the three added later. Of the five rules first run, zero crossings has the largest gross mean on both splits,
+but net of S3 costs its test-split mean is not significantly different from zero; each of those
+five has a negative test-split net S3 alpha under the decision rule's factor gate, and the
+copula rule's is the most negative. `results/extension/e2/tables/cointegration_agreement.csv`
+reports how often the three cointegration screens keep the same pairs.
 
 <!-- generated:e2 -->
 Top-20, one-day wait. The validate split (1996-2002) S1 mean is shown for reference: E2's five rules are fixed in the config, so none is chosen on it. The test split (2003-2026) reports S1 and S3 on both capital bases, and the test-split ff5_ind gate alpha and Newey-West t on the S3 employed series. S1 is gross; S3 is net of the spread, commissions and the borrow fee. Newey-West t in parentheses on the means.
@@ -407,7 +412,7 @@ It runs, in order:
 4. `make outputs` — regenerate the replication's tables and figures in
    `results/replication/` and the generated parts of the replication pages from the check:
    8 s, 1.4 GB.
-5. `make extension` — build E1, E2 (all five methods, copula included), costs and the factor
+5. `make extension` — build E1, E2 (all eight methods, copula included), costs and the factor
    gate, then E3 and the master comparison; writes `results/extension/` and
    `data/processed/extension/`: 2 h 37 min. E3 takes 1 h 53 min and 1.0 GB; 1 h 17 min of it
    was the walk-forward of the chosen model on one core. The random forest now fits on
@@ -449,7 +454,7 @@ again by each run.
 | `python scripts/04_extend.py e1` | `results/extension/e1/tables/*.csv`, `results/extension/e1/tables/monthly_returns.parquet`, `results/extension/e1/figures/*.png` | E1: the paper's frozen rules on 2003-2026 |
 | `python scripts/04_extend.py compare --build` (its gate step, one table per series) | `results/extension/gate/tables/replication_gate.csv`, `results/extension/gate/tables/replication_gate.md`, `results/extension/gate/figures/replication_rolling_alpha.png` | the FF5 and industry-momentum factor gate |
 | `python scripts/04_extend.py costs --cohorts-root <cache> --start <YYYY-MM> --end <YYYY-MM> --label <label>` | `results/extension/costs/tables/<label>_scenarios.csv`, `results/extension/costs/tables/<label>_scenarios.md`, `results/extension/costs/tables/<label>_monthly_returns.parquet`, `results/extension/costs/tables/<label>_cohort_returns.csv`, `results/extension/costs/tables/<label>_breakeven_by_decade.csv`, `results/extension/costs/tables/<label>_spread_sources.csv`, `results/extension/costs/tables/<label>_stress.csv`, `results/extension/costs/tables/<label>_summary.json`, `results/extension/costs/figures/<label>_gross_vs_net.png` | the S0-S3 cost scenarios and the break-even spread |
-| `python scripts/04_extend.py e2 [--methods distance,industry,zero_crossings,cointegration,copula]` | `results/extension/e2/tables/monthly_returns.parquet`, `results/extension/e2/tables/summary_by_split.csv`, `results/extension/e2/tables/difference_vs_distance.csv`, `results/extension/e2/tables/configs_tried.csv`, `results/extension/e2/figures/cumulative_top20.png` | E2's five pair-selection and trading rules, gross and net |
+| `python scripts/04_extend.py e2 [--methods distance,industry,zero_crossings,cointegration,copula,correlation,cointegration_two_way,johansen]` | `results/extension/e2/tables/monthly_returns.parquet`, `results/extension/e2/tables/summary_by_split.csv`, `results/extension/e2/tables/difference_vs_distance.csv`, `results/extension/e2/tables/configs_tried.csv`, `results/extension/e2/tables/cointegration_agreement.csv`, `results/extension/e2/figures/cumulative_top20.png` | E2's pair-selection and trading rules, gross and net, and the agreement of the three cointegration screens |
 | `python scripts/04_extend.py e3 [--stage ...]` | `results/extension/e3/tables/monthly_returns.parquet`, `results/extension/e3/tables/monthly_returns_net_s3.parquet`, `results/extension/e3/tables/selection.json`, `results/extension/e3/tables/validate_scores.csv`, `results/extension/e3/tables/summary_by_split.csv`, `results/extension/e3/tables/rank_ic.csv`, `results/extension/e3/tables/difference_vs_distance.csv`, `results/extension/e3/tables/turnover.csv`, `results/extension/e3/tables/dsr.csv`, `results/extension/e3/tables/cv_scores.csv`, `results/extension/e3/tables/configs_tried.csv`, `results/extension/e3/tables/feature_importance.csv`, `results/extension/e3/tables/distance_equivalence.csv`, `results/extension/e3/figures/cumulative_top20.png`, `results/extension/e3/figures/cumulative_top20_validate.png`, `results/extension/e3/figures/cumulative_top20_net_s3.png`, `results/extension/e3/figures/feature_importance.png` | E3's learned ranking against distance |
 | `python scripts/04_extend.py compare --build` | `results/extension/compare/tables/master.csv`, `results/extension/compare/tables/master.md`, `results/extension/compare/tables/answer.md`, `results/extension/compare/tables/identity.csv`, `results/extension/compare/tables/distance_agreement.csv`, `results/extension/compare/tables/s3_cross_check.csv`, `results/extension/compare/tables/breakeven.csv`, `results/extension/compare/figures/cumulative_top20_gross_vs_net.png`, `results/extension/compare/figures/e2_test_cumulative_net_s3.png`, `results/extension/compare/figures/breakeven_by_decade.png` | the master comparison, the answer and the break-even table |
 | `python scripts/docs_sync.py --readme` | `README.md`'s `<!-- generated:... -->` blocks | every number on this page, from the files above |

@@ -142,7 +142,7 @@ names the planned layout and the token keys the finished slide will use.
 
 ## Extension design: out of sample, net of costs
 
-> One question, four parts: frozen rules, a cost ladder, five selection methods and an ML ranking, all judged by the same net S3 ff5_ind gate.
+> One question, four parts: frozen rules, a cost ladder, eight selection methods and an ML ranking, all judged by the same net S3 ff5_ind gate.
 
 ### Question
 
@@ -153,7 +153,7 @@ names the planned layout and the token keys the finished slide will use.
 
 - E1: the paper's frozen rules on {{cfg.test_start}}–{{cfg.test_end}}.
 - Costs: the S0–S3 ladder adds spread, commission and borrow one step at a time.
-- E2: five selection methods — distance, industry, zero crossings, cointegration, copula.
+- E2: eight selection methods — distance, industry, zero crossings, cointegration, copula; then correlation, two-way Engle–Granger and Johansen, added after the first test run.
 - E3: an ML ranking of the distance candidates.
 
 ### Design and basis
@@ -197,7 +197,7 @@ names the planned layout and the token keys the finished slide will use.
 
 ## E2: does better pair selection restore the profit?
 
-> The validate rows compare the five methods on the net S3 top-20 mean; the test rows report each method's net S3 alpha and t against the {{cfg.decision_alpha_t|num2}} gate.
+> The validate rows compare the eight methods on the net S3 top-20 mean; the test rows report each method's net S3 alpha and t against the {{cfg.decision_alpha_t|num2}} gate.
 
 | Method | Validate S3: committed / employed | Test S1: committed / employed | Test S3: committed / employed | ff5_ind alpha (t), employed |
 |---|---|---|---|---|
@@ -206,15 +206,18 @@ names the planned layout and the token keys the finished slide will use.
 | Zero crossings | {{ext.e2.zero_crossings.validate.s3.committed|pct2}} / {{ext.e2.zero_crossings.validate.s3.employed|pct2}} | {{ext.e2.zero_crossings.test.s1.committed|pct2}} / {{ext.e2.zero_crossings.test.s1.employed|pct2}} | {{ext.e2.zero_crossings.test.s3.committed|pct2}} / {{ext.e2.zero_crossings.test.s3.employed|pct2}} | {{ext.e2.zero_crossings.test.s3.alpha|pct2}} ({{ext.e2.zero_crossings.test.s3.t|num2}}) |
 | Cointegration | {{ext.e2.cointegration.validate.s3.committed|pct2}} / {{ext.e2.cointegration.validate.s3.employed|pct2}} | {{ext.e2.cointegration.test.s1.committed|pct2}} / {{ext.e2.cointegration.test.s1.employed|pct2}} | {{ext.e2.cointegration.test.s3.committed|pct2}} / {{ext.e2.cointegration.test.s3.employed|pct2}} | {{ext.e2.cointegration.test.s3.alpha|pct2}} ({{ext.e2.cointegration.test.s3.t|num2}}) |
 | Copula | {{ext.e2.copula.validate.s3.committed|pct2}} / {{ext.e2.copula.validate.s3.employed|pct2}} | {{ext.e2.copula.test.s1.committed|pct2}} / {{ext.e2.copula.test.s1.employed|pct2}} | {{ext.e2.copula.test.s3.committed|pct2}} / {{ext.e2.copula.test.s3.employed|pct2}} | {{ext.e2.copula.test.s3.alpha|pct2}} ({{ext.e2.copula.test.s3.t|num2}}) |
+| Correlation | {{ext.e2.correlation.validate.s3.committed|pct2}} / {{ext.e2.correlation.validate.s3.employed|pct2}} | {{ext.e2.correlation.test.s1.committed|pct2}} / {{ext.e2.correlation.test.s1.employed|pct2}} | {{ext.e2.correlation.test.s3.committed|pct2}} / {{ext.e2.correlation.test.s3.employed|pct2}} | {{ext.e2.correlation.test.s3.alpha|pct2}} ({{ext.e2.correlation.test.s3.t|num2}}) |
+| Engle–Granger, two-way | {{ext.e2.cointegration_two_way.validate.s3.committed|pct2}} / {{ext.e2.cointegration_two_way.validate.s3.employed|pct2}} | {{ext.e2.cointegration_two_way.test.s1.committed|pct2}} / {{ext.e2.cointegration_two_way.test.s1.employed|pct2}} | {{ext.e2.cointegration_two_way.test.s3.committed|pct2}} / {{ext.e2.cointegration_two_way.test.s3.employed|pct2}} | {{ext.e2.cointegration_two_way.test.s3.alpha|pct2}} ({{ext.e2.cointegration_two_way.test.s3.t|num2}}) |
+| Johansen | {{ext.e2.johansen.validate.s3.committed|pct2}} / {{ext.e2.johansen.validate.s3.employed|pct2}} | {{ext.e2.johansen.test.s1.committed|pct2}} / {{ext.e2.johansen.test.s1.employed|pct2}} | {{ext.e2.johansen.test.s3.committed|pct2}} / {{ext.e2.johansen.test.s3.employed|pct2}} | {{ext.e2.johansen.test.s3.alpha|pct2}} ({{ext.e2.johansen.test.s3.t|num2}}) |
 
-- Rules: industry keeps same-SIC legs; zero crossings ranks by formation crossings; cointegration screens on an Engle–Granger p-value of {{cfg.e2_cointegration_pvalue|num2}}; copula uses the Rad–Low–Faff rule on distance pairs.
-- Validate comparison: zero crossings' net S3 top-20 mean is {{ext.e2.zero_crossings.validate.s3.committed|pct2}} committed and {{ext.e2.zero_crossings.validate.s3.employed|pct2}} employed; no method is selected, all five fixed rules go to the test.
+- Rules: industry keeps same-SIC legs; zero crossings ranks by formation crossings; cointegration screens on an Engle–Granger p-value of {{cfg.e2_cointegration_pvalue|num2}} (two-way: both directions); Johansen screens on the trace test at the same level; correlation matches each stock with its most correlated partner; copula uses the Rad–Low–Faff rule on distance pairs.
+- Validate comparison: zero crossings' net S3 top-20 mean is {{ext.e2.zero_crossings.validate.s3.committed|pct2}} committed and {{ext.e2.zero_crossings.validate.s3.employed|pct2}} employed; no method is selected, all eight fixed rules go to the test.
 - On the locked test, zero crossings earns {{ext.e2.zero_crossings.test.s3.committed|pct2}} committed and {{ext.e2.zero_crossings.test.s3.employed|pct2}} employed net S3; its ff5_ind alpha is {{ext.e2.zero_crossings.test.s3.alpha|pct2}} (t {{ext.e2.zero_crossings.test.s3.t|num2}}). The gate is {{cfg.decision_alpha_t|num2}}.
 
 ![Test-period cumulative net S3 by E2 method against distance](results/extension/compare/figures/e2_test_cumulative_net_s3.png)
 
-  [0:45] The five methods share the same cohorts, the same trading engine and the same cost ladder, so
-  the only difference is the ranking or the trading rule. The validate rows compare the five on the
+  [0:45] The eight methods share the same cohorts, the same trading engine and the same cost ladder, so
+  the only difference is the ranking or the trading rule. The validate rows compare the eight on the
   net S3 mean; the test rows are the decision. Read the zero-crossings test alpha and t against the
   gate, then the pass column. Numbers: results/extension/compare/tables/master.csv, E2 rows;
   results/extension/e2/tables/configs_tried.csv for the fixed rules; the figure is
