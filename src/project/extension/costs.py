@@ -724,6 +724,26 @@ def _empty_quote_frame() -> pd.DataFrame:
     })
 
 
+def _permno_major(columns: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    """The year's rows ordered by ``(permno, date)``, as :func:`_quote_year_index` needs.
+
+    The WRDS download is ``SELECT DISTINCT`` with no ``ORDER BY``, so the server
+    decides the row order: one pull can come back permno-major and the next in
+    another order.  The values are the same either way; only their order is fixed
+    here.  A year already in order is returned unchanged.
+    """
+    permnos = columns["permno"]
+    if len(permnos) < 2:
+        return columns
+    dates = columns["date"]
+    if not (permnos[1:] < permnos[:-1]).any():
+        same = permnos[1:] == permnos[:-1]
+        if not (same & (dates[1:] < dates[:-1])).any():
+            return columns
+    order = np.lexsort((dates, permnos))
+    return {name: np.ascontiguousarray(values[order]) for name, values in columns.items()}
+
+
 def _quote_year_frame(path: Path, year: int) -> tuple:
     """One raw year's quote columns, cached as memory-mapped NumPy arrays."""
     stat = path.stat()
@@ -752,6 +772,7 @@ def _quote_year_frame(path: Path, year: int) -> tuple:
             "dlyask": column("dlyask"), "dlyhigh": column("dlyhigh"),
             "dlylow": column("dlylow"),
         }
+        columns = _permno_major(columns)
         try:
             _write_panel_cache(cache_dir, path, columns, "quotes")
             columns = _mmap_panel_arrays(cache_dir, names)
