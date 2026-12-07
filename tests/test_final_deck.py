@@ -250,8 +250,8 @@ def test_main_deck_is_short_and_has_no_skeletons():
     main = [slide for slide in slides if not slide.title.lower().startswith("appendix")]
     appendix = [slide for slide in slides if slide.title.lower().startswith("appendix")]
     assert len(main) == 11
-    assert len(appendix) == 4
-    assert len(slides) == 15
+    assert len(appendix) == 5
+    assert len(slides) == 16
     assert not any(slide.planned for slide in slides), "no skeleton may remain"
     assert not deck.re.search(r"(?m)^<!-- planned:", DECK.read_text(encoding="utf-8"))
     assert deck.check_target_times(slides) <= deck.MAX_MAIN_SECONDS

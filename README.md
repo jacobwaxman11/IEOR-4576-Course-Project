@@ -225,6 +225,20 @@ once.
 Source: `results/extension/e4/tables/selection.json`, `results/extension/e4/tables/unstable_trades.csv` and `results/extension/compare/tables/master.csv`.
 <!-- /generated:e4 -->
 
+### E5: regime-based choice of selection method
+
+E5 selects one E2 method at each cohort's formation end using past information only. Trailing
+twelve-month market volatility (above or below the expanding historical median) and trailing
+twelve-month market return (up or down) partition cohorts into four market regimes. Within each
+regime, E5 picks the E2 method with the highest mean committed top-20 return across past cohorts
+in that regime whose trading windows have already finished, falling back to distance until
+enough completed cohorts accumulate, and aggregates the chosen cohort returns without running
+any new trading simulation.
+
+<!-- generated:e5 -->
+Source: `results/extension/e5/tables/choice_frequencies.csv`, `results/extension/e5/tables/comparison_vs_fixed.csv` and `results/extension/compare/tables/master.csv`.
+<!-- /generated:e5 -->
+
 ### The comparison's answer
 
 The comparison asks the proposal's question directly: does any series clear the factor gate
@@ -471,6 +485,7 @@ again by each run.
 | `python scripts/04_extend.py e2 [--methods distance,industry,zero_crossings,cointegration,copula,correlation,cointegration_two_way,johansen]` | `results/extension/e2/tables/monthly_returns.parquet`, `results/extension/e2/tables/summary_by_split.csv`, `results/extension/e2/tables/difference_vs_distance.csv`, `results/extension/e2/tables/configs_tried.csv`, `results/extension/e2/tables/cointegration_agreement.csv`, `results/extension/e2/figures/cumulative_top20.png` | E2's pair-selection and trading rules, gross and net, and the agreement of the three cointegration screens |
 | `python scripts/04_extend.py e3 [--stage ...]` | `results/extension/e3/tables/monthly_returns.parquet`, `results/extension/e3/tables/monthly_returns_net_s3.parquet`, `results/extension/e3/tables/selection.json`, `results/extension/e3/tables/validate_scores.csv`, `results/extension/e3/tables/summary_by_split.csv`, `results/extension/e3/tables/rank_ic.csv`, `results/extension/e3/tables/difference_vs_distance.csv`, `results/extension/e3/tables/turnover.csv`, `results/extension/e3/tables/dsr.csv`, `results/extension/e3/tables/cv_scores.csv`, `results/extension/e3/tables/configs_tried.csv`, `results/extension/e3/tables/feature_importance.csv`, `results/extension/e3/tables/distance_equivalence.csv`, `results/extension/e3/figures/cumulative_top20.png`, `results/extension/e3/figures/cumulative_top20_validate.png`, `results/extension/e3/figures/cumulative_top20_net_s3.png`, `results/extension/e3/figures/feature_importance.png` | E3's learned ranking against distance |
 | `python scripts/04_extend.py e4 [--workers N]` | `results/extension/e4/tables/monthly_returns.parquet`, `results/extension/e4/tables/selection.json`, `results/extension/e4/tables/configs_tried.csv`, `results/extension/e4/tables/summary_by_split.csv`, `results/extension/e4/tables/difference_vs_distance.csv`, `results/extension/e4/tables/unstable_trades.csv`, `results/extension/e4/figures/cumulative_top20.png` | E4's stability-monitoring exit rule against distance |
+| `python scripts/04_extend.py e5` | `results/extension/e5/tables/monthly_returns.parquet`, `results/extension/e5/tables/cohort_choices.csv`, `results/extension/e5/tables/choice_frequencies.csv`, `results/extension/e5/tables/performance_by_regime.csv`, `results/extension/e5/tables/comparison_vs_fixed.csv`, `results/extension/e5/figures/cumulative_top20.png` | E5's regime-based choice of selection method |
 | `python scripts/04_extend.py compare --build` | `results/extension/compare/tables/master.csv`, `results/extension/compare/tables/master.md`, `results/extension/compare/tables/answer.md`, `results/extension/compare/tables/identity.csv`, `results/extension/compare/tables/distance_agreement.csv`, `results/extension/compare/tables/s3_cross_check.csv`, `results/extension/compare/tables/breakeven.csv`, `results/extension/compare/figures/cumulative_top20_gross_vs_net.png`, `results/extension/compare/figures/e2_test_cumulative_net_s3.png`, `results/extension/compare/figures/breakeven_by_decade.png` | the master comparison, the answer and the break-even table |
 | `python scripts/docs_sync.py --readme` | `README.md`'s `<!-- generated:... -->` blocks | every number on this page, from the files above |
 | `python report/build_final_deck.py` | `report/final_presentation.pptx`, `results/deck/sources.csv` | the final presentation |
@@ -494,7 +509,8 @@ IEOR-4576-Course-Project/
 │       ├── evaluation.py, factors.py, plotting.py
 │       └── extension/       # frozen.py (E1), gate.py, costs.py, compare.py,
 │                            # selection.py (E2), copula.py, ml.py and
-│                            # ml_features.py (E3), stability.py (E4), runner.py
+│                            # ml_features.py (E3), stability.py (E4),
+│                            # regime.py (E5), runner.py
 ├── scripts/
 │   ├── 01_get_data.py, 02_build_dataset.py
 │   ├── 03_replicate.py, replication_figures.py, replication_score.py

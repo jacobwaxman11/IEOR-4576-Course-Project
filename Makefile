@@ -192,8 +192,10 @@ replicate: check-env
 		PYTHON=$(PYTHON) REPL=$(REPL) WORKERS=$(WORKERS)
 
 extension: check-env
+	$(PYTHON) scripts/04_extend.py e2 --workers $(WORKERS)
 	$(PYTHON) scripts/04_extend.py e3 --workers $(WORKERS)
 	$(PYTHON) scripts/04_extend.py e4 --workers $(WORKERS)
+	$(PYTHON) scripts/04_extend.py e5
 	$(PYTHON) scripts/04_extend.py compare --build --workers $(WORKERS) \
 		--replication-root $(REPL)
 
@@ -282,6 +284,10 @@ $(STAMPS)/e4: $(STAMPS)/e2
 	$(PYTHON) scripts/04_extend.py e4 --workers $(WORKERS)
 	$(STEP)
 
+$(STAMPS)/e5: $(STAMPS)/e2
+	$(PYTHON) scripts/04_extend.py e5
+	$(STEP)
+
 # Each series is costed and gated as soon as it exists (compare --build --only), so
 # only E3's costs wait for E3; the final compare reuses them all by manifest.
 COMPARE_ONLY = $(PYTHON) scripts/04_extend.py compare --build --workers $(WORKERS) \
@@ -307,8 +313,12 @@ $(STAMPS)/costs-e4: $(STAMPS)/e4 $(STAMPS)/benchmark
 	$(COMPARE_ONLY) e4
 	$(STEP)
 
+$(STAMPS)/costs-e5: $(STAMPS)/e5 $(STAMPS)/benchmark
+	$(COMPARE_ONLY) e5
+	$(STEP)
+
 $(STAMPS)/compare: $(STAMPS)/costs-replication $(STAMPS)/costs-e1 $(STAMPS)/costs-e2 \
-		$(STAMPS)/costs-e3 $(STAMPS)/costs-e4
+		$(STAMPS)/costs-e3 $(STAMPS)/costs-e4 $(STAMPS)/costs-e5
 	$(PYTHON) scripts/04_extend.py compare --build --workers $(WORKERS) \
 		--replication-root $(REPL)
 	$(STEP)

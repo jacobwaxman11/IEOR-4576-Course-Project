@@ -13,6 +13,7 @@ runner     ``project.extension.runner``      shared cohort runner (pluggable sel
 e2         ``project.extension.selection``   E2: refined pair selection
 e3         ``project.extension.ml``          E3: ML pair ranking
 e4         ``project.extension.stability``   E4: stability-monitoring exit rule
+e5         ``project.extension.regime``      E5: regime-based method choice
 ========== ================================= =====================================
 
 Settings live in ``configs/config.yaml`` under ``extension:``, one block per experiment.
@@ -42,6 +43,7 @@ EXPERIMENTS: dict[str, str] = {
     "e2": "project.extension.selection",
     "e3": "project.extension.ml",
     "e4": "project.extension.stability",
+    "e5": "project.extension.regime",
     "compare": "project.extension.compare",
 }
 
@@ -54,6 +56,7 @@ CONFIG_BLOCKS: dict[str, str] = {
     "e2": "e2_selection",
     "e3": "e3_ml",
     "e4": "e4_stability",
+    "e5": "e5_regime",
     "compare": "compare",
 }
 

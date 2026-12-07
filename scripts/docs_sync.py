@@ -199,6 +199,8 @@ E3_SELECTION = E3_TABLES / "selection.json"
 #: E4's stability-monitor tables; ``selection.json`` holds the train-chosen configuration.
 E4_TABLES = EXTENSION_RESULTS / "e4" / "tables"
 E4_SELECTION = E4_TABLES / "selection.json"
+#: E5's regime-based method choice tables.
+E5_TABLES = EXTENSION_RESULTS / "e5" / "tables"
 #: The check this run wrote, and the committed WRDS-API reading beside it.
 RUN_CHECK = REPLICATION_TABLES / "replication_check.md"
 COMMITTED_CHECK = REPLICATION / "REPLICATION_CHECK.md"
@@ -651,6 +653,83 @@ def _e4_block() -> str:
     return "\n".join(lines)
 
 
+def _e5_block() -> str:
+    """E5's regime-based selection method choice against distance and fixed E2 methods."""
+    frame = _master()
+    e5_rows = frame[(frame["series"] == "e5") & (frame["method"] == "regime_choice")]
+    dist_rows = _e2_method_rows(frame, "distance")
+    if e5_rows.empty or dist_rows.empty:
+        raise SystemExit(
+            f"{MASTER.relative_to(ROOT)} has no rows for E5 'regime_choice' or E2 distance; "
+            "run `python scripts/04_extend.py compare --build` first")
+
+    freqs_path = E5_TABLES / "choice_frequencies.csv"
+    comp_path = E5_TABLES / "comparison_vs_fixed.csv"
+    freqs = _read_table(freqs_path)
+    comp = _read_table(comp_path)
+
+    best_test = comp[(comp["split"] == "test") & (comp["is_best_fixed_committed"].astype(bool))]
+    if best_test.empty:
+        raise SystemExit(f"{comp_path.relative_to(ROOT)} has no best fixed test row")
+    best_fixed_name = str(best_test.iloc[0]["comparator"])
+    best_rows = _e2_method_rows(frame, best_fixed_name)
+
+    lines = [
+        ("Top-20, one-day wait: `regime_choice` against E2's `distance` baseline and the "
+         f"highest-mean fixed E2 method on the test split (`{best_fixed_name}`)."),
+        "",
+        ("| Series | Validate S1 committed | Validate S1 employed | Test S1 committed "
+         "| Test S1 employed | Test S3 committed | Test S3 employed | Test S3 ff5_ind "
+         "alpha (employed) | t |"),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    series_items = [("distance", dist_rows)]
+    if best_fixed_name != "distance" and not best_rows.empty:
+        series_items.append((f"E2 `{best_fixed_name}`", best_rows))
+    series_items.append(("E5 `regime_choice`", e5_rows))
+
+    for label, part in series_items:
+        val_s1 = _require(part, MASTER, period="validate", scenario="S1")
+        test_s1 = _require(part, MASTER, period="test", scenario="S1")
+        test_s3 = _require(part, MASTER, period="test", scenario="S3")
+        cells = [
+            f"{_pct(val_s1['mean_committed'])} (t {_t(val_s1['nw_t_committed'])})",
+            f"{_pct(val_s1['mean_employed'])} (t {_t(val_s1['nw_t_employed'])})",
+            f"{_pct(test_s1['mean_committed'])} (t {_t(test_s1['nw_t_committed'])})",
+            f"{_pct(test_s1['mean_employed'])} (t {_t(test_s1['nw_t_employed'])})",
+            f"{_pct(test_s3['mean_committed'])} (t {_t(test_s3['nw_t_committed'])})",
+            f"{_pct(test_s3['mean_employed'])} (t {_t(test_s3['nw_t_employed'])})",
+            _pct(test_s3["gate_alpha_ff5_ind"]),
+            _t(test_s3["gate_t_ff5_ind"]),
+        ]
+        lines.append(f"| {label} | " + " | ".join(cells) + " |")
+
+    lines += [
+        "",
+        ("Test-split (2003-2026) cohort choices by formation-end market regime (most "
+         "frequent chosen method in each regime):"),
+        "",
+        "| Regime | Test cohorts | Most chosen method | Share |",
+        "| --- | --- | --- | --- |",
+    ]
+    for regime_name in ("low_vol_up", "low_vol_down", "high_vol_up", "high_vol_down"):
+        part = freqs[(freqs["split"] == "test") & (freqs["regime"] == regime_name)]
+        if part.empty:
+            continue
+        top = part.sort_values("cohorts", ascending=False).iloc[0]
+        total = int(top["total_regime_cohorts"])
+        method_str = str(top["method"]) if total > 0 else "n/a"
+        share_str = _pct(top["share"]) if total > 0 else "n/a"
+        lines.append(f"| {regime_name} | {total} | {method_str} | {share_str} |")
+
+    lines += [
+        "",
+        (f"Source: `{freqs_path.relative_to(ROOT)}`, `{comp_path.relative_to(ROOT)}` "
+         f"and `{MASTER.relative_to(ROOT)}`."),
+    ]
+    return "\n".join(lines)
+
+
 def _answer_block() -> str:
     """The comparison's answer, verbatim, with its source line."""
     if not ANSWER.exists():
@@ -776,6 +855,7 @@ def _block_builders():
         "e2": _e2_block,
         "e3": _e3_block,
         "e4": _e4_block,
+        "e5": _e5_block,
         "answer": _answer_block,
         "vintage": _vintage_block,
     }

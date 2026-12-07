@@ -142,19 +142,19 @@ names the planned layout and the token keys the finished slide will use.
 
 ## Extension design: out of sample, net of costs
 
-> One question, four parts: frozen rules, a cost ladder, eight selection methods and an ML ranking, all judged by the same net S3 ff5_ind gate.
+> One question, five experiments: frozen rules, eight selection methods, an ML ranking, a stability exit and regime method choice, all judged by the net S3 ff5_ind gate.
 
 ### Question
 
 - Does the paper's alpha survive out of sample, net of realistic costs and factor risk?
-- And does better pair selection or an ML ranking restore it?
+- And does better pair selection, learned ranking, breakdown exit or regime switching restore it?
 
-### Four parts
+### Five experiments
 
-- E1: the paper's frozen rules on {{cfg.test_start}}–{{cfg.test_end}}.
-- Costs: the S0–S3 ladder adds spread, commission and borrow one step at a time.
+- E1 & costs: the paper's frozen rules on {{cfg.test_start}}–{{cfg.test_end}} across the S0–S3 cost ladder.
 - E2: eight selection methods — distance, industry, zero crossings, cointegration, copula; then correlation, two-way Engle–Granger and Johansen, added after the first test run.
 - E3: an ML ranking of the distance candidates.
+- E4 & E5: a causal stability-monitoring exit rule on distance pairs, and causal regime-based choice among the eight E2 methods.
 
 ### Design and basis
 
@@ -252,24 +252,25 @@ names the planned layout and the token keys the finished slide will use.
   results/extension/e3/tables/difference_vs_distance.csv, summary_by_split.csv, rank_ic.csv and
   dsr.csv for the test split; the figure is results/extension/e3/figures/cumulative_top20_net_s3.png.
 
-## E4: stability-monitoring exit rule
+## E4 and E5: stability exit and regime method choice
 
-> Monitoring distance pairs over a {{ext.e4.chosen.window|num0}}-day window closes {{ext.e4.test.share_unstable|pct1}} of test top-20 trades early; net S3 employed alpha is {{ext.e4.test.s3.alpha|pct2}} (t {{ext.e4.test.s3.t|num2}}).
+> E4's {{ext.e4.chosen.window|num0}}-day stability monitor exits {{ext.e4.test.share_unstable|pct1}} of test top-20 trades (net S3 alpha {{ext.e4.test.s3.alpha|pct2}}, t {{ext.e4.test.s3.t|num2}}); E5's causal regime switcher earns {{ext.e5.test.s3.alpha|pct2}} net S3 alpha (t {{ext.e5.test.s3.t|num2}}).
 
 | Series, top 20, wait one | Validate S3: committed / employed | Test S1: committed / employed | Test S3: committed / employed | ff5_ind alpha (t), employed |
 |---|---|---|---|---|
 | Distance (baseline) | {{ext.e2.distance.validate.s3.committed|pct2}} / {{ext.e2.distance.validate.s3.employed|pct2}} | {{ext.e2.distance.test.s1.committed|pct2}} / {{ext.e2.distance.test.s1.employed|pct2}} | {{ext.e2.distance.test.s3.committed|pct2}} / {{ext.e2.distance.test.s3.employed|pct2}} | {{ext.e2.distance.test.s3.alpha|pct2}} ({{ext.e2.distance.test.s3.t|num2}}) |
 | E4 stability exit | {{ext.e4.validate.s3.committed|pct2}} / {{ext.e4.validate.s3.employed|pct2}} | {{ext.e4.test.s1.committed|pct2}} / {{ext.e4.test.s1.employed|pct2}} | {{ext.e4.test.s3.committed|pct2}} / {{ext.e4.test.s3.employed|pct2}} | {{ext.e4.test.s3.alpha|pct2}} ({{ext.e4.test.s3.t|num2}}) |
+| E5 regime choice | {{ext.e5.validate.s3.committed|pct2}} / {{ext.e5.validate.s3.employed|pct2}} | {{ext.e5.test.s1.committed|pct2}} / {{ext.e5.test.s1.employed|pct2}} | {{ext.e5.test.s3.committed|pct2}} / {{ext.e5.test.s3.employed|pct2}} | {{ext.e5.test.s3.alpha|pct2}} ({{ext.e5.test.s3.t|num2}}) |
 
-- Rule: trade E2's distance pairs with the {{cfg.entry_sigma|num0}}σ entry, closing and suspending any pair once at least {{ext.e4.chosen.k|num0}} of 4 breakdown signals hold on {{ext.e4.chosen.c|num0}} consecutive days over a {{ext.e4.chosen.window|num0}}-day causal window (selected on train).
-- Four causal signals: return-correlation decay below 0.5× formation, spread-change volatility above 2× formation, half-life lost or above W, and market-beta gap drift above 0.5.
-- Test top-20 trades closed unstable: {{ext.e4.test.share_unstable|pct1}}; early exits avoid ${{ext.e4.test.losses_avoided|num2}} of further baseline losses while giving up ${{ext.e4.test.gains_given_up|num2}} of baseline recoveries per $1 leg.
+- E4 exit rule: close and suspend any {{cfg.entry_sigma|num0}}σ distance pair once {{ext.e4.chosen.k|num0}} of 4 causal breakdown signals hold on {{ext.e4.chosen.c|num0}} consecutive days over {{ext.e4.chosen.window|num0}} days (chosen on train).
+- E4 test top-20 exits: {{ext.e4.test.share_unstable|pct1}} closed unstable, avoiding ${{ext.e4.test.losses_avoided|num2}} of further baseline losses while giving up ${{ext.e4.test.gains_given_up|num2}} of baseline recoveries per $1 leg.
+- E5 regime choice: classify formation-end market volatility (expanding median) and 12-month trend into 4 regimes; pick the best E2 method over completed same-regime cohorts ({{cfg.e5_min_past_cohorts|num0}}-cohort floor before switching from distance).
 
-  [0:30] E4 isolates the exit rule: same distance pairs and same two-sigma entry as E2's baseline,
-  with a causal trailing monitor that exits and locks broken pairs. Point to the train-chosen
-  window and confirmation rule, then compare E4's test S1 and S3 rows against distance and note the
-  trade-off between losses avoided and recoveries given up. Numbers: results/extension/e4/tables/
-  selection.json, unstable_trades.csv, and results/extension/compare/tables/master.csv.
+  [0:30] E4 isolates a breakdown exit on distance pairs; E5 asks whether switching among the eight E2
+  methods by causal market regime adds value without re-simulating trades. Compare both rows against
+  distance gross (S1) and net (S3), and check the ff5_ind alpha t against the gate. Numbers:
+  results/extension/e4/tables/{selection.json,unstable_trades.csv}, results/extension/e5/tables/
+  choice_frequencies.csv, and results/extension/compare/tables/master.csv.
 
 ## Conclusions: the test split against the gate
 
@@ -376,8 +377,26 @@ names the planned layout and the token keys the finished slide will use.
 | E2 Johansen | {{ext.e2.johansen.test.s1.committed|pct2}} / {{ext.e2.johansen.test.s1.employed|pct2}} | {{ext.e2.johansen.test.s3.committed|pct2}} / {{ext.e2.johansen.test.s3.employed|pct2}} | {{ext.e2.johansen.test.s3.alpha|pct2}} ({{ext.e2.johansen.test.s3.t|num2}}) |
 | E3 {{ext.e3.chosen.model}} | {{ext.e3.test.s1.committed|pct2}} / {{ext.e3.test.s1.employed|pct2}} | {{ext.e3.test.s3.committed|pct2}} / {{ext.e3.test.s3.employed|pct2}} | {{ext.e3.test.s3.alpha|pct2}} ({{ext.e3.test.s3.t|num2}}) |
 | E4 stability exit | {{ext.e4.test.s1.committed|pct2}} / {{ext.e4.test.s1.employed|pct2}} | {{ext.e4.test.s3.committed|pct2}} / {{ext.e4.test.s3.employed|pct2}} | {{ext.e4.test.s3.alpha|pct2}} ({{ext.e4.test.s3.t|num2}}) |
+| E5 regime choice | {{ext.e5.test.s1.committed|pct2}} / {{ext.e5.test.s1.employed|pct2}} | {{ext.e5.test.s3.committed|pct2}} / {{ext.e5.test.s3.employed|pct2}} | {{ext.e5.test.s3.alpha|pct2}} ({{ext.e5.test.s3.t|num2}}) |
 
   [0:00] Backup slide for the gate question: every extension series on the locked test months, both
   capital bases, S1 and S3, with the ff5_ind alpha and t on employed capital. Numbers:
   results/extension/compare/tables/master.csv, test-split top-20 rows; results/extension/e3/tables/
   selection.json for the chosen E3 configuration.
+
+## Appendix: E5 regime-based method choice
+
+> Test-split regime breakdown: cohort count, dominant chosen E2 method and share, and realised top-20 committed gross cohort-month mean against distance.
+
+| Formation-end regime | Test cohorts | Most chosen method (share) | E5 gross committed | Distance gross committed |
+|---|---|---|---|---|
+| Low vol, market up | {{ext.e5.regime.low_vol_up.cohorts|num0}} | {{ext.e5.regime.low_vol_up.top_method}} ({{ext.e5.regime.low_vol_up.top_share|pct1}}) | {{ext.e5.regime.low_vol_up.mean_choice|pct2}} | {{ext.e5.regime.low_vol_up.mean_distance|pct2}} |
+| Low vol, market down | {{ext.e5.regime.low_vol_down.cohorts|num0}} | {{ext.e5.regime.low_vol_down.top_method}} ({{ext.e5.regime.low_vol_down.top_share|pct1}}) | {{ext.e5.regime.low_vol_down.mean_choice|pct2}} | {{ext.e5.regime.low_vol_down.mean_distance|pct2}} |
+| High vol, market up | {{ext.e5.regime.high_vol_up.cohorts|num0}} | {{ext.e5.regime.high_vol_up.top_method}} ({{ext.e5.regime.high_vol_up.top_share|pct1}}) | {{ext.e5.regime.high_vol_up.mean_choice|pct2}} | {{ext.e5.regime.high_vol_up.mean_distance|pct2}} |
+| High vol, market down | {{ext.e5.regime.high_vol_down.cohorts|num0}} | {{ext.e5.regime.high_vol_down.top_method}} ({{ext.e5.regime.high_vol_down.top_share|pct1}}) | {{ext.e5.regime.high_vol_down.mean_choice|pct2}} | {{ext.e5.regime.high_vol_down.mean_distance|pct2}} |
+
+- Each cohort's regime uses only factors through its formation end (month t−1), and scores only past cohorts whose 6 trading months ended on or before t−1.
+- Until {{cfg.e5_min_past_cohorts|num0}} completed past cohorts exist in a regime, E5 falls back to distance.
+
+  [0:00] Backup slide for E5's four-regime breakdown on the test split. Numbers:
+  results/extension/e5/tables/choice_frequencies.csv and performance_by_regime.csv.

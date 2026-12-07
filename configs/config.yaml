@@ -187,6 +187,17 @@ extension:
       confirm_days: [3, 5]
     selection_metric: train_top20_committed_mean
 
+  # E5: regime-based choice of E2 selection method per cohort (owner: task e5-regime).
+  # Reads E2's cached per-cohort returns without running any new trading simulation.
+  e5_regime:
+    e2_cache: e2
+    fallback_method: distance
+    min_past_cohorts: 24         # minimum completed past cohorts in same regime before switching
+    trading_months: 6            # gap (months) before a past cohort's 6 trading months finish
+    scoring_portfolio: top20
+    scoring_capital: committed
+    scoring_wait: 1
+
   # Shared cohort runner for E2/E3 and the cost model (owner: task runner).
   # The formation and engine settings are the shipped replication's values, so the
   # distance selection reproduces the staged cohorts; the identity check proves it.
@@ -290,6 +301,23 @@ extension:
         cohorts_root: data/processed/extension/runner/e4
         cache_schema: shared
         chosen_from: results/extension/e4/tables/selection.json
+        costs_start: "1963-07"
+        costs_end: "2026-03"
+        identity_start: "1963-07"
+        identity_end: "2026-03"
+        out_of_sample: test
+        periods:
+          - {name: train, start: "1963-07", end: "1995-12"}
+          - {name: validate, start: "1996-01", end: "2002-12"}
+          - {name: test, start: "2003-01", end: "2026-03"}
+
+      - name: e5
+        optional: true
+        label: e5
+        path: results/extension/e5/tables/monthly_returns.parquet
+        cohorts_root: data/processed/extension/e5/cohorts
+        cache_schema: shared
+        methods: [regime_choice]
         costs_start: "1963-07"
         costs_end: "2026-03"
         identity_start: "1963-07"

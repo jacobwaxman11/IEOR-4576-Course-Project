@@ -636,6 +636,14 @@ def build_inputs(entries: list[dict], workers: int,
                 "--workers", str(workers)])
             if status:
                 return status
+        elif name == "e5":
+            from project.extension import regime
+
+            print("running E5 (regime-based method choice) ...", flush=True)
+            status = regime.main([
+                "--start", str(entry["costs_start"]), "--end", str(entry["costs_end"])])
+            if status:
+                return status
 
     methods_by_entry: dict[str, list[str]] = {}
     for entry in entries:

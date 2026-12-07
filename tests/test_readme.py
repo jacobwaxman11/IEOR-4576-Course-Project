@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
 
 GENERATED_BLOCKS = {
-    "score", "replication", "e1", "gate", "costs", "breakeven", "e2", "e3", "e4",
+    "score", "replication", "e1", "gate", "costs", "breakeven", "e2", "e3", "e4", "e5",
     "answer", "vintage",
 }
 
@@ -209,6 +209,8 @@ def test_generated_blocks_are_current() -> None:
         ROOT / "results" / "extension" / "e3" / "tables" / "rank_ic.csv",
         ROOT / "results" / "extension" / "e4" / "tables" / "selection.json",
         ROOT / "results" / "extension" / "e4" / "tables" / "unstable_trades.csv",
+        ROOT / "results" / "extension" / "e5" / "tables" / "choice_frequencies.csv",
+        ROOT / "results" / "extension" / "e5" / "tables" / "comparison_vs_fixed.csv",
     ]
     missing = [str(path.relative_to(ROOT)) for path in required if not path.exists()]
     if missing:
@@ -547,3 +549,41 @@ def test_e4_block_reads_chosen_and_unstable_trades(tmp_path: Path) -> None:
     assert "w60_k2_c5" in body
     assert "10.00%" in body
     assert "12.34" in body
+
+
+def test_e5_block_reads_choices_and_master(tmp_path: Path) -> None:
+    module = _docs_sync(tmp_path)
+    e5_tables = tmp_path / "results" / "extension" / "e5" / "tables"
+    e5_tables.mkdir(parents=True)
+    _write_csv(e5_tables / "choice_frequencies.csv", [
+        {
+            "split": "test", "regime": reg, "method": "zero_crossings",
+            "cohorts": 40, "total_regime_cohorts": 70, "share": 40 / 70,
+        }
+        for reg in ("low_vol_up", "low_vol_down", "high_vol_up", "high_vol_down")
+    ])
+    _write_csv(e5_tables / "comparison_vs_fixed.csv", [
+        {
+            "method": "regime_choice", "comparator": "zero_crossings",
+            "is_best_fixed_committed": True, "split": "test", "portfolio": "top20", "wait": 1,
+        }
+    ])
+    rows = []
+    for series, method in (("e2", "distance"), ("e2", "zero_crossings"), ("e5", "regime_choice")):
+        for period in ("validate", "test"):
+            for scenario in ("S1", "S3"):
+                rows.append({
+                    "series": series, "method": method, "period": period, "scenario": scenario,
+                    "mean_committed": 0.002, "nw_t_committed": 1.8,
+                    "mean_employed": 0.003, "nw_t_employed": 2.1,
+                    "gate_alpha_ff5_ind": -0.0005, "gate_t_ff5_ind": -0.6, "pass": False,
+                })
+    master = _write_csv(
+        tmp_path / "results" / "extension" / "compare" / "tables" / "master.csv", rows
+    )
+    module.MASTER = master
+    module.E5_TABLES = e5_tables
+    body = module._e5_block()
+    assert "regime_choice" in body
+    assert "zero_crossings" in body
+    assert "low_vol_up" in body

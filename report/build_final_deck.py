@@ -104,6 +104,10 @@ VALIDATE_SCORES = f"{E3_TABLES}/validate_scores.csv"
 E4_TABLES = "results/extension/e4/tables"
 E4_SELECTION = f"{E4_TABLES}/selection.json"
 E4_UNSTABLE = f"{E4_TABLES}/unstable_trades.csv"
+E5_TABLES = "results/extension/e5/tables"
+E5_FREQS = f"{E5_TABLES}/choice_frequencies.csv"
+E5_PERF = f"{E5_TABLES}/performance_by_regime.csv"
+E5_REGIMES = ("low_vol_up", "low_vol_down", "high_vol_up", "high_vol_down")
 E2_METHODS = ("distance", "industry", "zero_crossings", "cointegration", "copula",
               "correlation", "cointegration_two_way", "johansen")
 MODEL_NAMES = {
@@ -260,7 +264,7 @@ def _chosen_e4_config() -> str | None:
 
 
 def _compare_rows() -> pd.DataFrame:
-    """The test-split S3 rows the deck judges: E1, E2, and the chosen E3/E4 series."""
+    """The test-split S3 rows the deck judges: E1, E2, chosen E3/E4, and E5."""
     if not (ROOT / MASTER).exists():
         raise TokenError(f"missing {MASTER}")
     frame = pd.read_csv(ROOT / MASTER)
@@ -277,6 +281,7 @@ def _compare_rows() -> pd.DataFrame:
             & (rows["series"] == "e4")
             & (rows["method"] == chosen_e4)
         )
+        | ((rows["series"] == "e5") & (rows["method"] == "regime_choice"))
     )
     rows = rows[keep]
     if (rows["series"] == "copula").any():
@@ -297,6 +302,8 @@ def _series_label(series: str, method: str) -> str:
         return "E2 " + METHOD_NAMES.get(method, method.replace("_", " "))
     if series == "e4":
         return f"E4 stability ({method})"
+    if series == "e5":
+        return "E5 regime choice"
     model = MODEL_NAMES.get(method.split("__")[0], method)
     return "E3 " + model
 
@@ -346,6 +353,28 @@ def _e3_margin() -> tuple[float, str, str]:
     return margin, VALIDATE_SCORES, f"derived: chosen {chosen} minus best other"
 
 
+def _e5_regime_stat(regime_name: str, field: str) -> tuple[Any, str, str]:
+    path = ROOT / E5_FREQS
+    if not path.exists():
+        raise TokenError(f"missing {E5_FREQS}")
+    frame = pd.read_csv(path)
+    part = frame[(frame["split"] == "test") & (frame["regime"] == regime_name)]
+    if part.empty:
+        raise TokenError(f"{E5_FREQS}: no test rows for {regime_name}")
+    top = part.sort_values("cohorts", ascending=False).iloc[0]
+    total = int(top["total_regime_cohorts"])
+    selector = f"derived: test {regime_name} {field}"
+    if field == "cohorts":
+        return float(total), E5_FREQS, selector
+    if field == "top_method":
+        raw = str(top["method"]) if total > 0 else "n/a"
+        return METHOD_NAMES.get(raw, raw), E5_FREQS, selector
+    if field == "top_share":
+        val = float(top["share"]) * 100.0 if total > 0 else 0.0
+        return val, E5_FREQS, selector
+    raise TokenError(f"unknown E5 regime field {field!r}")
+
+
 def build_registry() -> dict[str, Source]:
     """One registry: every token the deck may use, and where its number lives."""
     reg: dict[str, Source] = {}
@@ -359,6 +388,7 @@ def build_registry() -> dict[str, Source]:
         "cfg.compare_wait": ("extension|compare|wait", "num0"),
         "cfg.borrow_fee_bp": ("extension|costs|borrow_fee_bp_per_year", "num0"),
         "cfg.e2_cointegration_pvalue": ("extension|e2_selection|cointegration_pvalue", "num2"),
+        "cfg.e5_min_past_cohorts": ("extension|e5_regime|min_past_cohorts", "num0"),
     }
     for key, (path, fmt) in cfg.items():
         reg[key] = Source((CONFIG,), f"yaml path={path}", "scripts/03_replicate.py", fmt=fmt)
@@ -571,6 +601,34 @@ def build_registry() -> dict[str, Source]:
         E4_UNSTABLE,
         "csv row={chosen};col=gains_given_up_sum;where=split:test,wait:1,portfolio:top20",
         EXT_SCRIPT, 1.0, "", "num2", indirect=(E4_SELECTION, "chosen|config"))
+
+    # E5: regime-based choice of E2 selection method.
+    for cap in ("committed", "employed"):
+        reg[f"ext.e5.validate.s3.{cap}"] = _master(
+            "e5", f"mean_{cap}", "validate", "S3", "regime_choice")
+        reg[f"ext.e5.test.s1.{cap}"] = _master(
+            "e5", f"mean_{cap}", "test", "S1", "regime_choice")
+        reg[f"ext.e5.test.s3.{cap}"] = _master(
+            "e5", f"mean_{cap}", "test", "S3", "regime_choice")
+    reg["ext.e5.test.s3.alpha"] = _master(
+        "e5", "gate_alpha_ff5_ind", "test", "S3", "regime_choice")
+    reg["ext.e5.test.s3.t"] = _master(
+        "e5", "gate_t_ff5_ind", "test", "S3", "regime_choice", fmt="num2")
+    for reg_name in E5_REGIMES:
+        reg[f"ext.e5.regime.{reg_name}.cohorts"] = _derived(
+            lambda r=reg_name: _e5_regime_stat(r, "cohorts"), fmt="num0")
+        reg[f"ext.e5.regime.{reg_name}.top_method"] = _derived(
+            lambda r=reg_name: _e5_regime_stat(r, "top_method"), fmt="text")
+        reg[f"ext.e5.regime.{reg_name}.top_share"] = _derived(
+            lambda r=reg_name: _e5_regime_stat(r, "top_share"), fmt="pct1")
+        reg[f"ext.e5.regime.{reg_name}.mean_choice"] = _csv(
+            E5_PERF,
+            f"csv row=test;col=mean_committed;where=regime:{reg_name},method:regime_choice",
+            EXT_SCRIPT, 100.0, "pct", "pct2")
+        reg[f"ext.e5.regime.{reg_name}.mean_distance"] = _csv(
+            E5_PERF,
+            f"csv row=test;col=mean_committed;where=regime:{reg_name},method:distance",
+            EXT_SCRIPT, 100.0, "pct", "pct2")
 
     # Derived comparisons: the decision itself, the bootstrap verdict and the choice margin.
     reg["ext.compare.passing"] = _derived(_compare_passing)
