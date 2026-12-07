@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
 
 GENERATED_BLOCKS = {
-    "score", "replication", "e1", "gate", "costs", "breakeven", "e2", "e3",
+    "score", "replication", "e1", "gate", "costs", "breakeven", "e2", "e3", "e4",
     "answer", "vintage",
 }
 
@@ -168,7 +168,7 @@ _ALLOWED_PATTERNS = (
                 r"\b(?:Tables?|Figures?)\s+\d+[A-Z]?"
                 r"(?:(?:\s*[-,]\s*|\s+and\s+)\d+[A-Z]?)*"
             ),
-            r"\bE[123]\b",
+            r"\bE[1-5]\b",
             r"\bS[0-3]\b",
             r"\bFF5\b",
             r"\b2x3\b",
@@ -207,6 +207,8 @@ def test_generated_blocks_are_current() -> None:
         ROOT / "results" / "extension" / "e3" / "tables" / "difference_vs_distance.csv",
         ROOT / "results" / "extension" / "e3" / "tables" / "summary_by_split.csv",
         ROOT / "results" / "extension" / "e3" / "tables" / "rank_ic.csv",
+        ROOT / "results" / "extension" / "e4" / "tables" / "selection.json",
+        ROOT / "results" / "extension" / "e4" / "tables" / "unstable_trades.csv",
     ]
     missing = [str(path.relative_to(ROOT)) for path in required if not path.exists()]
     if missing:
@@ -510,3 +512,38 @@ def test_vintage_block_says_when_the_run_reproduces_the_check(tmp_path: Path) ->
     body = module._vintage_block()
     assert "reproduces the committed check" in body
     assert "| Exhibit |" not in body
+
+
+def test_e4_block_reads_chosen_and_unstable_trades(tmp_path: Path) -> None:
+    module = _docs_sync(tmp_path)
+    e4_tables = tmp_path / "results" / "extension" / "e4" / "tables"
+    e4_tables.mkdir(parents=True)
+    (e4_tables / "selection.json").write_text(json.dumps({
+        "chosen": {"config": "w60_k2_c5", "window": 60, "min_breaches": 2, "confirm_days": 5},
+    }))
+    _write_csv(e4_tables / "unstable_trades.csv", [{
+        "method": "w60_k2_c5", "split": "test", "wait": 1, "portfolio": "top20",
+        "cohorts": 279, "total_trades": 500, "unstable_trades": 50, "share_unstable": 0.10,
+        "losses_avoided_sum": 12.34, "gains_given_up_sum": 8.10,
+        "net_exit_payoff_diff_sum": 4.24,
+    }])
+    rows = []
+    for series, method in (("e2", "distance"), ("e4", "w60_k2_c5")):
+        for period in ("validate", "test"):
+            for scenario in ("S1", "S3"):
+                rows.append({
+                    "series": series, "method": method, "period": period, "scenario": scenario,
+                    "mean_committed": 0.001, "nw_t_committed": 1.2,
+                    "mean_employed": 0.002, "nw_t_employed": 1.5,
+                    "gate_alpha_ff5_ind": -0.001, "gate_t_ff5_ind": -1.1, "pass": False,
+                })
+    master = _write_csv(
+        tmp_path / "results" / "extension" / "compare" / "tables" / "master.csv", rows
+    )
+    module.MASTER = master
+    module.E4_TABLES = e4_tables
+    module.E4_SELECTION = e4_tables / "selection.json"
+    body = module._e4_block()
+    assert "w60_k2_c5" in body
+    assert "10.00%" in body
+    assert "12.34" in body

@@ -12,6 +12,7 @@ gate       ``project.extension.gate``        factor gate (FF5, industry momentum
 runner     ``project.extension.runner``      shared cohort runner (pluggable selection)
 e2         ``project.extension.selection``   E2: refined pair selection
 e3         ``project.extension.ml``          E3: ML pair ranking
+e4         ``project.extension.stability``   E4: stability-monitoring exit rule
 ========== ================================= =====================================
 
 Settings live in ``configs/config.yaml`` under ``extension:``, one block per experiment.
@@ -40,6 +41,7 @@ EXPERIMENTS: dict[str, str] = {
     "runner": "project.extension.runner",
     "e2": "project.extension.selection",
     "e3": "project.extension.ml",
+    "e4": "project.extension.stability",
     "compare": "project.extension.compare",
 }
 
@@ -51,6 +53,7 @@ CONFIG_BLOCKS: dict[str, str] = {
     "runner": "runner",
     "e2": "e2_selection",
     "e3": "e3_ml",
+    "e4": "e4_stability",
     "compare": "compare",
 }
 

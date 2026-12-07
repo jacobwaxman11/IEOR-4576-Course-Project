@@ -627,6 +627,15 @@ def build_inputs(entries: list[dict], workers: int,
                   "`python scripts/04_extend.py e3 --workers N` first (compare does not "
                   "rebuild it)", file=sys.stderr)
             return 2
+        elif name == "e4" and not _runner_complete(entry, _methods(entry, pd.DataFrame())):
+            from project.extension import stability
+
+            print("running E4 (stability exit rule) ...", flush=True)
+            status = stability.main([
+                "--start", str(entry["costs_start"]), "--end", str(entry["costs_end"]),
+                "--workers", str(workers)])
+            if status:
+                return status
 
     methods_by_entry: dict[str, list[str]] = {}
     for entry in entries:

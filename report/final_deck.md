@@ -188,7 +188,7 @@ names the planned layout and the token keys the finished slide will use.
 
 ![Break-even effective spread by decade, top 20 employed, against the paper's {{ext.breakeven.paper|num0}} bp](results/extension/compare/figures/breakeven_by_decade.png)
 
-  [1:10] Start with the level: read E1's S1 row against the replication's S1 row. Then the cost
+  [1:00] Start with the level: read E1's S1 row against the replication's S1 row. Then the cost
   ladder: S2 adds spread and commission, S3 adds borrow, so the gap between S1 and S3 is the cost
   drag. Then the break-even line: read each decade against the paper's {{ext.breakeven.paper|num0}} bp. Numbers:
   results/extension/compare/tables/master.csv for the S1–S3 ladder;
@@ -251,6 +251,25 @@ names the planned layout and the token keys the finished slide will use.
   results/extension/e3/tables/selection.json for the chosen configuration;
   results/extension/e3/tables/difference_vs_distance.csv, summary_by_split.csv, rank_ic.csv and
   dsr.csv for the test split; the figure is results/extension/e3/figures/cumulative_top20_net_s3.png.
+
+## E4: stability-monitoring exit rule
+
+> Monitoring distance pairs over a {{ext.e4.chosen.window|num0}}-day window closes {{ext.e4.test.share_unstable|pct1}} of test top-20 trades early; net S3 employed alpha is {{ext.e4.test.s3.alpha|pct2}} (t {{ext.e4.test.s3.t|num2}}).
+
+| Series, top 20, wait one | Validate S3: committed / employed | Test S1: committed / employed | Test S3: committed / employed | ff5_ind alpha (t), employed |
+|---|---|---|---|---|
+| Distance (baseline) | {{ext.e2.distance.validate.s3.committed|pct2}} / {{ext.e2.distance.validate.s3.employed|pct2}} | {{ext.e2.distance.test.s1.committed|pct2}} / {{ext.e2.distance.test.s1.employed|pct2}} | {{ext.e2.distance.test.s3.committed|pct2}} / {{ext.e2.distance.test.s3.employed|pct2}} | {{ext.e2.distance.test.s3.alpha|pct2}} ({{ext.e2.distance.test.s3.t|num2}}) |
+| E4 stability exit | {{ext.e4.validate.s3.committed|pct2}} / {{ext.e4.validate.s3.employed|pct2}} | {{ext.e4.test.s1.committed|pct2}} / {{ext.e4.test.s1.employed|pct2}} | {{ext.e4.test.s3.committed|pct2}} / {{ext.e4.test.s3.employed|pct2}} | {{ext.e4.test.s3.alpha|pct2}} ({{ext.e4.test.s3.t|num2}}) |
+
+- Rule: trade E2's distance pairs with the {{cfg.entry_sigma|num0}}σ entry, closing and suspending any pair once at least {{ext.e4.chosen.k|num0}} of 4 breakdown signals hold on {{ext.e4.chosen.c|num0}} consecutive days over a {{ext.e4.chosen.window|num0}}-day causal window (selected on train).
+- Four causal signals: return-correlation decay below 0.5× formation, spread-change volatility above 2× formation, half-life lost or above W, and market-beta gap drift above 0.5.
+- Test top-20 trades closed unstable: {{ext.e4.test.share_unstable|pct1}}; early exits avoid ${{ext.e4.test.losses_avoided|num2}} of further baseline losses while giving up ${{ext.e4.test.gains_given_up|num2}} of baseline recoveries per $1 leg.
+
+  [0:30] E4 isolates the exit rule: same distance pairs and same two-sigma entry as E2's baseline,
+  with a causal trailing monitor that exits and locks broken pairs. Point to the train-chosen
+  window and confirmation rule, then compare E4's test S1 and S3 rows against distance and note the
+  trade-off between losses avoided and recoveries given up. Numbers: results/extension/e4/tables/
+  selection.json, unstable_trades.csv, and results/extension/compare/tables/master.csv.
 
 ## Conclusions: the test split against the gate
 
@@ -352,7 +371,11 @@ names the planned layout and the token keys the finished slide will use.
 | E2 zero crossings | {{ext.e2.zero_crossings.test.s1.committed|pct2}} / {{ext.e2.zero_crossings.test.s1.employed|pct2}} | {{ext.e2.zero_crossings.test.s3.committed|pct2}} / {{ext.e2.zero_crossings.test.s3.employed|pct2}} | {{ext.e2.zero_crossings.test.s3.alpha|pct2}} ({{ext.e2.zero_crossings.test.s3.t|num2}}) |
 | E2 cointegration | {{ext.e2.cointegration.test.s1.committed|pct2}} / {{ext.e2.cointegration.test.s1.employed|pct2}} | {{ext.e2.cointegration.test.s3.committed|pct2}} / {{ext.e2.cointegration.test.s3.employed|pct2}} | {{ext.e2.cointegration.test.s3.alpha|pct2}} ({{ext.e2.cointegration.test.s3.t|num2}}) |
 | E2 copula | {{ext.e2.copula.test.s1.committed|pct2}} / {{ext.e2.copula.test.s1.employed|pct2}} | {{ext.e2.copula.test.s3.committed|pct2}} / {{ext.e2.copula.test.s3.employed|pct2}} | {{ext.e2.copula.test.s3.alpha|pct2}} ({{ext.e2.copula.test.s3.t|num2}}) |
+| E2 correlation | {{ext.e2.correlation.test.s1.committed|pct2}} / {{ext.e2.correlation.test.s1.employed|pct2}} | {{ext.e2.correlation.test.s3.committed|pct2}} / {{ext.e2.correlation.test.s3.employed|pct2}} | {{ext.e2.correlation.test.s3.alpha|pct2}} ({{ext.e2.correlation.test.s3.t|num2}}) |
+| E2 two-way Engle–Granger | {{ext.e2.cointegration_two_way.test.s1.committed|pct2}} / {{ext.e2.cointegration_two_way.test.s1.employed|pct2}} | {{ext.e2.cointegration_two_way.test.s3.committed|pct2}} / {{ext.e2.cointegration_two_way.test.s3.employed|pct2}} | {{ext.e2.cointegration_two_way.test.s3.alpha|pct2}} ({{ext.e2.cointegration_two_way.test.s3.t|num2}}) |
+| E2 Johansen | {{ext.e2.johansen.test.s1.committed|pct2}} / {{ext.e2.johansen.test.s1.employed|pct2}} | {{ext.e2.johansen.test.s3.committed|pct2}} / {{ext.e2.johansen.test.s3.employed|pct2}} | {{ext.e2.johansen.test.s3.alpha|pct2}} ({{ext.e2.johansen.test.s3.t|num2}}) |
 | E3 {{ext.e3.chosen.model}} | {{ext.e3.test.s1.committed|pct2}} / {{ext.e3.test.s1.employed|pct2}} | {{ext.e3.test.s3.committed|pct2}} / {{ext.e3.test.s3.employed|pct2}} | {{ext.e3.test.s3.alpha|pct2}} ({{ext.e3.test.s3.t|num2}}) |
+| E4 stability exit | {{ext.e4.test.s1.committed|pct2}} / {{ext.e4.test.s1.employed|pct2}} | {{ext.e4.test.s3.committed|pct2}} / {{ext.e4.test.s3.employed|pct2}} | {{ext.e4.test.s3.alpha|pct2}} ({{ext.e4.test.s3.t|num2}}) |
 
   [0:00] Backup slide for the gate question: every extension series on the locked test months, both
   capital bases, S1 and S3, with the ff5_ind alpha and t on employed capital. Numbers:

@@ -196,6 +196,9 @@ ANSWER = COMPARE_TABLES / "answer.md"
 #: E3's own evaluation tables; ``selection.json`` holds the chosen configuration.
 E3_TABLES = EXTENSION_RESULTS / "e3" / "tables"
 E3_SELECTION = E3_TABLES / "selection.json"
+#: E4's stability-monitor tables; ``selection.json`` holds the train-chosen configuration.
+E4_TABLES = EXTENSION_RESULTS / "e4" / "tables"
+E4_SELECTION = E4_TABLES / "selection.json"
 #: The check this run wrote, and the committed WRDS-API reading beside it.
 RUN_CHECK = REPLICATION_TABLES / "replication_check.md"
 COMMITTED_CHECK = REPLICATION / "REPLICATION_CHECK.md"
@@ -578,6 +581,76 @@ def _e3_block() -> str:
     return "\n".join(lines + diff_lines + summary_lines + ic_lines + ["", source])
 
 
+def _e4_block() -> str:
+    """E4's train-selected stability monitor against distance, plus unstable-exit payoffs."""
+    if not E4_SELECTION.exists():
+        raise SystemExit(
+            f"README sync needs {E4_SELECTION.relative_to(ROOT)}: run "
+            "`python scripts/04_extend.py e4` first")
+    chosen = json.loads(E4_SELECTION.read_text(encoding="utf-8")).get("chosen", {})
+    if "config" not in chosen:
+        raise SystemExit(f"{E4_SELECTION.relative_to(ROOT)} has no chosen configuration")
+    config = str(chosen["config"])
+    frame = _master()
+    e4_rows = frame[(frame["series"] == "e4") & (frame["method"] == config)]
+    dist_rows = _e2_method_rows(frame, "distance")
+    if e4_rows.empty or dist_rows.empty:
+        raise SystemExit(
+            f"{MASTER.relative_to(ROOT)} has no rows for E4 {config!r} or E2 distance; run "
+            "`python scripts/04_extend.py compare --build` first")
+
+    lines = [
+        (f"E4's configuration chosen on the train split (`{E4_SELECTION.relative_to(ROOT)}`): "
+         f"`{config}` (trailing window {int(chosen['window'])} days, at least "
+         f"{int(chosen['min_breaches'])} of four signals on {int(chosen['confirm_days'])} "
+         "consecutive days). Top-20, one-day wait against E2's `distance` baseline:"),
+        "",
+        ("| Series | Validate S1 committed | Validate S1 employed | Test S1 committed "
+         "| Test S1 employed | Test S3 committed | Test S3 employed | Test S3 ff5_ind "
+         "alpha (employed) | t |"),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for label, part in (("distance", dist_rows), (f"E4 `{config}`", e4_rows)):
+        val_s1 = _require(part, MASTER, period="validate", scenario="S1")
+        test_s1 = _require(part, MASTER, period="test", scenario="S1")
+        test_s3 = _require(part, MASTER, period="test", scenario="S3")
+        cells = [
+            f"{_pct(val_s1['mean_committed'])} (t {_t(val_s1['nw_t_committed'])})",
+            f"{_pct(val_s1['mean_employed'])} (t {_t(val_s1['nw_t_employed'])})",
+            f"{_pct(test_s1['mean_committed'])} (t {_t(test_s1['nw_t_committed'])})",
+            f"{_pct(test_s1['mean_employed'])} (t {_t(test_s1['nw_t_employed'])})",
+            f"{_pct(test_s3['mean_committed'])} (t {_t(test_s3['nw_t_committed'])})",
+            f"{_pct(test_s3['mean_employed'])} (t {_t(test_s3['nw_t_employed'])})",
+            _pct(test_s3["gate_alpha_ff5_ind"]),
+            _t(test_s3["gate_t_ff5_ind"]),
+        ]
+        lines.append(f"| {label} | " + " | ".join(cells) + " |")
+
+    unstable_path = E4_TABLES / "unstable_trades.csv"
+    unstable = _read_table(unstable_path)
+    ut_row = _require(unstable, unstable_path, method=config, split="test", wait=1,
+                      portfolio="top20")
+    lines += [
+        "",
+        ("Test-split (2003-2026) top-20 wait-one trade exits: share of trades closed "
+         "`unstable`, and cumulative dollar payoff differences on $1-per-leg trades relative "
+         "to the matched `distance` trades."),
+        "",
+        ("| Trades | Unstable closes | Share unstable | Losses avoided ($) "
+         "| Gains given up ($) | Net exit diff ($) |"),
+        "| --- | --- | --- | --- | --- | --- |",
+        (f"| {int(ut_row['total_trades'])} | {int(ut_row['unstable_trades'])} "
+         f"| {_pct(ut_row['share_unstable'])} "
+         f"| {float(ut_row['losses_avoided_sum']):.2f} "
+         f"| {float(ut_row['gains_given_up_sum']):.2f} "
+         f"| {float(ut_row['net_exit_payoff_diff_sum']):.2f} |"),
+        "",
+        (f"Source: `{E4_SELECTION.relative_to(ROOT)}`, `{unstable_path.relative_to(ROOT)}` "
+         f"and `{MASTER.relative_to(ROOT)}`."),
+    ]
+    return "\n".join(lines)
+
+
 def _answer_block() -> str:
     """The comparison's answer, verbatim, with its source line."""
     if not ANSWER.exists():
@@ -702,6 +775,7 @@ def _block_builders():
         "breakeven": _breakeven_block,
         "e2": _e2_block,
         "e3": _e3_block,
+        "e4": _e4_block,
         "answer": _answer_block,
         "vintage": _vintage_block,
     }

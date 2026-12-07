@@ -170,6 +170,23 @@ extension:
       expected_block_months: 6
       seed: 4576
 
+  # E4: stability-monitoring exit rule on distance pairs (owner: task e4-stability).
+  # Pairs and two-sigma entry match E2's distance baseline; a causal trailing monitor closes
+  # and suspends pairs whose formation relationship breaks during the trading window.
+  e4_stability:
+    monitor:
+      window: 60                 # trailing window W (trading days, reaching into formation)
+      min_breaches: 2            # K of 4 signals required per day
+      confirm_days: 5            # C consecutive breach days to confirm instability
+      corr_mult: 0.5             # signal 1: trailing corr < corr_mult * formation corr
+      vol_mult: 2.0              # signal 2: trailing std(d_spread) > vol_mult * formation std
+      beta_drift: 0.5            # signal 4: |gap_trail - gap_form| > beta_drift
+    grid:
+      windows: [40, 60]
+      min_breaches: [1, 2]
+      confirm_days: [3, 5]
+    selection_metric: train_top20_committed_mean
+
   # Shared cohort runner for E2/E3 and the cost model (owner: task runner).
   # The formation and engine settings are the shipped replication's values, so the
   # distance selection reproduces the staged cohorts; the identity check proves it.
@@ -256,6 +273,23 @@ extension:
         chosen_from: results/extension/e3/tables/selection.json
         # E3's own net S3 series, from the same trades: cross-checked against the cost model.
         net_s3_cross_check: results/extension/e3/tables/monthly_returns_net_s3.parquet
+        costs_start: "1963-07"
+        costs_end: "2026-03"
+        identity_start: "1963-07"
+        identity_end: "2026-03"
+        out_of_sample: test
+        periods:
+          - {name: train, start: "1963-07", end: "1995-12"}
+          - {name: validate, start: "1996-01", end: "2002-12"}
+          - {name: test, start: "2003-01", end: "2026-03"}
+
+      - name: e4
+        optional: true
+        label: e4
+        path: results/extension/e4/tables/monthly_returns.parquet
+        cohorts_root: data/processed/extension/runner/e4
+        cache_schema: shared
+        chosen_from: results/extension/e4/tables/selection.json
         costs_start: "1963-07"
         costs_end: "2026-03"
         identity_start: "1963-07"
