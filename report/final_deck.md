@@ -210,18 +210,18 @@ names the planned layout and the token keys the finished slide will use.
 | Engle–Granger, two-way | {{ext.e2.cointegration_two_way.validate.s3.committed|pct2}} / {{ext.e2.cointegration_two_way.validate.s3.employed|pct2}} | {{ext.e2.cointegration_two_way.test.s1.committed|pct2}} / {{ext.e2.cointegration_two_way.test.s1.employed|pct2}} | {{ext.e2.cointegration_two_way.test.s3.committed|pct2}} / {{ext.e2.cointegration_two_way.test.s3.employed|pct2}} | {{ext.e2.cointegration_two_way.test.s3.alpha|pct2}} ({{ext.e2.cointegration_two_way.test.s3.t|num2}}) |
 | Johansen | {{ext.e2.johansen.validate.s3.committed|pct2}} / {{ext.e2.johansen.validate.s3.employed|pct2}} | {{ext.e2.johansen.test.s1.committed|pct2}} / {{ext.e2.johansen.test.s1.employed|pct2}} | {{ext.e2.johansen.test.s3.committed|pct2}} / {{ext.e2.johansen.test.s3.employed|pct2}} | {{ext.e2.johansen.test.s3.alpha|pct2}} ({{ext.e2.johansen.test.s3.t|num2}}) |
 
-- Rules: industry keeps same-SIC legs; zero crossings ranks by formation crossings; cointegration screens on an Engle–Granger p-value of {{cfg.e2_cointegration_pvalue|num2}} (two-way: both directions); Johansen screens on the trace test at the same level; correlation matches each stock with its most correlated partner; copula uses the Rad–Low–Faff rule on distance pairs.
-- Validate comparison: zero crossings' net S3 top-20 mean is {{ext.e2.zero_crossings.validate.s3.committed|pct2}} committed and {{ext.e2.zero_crossings.validate.s3.employed|pct2}} employed; no method is selected, all eight fixed rules go to the test.
-- On the locked test, zero crossings earns {{ext.e2.zero_crossings.test.s3.committed|pct2}} committed and {{ext.e2.zero_crossings.test.s3.employed|pct2}} employed net S3; its ff5_ind alpha is {{ext.e2.zero_crossings.test.s3.alpha|pct2}} (t {{ext.e2.zero_crossings.test.s3.t|num2}}). The gate is {{cfg.decision_alpha_t|num2}}.
+- Fixed rules (p < {{cfg.e2_cointegration_pvalue|num2}} for Engle–Granger, two-way EG and Johansen): all eight go to test unselected.
+- Locked test: zero crossings earns {{ext.e2.zero_crossings.test.s3.employed|pct2}} employed net S3 (alpha {{ext.e2.zero_crossings.test.s3.alpha|pct2}}, t {{ext.e2.zero_crossings.test.s3.t|num2}} vs {{cfg.decision_alpha_t|num2}} gate).
 
 ![Test-period cumulative net S3 by E2 method against distance](results/extension/compare/figures/e2_test_cumulative_net_s3.png)
 
-  [0:45] The eight methods share the same cohorts, the same trading engine and the same cost ladder, so
-  the only difference is the ranking or the trading rule. The validate rows compare the eight on the
-  net S3 mean; the test rows are the decision. Read the zero-crossings test alpha and t against the
-  gate, then the pass column. Numbers: results/extension/compare/tables/master.csv, E2 rows;
-  results/extension/e2/tables/configs_tried.csv for the fixed rules; the figure is
-  results/extension/compare/figures/e2_test_cumulative_net_s3.png.
+  [0:45] Rules: industry keeps same-SIC legs; zero crossings ranks by formation crossings; cointegration
+  screens on an Engle–Granger p-value of {{cfg.e2_cointegration_pvalue|num2}} (two-way: both directions);
+  Johansen screens on the trace test at the same level; correlation matches on highest formation return
+  correlation; copula uses the Rad–Low–Faff rule on distance pairs. All eight share the same cohorts,
+  engine and cost ladder. Read zero crossings' test alpha and t against the gate, then the pass column.
+  Numbers: results/extension/compare/tables/master.csv, E2 rows; results/extension/e2/tables/configs_tried.csv;
+  figure: results/extension/compare/figures/e2_test_cumulative_net_s3.png.
 
 ## E3: an ML ranking against distance
 
