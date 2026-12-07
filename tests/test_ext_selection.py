@@ -155,6 +155,7 @@ def test_johansen_trace_accepts_a_cointegrated_pair_and_rejects_random_walks():
     assert critical == pytest.approx([15.4943, 15.4943])
 
 
+@pytest.mark.filterwarnings("ignore::numpy.exceptions.ComplexWarning")
 def test_johansen_trace_matches_statsmodels_and_is_symmetric_in_the_legs():
     """The statistic is ``coint_johansen``'s own, and swapping the legs leaves it unchanged."""
     from statsmodels.tsa.vector_ar.vecm import coint_johansen

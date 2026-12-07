@@ -177,8 +177,11 @@ def installed_distributions() -> tuple[dict[str, str], list[str]]:
         if key not in versions:
             versions[key] = version
         elif versions[key] != version:
+            # metadata.distributions() follows the filesystem's directory order, which
+            # varies between machines; sort so the message does not.
+            low, high = sorted((versions[key], version))
             problems.append(
-                f"{key}: installed twice at {versions[key]} and {version} (duplicate dist-info)"
+                f"{key}: installed twice at {low} and {high} (duplicate dist-info)"
             )
     return versions, problems
 
