@@ -685,6 +685,63 @@ def test_quote_year_overlap_uses_date_extrema_not_permnomajor_edge_rows():
     assert out["dlybid"][0, 0] == 10.5
 
 
+def _raw_quote_year(path: Path, rows: list[tuple]) -> None:
+    """A raw WRDS daily year with the quote columns, rows in the order given."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    permno, day, prc, bid, ask, high, low = zip(*rows)
+    pq.write_table(pa.table({
+        "permno": pa.array(permno, pa.int64()),
+        "dlycaldt": pa.array(pd.to_datetime(list(day)).date, pa.date32()),
+        "dlyprc": prc, "dlybid": bid, "dlyask": ask, "dlyhigh": high, "dlylow": low,
+    }), path)
+
+
+def test_a_raw_quote_year_in_any_row_order_gives_the_same_quotes(tmp_path, monkeypatch):
+    """The download has no ORDER BY: a date-major year must read like a permno-major one."""
+    monkeypatch.setattr(costs, "_COST_PANEL_DIR", tmp_path / "panels")
+    rows = [
+        (10002, "2000-01-03", 20.0, 19.0, 21.0, 22.0, 18.0),
+        (10001, "2000-01-03", 10.0, 9.0, 11.0, 11.0, 9.0),
+        (10002, "2000-01-04", 20.5, 19.5, 21.5, 22.5, 18.5),
+        (10001, "2000-01-04", 10.5, 10.0, 11.0, 11.5, 9.5),
+        (10003, "2000-01-04", 30.0, 29.0, 31.0, 32.0, 28.0),
+    ]
+    date_major = tmp_path / "date_major" / "2000.parquet"
+    permno_major = tmp_path / "permno_major" / "2000.parquet"
+    date_major.parent.mkdir()
+    permno_major.parent.mkdir()
+    _raw_quote_year(date_major, rows)
+    _raw_quote_year(permno_major, sorted(rows))
+
+    calendar = pd.DatetimeIndex(["2000-01-03", "2000-01-04"])
+    permnos = [10001, 10002, 10003]
+    got = costs._slice_quote_years(
+        [costs._quote_year_frame(date_major, 2000)[1]], calendar, permnos)
+    want = costs._slice_quote_years(
+        [costs._quote_year_frame(permno_major, 2000)[1]], calendar, permnos)
+
+    assert set(got) == set(want)
+    for name in want:
+        np.testing.assert_array_equal(got[name], want[name])
+    assert got["dlybid"][1, 0] == 10.0
+    assert got["dlyask"][0, 1] == 21.0
+    assert np.isnan(got["dlyhigh"][0, 2])
+
+
+def test_permno_major_leaves_an_ordered_year_untouched():
+    columns = {"permno": np.array([1, 1, 2]), "date": np.array([5, 6, 5]),
+               "dlyprc": np.array([1.0, 2.0, 3.0])}
+    assert costs._permno_major(columns) is columns
+    shuffled = {"permno": np.array([2, 1, 1]), "date": np.array([5, 6, 5]),
+                "dlyprc": np.array([3.0, 2.0, 1.0])}
+    out = costs._permno_major(shuffled)
+    assert out["permno"].tolist() == [1, 1, 2]
+    assert out["date"].tolist() == [5, 6, 5]
+    assert out["dlyprc"].tolist() == [1.0, 2.0, 3.0]
+
+
 # --------------------------------------------------------------------------------------
 # Derived panel-cache provenance
 # --------------------------------------------------------------------------------------
