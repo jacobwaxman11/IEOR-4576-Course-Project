@@ -49,7 +49,7 @@ import numpy as np
 import pandas as pd
 
 from project.evaluation import summary_stats
-from project.extension import cache_dir, ext_config, newey_west_lags, results_dir, runner
+from project.extension import cache_dir, ext_config, manifest, newey_west_lags, results_dir, runner
 from project.extension.ml_features import (
     market_regime,
     month_index,
@@ -622,6 +622,91 @@ def write_configs_tried(
     return frame
 
 
+E5_TABLE_FILES: tuple[str, ...] = (
+    "monthly_returns.parquet",
+    "configs_tried.csv",
+    "cohort_choices.csv",
+    "choice_frequencies.csv",
+    "performance_by_regime.csv",
+    "comparison_vs_fixed.csv",
+)
+
+
+def _e5_manifest(
+    start: str,
+    end: str,
+    e2_cache: str,
+    methods: Sequence[str],
+    cfg: Mapping[str, Any],
+    splits: Mapping[str, Any],
+    nw_lags: int,
+) -> dict[str, Any]:
+    """Input fingerprint for E5's cached choices, symlinks and summary tables."""
+    from project import factors
+
+    e2_root = cache_dir("runner") / e2_cache
+    input_files: list[Path] = [
+        results_dir("e2", "tables") / "monthly_returns.parquet",
+        *(e2_root / str(m) / "manifest.json" for m in methods),
+        *(factors.FRENCH_DIR / fname for fname in factors.FACTOR_FILES),
+    ]
+    return manifest.build(
+        "e5-regime",
+        start=str(start),
+        end=str(end),
+        e2_cache=str(e2_cache),
+        methods=[str(m) for m in methods],
+        config=dict(cfg),
+        splits={str(k): list(v) for k, v in splits.items()},
+        nw_lags=int(nw_lags),
+        inputs=manifest.files_identity(input_files),
+        code=manifest.code_identity([
+            "project.extension.regime",
+            "project.extension.ml_features",
+            "project.extension.runner",
+            "project.evaluation",
+        ]),
+    )
+
+
+def is_complete(
+    start: str | None = None,
+    end: str | None = None,
+    *,
+    e2_cache: str | None = None,
+    cohorts_root: Path | None = None,
+) -> bool:
+    """True when E5's output tables, cohort symlinks and input manifest are all current."""
+    if manifest.force_rebuild():
+        return False
+    section = ext_config()
+    cfg = ext_config(EXPERIMENT)
+    splits = section["splits"]
+    start_s = str(start or splits["train"][0])
+    end_s = str(end or splits["test"][1])
+    e2_cache_s = str(e2_cache or cfg.get("e2_cache", "e2"))
+    e2_cfg = ext_config("e2")
+    methods = [str(m) for m in (cfg.get("methods") or e2_cfg.get("methods") or E2_METHODS)]
+    nw_lags = newey_west_lags()
+
+    tables = results_dir(EXPERIMENT, "tables")
+    if not all((tables / name).exists() for name in E5_TABLE_FILES):
+        return False
+    if not (results_dir(EXPERIMENT, "figures") / "cumulative_top20.png").exists():
+        return False
+
+    c_root = Path(cohorts_root) if cohorts_root is not None else (
+        cache_dir(EXPERIMENT) / "cohorts" / METHOD_NAME
+    )
+    for year, month in runner.cohort_months(start_s, end_s):
+        if not (c_root / f"{year:04d}-{month:02d}" / "summary.json").exists():
+            return False
+
+    man_path = cache_dir(EXPERIMENT) / "manifest.json"
+    wanted = _e5_manifest(start_s, end_s, e2_cache_s, methods, cfg, splits, nw_lags)
+    return manifest.is_current(man_path, wanted)
+
+
 def main(argv: list[str] | None = None) -> int:
     """``python scripts/04_extend.py e5 [--start YYYY-MM] [--end YYYY-MM]``."""
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -704,6 +789,10 @@ def main(argv: list[str] | None = None) -> int:
         pd.concat([e5_monthly, e2_monthly], ignore_index=True),
         splits,
         figures / "cumulative_top20.png",
+    )
+    manifest.write(
+        cache_dir(EXPERIMENT) / "manifest.json",
+        _e5_manifest(start, end, e2_cache, methods, cfg, splits, nw_lags),
     )
 
     print(f"wrote E5 tables ({len(choices)} cohorts) to {tables}")

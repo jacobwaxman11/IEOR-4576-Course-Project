@@ -312,9 +312,20 @@ def test_answer_text_labels_post_test_and_diagnostic_series(tmp_path, monkeypatc
          "n_months": 12, "gate_alpha_ff5_ind": -0.0006, "gate_t_ff5_ind": -0.66, "pass": False},
     ])
     answer = compare.answer_text(master, entries, threshold=1.96)
+    assert "for none of the primary pre-test series." in answer
     assert "e2 distance (alpha" in answer
+    assert "Reported separately as post-test and diagnostic evidence" in answer
     assert "e2 correlation [post-test] (alpha 0.15%/month, t = 1.30)" in answer
     assert "e2 cointegration_two_way [post-test] (" in answer
     assert "e2 johansen [post-test] (" in answer
     assert "e4 w60_k2_c5 [diagnostic] (" in answer
     assert "e5 regime_choice [post-test] (" in answer
+
+    # Even if a post-test series had pass=True, it must never headline "clears the decision rule".
+    master_pass = master.copy()
+    master_pass.loc[master_pass["method"] == "correlation", ["gate_t_ff5_ind", "pass"]] = [2.50, True]
+    answer_pass = compare.answer_text(master_pass, entries, threshold=1.96)
+    first_sentence = answer_pass.split(". ")[0]
+    assert "for none of the primary pre-test series" in first_sentence
+    assert "correlation" not in first_sentence
+    assert "e2 correlation [post-test] (alpha 0.15%/month, t = 2.50) reaches t >= 1.96" in answer_pass

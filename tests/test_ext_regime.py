@@ -221,3 +221,44 @@ def test_attach_net_s3_diffs_populates_paired_s3_difference():
     )
     assert enriched.loc[0, "net_s3_mean_diff_employed"] == pytest.approx(0.0005)
     assert np.isfinite(enriched.loc[0, "net_s3_nw_t_diff_employed"])
+
+
+def test_is_complete_checks_tables_symlinks_and_manifest(tmp_path: Path, monkeypatch):
+    """``regime.is_complete`` returns True only when tables, links and manifest match."""
+    from project.extension import manifest as ext_manifest
+
+    monkeypatch.setattr(regime, "cache_dir", lambda name: tmp_path / "cache" / name)
+    monkeypatch.setattr(regime, "results_dir", lambda exp, kind: tmp_path / "results" / exp / kind)
+
+    e2_table = tmp_path / "results" / "e2" / "tables" / "monthly_returns.parquet"
+    e2_table.parent.mkdir(parents=True)
+    e2_table.write_bytes(b"e2-bytes-v1")
+
+    assert not regime.is_complete("2020-01", "2020-02")
+
+    tables = tmp_path / "results" / "e5" / "tables"
+    tables.mkdir(parents=True)
+    for fname in regime.E5_TABLE_FILES:
+        (tables / fname).write_text("ok")
+    fig = tmp_path / "results" / "e5" / "figures" / "cumulative_top20.png"
+    fig.parent.mkdir(parents=True)
+    fig.write_bytes(b"png")
+
+    c_root = tmp_path / "cache" / "e5" / "cohorts" / "regime_choice"
+    for label in ("2020-01", "2020-02"):
+        cdir = c_root / label
+        cdir.mkdir(parents=True)
+        (cdir / "summary.json").write_text("{}")
+
+    cfg = regime.ext_config("e5")
+    splits = regime.ext_config()["splits"]
+    e2_cfg = regime.ext_config("e2")
+    methods = [str(m) for m in (cfg.get("methods") or e2_cfg.get("methods") or regime.E2_METHODS)]
+    man = regime._e5_manifest("2020-01", "2020-02", "e2", methods, cfg, splits, regime.newey_west_lags())
+    ext_manifest.write(tmp_path / "cache" / "e5" / "manifest.json", man)
+
+    assert regime.is_complete("2020-01", "2020-02")
+
+    # Mutating E2's monthly_returns.parquet invalidates E5's completeness check.
+    e2_table.write_bytes(b"e2-bytes-v2-changed")
+    assert not regime.is_complete("2020-01", "2020-02")

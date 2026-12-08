@@ -393,6 +393,19 @@ def _runner_complete(entry: dict, methods: list[str]) -> bool:
     )
 
 
+def _e5_complete(entry: dict) -> bool:
+    """True when E5's series, cohort symlinks and input manifest are current."""
+    if not _series_path(entry).exists():
+        return False
+    from project.extension import regime
+
+    return regime.is_complete(
+        str(entry["costs_start"]),
+        str(entry["costs_end"]),
+        cohorts_root=_resolve(entry["cohorts_root"]),
+    )
+
+
 def _costs_view(entry: dict, method: str, source_root: Path) -> Path:
     """A read-through copy of a runner cache in the replication cache's schema.
 
@@ -636,7 +649,7 @@ def build_inputs(entries: list[dict], workers: int,
                 "--workers", str(workers)])
             if status:
                 return status
-        elif name == "e5":
+        elif name == "e5" and not _e5_complete(entry):
             from project.extension import regime
 
             print("running E5 (regime-based method choice) ...", flush=True)
@@ -1216,8 +1229,18 @@ def answer_text(master: pd.DataFrame, entries: list[dict], *,
         alpha_t = row[f"gate_t_{decision_factor_set}"]
         return (f"{label(row)} (alpha {100 * alpha:.2f}%/month, t = {alpha_t:.2f})")
 
-    passing = [row for row in rows if bool(row["pass"])]
-    failing = [row for row in rows if not bool(row["pass"])]
+    primary_rows = [
+        row for row in rows
+        if _provenance_tag(str(row["series"]), str(row["method"]), entries) is None
+    ]
+    secondary_rows = [
+        row for row in rows
+        if _provenance_tag(str(row["series"]), str(row["method"]), entries) is not None
+    ]
+
+    passing = [row for row in primary_rows if bool(row["pass"])]
+    failing = [row for row in primary_rows if not bool(row["pass"])]
+    none_phrase = "none of the primary pre-test series" if secondary_rows else "none of the series"
     if passing:
         first = ("Out of sample (2003-01..2026-03), the top-20 wait-one net-of-costs (S3) "
                  f"alpha clears the decision rule under the {decision_factor_set} gate "
@@ -1226,11 +1249,43 @@ def answer_text(master: pd.DataFrame, entries: list[dict], *,
     else:
         first = ("Out of sample (2003-01..2026-03), the top-20 wait-one net-of-costs (S3) "
                  f"alpha clears the decision rule under the {decision_factor_set} gate "
-                 f"(Newey-West t >= {threshold:.2f}) for none of the series.")
+                 f"(Newey-West t >= {threshold:.2f}) for {none_phrase}.")
     if failing:
         second = "It fails for " + ", ".join(detail(row) for row in failing) + "."
     else:
-        second = "No other out-of-sample series was available to fail it."
+        second = "No other primary out-of-sample series was available to fail it." if secondary_rows else (
+            "No other out-of-sample series was available to fail it."
+        )
+
+    extra = ""
+    if secondary_rows:
+        sec_passing = [row for row in secondary_rows if bool(row["pass"])]
+        sec_failing = [row for row in secondary_rows if not bool(row["pass"])]
+        prefix = (
+            "Reported separately as post-test and diagnostic evidence "
+            "(not counted toward the primary decision rule), "
+        )
+        if sec_passing and sec_failing:
+            extra = (
+                prefix
+                + ", ".join(detail(row) for row in sec_passing)
+                + f" reaches t >= {threshold:.2f}, while "
+                + ", ".join(detail(row) for row in sec_failing)
+                + " do not. "
+            )
+        elif sec_passing:
+            extra = (
+                prefix
+                + ", ".join(detail(row) for row in sec_passing)
+                + f" reaches t >= {threshold:.2f}. "
+            )
+        else:
+            extra = (
+                prefix
+                + f"none reaches t >= {threshold:.2f}: "
+                + ", ".join(detail(row) for row in sec_failing)
+                + ". "
+            )
 
     replication = master[(master["series"] == "replication")
                          & (master["scenario"] == "S3")].sort_values("n_months")
@@ -1244,7 +1299,7 @@ def answer_text(master: pd.DataFrame, entries: list[dict], *,
         third = (f"For reference, the replication's {row['period']} net S3 series has alpha "
                  f"{100 * alpha:.2f}%/month (t = {alpha_t:.2f}) under the same gate, so the "
                  f"paper's rule {verdict} clear that bar in sample.")
-    return f"{first} {second} {third}" + "\n"
+    return f"{first} {second} {extra}{third}" + "\n"
 
 
 # --------------------------------------------------------------------------------------
