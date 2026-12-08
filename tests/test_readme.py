@@ -521,13 +521,19 @@ def test_e4_block_reads_chosen_and_unstable_trades(tmp_path: Path) -> None:
     e4_tables = tmp_path / "results" / "extension" / "e4" / "tables"
     e4_tables.mkdir(parents=True)
     (e4_tables / "selection.json").write_text(json.dumps({
-        "chosen": {"config": "w60_k2_c5", "window": 60, "min_breaches": 2, "confirm_days": 5},
+        "chosen": {
+            "config": "w60_k2_c5", "window": 60, "min_breaches": 2, "confirm_days": 5,
+            "beats_monitor_off_on_train": False,
+            "monitor_off_train_mean_committed": 0.0064,
+            "train_mean_committed": 0.0060,
+        },
     }))
     _write_csv(e4_tables / "unstable_trades.csv", [{
         "method": "w60_k2_c5", "split": "test", "wait": 1, "portfolio": "top20",
         "cohorts": 279, "total_trades": 500, "unstable_trades": 50, "share_unstable": 0.10,
         "losses_avoided_sum": 12.34, "gains_given_up_sum": 8.10,
-        "net_exit_payoff_diff_sum": 4.24,
+        "net_exit_payoff_diff_sum": 4.24, "suspended_baseline_trades": 15,
+        "suspended_baseline_payoff_sum": 5.00, "net_after_suspended_sum": -0.76,
     }])
     rows = []
     for series, method in (("e2", "distance"), ("e4", "w60_k2_c5")):
@@ -547,8 +553,10 @@ def test_e4_block_reads_chosen_and_unstable_trades(tmp_path: Path) -> None:
     module.E4_SELECTION = e4_tables / "selection.json"
     body = module._e4_block()
     assert "w60_k2_c5" in body
+    assert "diagnostic" in body
     assert "10.00%" in body
     assert "12.34" in body
+    assert "-0.76" in body
 
 
 def test_e5_block_reads_choices_and_master(tmp_path: Path) -> None:
@@ -566,6 +574,8 @@ def test_e5_block_reads_choices_and_master(tmp_path: Path) -> None:
         {
             "method": "regime_choice", "comparator": "zero_crossings",
             "is_best_fixed_committed": True, "split": "test", "portfolio": "top20", "wait": 1,
+            "mean_diff_committed": -0.0001, "nw_t_diff_committed": -0.90,
+            "mean_diff_employed": -0.00001, "nw_t_diff_employed": -0.05,
         }
     ])
     rows = []
@@ -585,5 +595,7 @@ def test_e5_block_reads_choices_and_master(tmp_path: Path) -> None:
     module.E5_TABLES = e5_tables
     body = module._e5_block()
     assert "regime_choice" in body
+    assert "added_after_test" in body
+    assert "-0.05" in body
     assert "zero_crossings" in body
     assert "low_vol_up" in body

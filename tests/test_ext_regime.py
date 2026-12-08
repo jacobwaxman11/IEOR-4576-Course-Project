@@ -178,3 +178,15 @@ def test_materialize_cohort_links_points_to_chosen_method_files(tmp_path: Path):
     assert (
         out_root / "2020-02" / "w1_trades.parquet"
     ).read_text() == "zero_crossings:2020-02:w1_trades.parquet"
+
+
+def test_write_configs_tried_flags_added_after_test(tmp_path: Path):
+    """E5 logs its fixed causal settings and flags added_after_test=True."""
+    out = tmp_path / "configs_tried.csv"
+    frame = regime.write_configs_tried(
+        out, {"min_past_cohorts": 24, "trading_months": 6, "fallback_method": "distance"},
+        ["distance", "zero_crossings", "johansen"],
+    )
+    assert out.exists()
+    assert frame["added_after_test"].all()
+    assert (frame["chosen_on"] != "test").all()

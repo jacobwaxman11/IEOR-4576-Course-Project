@@ -37,12 +37,14 @@ Design
    reopening, and reproduces ``simulate_cohort`` bit-for-bit when no pair is flagged.
    ``"recalled"`` closes in the trade log are relabelled ``"unstable"``.
 
-3. **Tuning.** Eight grid configurations (``W in {40, 60}``, ``K in {1, 2}``,
-   ``C in {3, 5}``; multipliers fixed at ``0.5 / 2.0 / 0.5``) are simulated over the
-   train and validate cohorts only (``1963-07..2002-12``).  The winner is chosen on ``train``
-   by top-20 committed-capital mean monthly return at ``wait=1`` (tie-break: Sharpe),
-   checked on ``validate``, logged to ``results/extension/e4/tables/configs_tried.csv`` and
-   ``selection.json``, and simulated over ``test`` (``2003-01..2026-03``) once.
+3. **Tuning and null baseline.** Eight active grid configurations (``W in {40, 60}``,
+   ``K in {1, 2}``, ``C in {3, 5}``; multipliers fixed at ``0.5 / 2.0 / 0.5``) are evaluated
+   over the train and validate cohorts only (``1963-07..2002-12``) in a single shared-cohort
+   pass alongside the unmonitored ``distance`` null baseline (``monitor_off``).  Every config
+   is logged to ``results/extension/e4/tables/configs_tried.csv`` and ``selection.json``.
+   When ``monitor_off`` leads on ``train`` top-20 committed wait-1 mean return, the highest-
+   scoring active monitor on ``train`` is evaluated once on ``test`` (``2003-01..2026-03``) as
+   a diagnostic rather than a train-selected upgrade.
 """
 
 from __future__ import annotations
@@ -50,6 +52,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from functools import lru_cache
 from pathlib import Path
@@ -59,9 +62,16 @@ import numba
 import numpy as np
 import pandas as pd
 
-from project.data import DAILY_INDEX_FILE, load_daily, trading_calendar
-from project.evaluation import PORTFOLIOS, summary_stats
-from project.extension import cache_dir, ext_config, newey_west_lags, results_dir, runner
+from project.data import DAILY_INDEX_FILE, PROCESSED_DIR, load_daily, trading_calendar
+from project.evaluation import PORTFOLIOS, portfolio_monthly, summary_stats
+from project.extension import (
+    cache_dir,
+    ext_config,
+    manifest,
+    newey_west_lags,
+    results_dir,
+    runner,
+)
 from project.extension.ml_features import MAX_HALF_LIFE_DAYS, MIN_BETA_DAYS, half_life
 from project.extension.selection import (
     differences as selection_differences,
@@ -512,6 +522,105 @@ def _beta_nb(leg, mkt, min_obs):
 
 
 @numba.njit(cache=True, error_model="numpy")
+def _breach_counts_cohort_kernel(
+    R_full,
+    P_full,
+    mkt_full,
+    F,
+    col1,
+    col2,
+    window,
+    corr_mult,
+    vol_mult,
+    beta_drift,
+    min_beta_days,
+    max_hl,
+):
+    """Per-pair, per-trading-day count of active breakdown signals (0..4) for one ``window``."""
+    total = R_full.shape[0]
+    T = total - F
+    n = col1.shape[0]
+    counts = np.zeros((n, max(T, 0)), dtype=np.int8)
+    if T <= 0 or n == 0:
+        return counts
+
+    half_form = max(F // 2, 10)
+    min_form_beta = min(min_beta_days, half_form)
+
+    mkt_form = mkt_full[:F]
+    n_stocks = R_full.shape[1]
+    form_betas = np.full(n_stocks, np.nan)
+    for j in range(n_stocks):
+        form_betas[j] = _beta_nb(R_full[:F, j], mkt_form, min_form_beta)
+
+    spread_buf = np.empty(total, dtype=np.float64)
+    for k in range(n):
+        c1 = col1[k]
+        c2 = col2[k]
+        for u in range(total):
+            spread_buf[u] = P_full[u, c1] - P_full[u, c2]
+
+        corr_form = _corr_nb(R_full[:F, c1], R_full[:F, c2])
+        has_corr = np.isfinite(corr_form)
+        corr_thresh = corr_mult * corr_form
+
+        vol_form, _ = _diff_std_and_hl_nb(spread_buf[:F], max_hl)
+        has_vol = np.isfinite(vol_form) and vol_form > 0.0
+        vol_thresh = vol_mult * vol_form
+
+        b1f = form_betas[c1]
+        b2f = form_betas[c2]
+        gap_form = np.abs(b1f - b2f)
+        has_beta = np.isfinite(gap_form)
+
+        for t in range(T):
+            end = F + t + 1
+            start = max(end - window, 0)
+            breaches = 0
+
+            if has_corr:
+                c_tr = _corr_nb(R_full[start:end, c1], R_full[start:end, c2])
+                if np.isfinite(c_tr) and c_tr < corr_thresh:
+                    breaches += 1
+
+            v_tr, hl_tr = _diff_std_and_hl_nb(spread_buf[start:end], max_hl)
+            if has_vol and np.isfinite(v_tr) and v_tr > vol_thresh:
+                breaches += 1
+
+            if (not np.isfinite(hl_tr)) or (hl_tr > window):
+                breaches += 1
+
+            if has_beta:
+                min_tr = min(max((end - start) // 2, 10), min_beta_days)
+                b1 = _beta_nb(R_full[start:end, c1], mkt_full[start:end], min_tr)
+                b2 = _beta_nb(R_full[start:end, c2], mkt_full[start:end], min_tr)
+                gap_tr = np.abs(b1 - b2)
+                if np.isfinite(gap_tr) and np.abs(gap_tr - gap_form) > beta_drift:
+                    breaches += 1
+
+            counts[k, t] = breaches
+    return counts
+
+
+@numba.njit(cache=True, error_model="numpy")
+def _confirm_from_counts_kernel(counts, min_breaches, confirm_days):
+    """0-based first day where ``counts[k, t] >= min_breaches`` holds for ``confirm_days``."""
+    n, T = counts.shape
+    confirmed = np.full(n, -1, dtype=np.int64)
+    for k in range(n):
+        streak = 0
+        for t in range(T):
+            if counts[k, t] >= min_breaches:
+                streak += 1
+                if streak >= confirm_days:
+                    confirmed[k] = t
+                    break
+            else:
+                streak = 0
+    return confirmed
+
+
+@numba.njit(cache=True, error_model="numpy")
 def _monitor_cohort_kernel(
     R_full,
     P_full,
@@ -744,7 +853,66 @@ def simulate_with_confirmation(
 # --------------------------------------------------------------------------------------
 # Runner hook and simulator factory (with wait-0 / wait-1 cohort caching)
 # --------------------------------------------------------------------------------------
+_DEFAULT_LOAD_DAILY = load_daily
+_YEAR_PANEL_CACHE: OrderedDict[tuple, pd.DataFrame] = OrderedDict()
+_YEAR_PANEL_CACHE_SIZE = 3
 _HOOK_CACHE: dict[str, Any] = {"key": None, "formation": None, "confirmed": {}}
+
+
+def _read_processed_window(
+    start: pd.Timestamp,
+    end: pd.Timestamp,
+    columns: list[str],
+    permnos: list[int],
+) -> pd.DataFrame:
+    """Slice ``[start, end]`` for ``permnos`` using a 3-year per-worker Parquet LRU cache."""
+    if load_daily is not _DEFAULT_LOAD_DAILY:
+        return load_daily(start, end, columns, permnos=permnos)
+    start_ts = pd.Timestamp(start).normalize()
+    end_ts = pd.Timestamp(end).normalize()
+    wanted = {int(p) for p in permnos}
+    if not wanted:
+        return pd.DataFrame(columns=columns)
+    pieces: list[pd.DataFrame] = []
+    cache_cols = ["permno", "date", "ret", "terminal"]
+    for year in range(start_ts.year, end_ts.year + 1):
+        path = PROCESSED_DIR / f"{year}.parquet"
+        if not path.exists():
+            return load_daily(start, end, columns, permnos=permnos)
+        stat = path.stat()
+        key = (str(path.resolve()), stat.st_size, stat.st_mtime_ns)
+        frame = _YEAR_PANEL_CACHE.get(key)
+        if frame is not None:
+            _YEAR_PANEL_CACHE.move_to_end(key)
+        else:
+            import pyarrow.parquet as pq
+
+            tbl = pq.read_table(path, columns=cache_cols)
+            idx = tbl.schema.get_field_index("date")
+            if idx >= 0:
+                import pyarrow as pa
+
+                fld = tbl.schema.field(idx)
+                tbl = tbl.set_column(
+                    idx, pa.field(fld.name, pa.timestamp("ns")), tbl.column(idx).cast(pa.timestamp("ns"))
+                )
+            frame = tbl.to_pandas(self_destruct=True)
+            for stale in [k for k in _YEAR_PANEL_CACHE if k[0] == key[0]]:
+                _YEAR_PANEL_CACHE.pop(stale, None)
+            _YEAR_PANEL_CACHE[key] = frame
+            while len(_YEAR_PANEL_CACHE) > _YEAR_PANEL_CACHE_SIZE:
+                _YEAR_PANEL_CACHE.popitem(last=False)
+        sub = frame.loc[
+            (frame["date"] >= start_ts)
+            & (frame["date"] <= end_ts)
+            & frame["permno"].isin(wanted),
+            columns,
+        ]
+        if not sub.empty:
+            pieces.append(sub)
+    if not pieces:
+        return pd.DataFrame(columns=columns)
+    return pd.concat(pieces, ignore_index=True, copy=False)
 
 
 def _formation_window(first_trade_day) -> tuple[pd.Timestamp, pd.Timestamp]:
@@ -759,7 +927,7 @@ def _load_formation(window: tuple[pd.Timestamp, pd.Timestamp], legs) -> pd.DataF
         raise ValueError(f"no formation days between {start.date()} and {end.date()}")
     if not legs:
         return pd.DataFrame(index=calendar)
-    traded = load_daily(start, end, ["permno", "date", "ret"], permnos=list(legs))
+    traded = _read_processed_window(start, end, ["permno", "date", "ret"], list(legs))
     return traded.pivot(index="date", columns="permno", values="ret").reindex(
         index=calendar, columns=list(legs)
     )
@@ -999,68 +1167,365 @@ def _sharpe(series: pd.Series) -> float:
     return float(vals.mean()) / sd * np.sqrt(12.0)
 
 
+def tune_cohort_grid(
+    year: int,
+    month: int,
+    pairs: pd.DataFrame,
+    grid: list[dict[str, Any]],
+    *,
+    end_month: str | tuple[int, int],
+    market_returns: pd.Series | None = None,
+    portfolio: str = "top20",
+    wait: int = 1,
+    runner_cfg: Mapping[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Evaluate every grid point on one cohort while loading its leg panels once."""
+    cfg_r = runner.settings() if runner_cfg is None else runner_cfg
+    ranks = PORTFOLIOS[portfolio]
+    min_pairs = max(ranks) if ranks is not None else 1
+    if len(pairs) < min_pairs:
+        return []
+    sub_pairs = (
+        pairs[pairs["rank"].isin(set(ranks))].copy()
+        if ranks is not None
+        else pairs.copy()
+    )
+    if sub_pairs.empty:
+        return []
+
+    label = runner.month_label((year, month))
+    end_m = runner.as_month(end_month)
+    f_start = runner.month_start(runner.shift_month((year, month), -12))
+    f_end = runner.month_end(runner.shift_month((year, month), -1))
+    tr_start = runner.month_start((year, month))
+    tr_end = min(runner.month_end(runner.shift_month((year, month), 5)), runner.month_end(end_m))
+
+    legs = sorted({
+        int(p) for p in np.concatenate([sub_pairs["permno_1"].to_numpy(), sub_pairs["permno_2"].to_numpy()])
+    })
+    form_rets = _load_formation((pd.Timestamp(f_start), pd.Timestamp(f_end)), legs)
+    F = len(form_rets.index)
+    if F == 0:
+        return []
+    p_form_df = normalized_prices(form_rets)
+    levels = p_form_df.iloc[-1]
+
+    cal = trading_calendar(tr_start, tr_end)
+    T = len(cal)
+    if T == 0:
+        return []
+    traded = _read_processed_window(cal[0], cal[-1], ["permno", "date", "ret", "terminal"], legs)
+    trade_rets = traded.pivot(index="date", columns="permno", values="ret").reindex(
+        index=cal, columns=legs
+    )
+    terminal = (
+        traded.pivot(index="date", columns="permno", values="terminal")
+        .reindex(index=cal, columns=legs)
+        .eq(True)
+    )
+
+    permnos = np.asarray(legs, dtype=np.int64)
+    p_form = p_form_df.to_numpy(dtype=np.float64)
+    r_trade_clean = np.nan_to_num(trade_rets.to_numpy(dtype=np.float64), nan=0.0)
+    p_trade = np.cumprod(1.0 + r_trade_clean, axis=0) * p_form[-1]
+    R_full = np.ascontiguousarray(
+        np.vstack([form_rets.to_numpy(dtype=np.float64), trade_rets.to_numpy(dtype=np.float64)]),
+        dtype=np.float64,
+    )
+    P_full = np.ascontiguousarray(np.vstack([p_form, p_trade]), dtype=np.float64)
+
+    mkt = load_market_returns() if market_returns is None else pd.Series(market_returns, dtype=float)
+    mkt_full = np.ascontiguousarray(
+        np.concatenate([
+            mkt.reindex(pd.DatetimeIndex(form_rets.index)).to_numpy(dtype=np.float64),
+            mkt.reindex(pd.DatetimeIndex(trade_rets.index)).to_numpy(dtype=np.float64),
+        ]),
+        dtype=np.float64,
+    )
+    col1 = np.searchsorted(permnos, sub_pairs["permno_1"].to_numpy()).astype(np.int64)
+    col2 = np.searchsorted(permnos, sub_pairs["permno_2"].to_numpy()).astype(np.int64)
+
+    counts_by_window: dict[tuple[int, float, float, float], np.ndarray] = {}
+    rows: list[dict[str, Any]] = []
+    for pt in grid:
+        w_key = (
+            int(pt["window"]),
+            float(pt["corr_mult"]),
+            float(pt["vol_mult"]),
+            float(pt["beta_drift"]),
+        )
+        if w_key not in counts_by_window:
+            counts_by_window[w_key] = _breach_counts_cohort_kernel(
+                R_full,
+                P_full,
+                mkt_full,
+                int(F),
+                col1,
+                col2,
+                w_key[0],
+                w_key[1],
+                w_key[2],
+                w_key[3],
+                int(MIN_BETA_DAYS),
+                float(MAX_HALF_LIFE_DAYS),
+            )
+        confirmed = _confirm_from_counts_kernel(
+            counts_by_window[w_key], int(pt["min_breaches"]), int(pt["confirm_days"])
+        )
+        result = simulate_with_confirmation(
+            sub_pairs,
+            trade_rets,
+            terminal,
+            confirmed,
+            wait=int(wait),
+            start_levels=levels,
+            trigger_mult=float(cfg_r["trigger_mult"]),
+        )
+        for capital in cfg_r["capitals"]:
+            pm = portfolio_monthly(result, ranks, capital, cfg_r["short_weights"])
+            rows.extend(
+                {
+                    "cohort": label,
+                    "method": str(pt["config_name"]),
+                    "wait": int(wait),
+                    "portfolio": portfolio,
+                    "capital": str(capital),
+                    "month_end": ts,
+                    "monthly_return": float(val),
+                }
+                for ts, val in pm.items()
+            )
+    return rows
+
+
+def tune_grid_period(
+    start: str,
+    end: str,
+    grid: list[dict[str, Any]],
+    baseline_root: Path,
+    baseline_name: str = BASELINE,
+    *,
+    portfolio: str = "top20",
+    wait: int = 1,
+    cache_name: str = TUNE_CACHE,
+) -> pd.DataFrame:
+    """Evaluate all ``grid`` configurations over ``start..end`` in one shared-panel pass."""
+    cohorts = runner.cohort_months(start, end)
+    pair_files = [
+        Path(baseline_root) / baseline_name / runner.month_label(m) / "pairs.parquet"
+        for m in cohorts
+    ]
+    tune_dir = cache_dir("runner") / cache_name
+    out_path = tune_dir / "tune_monthly.parquet"
+    man_path = tune_dir / "tune_monthly.manifest.json"
+    wanted = manifest.build(
+        "e4-tune-grid",
+        start=str(start),
+        end=str(end),
+        portfolio=str(portfolio),
+        wait=int(wait),
+        grid=grid,
+        pairs=manifest.files_identity(pair_files),
+        code=manifest.code_identity([
+            "project.extension.stability",
+            "project.models",
+            "project.evaluation",
+        ]),
+    )
+    if out_path.exists() and not manifest.force_rebuild() and manifest.is_current(man_path, wanted):
+        return pd.read_parquet(out_path)
+
+    cfg_r = runner.settings()
+    mkt = load_market_returns()
+    rows: list[dict[str, Any]] = []
+    for year, month in cohorts:
+        label = runner.month_label((year, month))
+        pairs = pd.read_parquet(Path(baseline_root) / baseline_name / label / "pairs.parquet")
+        rows.extend(
+            tune_cohort_grid(
+                year,
+                month,
+                pairs,
+                grid,
+                end_month=end,
+                market_returns=mkt,
+                portfolio=portfolio,
+                wait=wait,
+                runner_cfg=cfg_r,
+            )
+        )
+    cohort_frame = pd.DataFrame(rows) if rows else pd.DataFrame(
+        columns=["cohort", "method", "wait", "portfolio", "capital", "month_end", "monthly_return"]
+    )
+    aggregated = runner.aggregate(cohort_frame, end_month=end)
+    tune_dir.mkdir(parents=True, exist_ok=True)
+    aggregated.to_parquet(out_path, index=False)
+    manifest.write(man_path, wanted)
+    return aggregated
+
+
+def _score_method_row(
+    monthly: pd.DataFrame,
+    method: str,
+    splits: Mapping[str, Any],
+    *,
+    config_index: int,
+    config_name: str,
+    window: int,
+    min_breaches: int,
+    confirm_days: int,
+    corr_mult: float,
+    vol_mult: float,
+    beta_drift: float,
+    nw_lags: int,
+    portfolio: str,
+    wait: int,
+) -> dict[str, Any]:
+    row: dict[str, Any] = {
+        "config_index": int(config_index),
+        "config_name": str(config_name),
+        "window": int(window),
+        "min_breaches": int(min_breaches),
+        "confirm_days": int(confirm_days),
+        "corr_mult": float(corr_mult),
+        "vol_mult": float(vol_mult),
+        "beta_drift": float(beta_drift),
+    }
+    for split_name in ("train", "validate"):
+        low, high = str(splits[split_name][0]), str(splits[split_name][1])
+        for capital in ("committed", "employed"):
+            s = _window_slice(_series(monthly, method, wait, portfolio, capital), low, high)
+            row[f"{split_name}_months"] = len(s)
+            if s.empty:
+                row[f"{split_name}_mean_{capital}"] = float("nan")
+                row[f"{split_name}_nw_t_{capital}"] = float("nan")
+                row[f"{split_name}_sharpe_{capital}"] = float("nan")
+            else:
+                st = summary_stats(s, nw_lags=nw_lags)
+                row[f"{split_name}_mean_{capital}"] = float(st["mean"])
+                row[f"{split_name}_nw_t_{capital}"] = float(st["t_stat"])
+                row[f"{split_name}_sharpe_{capital}"] = _sharpe(s)
+    return row
+
+
 def score_grid(
     monthly: pd.DataFrame,
     grid: list[dict[str, Any]],
     splits: Mapping[str, Any],
     *,
+    baseline_monthly: pd.DataFrame | None = None,
+    baseline_method: str = BASELINE,
     nw_lags: int = 6,
     portfolio: str = "top20",
     wait: int = 1,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Score every grid configuration on ``train`` and ``validate`` and pick the winner."""
+    """Score every grid configuration (plus optional ``monitor_off`` baseline) on train/validate."""
     rows: list[dict[str, Any]] = []
+    offset = 0
+    if baseline_monthly is not None:
+        rows.append(
+            _score_method_row(
+                baseline_monthly,
+                baseline_method,
+                splits,
+                config_index=0,
+                config_name="monitor_off",
+                window=0,
+                min_breaches=0,
+                confirm_days=0,
+                corr_mult=0.0,
+                vol_mult=0.0,
+                beta_drift=0.0,
+                nw_lags=nw_lags,
+                portfolio=portfolio,
+                wait=wait,
+            )
+        )
+        offset = 1
+
     for index, cfg in enumerate(grid):
         name = str(cfg["config_name"])
-        row: dict[str, Any] = {
-            "config_index": index,
-            "config_name": name,
-            "window": int(cfg["window"]),
-            "min_breaches": int(cfg["min_breaches"]),
-            "confirm_days": int(cfg["confirm_days"]),
-            "corr_mult": float(cfg["corr_mult"]),
-            "vol_mult": float(cfg["vol_mult"]),
-            "beta_drift": float(cfg["beta_drift"]),
-        }
-        for split_name in ("train", "validate"):
-            low, high = str(splits[split_name][0]), str(splits[split_name][1])
-            for capital in ("committed", "employed"):
-                s = _window_slice(_series(monthly, name, wait, portfolio, capital), low, high)
-                row[f"{split_name}_months"] = len(s)
-                if s.empty:
-                    row[f"{split_name}_mean_{capital}"] = float("nan")
-                    row[f"{split_name}_nw_t_{capital}"] = float("nan")
-                    row[f"{split_name}_sharpe_{capital}"] = float("nan")
-                else:
-                    st = summary_stats(s, nw_lags=nw_lags)
-                    row[f"{split_name}_mean_{capital}"] = float(st["mean"])
-                    row[f"{split_name}_nw_t_{capital}"] = float(st["t_stat"])
-                    row[f"{split_name}_sharpe_{capital}"] = _sharpe(s)
-        rows.append(row)
+        rows.append(
+            _score_method_row(
+                monthly,
+                name,
+                splits,
+                config_index=index + offset,
+                config_name=name,
+                window=int(cfg["window"]),
+                min_breaches=int(cfg["min_breaches"]),
+                confirm_days=int(cfg["confirm_days"]),
+                corr_mult=float(cfg["corr_mult"]),
+                vol_mult=float(cfg["vol_mult"]),
+                beta_drift=float(cfg["beta_drift"]),
+                nw_lags=nw_lags,
+                portfolio=portfolio,
+                wait=wait,
+            )
+        )
 
     table = pd.DataFrame(rows)
-    ranked = table.sort_values(
+    ranked_all = table.sort_values(
         ["train_mean_committed", "train_sharpe_committed", "config_index"],
         ascending=[False, False, True],
         na_position="last",
     )
-    winner = ranked.iloc[0]
-    chosen_name = str(winner["config_name"])
+    overall_winner = ranked_all.iloc[0]
+    overall_name = str(overall_winner["config_name"])
+
+    active_table = table[table["config_name"] != "monitor_off"]
+    ranked_active = active_table.sort_values(
+        ["train_mean_committed", "train_sharpe_committed", "config_index"],
+        ascending=[False, False, True],
+        na_position="last",
+    )
+    active_winner = ranked_active.iloc[0]
+    active_name = str(active_winner["config_name"])
+
     table["chosen_on"] = "train"
-    table["chosen"] = table["config_name"] == chosen_name
-    chosen_info = {
-        "config": chosen_name,
-        "window": int(winner["window"]),
-        "min_breaches": int(winner["min_breaches"]),
-        "confirm_days": int(winner["confirm_days"]),
-        "corr_mult": float(winner["corr_mult"]),
-        "vol_mult": float(winner["vol_mult"]),
-        "beta_drift": float(winner["beta_drift"]),
-        "train_mean_committed": float(winner["train_mean_committed"]),
-        "train_sharpe_committed": float(winner["train_sharpe_committed"]),
-        "validate_mean_committed": float(winner["validate_mean_committed"]),
-        "validate_sharpe_committed": float(winner["validate_sharpe_committed"]),
+    table["chosen"] = table["config_name"] == overall_name
+
+    if baseline_monthly is not None:
+        null_row = table[table["config_name"] == "monitor_off"].iloc[0]
+        null_train = float(null_row["train_mean_committed"])
+        null_val = float(null_row["validate_mean_committed"])
+        beats_null = bool(float(active_winner["train_mean_committed"]) > null_train)
+        table["beats_monitor_off_train"] = table["train_mean_committed"] > null_train
+        table["evaluated_on_test"] = table["config_name"] == active_name
+        roles: list[str] = []
+        for cname in table["config_name"].to_numpy():
+            if cname == "monitor_off":
+                roles.append("train_winner_null" if not beats_null else "null_baseline")
+            elif cname == active_name:
+                roles.append("chosen_active" if beats_null else "diagnostic_best_active")
+            else:
+                roles.append("grid_candidate")
+        table["role"] = roles
+    else:
+        null_train = float("nan")
+        null_val = float("nan")
+        beats_null = True
+        table["evaluated_on_test"] = table["config_name"] == active_name
+
+    chosen_info: dict[str, Any] = {
+        "config": active_name,
+        "window": int(active_winner["window"]),
+        "min_breaches": int(active_winner["min_breaches"]),
+        "confirm_days": int(active_winner["confirm_days"]),
+        "corr_mult": float(active_winner["corr_mult"]),
+        "vol_mult": float(active_winner["vol_mult"]),
+        "beta_drift": float(active_winner["beta_drift"]),
+        "train_mean_committed": float(active_winner["train_mean_committed"]),
+        "train_sharpe_committed": float(active_winner["train_sharpe_committed"]),
+        "validate_mean_committed": float(active_winner["validate_mean_committed"]),
+        "validate_sharpe_committed": float(active_winner["validate_sharpe_committed"]),
+        "train_winner": overall_name,
+        "beats_monitor_off_on_train": beats_null,
+        "status": "chosen_on_train" if beats_null else "diagnostic_best_active",
     }
+    if baseline_monthly is not None:
+        chosen_info["monitor_off_train_mean_committed"] = null_train
+        chosen_info["monitor_off_validate_mean_committed"] = null_val
     return table, chosen_info
 
 
@@ -1158,6 +1623,8 @@ def unstable_trade_analysis(
                 avoided = diffs_arr[diffs_arr > 0.0]
                 given_up = -diffs_arr[diffs_arr < 0.0]
                 n_unstable = int(diffs_arr.size)
+                net_exit_sum = float(diffs_arr.sum()) if n_unstable else 0.0
+                suspended_sum = float(susp_arr.sum()) if susp_arr.size else 0.0
 
                 rows.append({
                     "method": chosen_name,
@@ -1181,11 +1648,10 @@ def unstable_trade_analysis(
                     "gains_given_up_mean": (
                         float(given_up.mean()) if given_up.size else float("nan")
                     ),
-                    "net_exit_payoff_diff_sum": float(diffs_arr.sum()) if n_unstable else 0.0,
+                    "net_exit_payoff_diff_sum": net_exit_sum,
                     "suspended_baseline_trades": int(susp_arr.size),
-                    "suspended_baseline_payoff_sum": (
-                        float(susp_arr.sum()) if susp_arr.size else 0.0
-                    ),
+                    "suspended_baseline_payoff_sum": suspended_sum,
+                    "net_after_suspended_sum": net_exit_sum - suspended_sum,
                 })
     return pd.DataFrame(rows)
 
@@ -1223,35 +1689,31 @@ def main(argv: list[str] | None = None) -> int:
     full_end = str(args.end or splits["test"][1])
     nw_lags = newey_west_lags()
 
+    baseline_root, baseline_name = _baseline_cache(train_start, full_end, args.workers)
+    base_cache_name = baseline_root.name
+    base_rows = runner.load_monthly(base_cache_name, train_start, full_end, [baseline_name])
+    base_monthly = runner.aggregate(base_rows, end_month=full_end)
+
     grid = config_grid(cfg)
     tune_end = min(validate_end, full_end)
-    print(f"E4 tuning: {len(grid)} configurations over {train_start}..{tune_end}", flush=True)
-    tune_frames: list[pd.DataFrame] = []
-    for point in grid:
-        name = str(point["config_name"])
-        spec = runner.SelectionSpec(
-            name,
-            "project.extension.stability:distance_selection_factory",
-            {
-                "window": int(point["window"]),
-                "min_breaches": int(point["min_breaches"]),
-                "confirm_days": int(point["confirm_days"]),
-            },
-        )
-        hook = grid_simulate_spec(point["window"], point["min_breaches"], point["confirm_days"])
-        tune_frames.append(
-            runner.run_period(
-                train_start,
-                tune_end,
-                {name: spec},
-                end_month=tune_end,
-                cache_name=args.tune_cache,
-                workers=args.workers,
-                simulate=hook,
-            )
-        )
-    tune_monthly = runner.aggregate(pd.concat(tune_frames, ignore_index=True), end_month=tune_end)
-    configs_table, chosen = score_grid(tune_monthly, grid, splits, nw_lags=nw_lags)
+    print(f"E4 tuning: {len(grid)} active configurations + monitor_off over {train_start}..{tune_end}",
+          flush=True)
+    tune_monthly = tune_grid_period(
+        train_start,
+        tune_end,
+        grid,
+        baseline_root,
+        baseline_name,
+        cache_name=args.tune_cache,
+    )
+    configs_table, chosen = score_grid(
+        tune_monthly,
+        grid,
+        splits,
+        baseline_monthly=base_monthly,
+        baseline_method=baseline_name,
+        nw_lags=nw_lags,
+    )
 
     tables = results_dir(EXPERIMENT, "tables")
     figures = results_dir(EXPERIMENT, "figures")
@@ -1264,9 +1726,14 @@ def main(argv: list[str] | None = None) -> int:
         "validate": [str(v) for v in splits["validate"]],
     }
     (tables / "selection.json").write_text(json.dumps(selection_payload, indent=2) + "\n")
-    print(f"E4 chosen on train: {chosen['config']} "
-          f"(train committed mean {100 * chosen['train_mean_committed']:.3f}%, "
-          f"validate {100 * chosen['validate_mean_committed']:.3f}%)", flush=True)
+    print(
+        f"E4 train winner: {chosen['train_winner']}; active rule evaluated on test "
+        f"({chosen['status']}): {chosen['config']} "
+        f"(train committed mean {100 * chosen['train_mean_committed']:.3f}% vs monitor_off "
+        f"{100 * chosen['monitor_off_train_mean_committed']:.3f}%; "
+        f"validate {100 * chosen['validate_mean_committed']:.3f}%)",
+        flush=True,
+    )
 
     chosen_name = str(chosen["config"])
     chosen_spec = runner.SelectionSpec(
@@ -1292,9 +1759,6 @@ def main(argv: list[str] | None = None) -> int:
         simulate=chosen_hook,
     )
 
-    baseline_root, baseline_name = _baseline_cache(train_start, full_end, args.workers)
-    base_cache_name = baseline_root.name
-    base_rows = runner.load_monthly(base_cache_name, train_start, full_end, [baseline_name])
     combined_rows = pd.concat([e4_rows, base_rows], ignore_index=True)
     monthly = runner.aggregate(combined_rows, end_month=full_end)
     monthly.to_parquet(tables / "monthly_returns.parquet")

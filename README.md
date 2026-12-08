@@ -149,15 +149,18 @@ distance, industry, zero crossings, cointegration, and a copula trading rule, pl
 added after the test split was first run: correlation-based selection (the paper's exhaustive
 matching with formation return correlation in place of distance), the Engle-Granger screen run
 in both directions, and the Johansen trace test on the same distance pool. Each rule is fixed in
-the config, so every one goes to the locked test, and
-`results/extension/e2/tables/configs_tried.csv` flags the three added later. Of the five rules first run, zero crossings has the largest gross mean on both splits,
+the config, so the five pre-test rules are primary locked-test evidence while the three added
+later (flagged `added_after_test` in `results/extension/e2/tables/configs_tried.csv`) are
+reported as post-test diagnostics. Of the five rules first run, zero crossings has the largest gross mean on both splits,
 but net of S3 costs its test-split mean is not significantly different from zero; each of those
 five has a negative test-split net S3 alpha under the decision rule's factor gate, and the
-copula rule's is the most negative. `results/extension/e2/tables/cointegration_agreement.csv`
+copula rule's is the most negative. Among the three post-test diagnostics, correlation earns a
+positive point estimate on test that still falls short of the factor gate, and none of the three
+clears the decision rule. `results/extension/e2/tables/cointegration_agreement.csv`
 reports how often the three cointegration screens keep the same pairs.
 
 <!-- generated:e2 -->
-Top-20, one-day wait. The validate split (1996-2002) S1 mean is shown for reference: E2's rules are fixed in the config, so none is chosen on it; correlation, two-way Engle-Granger and Johansen were added after the test split was first run. The test split (2003-2026) reports S1 and S3 on both capital bases, and the test-split ff5_ind gate alpha and Newey-West t on the S3 employed series. S1 is gross; S3 is net of the spread, commissions and the borrow fee. Newey-West t in parentheses on the means.
+Top-20, one-day wait. The validate split (1996-2002) S1 mean is shown for reference: E2's rules are fixed in the config, so none is chosen on it; the five pre-test rules are primary locked-test evidence, whereas correlation, two-way Engle-Granger and Johansen were added after the test split was first run and are reported as post-test diagnostics (flagged `added_after_test` in `results/extension/e2/tables/configs_tried.csv`). The test split (2003-2026) reports S1 and S3 on both capital bases, and the test-split ff5_ind gate alpha and Newey-West t on the S3 employed series. S1 is gross; S3 is net of the spread, commissions and the borrow fee. Newey-West t in parentheses on the means.
 
 | Method | Validate S1 committed | Validate S1 employed | Test S1 committed | Test S1 employed | Test S3 committed | Test S3 employed | Test S3 ff5_ind alpha (employed) | t |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -166,11 +169,11 @@ Top-20, one-day wait. The validate split (1996-2002) S1 mean is shown for refere
 | zero_crossings | 0.74% (t 6.18) | 0.96% (t 5.81) | 0.30% (t 4.40) | 0.39% (t 4.08) | 0.02% (t 0.34) | -0.10% (t -1.03) | -0.08% | -0.92 |
 | cointegration | 0.32% (t 4.69) | 0.43% (t 4.42) | 0.10% (t 2.24) | 0.13% (t 1.57) | -0.05% (t -1.21) | -0.16% (t -1.86) | -0.13% | -1.33 |
 | copula | 0.15% (t 2.46) | 0.20% (t 2.00) | 0.03% (t 1.03) | -0.00% (t -0.03) | -0.11% (t -3.16) | -0.25% (t -4.38) | -0.25% | -4.63 |
-| correlation | 0.29% (t 2.47) | 0.47% (t 1.45) | 0.19% (t 3.44) | 0.32% (t 2.59) | 0.12% (t 2.25) | 0.15% (t 1.26) | 0.15% | 1.30 |
-| cointegration_two_way | 0.35% (t 5.19) | 0.44% (t 4.95) | 0.10% (t 2.17) | 0.18% (t 2.22) | -0.06% (t -1.29) | -0.12% (t -1.51) | -0.09% | -0.87 |
-| johansen | 0.31% (t 4.47) | 0.42% (t 4.68) | 0.13% (t 2.96) | 0.08% (t 0.61) | -0.03% (t -0.62) | -0.24% (t -1.74) | -0.17% | -1.87 |
+| correlation (post-test) | 0.29% (t 2.47) | 0.47% (t 1.45) | 0.19% (t 3.44) | 0.32% (t 2.59) | 0.12% (t 2.25) | 0.15% (t 1.26) | 0.15% | 1.30 |
+| cointegration_two_way (post-test) | 0.35% (t 5.19) | 0.44% (t 4.95) | 0.10% (t 2.17) | 0.18% (t 2.22) | -0.06% (t -1.29) | -0.12% (t -1.51) | -0.09% | -0.87 |
+| johansen (post-test) | 0.31% (t 4.47) | 0.42% (t 4.68) | 0.13% (t 2.96) | 0.08% (t 0.61) | -0.03% (t -0.62) | -0.24% (t -1.74) | -0.17% | -1.87 |
 
-Source: `results/extension/compare/tables/master.csv`.
+Source: `results/extension/e2/tables/configs_tried.csv` and `results/extension/compare/tables/master.csv`.
 <!-- /generated:e2 -->
 
 ### E3: machine-learning pair ranking
@@ -181,9 +184,10 @@ The chosen configuration is read from the selection file, never written into the
 the block below reports its test-split comparison with distance. The choice moves between
 data vintages: different authorized acquisitions of the source data can choose
 different configurations on the same validate split, and the block prints this run's margin
-over the next-best configuration. On the locked test the learned ranking earns more than distance before costs,
-but its advantage net of S3 costs is not significant on either capital basis, its own net
-return is not significantly different from zero, and its rank IC is close to zero.
+over the next-best configuration. On the locked test the learned ranking earns more than distance before costs (the block below
+reports whether its net S3 difference from distance excludes zero on this run's data vintage),
+while its own absolute net S3 return and factor-gate alpha remain indistinguishable from zero
+and its rank IC stays close to zero.
 
 <!-- generated:e3 -->
 E3's chosen configuration, read from `results/extension/e3/tables/selection.json`: model `elastic_net`, configuration `elastic_net__01`; per-model selections: elastic_net `elastic_net__01`, logit `logit__00`, random_forest `random_forest__01`, lightgbm `lightgbm__01`, mlp `mlp__00`.
@@ -220,25 +224,31 @@ E4 keeps the paper's distance pairs and its standard entry trigger, adding a cau
 monitor that closes and suspends any pair whose formation relationship breaks during the
 trading window. Four daily signals track return-correlation decay, spread-change volatility
 spikes, loss of mean reversion, and market-beta drift; a pair is flagged once enough signals
-breach on consecutive trading days. Window length, breach count and confirmation streak are
-chosen on the train split and checked on the validate split before running the locked test
-once.
+breach on consecutive trading days. None of the four signals is permanently active, and the
+trailing half-life signal (loss of mean reversion) is the primary co-trigger on nearly every
+confirmed flag. Window length, breach count and confirmation streak are scored on the train
+split alongside the unmonitored distance null rule (`monitor_off` in
+`results/extension/e4/tables/configs_tried.csv`): every active monitor scores below unmonitored
+distance on train and validate, so the top active rule on train is evaluated on the test split
+strictly as a diagnostic. Trade-level accounting counts both early unstable exits and subsequent
+baseline trades that locked pairs never open, showing that E4 gives up total trade payoff while
+shrinking the employed-capital denominator.
 
 <!-- generated:e4 -->
-E4's configuration chosen on the train split (`results/extension/e4/tables/selection.json`): `w60_k2_c5` (trailing window 60 days, at least 2 of four signals on 5 consecutive days). Top-20, one-day wait against E2's `distance` baseline:
+On the train split (1963-1995), every active monitor configuration in `results/extension/e4/tables/configs_tried.csv` scores below unmonitored `distance` (train S1 committed 0.64% for `monitor_off` vs 0.60% for top active rule `w60_k2_c5`, trailing window 60 days, at least 2 of four signals on 5 consecutive days), so train selects `monitor_off` (`results/extension/e4/tables/selection.json`); `w60_k2_c5` is evaluated on the test split as a diagnostic against E2's `distance` baseline:
 
 | Series | Validate S1 committed | Validate S1 employed | Test S1 committed | Test S1 employed | Test S3 committed | Test S3 employed | Test S3 ff5_ind alpha (employed) | t |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | distance | 0.21% (t 4.07) | 0.31% (t 3.55) | 0.07% (t 1.73) | 0.01% (t 0.09) | -0.08% (t -1.98) | -0.28% (t -2.71) | -0.20% | -2.89 |
 | E4 `w60_k2_c5` | 0.18% (t 3.61) | 0.29% (t 3.26) | 0.05% (t 1.50) | 0.06% (t 0.93) | -0.08% (t -2.40) | -0.23% (t -3.40) | -0.20% | -3.23 |
 
-Test-split (2003-2026) top-20 wait-one trade exits: share of trades closed `unstable`, and cumulative dollar payoff differences on $1-per-leg trades relative to the matched `distance` trades.
+Test-split (2003-2026) top-20 wait-one trade accounting ($1-per-leg payoff units): early `unstable` exits plus subsequent baseline trades that locked pairs never open.
 
-| Trades | Unstable closes | Share unstable | Losses avoided ($) | Gains given up ($) | Net exit diff ($) |
-| --- | --- | --- | --- | --- | --- |
-| 8853 | 481 | 5.43% | 21.86 | 24.20 | -2.34 |
+| Trades | Unstable closes | Share unstable | Losses avoided ($) | Gains given up ($) | Early-exit diff ($) | Suspended trades | Suspended baseline payoff ($) | E4 minus baseline ($) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 8853 | 481 | 5.43% | 21.86 | 24.20 | -2.34 | 221 | 2.69 | -5.03 |
 
-Source: `results/extension/e4/tables/selection.json`, `results/extension/e4/tables/unstable_trades.csv` and `results/extension/compare/tables/master.csv`.
+Source: `results/extension/e4/tables/configs_tried.csv`, `results/extension/e4/tables/selection.json`, `results/extension/e4/tables/unstable_trades.csv` and `results/extension/compare/tables/master.csv`.
 <!-- /generated:e4 -->
 
 ### E5: regime-based choice of selection method
@@ -249,16 +259,21 @@ twelve-month market return (up or down) partition cohorts into four market regim
 regime, E5 picks the E2 method with the highest mean committed top-20 return across past cohorts
 in that regime whose trading windows have already finished, falling back to distance until
 enough completed cohorts accumulate, and aggregates the chosen cohort returns without running
-any new trading simulation.
+any new trading simulation. Although the switching rule itself never reads post-formation
+returns, E5 was designed after E2's test-split results were already reported and draws from all
+eight E2 rules (including the post-test additions), so
+`results/extension/e5/tables/configs_tried.csv` flags it `added_after_test`.
 
 <!-- generated:e5 -->
-Top-20, one-day wait: `regime_choice` against E2's `distance` baseline and the highest-mean fixed E2 method on the test split (`zero_crossings`).
+Top-20, one-day wait: `regime_choice` against E2's `distance` baseline and the highest-mean fixed E2 method on the test split (`zero_crossings`). E5's rule uses completed past cohorts only, but was added after E2's test results were reported and draws from all eight E2 rules including the three post-test additions (`results/extension/e5/tables/configs_tried.csv` flags `added_after_test`).
 
 | Series | Validate S1 committed | Validate S1 employed | Test S1 committed | Test S1 employed | Test S3 committed | Test S3 employed | Test S3 ff5_ind alpha (employed) | t |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | distance | 0.21% (t 4.07) | 0.31% (t 3.55) | 0.07% (t 1.73) | 0.01% (t 0.09) | -0.08% (t -1.98) | -0.28% (t -2.71) | -0.20% | -2.89 |
 | E2 `zero_crossings` | 0.74% (t 6.18) | 0.96% (t 5.81) | 0.30% (t 4.40) | 0.39% (t 4.08) | 0.02% (t 0.34) | -0.10% (t -1.03) | -0.08% | -0.92 |
 | E5 `regime_choice` | 0.44% (t 3.33) | 0.61% (t 3.69) | 0.28% (t 4.13) | 0.38% (t 4.01) | 0.02% (t 0.36) | -0.07% (t -0.79) | -0.06% | -0.66 |
+
+Paired test-split gross (S1) difference, `regime_choice` minus `zero_crossings`: -0.01% committed (Newey-West t -0.90), -0.00% employed (Newey-West t -0.05).
 
 Test-split (2003-2026) cohort choices by formation-end market regime (most frequent chosen method in each regime):
 
@@ -269,7 +284,7 @@ Test-split (2003-2026) cohort choices by formation-end market regime (most frequ
 | high_vol_up | 82 | zero_crossings | 100.00% |
 | high_vol_down | 46 | zero_crossings | 100.00% |
 
-Source: `results/extension/e5/tables/choice_frequencies.csv`, `results/extension/e5/tables/comparison_vs_fixed.csv` and `results/extension/compare/tables/master.csv`.
+Source: `results/extension/e5/tables/configs_tried.csv`, `results/extension/e5/tables/choice_frequencies.csv`, `results/extension/e5/tables/comparison_vs_fixed.csv` and `results/extension/compare/tables/master.csv`.
 <!-- /generated:e5 -->
 
 ### The comparison's answer
@@ -471,12 +486,14 @@ It runs, in order:
    `results/replication/` and the generated parts of the replication pages from the check:
    8 s, 1.4 GB.
 5. `make extension` — build E1, E2 (all eight methods, copula included), costs and the factor
-   gate, then E3 and the master comparison; writes `results/extension/` and
-   `data/processed/extension/`: 2 h 37 min. E3 takes 1 h 53 min and 1.0 GB; 1 h 17 min of it
+   gate, then E3, E4, E5 and the master comparison; writes `results/extension/` and
+   `data/processed/extension/`: 2 h 46 min. E3 takes 1 h 53 min and 1.0 GB; 1 h 17 min of it
    was the walk-forward of the chosen model on one core. The random forest now fits on
    `--threads` cores (default four, at most six; the scores do not depend on it), so that
-   step is shorter, and its length still depends on the model the validate split picks. The
-   comparison takes 44 min and 1.9 GB.
+   step is shorter, and its length still depends on the model the validate split picks. E4
+   takes 9 min and 1.2 GB (all eight active grid configurations share a single cohort pass of
+   around 15 s before the full-sample run), E5 takes 19 s and 520 MB, and the comparison takes
+   44 min and 1.9 GB.
 6. `make docs` — refresh the generated blocks of `report/replication/` and `README.md` from
    the results: 1 s, 140 MB.
 7. `make deck` — rebuild `report/final_presentation.pptx` and its token audit
@@ -515,7 +532,7 @@ again by each run.
 | `python scripts/04_extend.py e2 [--methods distance,industry,zero_crossings,cointegration,copula,correlation,cointegration_two_way,johansen]` | `results/extension/e2/tables/monthly_returns.parquet`, `results/extension/e2/tables/summary_by_split.csv`, `results/extension/e2/tables/difference_vs_distance.csv`, `results/extension/e2/tables/configs_tried.csv`, `results/extension/e2/tables/cointegration_agreement.csv`, `results/extension/e2/figures/cumulative_top20.png` | E2's pair-selection and trading rules, gross and net, and the agreement of the three cointegration screens |
 | `python scripts/04_extend.py e3 [--stage ...]` | `results/extension/e3/tables/monthly_returns.parquet`, `results/extension/e3/tables/monthly_returns_net_s3.parquet`, `results/extension/e3/tables/selection.json`, `results/extension/e3/tables/validate_scores.csv`, `results/extension/e3/tables/summary_by_split.csv`, `results/extension/e3/tables/rank_ic.csv`, `results/extension/e3/tables/difference_vs_distance.csv`, `results/extension/e3/tables/turnover.csv`, `results/extension/e3/tables/dsr.csv`, `results/extension/e3/tables/cv_scores.csv`, `results/extension/e3/tables/configs_tried.csv`, `results/extension/e3/tables/feature_importance.csv`, `results/extension/e3/tables/distance_equivalence.csv`, `results/extension/e3/figures/cumulative_top20.png`, `results/extension/e3/figures/cumulative_top20_validate.png`, `results/extension/e3/figures/cumulative_top20_net_s3.png`, `results/extension/e3/figures/feature_importance.png` | E3's learned ranking against distance |
 | `python scripts/04_extend.py e4 [--workers N]` | `results/extension/e4/tables/monthly_returns.parquet`, `results/extension/e4/tables/selection.json`, `results/extension/e4/tables/configs_tried.csv`, `results/extension/e4/tables/summary_by_split.csv`, `results/extension/e4/tables/difference_vs_distance.csv`, `results/extension/e4/tables/unstable_trades.csv`, `results/extension/e4/figures/cumulative_top20.png` | E4's stability-monitoring exit rule against distance |
-| `python scripts/04_extend.py e5` | `results/extension/e5/tables/monthly_returns.parquet`, `results/extension/e5/tables/cohort_choices.csv`, `results/extension/e5/tables/choice_frequencies.csv`, `results/extension/e5/tables/performance_by_regime.csv`, `results/extension/e5/tables/comparison_vs_fixed.csv`, `results/extension/e5/figures/cumulative_top20.png` | E5's regime-based choice of selection method |
+| `python scripts/04_extend.py e5` | `results/extension/e5/tables/monthly_returns.parquet`, `results/extension/e5/tables/configs_tried.csv`, `results/extension/e5/tables/cohort_choices.csv`, `results/extension/e5/tables/choice_frequencies.csv`, `results/extension/e5/tables/performance_by_regime.csv`, `results/extension/e5/tables/comparison_vs_fixed.csv`, `results/extension/e5/figures/cumulative_top20.png` | E5's regime-based choice of selection method |
 | `python scripts/04_extend.py compare --build` | `results/extension/compare/tables/master.csv`, `results/extension/compare/tables/master.md`, `results/extension/compare/tables/answer.md`, `results/extension/compare/tables/identity.csv`, `results/extension/compare/tables/distance_agreement.csv`, `results/extension/compare/tables/s3_cross_check.csv`, `results/extension/compare/tables/breakeven.csv`, `results/extension/compare/figures/cumulative_top20_gross_vs_net.png`, `results/extension/compare/figures/e2_test_cumulative_net_s3.png`, `results/extension/compare/figures/breakeven_by_decade.png` | the master comparison, the answer and the break-even table |
 | `python scripts/docs_sync.py --readme` | `README.md`'s `<!-- generated:... -->` blocks | every number on this page, from the files above |
 | `python report/build_final_deck.py` | `report/final_presentation.pptx`, `results/deck/sources.csv` | the final presentation |

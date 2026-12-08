@@ -205,9 +205,10 @@ E5_TABLES = EXTENSION_RESULTS / "e5" / "tables"
 RUN_CHECK = REPLICATION_TABLES / "replication_check.md"
 COMMITTED_CHECK = REPLICATION / "REPLICATION_CHECK.md"
 
-#: The E2 methods, in the order the experiment reports them.
+#: The E2 methods, in the order the experiment reports them, and those added post-test.
 E2_METHODS = ("distance", "industry", "zero_crossings", "cointegration", "copula",
               "correlation", "cointegration_two_way", "johansen")
+E2_ADDED_AFTER_TEST = frozenset({"correlation", "cointegration_two_way", "johansen"})
 #: The mark characters of a replication-check cell.
 CHECK_MARKS = "✓~✗"
 
@@ -454,8 +455,10 @@ def _e2_block() -> str:
     lines = [
         ("Top-20, one-day wait. The validate split (1996-2002) S1 mean is shown for "
          "reference: E2's rules are fixed in the config, so none is chosen on it; "
+         "the five pre-test rules are primary locked-test evidence, whereas "
          "correlation, two-way Engle-Granger and Johansen were added after the test split "
-         "was first run. "
+         "was first run and are reported as post-test diagnostics (flagged "
+         "`added_after_test` in `results/extension/e2/tables/configs_tried.csv`). "
          "The test split (2003-2026) reports S1 and S3 on "
          "both capital bases, and the test-split ff5_ind gate alpha and Newey-West t on "
          "the S3 employed series. S1 is gross; S3 is net of the spread, commissions and "
@@ -485,8 +488,13 @@ def _e2_block() -> str:
             _pct(test_s3["gate_alpha_ff5_ind"]),
             _t(test_s3["gate_t_ff5_ind"]),
         ]
-        lines.append(f"| {method} | " + " | ".join(cells) + " |")
-    lines += ["", f"Source: `{MASTER.relative_to(ROOT)}`."]
+        label = f"{method} (post-test)" if method in E2_ADDED_AFTER_TEST else method
+        lines.append(f"| {label} | " + " | ".join(cells) + " |")
+    lines += [
+        "",
+        ("Source: `results/extension/e2/tables/configs_tried.csv` and "
+         f"`{MASTER.relative_to(ROOT)}`."),
+    ]
     return "\n".join(lines)
 
 
@@ -584,7 +592,7 @@ def _e3_block() -> str:
 
 
 def _e4_block() -> str:
-    """E4's train-selected stability monitor against distance, plus unstable-exit payoffs."""
+    """E4's stability-monitor diagnostic against distance, including suspended trades."""
     if not E4_SELECTION.exists():
         raise SystemExit(
             f"README sync needs {E4_SELECTION.relative_to(ROOT)}: run "
@@ -601,11 +609,32 @@ def _e4_block() -> str:
             f"{MASTER.relative_to(ROOT)} has no rows for E4 {config!r} or E2 distance; run "
             "`python scripts/04_extend.py compare --build` first")
 
+    configs_path = E4_TABLES / "configs_tried.csv"
+    beats_null = bool(chosen.get("beats_monitor_off_on_train", False))
+    null_train = chosen.get("monitor_off_train_mean_committed")
+    act_train = chosen.get("train_mean_committed")
+    if null_train is not None and act_train is not None and not beats_null:
+        lead = (
+            f"On the train split (1963-1995), every active monitor configuration in "
+            f"`{configs_path.relative_to(ROOT)}` scores below unmonitored `distance` "
+            f"(train S1 committed {_pct(float(null_train))} for `monitor_off` vs "
+            f"{_pct(float(act_train))} for top active rule `{config}`, trailing window "
+            f"{int(chosen['window'])} days, at least {int(chosen['min_breaches'])} of four "
+            f"signals on {int(chosen['confirm_days'])} consecutive days), so train selects "
+            f"`monitor_off` (`{E4_SELECTION.relative_to(ROOT)}`); `{config}` is evaluated on "
+            "the test split as a diagnostic against E2's `distance` baseline:"
+        )
+    else:
+        lead = (
+            f"E4's active monitor evaluated from `{E4_SELECTION.relative_to(ROOT)}` "
+            f"(`{configs_path.relative_to(ROOT)}`): `{config}` (trailing window "
+            f"{int(chosen['window'])} days, at least {int(chosen['min_breaches'])} of four "
+            f"signals on {int(chosen['confirm_days'])} consecutive days). Top-20, one-day wait "
+            "against E2's `distance` baseline:"
+        )
+
     lines = [
-        (f"E4's configuration chosen on the train split (`{E4_SELECTION.relative_to(ROOT)}`): "
-         f"`{config}` (trailing window {int(chosen['window'])} days, at least "
-         f"{int(chosen['min_breaches'])} of four signals on {int(chosen['confirm_days'])} "
-         "consecutive days). Top-20, one-day wait against E2's `distance` baseline:"),
+        lead,
         "",
         ("| Series | Validate S1 committed | Validate S1 employed | Test S1 committed "
          "| Test S1 employed | Test S3 committed | Test S3 employed | Test S3 ff5_ind "
@@ -632,23 +661,30 @@ def _e4_block() -> str:
     unstable = _read_table(unstable_path)
     ut_row = _require(unstable, unstable_path, method=config, split="test", wait=1,
                       portfolio="top20")
+    exit_diff = float(ut_row["net_exit_payoff_diff_sum"])
+    susp_trades = int(ut_row.get("suspended_baseline_trades", 0))
+    susp_payoff = float(ut_row.get("suspended_baseline_payoff_sum", 0.0))
+    net_total = float(ut_row.get("net_after_suspended_sum", exit_diff - susp_payoff))
     lines += [
         "",
-        ("Test-split (2003-2026) top-20 wait-one trade exits: share of trades closed "
-         "`unstable`, and cumulative dollar payoff differences on $1-per-leg trades relative "
-         "to the matched `distance` trades."),
+        ("Test-split (2003-2026) top-20 wait-one trade accounting ($1-per-leg payoff units): "
+         "early `unstable` exits plus subsequent baseline trades that locked pairs never open."),
         "",
         ("| Trades | Unstable closes | Share unstable | Losses avoided ($) "
-         "| Gains given up ($) | Net exit diff ($) |"),
-        "| --- | --- | --- | --- | --- | --- |",
+         "| Gains given up ($) | Early-exit diff ($) | Suspended trades "
+         "| Suspended baseline payoff ($) | E4 minus baseline ($) |"),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
         (f"| {int(ut_row['total_trades'])} | {int(ut_row['unstable_trades'])} "
          f"| {_pct(ut_row['share_unstable'])} "
          f"| {float(ut_row['losses_avoided_sum']):.2f} "
          f"| {float(ut_row['gains_given_up_sum']):.2f} "
-         f"| {float(ut_row['net_exit_payoff_diff_sum']):.2f} |"),
+         f"| {exit_diff:.2f} "
+         f"| {susp_trades} "
+         f"| {susp_payoff:.2f} "
+         f"| {net_total:.2f} |"),
         "",
-        (f"Source: `{E4_SELECTION.relative_to(ROOT)}`, `{unstable_path.relative_to(ROOT)}` "
-         f"and `{MASTER.relative_to(ROOT)}`."),
+        (f"Source: `{configs_path.relative_to(ROOT)}`, `{E4_SELECTION.relative_to(ROOT)}`, "
+         f"`{unstable_path.relative_to(ROOT)}` and `{MASTER.relative_to(ROOT)}`."),
     ]
     return "\n".join(lines)
 
@@ -665,18 +701,23 @@ def _e5_block() -> str:
 
     freqs_path = E5_TABLES / "choice_frequencies.csv"
     comp_path = E5_TABLES / "comparison_vs_fixed.csv"
+    configs_path = E5_TABLES / "configs_tried.csv"
     freqs = _read_table(freqs_path)
     comp = _read_table(comp_path)
 
     best_test = comp[(comp["split"] == "test") & (comp["is_best_fixed_committed"].astype(bool))]
     if best_test.empty:
         raise SystemExit(f"{comp_path.relative_to(ROOT)} has no best fixed test row")
-    best_fixed_name = str(best_test.iloc[0]["comparator"])
+    best_row = best_test.iloc[0]
+    best_fixed_name = str(best_row["comparator"])
     best_rows = _e2_method_rows(frame, best_fixed_name)
 
     lines = [
         ("Top-20, one-day wait: `regime_choice` against E2's `distance` baseline and the "
-         f"highest-mean fixed E2 method on the test split (`{best_fixed_name}`)."),
+         f"highest-mean fixed E2 method on the test split (`{best_fixed_name}`). E5's rule "
+         "uses completed past cohorts only, but was added after E2's test results were "
+         "reported and draws from all eight E2 rules including the three post-test additions "
+         f"(`{configs_path.relative_to(ROOT)}` flags `added_after_test`)."),
         "",
         ("| Series | Validate S1 committed | Validate S1 employed | Test S1 committed "
          "| Test S1 employed | Test S3 committed | Test S3 employed | Test S3 ff5_ind "
@@ -704,6 +745,16 @@ def _e5_block() -> str:
         ]
         lines.append(f"| {label} | " + " | ".join(cells) + " |")
 
+    if "mean_diff_employed" in best_row and "nw_t_diff_employed" in best_row:
+        lines += [
+            "",
+            (f"Paired test-split gross (S1) difference, `regime_choice` minus "
+             f"`{best_fixed_name}`: {_pct(float(best_row['mean_diff_committed']))} committed "
+             f"(Newey-West t {_t(float(best_row['nw_t_diff_committed']))}), "
+             f"{_pct(float(best_row['mean_diff_employed']))} employed "
+             f"(Newey-West t {_t(float(best_row['nw_t_diff_employed']))})."),
+        ]
+
     lines += [
         "",
         ("Test-split (2003-2026) cohort choices by formation-end market regime (most "
@@ -724,8 +775,8 @@ def _e5_block() -> str:
 
     lines += [
         "",
-        (f"Source: `{freqs_path.relative_to(ROOT)}`, `{comp_path.relative_to(ROOT)}` "
-         f"and `{MASTER.relative_to(ROOT)}`."),
+        (f"Source: `{configs_path.relative_to(ROOT)}`, `{freqs_path.relative_to(ROOT)}`, "
+         f"`{comp_path.relative_to(ROOT)}` and `{MASTER.relative_to(ROOT)}`."),
     ]
     return "\n".join(lines)
 

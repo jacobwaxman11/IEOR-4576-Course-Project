@@ -62,6 +62,10 @@ from project.extension.selection import plot_cumulative
 EXPERIMENT = "e5"
 METHOD_NAME = "regime_choice"
 FALLBACK_METHOD = "distance"
+#: E5's rule uses past completed cohorts only, but the experiment was added after E2's test
+#: results were already reported on ``main`` and draws from all eight E2 rules (including the
+#: three post-test E2 additions).
+ADDED_AFTER_TEST = True
 REGIMES: tuple[str, ...] = (
     "low_vol_up",
     "low_vol_down",
@@ -488,6 +492,68 @@ def comparison_vs_fixed_table(
     return pd.DataFrame(rows)
 
 
+def write_configs_tried(
+    path: Path,
+    cfg: Mapping[str, Any],
+    methods: Sequence[str],
+) -> pd.DataFrame:
+    """Log E5's fixed causal rule and its ``added_after_test`` disclosure."""
+    post_test_note = (
+        "rule uses past completed cohorts only; E5 was added after E2's test results were "
+        "reported on main and selects from all eight E2 rules (including post-test additions)"
+    )
+    rows = [
+        {
+            "method": METHOD_NAME,
+            "parameter": "min_past_cohorts",
+            "value": int(cfg.get("min_past_cohorts", 24)),
+            "chosen_on": "config",
+            "added_after_test": ADDED_AFTER_TEST,
+            "note": post_test_note,
+        },
+        {
+            "method": METHOD_NAME,
+            "parameter": "trading_months",
+            "value": int(cfg.get("trading_months", 6)),
+            "chosen_on": "paper",
+            "added_after_test": ADDED_AFTER_TEST,
+            "note": "six-month trading window must complete by formation end",
+        },
+        {
+            "method": METHOD_NAME,
+            "parameter": "fallback_method",
+            "value": str(cfg.get("fallback_method", FALLBACK_METHOD)),
+            "chosen_on": "config",
+            "added_after_test": ADDED_AFTER_TEST,
+            "note": "used until min_past_cohorts completed cohorts accumulate in the regime",
+        },
+        {
+            "method": METHOD_NAME,
+            "parameter": "scoring_metric",
+            "value": (
+                f"{cfg.get('scoring_portfolio', 'top20')}_"
+                f"{cfg.get('scoring_capital', 'committed')}_"
+                f"w{int(cfg.get('scoring_wait', 1))}_mean"
+            ),
+            "chosen_on": "config",
+            "added_after_test": ADDED_AFTER_TEST,
+            "note": post_test_note,
+        },
+        {
+            "method": METHOD_NAME,
+            "parameter": "candidate_methods",
+            "value": ",".join(str(m) for m in methods),
+            "chosen_on": "config",
+            "added_after_test": ADDED_AFTER_TEST,
+            "note": post_test_note,
+        },
+    ]
+    frame = pd.DataFrame(rows)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    frame.to_csv(path, index=False)
+    return frame
+
+
 def main(argv: list[str] | None = None) -> int:
     """``python scripts/04_extend.py e5 [--start YYYY-MM] [--end YYYY-MM]``."""
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -552,6 +618,7 @@ def main(argv: list[str] | None = None) -> int:
         e5_monthly, e2_monthly, splits, nw_lags=nw_lags, methods=methods
     )
     comp.to_csv(tables / "comparison_vs_fixed.csv", index=False)
+    write_configs_tried(tables / "configs_tried.csv", cfg, methods)
 
     plot_cumulative(
         pd.concat([e5_monthly, e2_monthly], ignore_index=True),

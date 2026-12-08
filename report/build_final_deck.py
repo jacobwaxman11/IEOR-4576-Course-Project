@@ -107,6 +107,7 @@ E4_UNSTABLE = f"{E4_TABLES}/unstable_trades.csv"
 E5_TABLES = "results/extension/e5/tables"
 E5_FREQS = f"{E5_TABLES}/choice_frequencies.csv"
 E5_PERF = f"{E5_TABLES}/performance_by_regime.csv"
+E5_COMP = f"{E5_TABLES}/comparison_vs_fixed.csv"
 E5_REGIMES = ("low_vol_up", "low_vol_down", "high_vol_up", "high_vol_down")
 E2_METHODS = ("distance", "industry", "zero_crossings", "cointegration", "copula",
               "correlation", "cointegration_two_way", "johansen")
@@ -573,6 +574,11 @@ def build_registry() -> dict[str, Source]:
         (E4_SELECTION,), "json path=chosen|min_breaches", EXT_SCRIPT, fmt="num0")
     reg["ext.e4.chosen.c"] = Source(
         (E4_SELECTION,), "json path=chosen|confirm_days", EXT_SCRIPT, fmt="num0")
+    reg["ext.e4.train.s1.committed"] = _master(
+        "e4", "mean_committed", "train", "S1", "{chosen}",
+        indirect=(E4_SELECTION, "chosen|config"))
+    reg["ext.e2.distance.train.s1.committed"] = _master(
+        "e2", "mean_committed", "train", "S1", "distance")
     for cap in ("committed", "employed"):
         reg[f"ext.e4.validate.s3.{cap}"] = _master(
             "e4", f"mean_{cap}", "validate", "S3", "{chosen}",
@@ -601,6 +607,18 @@ def build_registry() -> dict[str, Source]:
         E4_UNSTABLE,
         "csv row={chosen};col=gains_given_up_sum;where=split:test,wait:1,portfolio:top20",
         EXT_SCRIPT, 1.0, "", "num2", indirect=(E4_SELECTION, "chosen|config"))
+    reg["ext.e4.test.exit_diff"] = _csv(
+        E4_UNSTABLE,
+        "csv row={chosen};col=net_exit_payoff_diff_sum;where=split:test,wait:1,portfolio:top20",
+        EXT_SCRIPT, 1.0, "", "num2", indirect=(E4_SELECTION, "chosen|config"))
+    reg["ext.e4.test.suspended_payoff"] = _csv(
+        E4_UNSTABLE,
+        "csv row={chosen};col=suspended_baseline_payoff_sum;where=split:test,wait:1,portfolio:top20",
+        EXT_SCRIPT, 1.0, "", "num2", indirect=(E4_SELECTION, "chosen|config"))
+    reg["ext.e4.test.net_after_suspended"] = _csv(
+        E4_UNSTABLE,
+        "csv row={chosen};col=net_after_suspended_sum;where=split:test,wait:1,portfolio:top20",
+        EXT_SCRIPT, 1.0, "", "num2", indirect=(E4_SELECTION, "chosen|config"))
 
     # E5: regime-based choice of E2 selection method.
     for cap in ("committed", "employed"):
@@ -614,6 +632,10 @@ def build_registry() -> dict[str, Source]:
         "e5", "gate_alpha_ff5_ind", "test", "S3", "regime_choice")
     reg["ext.e5.test.s3.t"] = _master(
         "e5", "gate_t_ff5_ind", "test", "S3", "regime_choice", fmt="num2")
+    reg["ext.e5.test.vs_zc.employed.t"] = _csv(
+        E5_COMP,
+        "csv row=regime_choice;col=nw_t_diff_employed;where=comparator:zero_crossings,split:test,portfolio:top20,wait:1",
+        EXT_SCRIPT, 1.0, "", "num2")
     for reg_name in E5_REGIMES:
         reg[f"ext.e5.regime.{reg_name}.cohorts"] = _derived(
             lambda r=reg_name: _e5_regime_stat(r, "cohorts"), fmt="num0")

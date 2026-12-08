@@ -386,6 +386,16 @@ def cointegration_two_way_factory(*, candidates: int = 200, pvalue: float = 0.05
     return select
 
 
+def _johansen_column(significance: float) -> int:
+    """The ``cvt`` column for ``significance``, refusing untabulated levels."""
+    level = float(significance)
+    for tabulated, column in JOHANSEN_LEVELS.items():
+        if np.isclose(level, tabulated):
+            return column
+    raise ValueError(
+        f"Johansen critical values exist at {sorted(JOHANSEN_LEVELS)} only, got {level}")
+
+
 def johansen_trace(
     prices: pd.DataFrame,
     pairs: pd.DataFrame,
@@ -405,11 +415,7 @@ def johansen_trace(
     """
     from statsmodels.tsa.vector_ar.vecm import coint_johansen
 
-    level = float(significance)
-    if level not in JOHANSEN_LEVELS:
-        raise ValueError(
-            f"Johansen critical values exist at {sorted(JOHANSEN_LEVELS)} only, got {level}")
-    column = JOHANSEN_LEVELS[level]
+    column = _johansen_column(significance)
     matrix = np.asarray(prices, dtype=float)
     columns = {int(permno): index for index, permno in enumerate(prices.columns)}
     statistics = np.full(len(pairs), np.nan)
@@ -459,6 +465,8 @@ def johansen(
 def johansen_factory(*, candidates: int = 200, significance: float = 0.05,
                      k_ar_diff: int = 1, det_order: int = 0) -> Callable:
     """The spec factory for :func:`johansen` with its options bound."""
+    _johansen_column(significance)
+
     def select(prices: pd.DataFrame, context: runner.SelectionContext) -> pd.DataFrame:
         return johansen(prices, context, candidates=candidates, significance=significance,
                         k_ar_diff=k_ar_diff, det_order=det_order)

@@ -513,3 +513,11 @@ def test_configs_tried_flags_the_methods_added_after_the_test_run(tmp_path):
     johansen = frame[frame["method"] == "johansen"].set_index("parameter")["value"]
     assert johansen["johansen_k_ar_diff"] == 1
     assert johansen["significance"] == 0.05
+
+
+def test_johansen_factory_refuses_untabulated_significance_level():
+    """coint_johansen tabulates 10%, 5% and 1% only; invalid levels fail at spec build."""
+    for valid in (0.10, 0.05, 0.01):
+        assert callable(selection.johansen_factory(significance=valid))
+    with pytest.raises(ValueError, match="Johansen critical values"):
+        selection.johansen_factory(significance=0.025)

@@ -152,9 +152,9 @@ names the planned layout and the token keys the finished slide will use.
 ### Five experiments
 
 - E1 & costs: the paper's frozen rules on {{cfg.test_start}}–{{cfg.test_end}} across the S0–S3 cost ladder.
-- E2: eight selection methods — distance, industry, zero crossings, cointegration, copula; then correlation, two-way Engle–Granger and Johansen, added after the first test run.
+- E2: five pre-test rules (distance, industry, zero crossings, cointegration, copula) plus three post-test diagnostics (correlation, two-way Engle–Granger, Johansen).
 - E3: an ML ranking of the distance candidates.
-- E4 & E5: a causal stability-monitoring exit rule on distance pairs, and causal regime-based choice among the eight E2 methods.
+- E4 & E5 (diagnostics): a causal stability-monitoring exit rule on distance pairs, and post-test causal regime-based choice among the eight E2 methods.
 
 ### Design and basis
 
@@ -206,11 +206,11 @@ names the planned layout and the token keys the finished slide will use.
 | Zero crossings | {{ext.e2.zero_crossings.validate.s3.committed|pct2}} / {{ext.e2.zero_crossings.validate.s3.employed|pct2}} | {{ext.e2.zero_crossings.test.s1.committed|pct2}} / {{ext.e2.zero_crossings.test.s1.employed|pct2}} | {{ext.e2.zero_crossings.test.s3.committed|pct2}} / {{ext.e2.zero_crossings.test.s3.employed|pct2}} | {{ext.e2.zero_crossings.test.s3.alpha|pct2}} ({{ext.e2.zero_crossings.test.s3.t|num2}}) |
 | Cointegration | {{ext.e2.cointegration.validate.s3.committed|pct2}} / {{ext.e2.cointegration.validate.s3.employed|pct2}} | {{ext.e2.cointegration.test.s1.committed|pct2}} / {{ext.e2.cointegration.test.s1.employed|pct2}} | {{ext.e2.cointegration.test.s3.committed|pct2}} / {{ext.e2.cointegration.test.s3.employed|pct2}} | {{ext.e2.cointegration.test.s3.alpha|pct2}} ({{ext.e2.cointegration.test.s3.t|num2}}) |
 | Copula | {{ext.e2.copula.validate.s3.committed|pct2}} / {{ext.e2.copula.validate.s3.employed|pct2}} | {{ext.e2.copula.test.s1.committed|pct2}} / {{ext.e2.copula.test.s1.employed|pct2}} | {{ext.e2.copula.test.s3.committed|pct2}} / {{ext.e2.copula.test.s3.employed|pct2}} | {{ext.e2.copula.test.s3.alpha|pct2}} ({{ext.e2.copula.test.s3.t|num2}}) |
-| Correlation | {{ext.e2.correlation.validate.s3.committed|pct2}} / {{ext.e2.correlation.validate.s3.employed|pct2}} | {{ext.e2.correlation.test.s1.committed|pct2}} / {{ext.e2.correlation.test.s1.employed|pct2}} | {{ext.e2.correlation.test.s3.committed|pct2}} / {{ext.e2.correlation.test.s3.employed|pct2}} | {{ext.e2.correlation.test.s3.alpha|pct2}} ({{ext.e2.correlation.test.s3.t|num2}}) |
-| Engle–Granger, two-way | {{ext.e2.cointegration_two_way.validate.s3.committed|pct2}} / {{ext.e2.cointegration_two_way.validate.s3.employed|pct2}} | {{ext.e2.cointegration_two_way.test.s1.committed|pct2}} / {{ext.e2.cointegration_two_way.test.s1.employed|pct2}} | {{ext.e2.cointegration_two_way.test.s3.committed|pct2}} / {{ext.e2.cointegration_two_way.test.s3.employed|pct2}} | {{ext.e2.cointegration_two_way.test.s3.alpha|pct2}} ({{ext.e2.cointegration_two_way.test.s3.t|num2}}) |
-| Johansen | {{ext.e2.johansen.validate.s3.committed|pct2}} / {{ext.e2.johansen.validate.s3.employed|pct2}} | {{ext.e2.johansen.test.s1.committed|pct2}} / {{ext.e2.johansen.test.s1.employed|pct2}} | {{ext.e2.johansen.test.s3.committed|pct2}} / {{ext.e2.johansen.test.s3.employed|pct2}} | {{ext.e2.johansen.test.s3.alpha|pct2}} ({{ext.e2.johansen.test.s3.t|num2}}) |
+| Correlation (post-test) | {{ext.e2.correlation.validate.s3.committed|pct2}} / {{ext.e2.correlation.validate.s3.employed|pct2}} | {{ext.e2.correlation.test.s1.committed|pct2}} / {{ext.e2.correlation.test.s1.employed|pct2}} | {{ext.e2.correlation.test.s3.committed|pct2}} / {{ext.e2.correlation.test.s3.employed|pct2}} | {{ext.e2.correlation.test.s3.alpha|pct2}} ({{ext.e2.correlation.test.s3.t|num2}}) |
+| Two-way EG (post-test) | {{ext.e2.cointegration_two_way.validate.s3.committed|pct2}} / {{ext.e2.cointegration_two_way.validate.s3.employed|pct2}} | {{ext.e2.cointegration_two_way.test.s1.committed|pct2}} / {{ext.e2.cointegration_two_way.test.s1.employed|pct2}} | {{ext.e2.cointegration_two_way.test.s3.committed|pct2}} / {{ext.e2.cointegration_two_way.test.s3.employed|pct2}} | {{ext.e2.cointegration_two_way.test.s3.alpha|pct2}} ({{ext.e2.cointegration_two_way.test.s3.t|num2}}) |
+| Johansen (post-test) | {{ext.e2.johansen.validate.s3.committed|pct2}} / {{ext.e2.johansen.validate.s3.employed|pct2}} | {{ext.e2.johansen.test.s1.committed|pct2}} / {{ext.e2.johansen.test.s1.employed|pct2}} | {{ext.e2.johansen.test.s3.committed|pct2}} / {{ext.e2.johansen.test.s3.employed|pct2}} | {{ext.e2.johansen.test.s3.alpha|pct2}} ({{ext.e2.johansen.test.s3.t|num2}}) |
 
-- Fixed rules (p < {{cfg.e2_cointegration_pvalue|num2}} for Engle–Granger, two-way EG and Johansen): all eight go to test unselected.
+- Fixed rules (p < {{cfg.e2_cointegration_pvalue|num2}} for EG/Johansen): five pre-test rules plus three post-test diagnostics.
 - Locked test: zero crossings earns {{ext.e2.zero_crossings.test.s3.employed|pct2}} employed net S3 (alpha {{ext.e2.zero_crossings.test.s3.alpha|pct2}}, t {{ext.e2.zero_crossings.test.s3.t|num2}} vs {{cfg.decision_alpha_t|num2}} gate).
 
 ![Test-period cumulative net S3 by E2 method against distance](results/extension/compare/figures/e2_test_cumulative_net_s3.png)
@@ -218,8 +218,9 @@ names the planned layout and the token keys the finished slide will use.
   [0:45] Rules: industry keeps same-SIC legs; zero crossings ranks by formation crossings; cointegration
   screens on an Engle–Granger p-value of {{cfg.e2_cointegration_pvalue|num2}} (two-way: both directions);
   Johansen screens on the trace test at the same level; correlation matches on highest formation return
-  correlation; copula uses the Rad–Low–Faff rule on distance pairs. All eight share the same cohorts,
-  engine and cost ladder. Read zero crossings' test alpha and t against the gate, then the pass column.
+  correlation; copula uses the Rad–Low–Faff rule on distance pairs. Correlation, two-way Engle–Granger and
+  Johansen are flagged added_after_test in results/extension/e2/tables/configs_tried.csv and reported as
+  post-test diagnostics. Read zero crossings' test alpha and t against the gate, then the pass column.
   Numbers: results/extension/compare/tables/master.csv, E2 rows; results/extension/e2/tables/configs_tried.csv;
   figure: results/extension/compare/figures/e2_test_cumulative_net_s3.png.
 
@@ -254,23 +255,24 @@ names the planned layout and the token keys the finished slide will use.
 
 ## E4 and E5: stability exit and regime method choice
 
-> E4's {{ext.e4.chosen.window|num0}}-day stability monitor exits {{ext.e4.test.share_unstable|pct1}} of test top-20 trades (net S3 alpha {{ext.e4.test.s3.alpha|pct2}}, t {{ext.e4.test.s3.t|num2}}); E5's causal regime switcher earns {{ext.e5.test.s3.alpha|pct2}} net S3 alpha (t {{ext.e5.test.s3.t|num2}}).
+> Diagnostics: E4's best active {{ext.e4.chosen.window|num0}}-day monitor trails monitor_off on train (test net S3 alpha {{ext.e4.test.s3.alpha|pct2}}, t {{ext.e4.test.s3.t|num2}}); post-test E5 regime choice earns {{ext.e5.test.s3.alpha|pct2}} alpha (t {{ext.e5.test.s3.t|num2}}).
 
 | Series, top 20, wait one | Validate S3: committed / employed | Test S1: committed / employed | Test S3: committed / employed | ff5_ind alpha (t), employed |
 |---|---|---|---|---|
 | Distance (baseline) | {{ext.e2.distance.validate.s3.committed|pct2}} / {{ext.e2.distance.validate.s3.employed|pct2}} | {{ext.e2.distance.test.s1.committed|pct2}} / {{ext.e2.distance.test.s1.employed|pct2}} | {{ext.e2.distance.test.s3.committed|pct2}} / {{ext.e2.distance.test.s3.employed|pct2}} | {{ext.e2.distance.test.s3.alpha|pct2}} ({{ext.e2.distance.test.s3.t|num2}}) |
-| E4 stability exit | {{ext.e4.validate.s3.committed|pct2}} / {{ext.e4.validate.s3.employed|pct2}} | {{ext.e4.test.s1.committed|pct2}} / {{ext.e4.test.s1.employed|pct2}} | {{ext.e4.test.s3.committed|pct2}} / {{ext.e4.test.s3.employed|pct2}} | {{ext.e4.test.s3.alpha|pct2}} ({{ext.e4.test.s3.t|num2}}) |
-| E5 regime choice | {{ext.e5.validate.s3.committed|pct2}} / {{ext.e5.validate.s3.employed|pct2}} | {{ext.e5.test.s1.committed|pct2}} / {{ext.e5.test.s1.employed|pct2}} | {{ext.e5.test.s3.committed|pct2}} / {{ext.e5.test.s3.employed|pct2}} | {{ext.e5.test.s3.alpha|pct2}} ({{ext.e5.test.s3.t|num2}}) |
+| E4 stability exit (diagnostic) | {{ext.e4.validate.s3.committed|pct2}} / {{ext.e4.validate.s3.employed|pct2}} | {{ext.e4.test.s1.committed|pct2}} / {{ext.e4.test.s1.employed|pct2}} | {{ext.e4.test.s3.committed|pct2}} / {{ext.e4.test.s3.employed|pct2}} | {{ext.e4.test.s3.alpha|pct2}} ({{ext.e4.test.s3.t|num2}}) |
+| E5 regime choice (post-test) | {{ext.e5.validate.s3.committed|pct2}} / {{ext.e5.validate.s3.employed|pct2}} | {{ext.e5.test.s1.committed|pct2}} / {{ext.e5.test.s1.employed|pct2}} | {{ext.e5.test.s3.committed|pct2}} / {{ext.e5.test.s3.employed|pct2}} | {{ext.e5.test.s3.alpha|pct2}} ({{ext.e5.test.s3.t|num2}}) |
 
-- E4 exit rule: close and suspend any {{cfg.entry_sigma|num0}}σ distance pair once {{ext.e4.chosen.k|num0}} of 4 causal breakdown signals hold on {{ext.e4.chosen.c|num0}} consecutive days over {{ext.e4.chosen.window|num0}} days (chosen on train).
-- E4 test top-20 exits: {{ext.e4.test.share_unstable|pct1}} closed unstable, avoiding ${{ext.e4.test.losses_avoided|num2}} of further baseline losses while giving up ${{ext.e4.test.gains_given_up|num2}} of baseline recoveries per $1 leg.
-- E5 regime choice: classify formation-end market volatility (expanding median) and 12-month trend into 4 regimes; pick the best E2 method over completed same-regime cohorts ({{cfg.e5_min_past_cohorts|num0}}-cohort floor before switching from distance).
+- E4 diagnostic ({{cfg.entry_sigma|num0}}σ entry; {{ext.e4.chosen.k|num0}} of 4 signals × {{ext.e4.chosen.c|num0}}d over {{ext.e4.chosen.window|num0}}d): all active monitors trail distance on train ({{ext.e4.train.s1.committed|pct2}} vs {{ext.e2.distance.train.s1.committed|pct2}} committed S1), so train prefers monitor_off.
+- E4 test top-20 trades: {{ext.e4.test.share_unstable|pct1}} closed unstable (early-exit diff ${{ext.e4.test.exit_diff|num2}}: +${{ext.e4.test.losses_avoided|num2}} avoided vs -${{ext.e4.test.gains_given_up|num2}} given up) minus ${{ext.e4.test.suspended_payoff|num2}} suspended baseline trades = ${{ext.e4.test.net_after_suspended|num2}} per $1 leg.
+- E5 regime choice (post-test addition; {{cfg.e5_min_past_cohorts|num0}}-cohort floor): scores E2 rules on completed same-regime cohorts; test S1 employed gap vs fixed zero crossings is noise (NW t {{ext.e5.test.vs_zc.employed.t|num2}}).
 
-  [0:30] E4 isolates a breakdown exit on distance pairs; E5 asks whether switching among the eight E2
-  methods by causal market regime adds value without re-simulating trades. Compare both rows against
-  distance gross (S1) and net (S3), and check the ff5_ind alpha t against the gate. Numbers:
-  results/extension/e4/tables/{selection.json,unstable_trades.csv}, results/extension/e5/tables/
-  choice_frequencies.csv, and results/extension/compare/tables/master.csv.
+  [0:30] E4 is reported as a diagnostic because every active monitor falls below unmonitored distance on
+  train; counting both early exits and locked suspended trades, E4 loses trade payoff while shrinking
+  the employed denominator. E5 was added after E2's test results were public and closely tracks zero
+  crossings on test. Numbers: results/extension/e4/tables/{configs_tried.csv,selection.json,unstable_trades.csv},
+  results/extension/e5/tables/{configs_tried.csv,choice_frequencies.csv,comparison_vs_fixed.csv}, and
+  results/extension/compare/tables/master.csv.
 
 ## Conclusions: the test split against the gate
 

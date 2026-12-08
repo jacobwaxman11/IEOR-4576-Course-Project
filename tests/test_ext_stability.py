@@ -454,3 +454,100 @@ def test_score_grid_selects_on_train_not_validate():
     table, chosen = stability.score_grid(monthly, grid, splits, nw_lags=2)
     assert chosen["config"] == "w60_k2_c5"
     assert bool(table.loc[table["config_name"] == "w60_k2_c5", "chosen"].iloc[0])
+
+
+def test_score_grid_with_baseline_records_monitor_off_and_marks_active_diagnostic():
+    """When monitor_off beats every active config on train, monitor_off wins chosen=True."""
+    grid = [
+        {
+            "config_name": "w40_k1_c3", "window": 40, "min_breaches": 1, "confirm_days": 3,
+            "corr_mult": 0.5, "vol_mult": 2.0, "beta_drift": 0.5,
+        },
+        {
+            "config_name": "w60_k2_c5", "window": 60, "min_breaches": 2, "confirm_days": 5,
+            "corr_mult": 0.5, "vol_mult": 2.0, "beta_drift": 0.5,
+        },
+    ]
+    train_months = pd.date_range("1994-01-31", periods=12, freq="ME")
+    val_months = pd.date_range("1996-01-31", periods=12, freq="ME")
+    rows = []
+    for name, tr_val, va_val in (("w40_k1_c3", 0.002, 0.001), ("w60_k2_c5", 0.006, 0.0018)):
+        for capital in ("committed", "employed"):
+            for ts in train_months:
+                rows.append({
+                    "method": name, "wait": 1, "portfolio": "top20",
+                    "capital": capital, "month_end": ts, "monthly_return": tr_val,
+                })
+            for ts in val_months:
+                rows.append({
+                    "method": name, "wait": 1, "portfolio": "top20",
+                    "capital": capital, "month_end": ts, "monthly_return": va_val,
+                })
+    base_rows = []
+    for capital in ("committed", "employed"):
+        for ts in train_months:
+            base_rows.append({
+                "method": "distance", "wait": 1, "portfolio": "top20",
+                "capital": capital, "month_end": ts, "monthly_return": 0.0064,
+            })
+        for ts in val_months:
+            base_rows.append({
+                "method": "distance", "wait": 1, "portfolio": "top20",
+                "capital": capital, "month_end": ts, "monthly_return": 0.0021,
+            })
+    splits = {"train": ["1963-07", "1995-12"], "validate": ["1996-01", "2002-12"]}
+    table, chosen = stability.score_grid(
+        pd.DataFrame(rows),
+        grid,
+        splits,
+        baseline_monthly=pd.DataFrame(base_rows),
+        nw_lags=2,
+    )
+    assert table.iloc[0]["config_name"] == "monitor_off"
+    assert bool(table.loc[table["config_name"] == "monitor_off", "chosen"].iloc[0])
+    assert not bool(table.loc[table["config_name"] == "w60_k2_c5", "chosen"].iloc[0])
+    assert bool(table.loc[table["config_name"] == "w60_k2_c5", "evaluated_on_test"].iloc[0])
+    assert table.loc[table["config_name"] == "w60_k2_c5", "role"].iloc[0] == "diagnostic_best_active"
+    assert chosen["train_winner"] == "monitor_off"
+    assert not chosen["beats_monitor_off_on_train"]
+    assert chosen["status"] == "diagnostic_best_active"
+    assert chosen["config"] == "w60_k2_c5"
+
+
+def test_shared_breach_counts_kernel_matches_monitor_kernel():
+    """Sharing per-window breach counts across (K, C) matches per-config confirmation days."""
+    pairs, form_returns, trade_returns, _terminal, start_levels, mkt = _cohort_fixture(seed=91)
+    trade_mod = trade_returns.copy()
+    trade_mod.iloc[8:, 0] = -2.0 * mkt.reindex(trade_mod.index).to_numpy()[8:] + 0.015
+
+    permnos = np.unique(np.concatenate([pairs["permno_1"].to_numpy(), pairs["permno_2"].to_numpy()]))
+    f_df = form_returns.reindex(columns=permnos).astype(float)
+    t_df = trade_mod.reindex(columns=permnos).astype(float)
+    p_form = normalized_prices(f_df).to_numpy(dtype=np.float64)
+    levels = pd.Series(start_levels, dtype=float).reindex(permnos).to_numpy(dtype=np.float64)
+    p_trade = np.cumprod(1.0 + np.nan_to_num(t_df.to_numpy(dtype=np.float64), nan=0.0), axis=0) * levels
+    R_full = np.ascontiguousarray(np.vstack([f_df.to_numpy(), t_df.to_numpy()]), dtype=np.float64)
+    P_full = np.ascontiguousarray(np.vstack([p_form, p_trade]), dtype=np.float64)
+    mkt_full = np.ascontiguousarray(
+        np.concatenate([
+            mkt.reindex(pd.DatetimeIndex(f_df.index)).to_numpy(dtype=np.float64),
+            mkt.reindex(pd.DatetimeIndex(t_df.index)).to_numpy(dtype=np.float64),
+        ]),
+        dtype=np.float64,
+    )
+    col1 = np.searchsorted(permnos, pairs["permno_1"].to_numpy()).astype(np.int64)
+    col2 = np.searchsorted(permnos, pairs["permno_2"].to_numpy()).astype(np.int64)
+
+    for window in (40, 60):
+        counts = stability._breach_counts_cohort_kernel(
+            R_full, P_full, mkt_full, len(f_df), col1, col2, window, 0.5, 2.0, 0.5, 20, 252.0
+        )
+        for min_b in (1, 2):
+            for conf_c in (3, 5):
+                from_counts = stability._confirm_from_counts_kernel(counts, min_b, conf_c)
+                direct = stability.compute_confirmation_days(
+                    pairs, form_returns, trade_mod, start_levels=start_levels,
+                    market_returns=mkt,
+                    params={"window": window, "min_breaches": min_b, "confirm_days": conf_c},
+                )
+                np.testing.assert_array_equal(from_counts, direct)
