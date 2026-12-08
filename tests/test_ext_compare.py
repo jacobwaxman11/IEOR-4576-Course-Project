@@ -284,3 +284,37 @@ def test_breakeven_joins_the_two_costs_tables_and_the_paper_line():
     assert two_thousands["breakeven_bp"] != pytest.approx(65.0)
     assert two_thousands["n_months_replication"] == 36
     assert two_thousands["n_months_e1"] == 84
+
+
+def test_answer_text_labels_post_test_and_diagnostic_series(tmp_path, monkeypatch):
+    monkeypatch.setattr(compare, "ROOT", tmp_path)
+    e4_sel = tmp_path / "results/extension/e4/tables/selection.json"
+    e4_sel.parent.mkdir(parents=True)
+    e4_sel.write_text('{"chosen": {"config": "w60_k2_c5", "beats_monitor_off_on_train": false}}')
+    entries = [
+        {"name": "e2", "out_of_sample": "test"},
+        {"name": "e4", "out_of_sample": "test",
+         "chosen_from": "results/extension/e4/tables/selection.json"},
+        {"name": "e5", "out_of_sample": "test"},
+    ]
+    master = pd.DataFrame([
+        {"series": "e2", "method": "distance", "period": "test", "scenario": "S3",
+         "n_months": 12, "gate_alpha_ff5_ind": -0.0020, "gate_t_ff5_ind": -2.89, "pass": False},
+        {"series": "e2", "method": "correlation", "period": "test", "scenario": "S3",
+         "n_months": 12, "gate_alpha_ff5_ind": 0.0015, "gate_t_ff5_ind": 1.30, "pass": False},
+        {"series": "e2", "method": "cointegration_two_way", "period": "test", "scenario": "S3",
+         "n_months": 12, "gate_alpha_ff5_ind": -0.0009, "gate_t_ff5_ind": -0.87, "pass": False},
+        {"series": "e2", "method": "johansen", "period": "test", "scenario": "S3",
+         "n_months": 12, "gate_alpha_ff5_ind": -0.0017, "gate_t_ff5_ind": -1.87, "pass": False},
+        {"series": "e4", "method": "w60_k2_c5", "period": "test", "scenario": "S3",
+         "n_months": 12, "gate_alpha_ff5_ind": -0.0020, "gate_t_ff5_ind": -3.23, "pass": False},
+        {"series": "e5", "method": "regime_choice", "period": "test", "scenario": "S3",
+         "n_months": 12, "gate_alpha_ff5_ind": -0.0006, "gate_t_ff5_ind": -0.66, "pass": False},
+    ])
+    answer = compare.answer_text(master, entries, threshold=1.96)
+    assert "e2 distance (alpha" in answer
+    assert "e2 correlation [post-test] (alpha 0.15%/month, t = 1.30)" in answer
+    assert "e2 cointegration_two_way [post-test] (" in answer
+    assert "e2 johansen [post-test] (" in answer
+    assert "e4 w60_k2_c5 [diagnostic] (" in answer
+    assert "e5 regime_choice [post-test] (" in answer

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from project.extension import regime, runner
 
@@ -190,3 +191,33 @@ def test_write_configs_tried_flags_added_after_test(tmp_path: Path):
     assert out.exists()
     assert frame["added_after_test"].all()
     assert (frame["chosen_on"] != "test").all()
+
+
+def test_attach_net_s3_diffs_populates_paired_s3_difference():
+    """Paired net S3 differences (regime_choice minus fixed) attach cleanly per split/capital."""
+    months = pd.date_range("2020-01-31", periods=12, freq="ME")
+    comp = pd.DataFrame([{
+        "method": "regime_choice", "comparator": "zero_crossings",
+        "is_best_fixed_committed": True, "split": "test", "portfolio": "top20", "wait": 1,
+    }])
+
+    def _cost(vals):
+        rows = []
+        for cap in ("committed", "employed"):
+            for ts, v in zip(months, vals):
+                rows.append({
+                    "wait": 1, "portfolio": "top20", "capital": cap,
+                    "month_end": ts, "monthly_return": v, "scenario": "S3",
+                })
+        return pd.DataFrame(rows)
+
+    base = 0.001 * np.cos(np.arange(12))
+    enriched = regime.attach_net_s3_diffs(
+        comp,
+        _cost(base + 0.0005),
+        {"zero_crossings": _cost(base)},
+        {"test": ["2020-01", "2020-12"]},
+        nw_lags=2,
+    )
+    assert enriched.loc[0, "net_s3_mean_diff_employed"] == pytest.approx(0.0005)
+    assert np.isfinite(enriched.loc[0, "net_s3_nw_t_diff_employed"])

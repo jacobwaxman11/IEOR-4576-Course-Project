@@ -488,8 +488,76 @@ def comparison_vs_fixed_table(
                     rec[f"fixed_sharpe_{capital}"] = _sharpe(s_fix)
                     rec[f"mean_diff_{capital}"] = float(st_dif["mean"])
                     rec[f"nw_t_diff_{capital}"] = float(st_dif["t_stat"])
+                rec[f"net_s3_mean_diff_{capital}"] = float("nan")
+                rec[f"net_s3_nw_t_diff_{capital}"] = float("nan")
             rows.append(rec)
     return pd.DataFrame(rows)
+
+
+def _costs_s3_series(frame: pd.DataFrame, wait: int, portfolio: str, capital: str) -> pd.Series:
+    part = frame
+    if "scenario" in part.columns:
+        part = part[part["scenario"].astype(str) == "S3"]
+    if "wait" in part.columns:
+        part = part[part["wait"].astype(int) == int(wait)]
+    if "portfolio" in part.columns:
+        part = part[part["portfolio"].astype(str) == str(portfolio)]
+    if "capital" in part.columns:
+        part = part[part["capital"].astype(str) == str(capital)]
+    if part.empty:
+        return pd.Series(dtype=float)
+    return pd.Series(
+        part["monthly_return"].to_numpy(dtype=float),
+        index=pd.DatetimeIndex(part["month_end"]),
+    ).sort_index()
+
+
+def attach_net_s3_diffs(
+    comp: pd.DataFrame,
+    e5_costs: pd.DataFrame | None,
+    e2_costs: Mapping[str, pd.DataFrame],
+    splits: Mapping[str, Any],
+    *,
+    nw_lags: int = 6,
+) -> pd.DataFrame:
+    """Populate paired ``net_s3_{mean,nw_t}_diff_{committed,employed}`` columns when cost series exist."""
+    out = comp.copy()
+    for col in (
+        "net_s3_mean_diff_committed",
+        "net_s3_nw_t_diff_committed",
+        "net_s3_mean_diff_employed",
+        "net_s3_nw_t_diff_employed",
+    ):
+        if col not in out.columns:
+            out[col] = float("nan")
+    if e5_costs is None or e5_costs.empty or not e2_costs:
+        return out
+
+    for idx, row in out.iterrows():
+        split_name = str(row["split"])
+        if split_name not in splits:
+            continue
+        comparator = str(row["comparator"])
+        right_frame = e2_costs.get(comparator)
+        if right_frame is None or right_frame.empty:
+            continue
+        low, high = str(splits[split_name][0]), str(splits[split_name][1])
+        wait = int(row["wait"])
+        portfolio = str(row["portfolio"])
+        for capital in ("committed", "employed"):
+            left = _costs_s3_series(e5_costs, wait, portfolio, capital)
+            right = _costs_s3_series(right_frame, wait, portfolio, capital)
+            joined = pd.concat([left, right], axis=1, join="inner").dropna()
+            if joined.empty:
+                continue
+            keys = joined.index.strftime("%Y-%m")
+            joined = joined[(keys >= low) & (keys <= high)]
+            if joined.empty:
+                continue
+            st_dif = summary_stats(joined.iloc[:, 0] - joined.iloc[:, 1], nw_lags=nw_lags)
+            out.at[idx, f"net_s3_mean_diff_{capital}"] = float(st_dif["mean"])
+            out.at[idx, f"net_s3_nw_t_diff_{capital}"] = float(st_dif["t_stat"])
+    return out
 
 
 def write_configs_tried(
@@ -617,6 +685,18 @@ def main(argv: list[str] | None = None) -> int:
     comp = comparison_vs_fixed_table(
         e5_monthly, e2_monthly, splits, nw_lags=nw_lags, methods=methods
     )
+    costs_tables = results_dir("costs", "tables")
+    e5_costs_path = costs_tables / f"e5_{METHOD_NAME}_monthly_returns.parquet"
+    if e5_costs_path.exists():
+        e2_costs: dict[str, pd.DataFrame] = {}
+        for m in methods:
+            label = "copula" if m == "copula" else f"e2_{m}"
+            p = costs_tables / f"{label}_monthly_returns.parquet"
+            if p.exists():
+                e2_costs[m] = pd.read_parquet(p)
+        comp = attach_net_s3_diffs(
+            comp, pd.read_parquet(e5_costs_path), e2_costs, splits, nw_lags=nw_lags
+        )
     comp.to_csv(tables / "comparison_vs_fixed.csv", index=False)
     write_configs_tried(tables / "configs_tried.csv", cfg, methods)
 

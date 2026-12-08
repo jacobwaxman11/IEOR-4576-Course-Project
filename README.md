@@ -274,6 +274,7 @@ Top-20, one-day wait: `regime_choice` against E2's `distance` baseline and the h
 | E5 `regime_choice` (post-test) | 0.44% (t 3.33) | 0.61% (t 3.69) | 0.28% (t 4.13) | 0.38% (t 4.01) | 0.02% (t 0.36) | -0.07% (t -0.79) | -0.06% | -0.66 |
 
 Paired test-split gross (S1) difference, `regime_choice` minus `zero_crossings`: -0.01% committed (Newey-West t -0.90), -0.00% employed (Newey-West t -0.05).
+Paired test-split net (S3) difference, `regime_choice` minus `zero_crossings`: 0.00% committed (Newey-West t 0.10), 0.02% employed (Newey-West t 0.84).
 
 Test-split (2003-2026) cohort choices by formation-end market regime (most frequent chosen method in each regime):
 
@@ -294,7 +295,7 @@ and the costs together, out of sample? The generated answer below names every ou
 series and its gate alpha.
 
 <!-- generated:answer -->
-Out of sample (2003-01..2026-03), the top-20 wait-one net-of-costs (S3) alpha clears the decision rule under the ff5_ind gate (Newey-West t >= 1.96) for none of the series. It fails for e1 (alpha -0.20%/month, t = -2.89), e2 distance (alpha -0.20%/month, t = -2.89), e2 industry (alpha -0.14%/month, t = -1.50), e2 zero_crossings (alpha -0.08%/month, t = -0.92), e2 cointegration (alpha -0.13%/month, t = -1.33), e2 copula (alpha -0.25%/month, t = -4.63), e2 correlation (alpha 0.15%/month, t = 1.30), e2 cointegration_two_way (alpha -0.09%/month, t = -0.87), e2 johansen (alpha -0.17%/month, t = -1.87), e3 distance (alpha -0.20%/month, t = -2.89), e3 elastic_net__01 (alpha -0.01%/month, t = -0.13), e4 w60_k2_c5 (alpha -0.20%/month, t = -3.23), e5 regime_choice (alpha -0.06%/month, t = -0.66). For reference, the replication's 1963-2002 net S3 series has alpha -1.57%/month (t = -12.97) under the same gate, so the paper's rule does not clear that bar in sample.
+Out of sample (2003-01..2026-03), the top-20 wait-one net-of-costs (S3) alpha clears the decision rule under the ff5_ind gate (Newey-West t >= 1.96) for none of the series. It fails for e1 (alpha -0.20%/month, t = -2.89), e2 distance (alpha -0.20%/month, t = -2.89), e2 industry (alpha -0.14%/month, t = -1.50), e2 zero_crossings (alpha -0.08%/month, t = -0.92), e2 cointegration (alpha -0.13%/month, t = -1.33), e2 copula (alpha -0.25%/month, t = -4.63), e2 correlation [post-test] (alpha 0.15%/month, t = 1.30), e2 cointegration_two_way [post-test] (alpha -0.09%/month, t = -0.87), e2 johansen [post-test] (alpha -0.17%/month, t = -1.87), e3 distance (alpha -0.20%/month, t = -2.89), e3 elastic_net__01 (alpha -0.01%/month, t = -0.13), e4 w60_k2_c5 [diagnostic] (alpha -0.20%/month, t = -3.23), e5 regime_choice [post-test] (alpha -0.06%/month, t = -0.66). For reference, the replication's 1963-2002 net S3 series has alpha -1.57%/month (t = -12.97) under the same gate, so the paper's rule does not clear that bar in sample.
 
 Source: `results/extension/compare/tables/answer.md`.
 <!-- /generated:answer -->

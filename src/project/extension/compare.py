@@ -1163,6 +1163,37 @@ def breakeven_table(replication: pd.DataFrame, e1: pd.DataFrame) -> pd.DataFrame
     return pd.DataFrame(rows)
 
 
+def _provenance_tag(series: str, method: str, entries: list[dict]) -> str | None:
+    """Return ``'post-test'`` or ``'diagnostic'`` for non-primary test series, else ``None``."""
+    for entry in entries:
+        if entry.get("name") == series and entry.get("provenance_tag"):
+            return str(entry["provenance_tag"])
+    if series == "e2":
+        from project.extension import selection
+
+        if method in selection.ADDED_AFTER_TEST:
+            return "post-test"
+    elif series == "e5":
+        from project.extension import regime
+
+        if getattr(regime, "ADDED_AFTER_TEST", False):
+            return "post-test"
+    elif series == "e4":
+        for entry in entries:
+            if entry.get("name") == "e4":
+                sel_path = _chosen_from(entry)
+                if sel_path is not None and sel_path.exists():
+                    try:
+                        chosen = json.loads(sel_path.read_text()).get("chosen") or {}
+                    except (OSError, ValueError):
+                        chosen = {}
+                    if not bool(chosen.get("beats_monitor_off_on_train", True)):
+                        return "diagnostic"
+                    if chosen.get("status") == "diagnostic_best_active":
+                        return "diagnostic"
+    return None
+
+
 def answer_text(master: pd.DataFrame, entries: list[dict], *,
                 decision_factor_set: str = "ff5_ind", threshold: float = 1.96) -> str:
     """Two or three sentences naming what passes the decision rule out of sample."""
@@ -1176,7 +1207,9 @@ def answer_text(master: pd.DataFrame, entries: list[dict], *,
             rows.append(row)
 
     def label(row: pd.Series) -> str:
-        return row["series"] if row["method"] == "-" else f"{row['series']} {row['method']}"
+        base = row["series"] if row["method"] == "-" else f"{row['series']} {row['method']}"
+        tag = _provenance_tag(str(row["series"]), str(row["method"]), entries)
+        return f"{base} [{tag}]" if tag else base
 
     def detail(row: pd.Series) -> str:
         alpha = row[f"gate_alpha_{decision_factor_set}"]
@@ -1521,6 +1554,25 @@ def assemble(entries: list[dict]) -> int:
     (tables / "answer.md").write_text(
         answer_text(master, present, decision_factor_set=decision_factor_set,
                     threshold=threshold))
+
+    e5_comp_path = results_dir("e5", "tables") / "comparison_vs_fixed.csv"
+    if ("e5", "regime_choice") in costs and e5_comp_path.exists():
+        from project.extension import regime
+
+        e2_costs_map: dict[str, pd.DataFrame] = {}
+        for m in methods_by_entry.get("e2", []):
+            if ("e2", m) in costs:
+                e2_costs_map[m] = costs[("e2", m)]
+        if ("copula", "-") in costs:
+            e2_costs_map["copula"] = costs[("copula", "-")]
+        enriched = regime.attach_net_s3_diffs(
+            pd.read_csv(e5_comp_path),
+            costs[("e5", "regime_choice")],
+            e2_costs_map,
+            ext_config()["splits"],
+            nw_lags=lags,
+        )
+        enriched.to_csv(e5_comp_path, index=False)
 
     replication_costs = _read_csv_if_present(
         results_dir("costs", "tables") / "replication_breakeven_by_decade.csv")

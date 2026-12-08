@@ -551,3 +551,187 @@ def test_shared_breach_counts_kernel_matches_monitor_kernel():
                     params={"window": window, "min_breaches": min_b, "confirm_days": conf_c},
                 )
                 np.testing.assert_array_equal(from_counts, direct)
+
+
+def _setup_synthetic_period_env(tmp_path, monkeypatch):
+    """Two-cohort synthetic CRSP panel on disk where several pairs break down mid-window."""
+    from project import data as project_data
+
+    rng = np.random.default_rng(123)
+    dates = pd.bdate_range("2020-01-01", "2021-06-30")
+    n_days = len(dates)
+    mkt_vals = rng.normal(0.0003, 0.011, size=n_days)
+
+    groups = 24
+    permnos = list(range(20001, 20001 + 2 * groups))
+    issuers = pd.Series({p: p for p in permnos}, name="permco")
+    ret_cols: dict[int, np.ndarray] = {}
+    for g in range(groups):
+        p1, p2 = permnos[2 * g], permnos[2 * g + 1]
+        factor = 0.9 * mkt_vals + rng.normal(0.0, 0.004, size=n_days)
+        ret_cols[p1] = factor + rng.normal(0.0, 0.002, size=n_days)
+        ret_cols[p2] = factor + rng.normal(0.0, 0.002, size=n_days)
+
+    break_idx = int(dates.searchsorted(pd.Timestamp("2021-01-11")))
+    for g in range(6):
+        p1, p2 = permnos[2 * g], permnos[2 * g + 1]
+        tail = n_days - break_idx
+        # Strong divergence + inverted market beta + volatile drift so all 4 signals can fire.
+        ret_cols[p1][break_idx:] = -1.6 * mkt_vals[break_idx:] + 0.006 + rng.normal(0.0, 0.02, tail)
+        ret_cols[p2][break_idx:] = 1.4 * mkt_vals[break_idx:] - 0.004 + rng.normal(0.0, 0.02, tail)
+
+    panel = pd.DataFrame({
+        "date": np.repeat(dates.to_numpy(), len(permnos)),
+        "permno": np.tile(np.asarray(permnos, dtype=np.int64), n_days),
+        "ret": np.stack([ret_cols[p] for p in permnos], axis=1).ravel(),
+        "prc_ok": True,
+        "vol_zero": False,
+        "common": True,
+        "vol_pos": True,
+        "terminal": False,
+        "cap": 100.0,
+        "exch": 1,
+        "siccd": 4911,
+    }).sort_values(["date", "permno"]).reset_index(drop=True)
+
+    proc_dir = tmp_path / "processed"
+    proc_dir.mkdir(parents=True)
+    for year, part in panel.groupby(panel["date"].dt.year):
+        part.reset_index(drop=True).to_parquet(proc_dir / f"{int(year)}.parquet", index=False)
+
+    idx_path = tmp_path / "daily_indexes.parquet"
+    pd.DataFrame({"dlycaldt": dates, "vwretd": mkt_vals}).to_parquet(idx_path, index=False)
+    sec_path = tmp_path / "security_header.parquet"
+    pd.DataFrame({"permno": permnos, "permco": permnos}).to_parquet(sec_path, index=False)
+
+    def fake_load_daily(start, end, columns=None, permnos=None):
+        ds = pd.to_datetime(panel["date"])
+        sub = panel.loc[(ds >= pd.Timestamp(start)) & (ds <= pd.Timestamp(end))]
+        if permnos is not None:
+            sub = sub[sub["permno"].isin(list(permnos))]
+        if columns is not None:
+            sub = sub[list(columns)]
+        return sub.reset_index(drop=True)
+
+    def fake_cal(start, end):
+        return pd.bdate_range(pd.Timestamp(start), pd.Timestamp(end))
+
+    def base_settings(**overrides):
+        cfg = dict(
+            runner.DEFAULT_SETTINGS,
+            exclude_same_issuer=True,
+            waits=(0, 1),
+            capitals=("committed", "employed"),
+        )
+        cfg.update(overrides)
+        return cfg
+
+    monkeypatch.setattr(runner, "load_daily", fake_load_daily)
+    monkeypatch.setattr(runner, "trading_calendar", fake_cal)
+    monkeypatch.setattr(project_data, "trading_calendar", fake_cal)
+    monkeypatch.setattr(stability, "trading_calendar", fake_cal)
+    monkeypatch.setattr(runner, "issuer_map", lambda: issuers)
+    monkeypatch.setattr(runner, "PROCESSED_DIR", proc_dir)
+    monkeypatch.setattr(stability, "PROCESSED_DIR", proc_dir)
+    monkeypatch.setattr(runner, "DAILY_INDEX_FILE", idx_path)
+    monkeypatch.setattr(stability, "DAILY_INDEX_FILE", idx_path)
+    monkeypatch.setattr(runner, "SECURITY_HEADER_FILE", sec_path)
+    monkeypatch.setattr(runner, "cache_dir", lambda name: tmp_path / "cache" / name)
+    monkeypatch.setattr(stability, "cache_dir", lambda name: tmp_path / "cache" / name)
+    monkeypatch.setattr(runner, "settings", lambda: base_settings())
+    stability._YEAR_PANEL_CACHE.clear()
+    stability._read_crsp_vwretd.cache_clear()
+    return base_settings, idx_path
+
+
+def test_tune_grid_period_matches_per_config_run_period_and_invalidates_cache(
+    tmp_path, monkeypatch
+):
+    """End-to-end: ``tune_grid_period`` equals 8 ``runner.run_period`` calls and invalidates."""
+    base_settings, idx_path = _setup_synthetic_period_env(tmp_path, monkeypatch)
+
+    def distance_only(_prices, context):
+        return context.candidates
+
+    base_raw = runner.run_period(
+        "2021-01", "2021-02", {"distance": distance_only}, cache_name="e2", workers=1
+    )
+    base_agg = runner.aggregate(base_raw, end_month="2021-02")
+    e2_root = tmp_path / "cache" / "runner" / "e2"
+
+    grid = stability.config_grid({
+        "grid": {"windows": [40, 60], "min_breaches": [1, 2], "confirm_days": [3, 5]}
+    })
+    tuned = stability.tune_grid_period(
+        "2021-01", "2021-02", grid, e2_root, "distance", cache_name="e4_tune"
+    )
+
+    old_frames = []
+    for pt in grid:
+        name = pt["config_name"]
+        sim_fn = stability.make_simulator(pt)
+        raw = runner.run_period(
+            "2021-01",
+            "2021-02",
+            {name: distance_only},
+            cache_name=f"old_{name}",
+            workers=1,
+            simulate=sim_fn,
+        )
+        agg = runner.aggregate(raw, end_month="2021-02")
+        old_frames.append(agg[(agg["portfolio"] == "top20") & (agg["wait"] == 1)])
+    old = pd.concat(old_frames, ignore_index=True)
+
+    merged = tuned.merge(
+        old, on=["method", "wait", "portfolio", "capital", "month_end"], how="outer",
+        suffixes=("_new", "_old"), indicator=True,
+    )
+    assert (merged["_merge"] == "both").all()
+    max_diff = float((merged["monthly_return_new"] - merged["monthly_return_old"]).abs().max())
+    assert max_diff <= 1e-14
+
+    # Non-trivial: active rules actually fire and differ from unmonitored distance.
+    dist_top20 = base_agg[(base_agg["portfolio"] == "top20") & (base_agg["wait"] == 1)]
+    check_w40 = tuned[tuned["method"] == "w40_k1_c3"].merge(
+        dist_top20, on=["wait", "portfolio", "capital", "month_end"], suffixes=("_e4", "_dist")
+    )
+    assert float((check_w40["monthly_return_e4"] - check_w40["monthly_return_dist"]).abs().max()) > 1e-4
+
+    # Staleness check 1: changing runner.settings trigger_mult from 2.0 to 2.5 must rebuild.
+    monkeypatch.setattr(runner, "settings", lambda: base_settings(trigger_mult=2.5))
+    recomputed = stability.tune_grid_period(
+        "2021-01", "2021-02", grid, e2_root, "distance", cache_name="e4_tune"
+    )
+    monkeypatch.setenv("GGR_FORCE_REBUILD", "1")
+    forced = stability.tune_grid_period(
+        "2021-01", "2021-02", grid, e2_root, "distance", cache_name="e4_tune_fresh"
+    )
+    monkeypatch.delenv("GGR_FORCE_REBUILD", raising=False)
+    comp_re = recomputed.merge(
+        forced, on=["method", "wait", "portfolio", "capital", "month_end"], suffixes=("_a", "_b")
+    )
+    assert float((comp_re["monthly_return_a"] - comp_re["monthly_return_b"]).abs().max()) <= 1e-15
+    comp_vs_20 = recomputed.merge(
+        tuned, on=["method", "wait", "portfolio", "capital", "month_end"], suffixes=("_25", "_20")
+    )
+    assert float((comp_vs_20["monthly_return_25"] - comp_vs_20["monthly_return_20"]).abs().max()) > 1e-4
+
+    # Staleness check 2: rewriting DAILY_INDEX_FILE invalidates the manifest on disk.
+    idx_df = pd.read_parquet(idx_path)
+    idx_df["vwretd"] = -idx_df["vwretd"]
+    padded = pd.concat([idx_df, idx_df.iloc[[-1]]], ignore_index=True)
+    padded.to_parquet(idx_path, index=False)
+    stability._read_crsp_vwretd.cache_clear()
+    after_idx = stability.tune_grid_period(
+        "2021-01", "2021-02", grid, e2_root, "distance", cache_name="e4_tune"
+    )
+    monkeypatch.setenv("GGR_FORCE_REBUILD", "1")
+    forced_idx = stability.tune_grid_period(
+        "2021-01", "2021-02", grid, e2_root, "distance", cache_name="e4_tune_idx_fresh"
+    )
+    monkeypatch.delenv("GGR_FORCE_REBUILD", raising=False)
+    comp_idx = after_idx.merge(
+        forced_idx, on=["method", "wait", "portfolio", "capital", "month_end"],
+        suffixes=("_a", "_b"),
+    )
+    assert float((comp_idx["monthly_return_a"] - comp_idx["monthly_return_b"]).abs().max()) <= 1e-15

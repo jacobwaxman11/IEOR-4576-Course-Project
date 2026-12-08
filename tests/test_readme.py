@@ -576,6 +576,8 @@ def test_e5_block_reads_choices_and_master(tmp_path: Path) -> None:
             "is_best_fixed_committed": True, "split": "test", "portfolio": "top20", "wait": 1,
             "mean_diff_committed": -0.0001, "nw_t_diff_committed": -0.90,
             "mean_diff_employed": -0.00001, "nw_t_diff_employed": -0.05,
+            "net_s3_mean_diff_committed": 0.00002, "net_s3_nw_t_diff_committed": 0.10,
+            "net_s3_mean_diff_employed": 0.00022, "net_s3_nw_t_diff_employed": 0.84,
         }
     ])
     rows = []
@@ -597,5 +599,7 @@ def test_e5_block_reads_choices_and_master(tmp_path: Path) -> None:
     assert "regime_choice" in body
     assert "added_after_test" in body
     assert "-0.05" in body
+    assert "net (S3) difference" in body
+    assert "0.84" in body
     assert "zero_crossings" in body
     assert "low_vol_up" in body

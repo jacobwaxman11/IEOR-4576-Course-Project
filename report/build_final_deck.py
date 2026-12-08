@@ -636,6 +636,10 @@ def build_registry() -> dict[str, Source]:
         E5_COMP,
         "csv row=regime_choice;col=nw_t_diff_employed;where=comparator:zero_crossings,split:test,portfolio:top20,wait:1",
         EXT_SCRIPT, 1.0, "", "num2")
+    reg["ext.e5.test.vs_zc.net_s3.employed.t"] = _csv(
+        E5_COMP,
+        "csv row=regime_choice;col=net_s3_nw_t_diff_employed;where=comparator:zero_crossings,split:test,portfolio:top20,wait:1",
+        EXT_SCRIPT, 1.0, "", "num2")
     for reg_name in E5_REGIMES:
         reg[f"ext.e5.regime.{reg_name}.cohorts"] = _derived(
             lambda r=reg_name: _e5_regime_stat(r, "cohorts"), fmt="num0")

@@ -755,6 +755,18 @@ def _e5_block() -> str:
              f"{_pct(float(best_row['mean_diff_employed']))} employed "
              f"(Newey-West t {_t(float(best_row['nw_t_diff_employed']))})."),
         ]
+    if (
+        "net_s3_mean_diff_employed" in best_row
+        and "net_s3_nw_t_diff_employed" in best_row
+        and not math.isnan(float(best_row["net_s3_mean_diff_employed"]))
+    ):
+        lines += [
+            (f"Paired test-split net (S3) difference, `regime_choice` minus "
+             f"`{best_fixed_name}`: {_pct(float(best_row['net_s3_mean_diff_committed']))} committed "
+             f"(Newey-West t {_t(float(best_row['net_s3_nw_t_diff_committed']))}), "
+             f"{_pct(float(best_row['net_s3_mean_diff_employed']))} employed "
+             f"(Newey-West t {_t(float(best_row['net_s3_nw_t_diff_employed']))})."),
+        ]
 
     lines += [
         "",

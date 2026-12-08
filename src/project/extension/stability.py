@@ -1298,6 +1298,19 @@ def tune_cohort_grid(
     return rows
 
 
+def _tune_input_files() -> list[Path]:
+    """Every panel, index, security-header and fallback market file ``tune_grid_period`` can read."""
+    from project.extension.ml_features import DAILY_FACTORS_FILE, FRENCH_DIR
+
+    candidates = [
+        *runner._input_files({"params": {}}),
+        *sorted(PROCESSED_DIR.glob("*.parquet")),
+        DAILY_INDEX_FILE,
+        FRENCH_DIR / DAILY_FACTORS_FILE,
+    ]
+    return list(dict.fromkeys(candidates))
+
+
 def tune_grid_period(
     start: str,
     end: str,
@@ -1315,6 +1328,8 @@ def tune_grid_period(
         Path(baseline_root) / baseline_name / runner.month_label(m) / "pairs.parquet"
         for m in cohorts
     ]
+    cfg_r = runner.settings()
+    end_m = runner.as_month(end)
     tune_dir = cache_dir("runner") / cache_name
     out_path = tune_dir / "tune_monthly.parquet"
     man_path = tune_dir / "tune_monthly.manifest.json"
@@ -1325,17 +1340,22 @@ def tune_grid_period(
         portfolio=str(portfolio),
         wait=int(wait),
         grid=grid,
+        settings=runner._settings_part(cfg_r, end_m, (int(wait),)),
+        inputs=manifest.files_identity(_tune_input_files()),
         pairs=manifest.files_identity(pair_files),
         code=manifest.code_identity([
             "project.extension.stability",
+            "project.extension.ml_features",
+            "project.extension.runner",
             "project.models",
             "project.evaluation",
+            "project.features",
+            "project.data",
         ]),
     )
     if out_path.exists() and not manifest.force_rebuild() and manifest.is_current(man_path, wanted):
         return pd.read_parquet(out_path)
 
-    cfg_r = runner.settings()
     mkt = load_market_returns()
     rows: list[dict[str, Any]] = []
     for year, month in cohorts:
