@@ -75,17 +75,24 @@ Each WRDS run writes `data/raw/wrds_api/manifest.json` with:
 
 - exact SQL and source table;
 - row/column counts and first/last dates;
-- output size and SHA-256;
+- a content fingerprint (`content_sha256`): the SHA-256 of the rows as a multiset, so it does not
+  depend on row order or on how the Parquet file was written;
+- output size and file SHA-256 (recorded, not compared for WRDS tables);
 - acquisition timestamp.
 
 The local run **does not overwrite** the committed reference receipt,
 `metadata/wrds_api_manifest.json`. After a complete acquisition, run
-`make verify-data` for an offline field-by-field comparison and a nonzero exit
-on any changed or missing reference entry. This identifies a vendor-vintage
-change without opening a WRDS connection. If a number changes, review and document the
-new data vintage rather than silently accepting it. Exact byte comparison uses
-the locked package environment; at minimum, row counts, dates, schemas, and
-values must be reconciled when a hash differs.
+`make verify-data` for an offline comparison and a nonzero exit on any changed or
+missing reference entry. It reads the files on disk: a WRDS table must match the
+reference's rows, column count, date bounds, SQL and content fingerprint; a public
+file must match its URL, size and SHA-256 byte for byte. File bytes are not used
+for WRDS tables because the queries are `SELECT DISTINCT` without `ORDER BY`: the
+server picks the row order, and two downloads of the same release give different
+bytes for the same rows. This identifies a vendor-vintage change without opening a
+WRDS connection. If a number changes, review and document the new data vintage
+rather than silently accepting it. To pin a new vintage, commit the local
+`data/raw/wrds_api/manifest.json` of a complete download as
+`metadata/wrds_api_manifest.json`.
 
 `metadata/crsp_manifest.json` and the other validation records describe the
 reference acquisition without publishing its observations. Account-specific

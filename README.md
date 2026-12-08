@@ -348,8 +348,11 @@ What is committed, and what is not:
 `--only` and `--years` on the first script support bounded acquisitions.
 Each run writes a local manifest under `data/raw/wrds_api/` without overwriting the committed
 reference `data/metadata/wrds_api_manifest.json`. After a complete acquisition, run
-`make verify-data` to compare rows, schemas, date bounds, SQL, sizes, and hashes offline; any
-difference must be reviewed as a new vintage rather than silently accepted.
+`make verify-data` to compare the files on disk with the reference offline. A WRDS table is
+compared on its rows, schema size, date bounds, SQL and an order-independent content
+fingerprint, never on its file bytes: the server chooses the row order, so two downloads of the
+same release differ byte for byte. Public files are compared byte for byte. Any difference must
+be reviewed as a new vintage rather than silently accepted.
 
 Acquisition steps with your own WRDS credentials:
 
