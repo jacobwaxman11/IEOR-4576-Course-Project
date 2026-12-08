@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out the commit (no Git LFS data)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           lfs: false
       # The unit tests read only the small factor archives and the Goyal-Welch
@@ -25,7 +25,7 @@ jobs:
           git lfs install --local
           git lfs pull --include="data/raw/french/**,data/raw/french_legacy_202412/**,data/raw/french_vintage_2005/**,data/raw/goyal_welch/**"
       - name: Use Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Bootstrap the locked environment
