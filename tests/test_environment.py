@@ -246,7 +246,7 @@ def test_a_duplicate_dist_info_at_two_versions_is_reported(tmp_path: Path) -> No
     result, out = _run_check(tmp_path, extra_path=extra)
     message = result.stdout + result.stderr
     assert result.returncode == 2, message
-    assert "six: installed twice at 1.17.0 and 1.16.0" in message
+    assert "six: installed twice at 1.16.0 and 1.17.0" in message
     assert not out.exists()
 
 
