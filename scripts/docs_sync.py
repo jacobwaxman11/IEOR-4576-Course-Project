@@ -641,7 +641,8 @@ def _e4_block() -> str:
          "alpha (employed) | t |"),
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
-    for label, part in (("distance", dist_rows), (f"E4 `{config}`", e4_rows)):
+    e4_label = f"E4 `{config}`" if beats_null else f"E4 `{config}` (diagnostic)"
+    for label, part in (("distance", dist_rows), (e4_label, e4_rows)):
         val_s1 = _require(part, MASTER, period="validate", scenario="S1")
         test_s1 = _require(part, MASTER, period="test", scenario="S1")
         test_s3 = _require(part, MASTER, period="test", scenario="S3")
@@ -727,7 +728,7 @@ def _e5_block() -> str:
     series_items = [("distance", dist_rows)]
     if best_fixed_name != "distance" and not best_rows.empty:
         series_items.append((f"E2 `{best_fixed_name}`", best_rows))
-    series_items.append(("E5 `regime_choice`", e5_rows))
+    series_items.append(("E5 `regime_choice` (post-test)", e5_rows))
 
     for label, part in series_items:
         val_s1 = _require(part, MASTER, period="validate", scenario="S1")

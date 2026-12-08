@@ -240,7 +240,7 @@ On the train split (1963-1995), every active monitor configuration in `results/e
 | Series | Validate S1 committed | Validate S1 employed | Test S1 committed | Test S1 employed | Test S3 committed | Test S3 employed | Test S3 ff5_ind alpha (employed) | t |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | distance | 0.21% (t 4.07) | 0.31% (t 3.55) | 0.07% (t 1.73) | 0.01% (t 0.09) | -0.08% (t -1.98) | -0.28% (t -2.71) | -0.20% | -2.89 |
-| E4 `w60_k2_c5` | 0.18% (t 3.61) | 0.29% (t 3.26) | 0.05% (t 1.50) | 0.06% (t 0.93) | -0.08% (t -2.40) | -0.23% (t -3.40) | -0.20% | -3.23 |
+| E4 `w60_k2_c5` (diagnostic) | 0.18% (t 3.61) | 0.29% (t 3.26) | 0.05% (t 1.50) | 0.06% (t 0.93) | -0.08% (t -2.40) | -0.23% (t -3.40) | -0.20% | -3.23 |
 
 Test-split (2003-2026) top-20 wait-one trade accounting ($1-per-leg payoff units): early `unstable` exits plus subsequent baseline trades that locked pairs never open.
 
@@ -271,7 +271,7 @@ Top-20, one-day wait: `regime_choice` against E2's `distance` baseline and the h
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | distance | 0.21% (t 4.07) | 0.31% (t 3.55) | 0.07% (t 1.73) | 0.01% (t 0.09) | -0.08% (t -1.98) | -0.28% (t -2.71) | -0.20% | -2.89 |
 | E2 `zero_crossings` | 0.74% (t 6.18) | 0.96% (t 5.81) | 0.30% (t 4.40) | 0.39% (t 4.08) | 0.02% (t 0.34) | -0.10% (t -1.03) | -0.08% | -0.92 |
-| E5 `regime_choice` | 0.44% (t 3.33) | 0.61% (t 3.69) | 0.28% (t 4.13) | 0.38% (t 4.01) | 0.02% (t 0.36) | -0.07% (t -0.79) | -0.06% | -0.66 |
+| E5 `regime_choice` (post-test) | 0.44% (t 3.33) | 0.61% (t 3.69) | 0.28% (t 4.13) | 0.38% (t 4.01) | 0.02% (t 0.36) | -0.07% (t -0.79) | -0.06% | -0.66 |
 
 Paired test-split gross (S1) difference, `regime_choice` minus `zero_crossings`: -0.01% committed (Newey-West t -0.90), -0.00% employed (Newey-West t -0.05).
 
@@ -467,7 +467,7 @@ make all
 `make all` passes `PYTHON` (the interpreter), `REPL` (the replication cache root) and
 `WORKERS` (the cohort-build width, default four, at most six) to every step; set them on
 the command line, for example `make all PYTHON=... REPL=... WORKERS=...`. From empty on the
-integrated run took 3 h 11 min on four workers with licensed inputs already available locally;
+integrated run took 3 h 20 min on four workers with licensed inputs already available locally;
 WRDS acquisition adds network-dependent time. E3 took 1 h 53 min, and no single process exceeded
 about 2 GB. The times below are approximate reference-run times, not benchmarks on your machine.
 It runs, in order:
