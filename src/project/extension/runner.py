@@ -165,6 +165,7 @@ SHARED_CODE_MODULES: tuple[str, ...] = (
 #: The configuration block each simulate hook reads at run time: module -> (block, key).
 SIMULATE_CONFIG: dict[str, tuple[str, str]] = {
     "project.extension.copula": ("e2", "copula"),
+    "project.extension.stability": ("e4", "monitor"),
 }
 
 #: The columns a selection must return, in ``select_pairs`` order.

@@ -393,6 +393,19 @@ def _runner_complete(entry: dict, methods: list[str]) -> bool:
     )
 
 
+def _e5_complete(entry: dict) -> bool:
+    """True when E5's series, cohort symlinks and input manifest are current."""
+    if not _series_path(entry).exists():
+        return False
+    from project.extension import regime
+
+    return regime.is_complete(
+        str(entry["costs_start"]),
+        str(entry["costs_end"]),
+        cohorts_root=_resolve(entry["cohorts_root"]),
+    )
+
+
 def _costs_view(entry: dict, method: str, source_root: Path) -> Path:
     """A read-through copy of a runner cache in the replication cache's schema.
 
@@ -627,6 +640,23 @@ def build_inputs(entries: list[dict], workers: int,
                   "`python scripts/04_extend.py e3 --workers N` first (compare does not "
                   "rebuild it)", file=sys.stderr)
             return 2
+        elif name == "e4" and not _runner_complete(entry, _methods(entry, pd.DataFrame())):
+            from project.extension import stability
+
+            print("running E4 (stability exit rule) ...", flush=True)
+            status = stability.main([
+                "--start", str(entry["costs_start"]), "--end", str(entry["costs_end"]),
+                "--workers", str(workers)])
+            if status:
+                return status
+        elif name == "e5" and not _e5_complete(entry):
+            from project.extension import regime
+
+            print("running E5 (regime-based method choice) ...", flush=True)
+            status = regime.main([
+                "--start", str(entry["costs_start"]), "--end", str(entry["costs_end"])])
+            if status:
+                return status
 
     methods_by_entry: dict[str, list[str]] = {}
     for entry in entries:
@@ -1146,6 +1176,37 @@ def breakeven_table(replication: pd.DataFrame, e1: pd.DataFrame) -> pd.DataFrame
     return pd.DataFrame(rows)
 
 
+def _provenance_tag(series: str, method: str, entries: list[dict]) -> str | None:
+    """Return ``'post-test'`` or ``'diagnostic'`` for non-primary test series, else ``None``."""
+    for entry in entries:
+        if entry.get("name") == series and entry.get("provenance_tag"):
+            return str(entry["provenance_tag"])
+    if series == "e2":
+        from project.extension import selection
+
+        if method in selection.ADDED_AFTER_TEST:
+            return "post-test"
+    elif series == "e5":
+        from project.extension import regime
+
+        if getattr(regime, "ADDED_AFTER_TEST", False):
+            return "post-test"
+    elif series == "e4":
+        for entry in entries:
+            if entry.get("name") == "e4":
+                sel_path = _chosen_from(entry)
+                if sel_path is not None and sel_path.exists():
+                    try:
+                        chosen = json.loads(sel_path.read_text()).get("chosen") or {}
+                    except (OSError, ValueError):
+                        chosen = {}
+                    if not bool(chosen.get("beats_monitor_off_on_train", True)):
+                        return "diagnostic"
+                    if chosen.get("status") == "diagnostic_best_active":
+                        return "diagnostic"
+    return None
+
+
 def answer_text(master: pd.DataFrame, entries: list[dict], *,
                 decision_factor_set: str = "ff5_ind", threshold: float = 1.96) -> str:
     """Two or three sentences naming what passes the decision rule out of sample."""
@@ -1159,15 +1220,27 @@ def answer_text(master: pd.DataFrame, entries: list[dict], *,
             rows.append(row)
 
     def label(row: pd.Series) -> str:
-        return row["series"] if row["method"] == "-" else f"{row['series']} {row['method']}"
+        base = row["series"] if row["method"] == "-" else f"{row['series']} {row['method']}"
+        tag = _provenance_tag(str(row["series"]), str(row["method"]), entries)
+        return f"{base} [{tag}]" if tag else base
 
     def detail(row: pd.Series) -> str:
         alpha = row[f"gate_alpha_{decision_factor_set}"]
         alpha_t = row[f"gate_t_{decision_factor_set}"]
         return (f"{label(row)} (alpha {100 * alpha:.2f}%/month, t = {alpha_t:.2f})")
 
-    passing = [row for row in rows if bool(row["pass"])]
-    failing = [row for row in rows if not bool(row["pass"])]
+    primary_rows = [
+        row for row in rows
+        if _provenance_tag(str(row["series"]), str(row["method"]), entries) is None
+    ]
+    secondary_rows = [
+        row for row in rows
+        if _provenance_tag(str(row["series"]), str(row["method"]), entries) is not None
+    ]
+
+    passing = [row for row in primary_rows if bool(row["pass"])]
+    failing = [row for row in primary_rows if not bool(row["pass"])]
+    none_phrase = "none of the primary pre-test series" if secondary_rows else "none of the series"
     if passing:
         first = ("Out of sample (2003-01..2026-03), the top-20 wait-one net-of-costs (S3) "
                  f"alpha clears the decision rule under the {decision_factor_set} gate "
@@ -1176,11 +1249,43 @@ def answer_text(master: pd.DataFrame, entries: list[dict], *,
     else:
         first = ("Out of sample (2003-01..2026-03), the top-20 wait-one net-of-costs (S3) "
                  f"alpha clears the decision rule under the {decision_factor_set} gate "
-                 f"(Newey-West t >= {threshold:.2f}) for none of the series.")
+                 f"(Newey-West t >= {threshold:.2f}) for {none_phrase}.")
     if failing:
         second = "It fails for " + ", ".join(detail(row) for row in failing) + "."
     else:
-        second = "No other out-of-sample series was available to fail it."
+        second = "No other primary out-of-sample series was available to fail it." if secondary_rows else (
+            "No other out-of-sample series was available to fail it."
+        )
+
+    extra = ""
+    if secondary_rows:
+        sec_passing = [row for row in secondary_rows if bool(row["pass"])]
+        sec_failing = [row for row in secondary_rows if not bool(row["pass"])]
+        prefix = (
+            "Reported separately as post-test and diagnostic evidence "
+            "(not counted toward the primary decision rule), "
+        )
+        if sec_passing and sec_failing:
+            extra = (
+                prefix
+                + ", ".join(detail(row) for row in sec_passing)
+                + f" reaches t >= {threshold:.2f}, while "
+                + ", ".join(detail(row) for row in sec_failing)
+                + " do not. "
+            )
+        elif sec_passing:
+            extra = (
+                prefix
+                + ", ".join(detail(row) for row in sec_passing)
+                + f" reaches t >= {threshold:.2f}. "
+            )
+        else:
+            extra = (
+                prefix
+                + f"none reaches t >= {threshold:.2f}: "
+                + ", ".join(detail(row) for row in sec_failing)
+                + ". "
+            )
 
     replication = master[(master["series"] == "replication")
                          & (master["scenario"] == "S3")].sort_values("n_months")
@@ -1194,7 +1299,7 @@ def answer_text(master: pd.DataFrame, entries: list[dict], *,
         third = (f"For reference, the replication's {row['period']} net S3 series has alpha "
                  f"{100 * alpha:.2f}%/month (t = {alpha_t:.2f}) under the same gate, so the "
                  f"paper's rule {verdict} clear that bar in sample.")
-    return f"{first} {second} {third}" + "\n"
+    return f"{first} {second} {extra}{third}" + "\n"
 
 
 # --------------------------------------------------------------------------------------
@@ -1504,6 +1609,25 @@ def assemble(entries: list[dict]) -> int:
     (tables / "answer.md").write_text(
         answer_text(master, present, decision_factor_set=decision_factor_set,
                     threshold=threshold))
+
+    e5_comp_path = results_dir("e5", "tables") / "comparison_vs_fixed.csv"
+    if ("e5", "regime_choice") in costs and e5_comp_path.exists():
+        from project.extension import regime
+
+        e2_costs_map: dict[str, pd.DataFrame] = {}
+        for m in methods_by_entry.get("e2", []):
+            if ("e2", m) in costs:
+                e2_costs_map[m] = costs[("e2", m)]
+        if ("copula", "-") in costs:
+            e2_costs_map["copula"] = costs[("copula", "-")]
+        enriched = regime.attach_net_s3_diffs(
+            pd.read_csv(e5_comp_path),
+            costs[("e5", "regime_choice")],
+            e2_costs_map,
+            ext_config()["splits"],
+            nw_lags=lags,
+        )
+        enriched.to_csv(e5_comp_path, index=False)
 
     replication_costs = _read_csv_if_present(
         results_dir("costs", "tables") / "replication_breakeven_by_decade.csv")

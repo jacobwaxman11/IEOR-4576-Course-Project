@@ -1,22 +1,39 @@
 """E2: refined pair selection (proposal section 7).
 
-Five methods run through the shared cohort runner
+Eight methods run through the shared cohort runner
 (:mod:`project.extension.runner`), so the simulation is the replication engine's in every
 case and only the pair ranking or the trading rule changes:
 
-============== ==========================================================================
-method         rule
-============== ==========================================================================
-distance       the paper's exhaustive minimum-distance pairing (``select_pairs``)
-industry       from the top ``candidates`` distance pairs, keep the two legs sharing a
-               Fama-French 49 industry, rank by distance
-zero_crossings from the top ``candidates`` distance pairs, rank by the number of zero
-               crossings of the formation spread, most first; ties by smaller distance
-cointegration  from the top ``candidates`` distance pairs, keep the Engle-Granger pairs
-               with an ADF p-value below ``cointegration_pvalue``, rank by distance
-copula         the top ``candidates`` distance pairs, ranked by distance, traded by the
-               copula rule of Rad, Low and Faff (2016) instead of the two-sigma rule
-============== ==========================================================================
+===================== ===================================================================
+method                rule
+===================== ===================================================================
+distance              the paper's exhaustive minimum-distance pairing (``select_pairs``)
+industry              from the top ``candidates`` distance pairs, keep the two legs
+                      sharing a Fama-French 49 industry, rank by distance
+zero_crossings        from the top ``candidates`` distance pairs, rank by the number of
+                      zero crossings of the formation spread, most first; ties by
+                      smaller distance
+cointegration         from the top ``candidates`` distance pairs, keep the Engle-Granger
+                      pairs with an ADF p-value below ``cointegration_pvalue``, rank by
+                      distance
+copula                the top ``candidates`` distance pairs, ranked by distance, traded by
+                      the copula rule of Rad, Low and Faff (2016) instead of the
+                      two-sigma rule
+correlation           the paper's exhaustive pairing with return correlation in place of
+                      distance: each stock is matched with the stock whose formation
+                      daily returns correlate most with its own, pairs ranked by that
+                      correlation, highest first
+cointegration_two_way ``cointegration`` with the Engle-Granger test run in both
+                      directions; a pair is kept only when both p-values are below
+                      ``cointegration_pvalue``
+johansen              from the top ``candidates`` distance pairs, keep the pairs whose
+                      Johansen trace test rejects "no cointegrating relation" at
+                      ``cointegration_pvalue``, rank by distance
+===================== ===================================================================
+
+``correlation``, ``cointegration_two_way`` and ``johansen`` were added on 2026-12-06,
+after the locked test split had first been run with the other five.  Their rules are
+fixed in the config like the others, and ``configs_tried.csv`` records the order.
 
 ``copula`` is a *trading* rule rather than a pair ranking, so it trades the distance
 method's top pairs through ``project.extension.copula:simulate_hook``.  One
@@ -40,6 +57,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import warnings
 import zipfile
 from collections.abc import Callable
 from functools import lru_cache
@@ -56,7 +74,20 @@ from project.paths import ROOT
 
 #: The methods this module implements.  ``copula`` reuses the distance pairs and swaps
 #: the trading rule, so it is built by :func:`copula_spec`, not by :func:`method_specs`.
-METHODS: tuple[str, ...] = ("distance", "industry", "zero_crossings", "cointegration", "copula")
+METHODS: tuple[str, ...] = (
+    "distance", "industry", "zero_crossings", "cointegration", "copula",
+    "correlation", "cointegration_two_way", "johansen",
+)
+
+#: The methods added after the locked test split had first been run with the other five.
+ADDED_AFTER_TEST: frozenset[str] = frozenset(
+    {"correlation", "cointegration_two_way", "johansen"})
+
+#: The cointegration screens of the same distance pool, for the agreement table.
+COINTEGRATION_METHODS: tuple[str, ...] = ("cointegration", "cointegration_two_way", "johansen")
+
+#: ``coint_johansen`` tabulates critical values at these levels only (columns of ``cvt``).
+JOHANSEN_LEVELS: dict[float, int] = {0.10: 0, 0.05: 1, 0.01: 2}
 
 #: The copula trading rule's import path, as the runner's ``simulate`` spec.
 COPULA_SIMULATE = "project.extension.copula:simulate_hook"
@@ -326,6 +357,231 @@ def cointegration_factory(*, candidates: int = 200, pvalue: float = 0.05) -> Cal
     return select
 
 
+def cointegration_two_way(
+    prices: pd.DataFrame,
+    context: runner.SelectionContext,
+    *,
+    candidates: int = 200,
+    pvalue: float = 0.05,
+) -> pd.DataFrame:
+    """Keep pairs whose Engle-Granger p-value is below ``pvalue`` in both directions.
+
+    The one-way test regresses ``permno_1`` on ``permno_2``, and that order comes from the
+    permno numbers, so it is arbitrary.  The test is not symmetric in finite samples: this
+    rule runs it both ways and keeps a pair only when both reject.  Distance order is kept.
+    """
+    pool = _pool(context, candidates)
+    if pool.empty:
+        return _empty_like(pool)
+    forward = engle_granger_pvalues(prices, pool)
+    swapped = pool.rename(columns={"permno_1": "permno_2", "permno_2": "permno_1"})
+    reverse = engle_granger_pvalues(prices, swapped)
+    return _renumber(pool.loc[np.maximum(forward, reverse) < float(pvalue)])
+
+
+def cointegration_two_way_factory(*, candidates: int = 200, pvalue: float = 0.05) -> Callable:
+    """The spec factory for :func:`cointegration_two_way` with its options bound."""
+    def select(prices: pd.DataFrame, context: runner.SelectionContext) -> pd.DataFrame:
+        return cointegration_two_way(prices, context, candidates=candidates, pvalue=pvalue)
+    return select
+
+
+def _johansen_column(significance: float) -> int:
+    """The ``cvt`` column for ``significance``, refusing untabulated levels."""
+    level = float(significance)
+    for tabulated, column in JOHANSEN_LEVELS.items():
+        if np.isclose(level, tabulated):
+            return column
+    raise ValueError(
+        f"Johansen critical values exist at {sorted(JOHANSEN_LEVELS)} only, got {level}")
+
+
+def johansen_trace(
+    prices: pd.DataFrame,
+    pairs: pd.DataFrame,
+    *,
+    significance: float = 0.05,
+    k_ar_diff: int = 1,
+    det_order: int = 0,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Johansen trace statistic for "no cointegrating relation" and its critical value.
+
+    Each pair's two normalized formation price series form a two-variable VECM
+    (statsmodels ``coint_johansen``) with ``k_ar_diff`` lagged differences and a constant
+    (``det_order=0``).  The statistic is the trace test of rank 0 against rank at least 1;
+    the critical value is Osterwald-Lenum's at ``significance``, one of the three levels
+    statsmodels tabulates.  A pair the test cannot run on (a constant leg, a singular
+    system) gets a NaN statistic, which never exceeds the critical value.
+    """
+    from statsmodels.tsa.vector_ar.vecm import coint_johansen
+
+    column = _johansen_column(significance)
+    matrix = np.asarray(prices, dtype=float)
+    columns = {int(permno): index for index, permno in enumerate(prices.columns)}
+    statistics = np.full(len(pairs), np.nan)
+    critical = np.full(len(pairs), np.nan)
+    for position, (left, right) in enumerate(
+            zip(pairs["permno_1"].to_numpy(), pairs["permno_2"].to_numpy())):
+        endog = np.column_stack((matrix[:, columns[int(left)]], matrix[:, columns[int(right)]]))
+        if not np.isfinite(endog).all() or (np.ptp(endog, axis=0) == 0.0).any():
+            continue
+        try:
+            with warnings.catch_warnings():
+                # The eigenvalues are real in theory; statsmodels drops a rounding-size
+                # imaginary part and warns about it once per pair.
+                warnings.simplefilter("ignore", np.exceptions.ComplexWarning)
+                result = coint_johansen(endog, int(det_order), int(k_ar_diff))
+        except (ValueError, np.linalg.LinAlgError):
+            continue
+        statistics[position] = float(result.lr1[0])
+        critical[position] = float(result.cvt[0, column])
+    return statistics, critical
+
+
+def johansen(
+    prices: pd.DataFrame,
+    context: runner.SelectionContext,
+    *,
+    candidates: int = 200,
+    significance: float = 0.05,
+    k_ar_diff: int = 1,
+    det_order: int = 0,
+) -> pd.DataFrame:
+    """Keep the distance pairs whose Johansen trace test rejects rank 0; rank by distance.
+
+    Unlike Engle-Granger, the Johansen test treats the two legs symmetrically, so the
+    result does not depend on which stock is called the first.
+    """
+    pool = _pool(context, candidates)
+    if pool.empty:
+        return _empty_like(pool)
+    statistics, critical = johansen_trace(prices, pool, significance=significance,
+                                          k_ar_diff=k_ar_diff, det_order=det_order)
+    with np.errstate(invalid="ignore"):
+        keep = statistics > critical
+    return _renumber(pool.loc[keep])
+
+
+def johansen_factory(*, candidates: int = 200, significance: float = 0.05,
+                     k_ar_diff: int = 1, det_order: int = 0) -> Callable:
+    """The spec factory for :func:`johansen` with its options bound."""
+    _johansen_column(significance)
+
+    def select(prices: pd.DataFrame, context: runner.SelectionContext) -> pd.DataFrame:
+        return johansen(prices, context, candidates=candidates, significance=significance,
+                        k_ar_diff=k_ar_diff, det_order=det_order)
+    return select
+
+
+def _daily_returns(prices: pd.DataFrame) -> np.ndarray:
+    """The daily returns behind the normalized formation prices (row 0 is the rebasing day).
+
+    Taken from ``prices`` rather than the raw return panel, so a missing return is the same
+    "no change" the distance method sees.
+    """
+    matrix = np.asarray(prices, dtype=np.float64)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        returns = matrix[1:] / matrix[:-1] - 1.0
+    returns[~np.isfinite(returns)] = 0.0
+    return returns
+
+
+def correlation_pairs(
+    prices: pd.DataFrame,
+    issuers: pd.Series | None = None,
+    sigma: str = "rms",
+    block_columns: int = 512,
+) -> pd.DataFrame:
+    """Exhaustive maximum-correlation pairing: :func:`select_pairs` with correlation.
+
+    Each stock ``i`` is matched with ``j* = argmax_{j != i} corr(r_i, r_j)``, the Pearson
+    correlation of the two stocks' daily formation returns.  The pair set is the unique
+    unordered ``{i, j*}``, ranked by correlation, highest first, ties by
+    ``(permno_1, permno_2)``.  As in :func:`select_pairs`, ``issuers`` bars a match within
+    one issuer, the pair is recorded with the correlation of the first stock (in column
+    order) that names it, and a stock with no admissible partner (a constant return
+    series, or only same-issuer stocks) stays unpaired.
+
+    ``distance`` and ``sigma`` are computed exactly as :func:`select_pairs` computes them
+    from the pair's normalized prices, so the two-sigma trading rule is unchanged; only
+    the ranking differs.  The correlation matrix is formed ``block_columns`` stocks at a
+    time, so memory stays one block, not ``n x n``.
+
+    Returns the :func:`select_pairs` columns plus ``correlation``.
+    """
+    columns_out = ["rank", "permno_1", "permno_2", "distance", "sigma", "correlation"]
+    permnos = np.asarray(prices.columns, dtype=np.int64)
+    n = len(permnos)
+    if n < 2 or len(prices) < 3:
+        return pd.DataFrame({name: pd.Series(dtype=float) for name in columns_out})
+    returns = _daily_returns(prices)
+    centred = returns - returns.mean(axis=0)
+    scale = np.sqrt(np.einsum("ij,ij->j", centred, centred))
+    usable = scale > 0.0
+    standard = np.zeros_like(centred)
+    standard[:, usable] = centred[:, usable] / scale[usable]
+    ids = None
+    if issuers is not None:
+        ids = issuers.reindex(prices.columns).to_numpy(dtype=float)
+
+    nearest = np.full(n, -1, dtype=np.int64)
+    best = np.full(n, -np.inf)
+    for start in range(0, n, int(block_columns)):
+        stop = min(n, start + int(block_columns))
+        block = standard[:, start:stop].T @ standard  # (block, n) correlations
+        rows = np.arange(stop - start)
+        block[rows, np.arange(start, stop)] = -np.inf
+        block[:, ~usable] = -np.inf
+        block[~usable[start:stop], :] = -np.inf
+        if ids is not None:
+            same = (ids[start:stop, None] == ids[None, :]) & ~np.isnan(ids[start:stop, None])
+            block[same] = -np.inf
+        nearest[start:stop] = np.argmax(block, axis=1)
+        best[start:stop] = block[rows, nearest[start:stop]]
+
+    rows = np.flatnonzero(np.isfinite(best))
+    if len(rows) == 0:
+        return pd.DataFrame({name: pd.Series(dtype=float) for name in columns_out})
+    partner = nearest[rows]
+    row_is_low = permnos[rows] < permnos[partner]
+    lo = np.minimum(permnos[rows], permnos[partner])
+    hi = np.maximum(permnos[rows], permnos[partner])
+    cols_lo = np.where(row_is_low, rows, partner)
+    cols_hi = np.where(row_is_low, partner, rows)
+    order = np.lexsort((rows, hi, lo))
+    lo, hi, corr = lo[order], hi[order], best[rows][order]
+    cols_lo, cols_hi = cols_lo[order], cols_hi[order]
+    first = np.ones(len(lo), dtype=bool)
+    first[1:] = (lo[1:] != lo[:-1]) | (hi[1:] != hi[:-1])
+    lo, hi, corr = lo[first], hi[first], corr[first]
+    cols_lo, cols_hi = cols_lo[first], cols_hi[first]
+
+    matrix = np.asarray(prices, dtype=np.float64)
+    spreads = matrix[:, cols_lo] - matrix[:, cols_hi]
+    distances = np.sum(spreads ** 2, axis=0)
+    if sigma == "rms":
+        sigmas = np.sqrt(np.mean(spreads ** 2, axis=0))
+    else:
+        sigmas = np.std(spreads, axis=0, ddof=0)
+    pairs = pd.DataFrame({"permno_1": lo, "permno_2": hi, "distance": distances,
+                          "sigma": sigmas, "correlation": corr})
+    pairs = pairs.sort_values(["correlation", "permno_1", "permno_2"],
+                              ascending=[False, True, True], kind="mergesort")
+    pairs = pairs.reset_index(drop=True)
+    pairs.insert(0, "rank", np.arange(1, len(pairs) + 1, dtype=np.int64))
+    return pairs
+
+
+def correlation(prices: pd.DataFrame, context: runner.SelectionContext) -> pd.DataFrame:
+    """The exhaustive maximum-correlation ranking (:func:`correlation_pairs`)."""
+    return correlation_pairs(prices, context.issuers, context.sigma)
+
+
+def correlation_factory() -> Callable:
+    """The spec factory for :func:`correlation`."""
+    return correlation
+
+
 def copula(
     prices: pd.DataFrame,
     context: runner.SelectionContext,
@@ -397,6 +653,23 @@ def method_specs(methods=None, cfg: dict | None = None) -> dict[str, runner.Sele
                 name, "project.extension.selection:cointegration_factory",
                 {"candidates": int(cfg["candidates"]),
                  "pvalue": float(cfg["cointegration_pvalue"])},
+            )
+        elif name == "correlation":
+            specs[name] = runner.SelectionSpec(
+                name, "project.extension.selection:correlation_factory")
+        elif name == "cointegration_two_way":
+            specs[name] = runner.SelectionSpec(
+                name, "project.extension.selection:cointegration_two_way_factory",
+                {"candidates": int(cfg["candidates"]),
+                 "pvalue": float(cfg["cointegration_pvalue"])},
+            )
+        elif name == "johansen":
+            specs[name] = runner.SelectionSpec(
+                name, "project.extension.selection:johansen_factory",
+                {"candidates": int(cfg["candidates"]),
+                 "significance": float(cfg["cointegration_pvalue"]),
+                 "k_ar_diff": int(cfg["johansen_k_ar_diff"]),
+                 "det_order": int(cfg["johansen_det_order"])},
             )
         else:
             raise KeyError(f"unknown E2 method {name!r}; known: {', '.join(METHODS)}")
@@ -554,9 +827,104 @@ def write_configs_tried(path: Path, cfg: dict, methods) -> pd.DataFrame:
                          "value": float(copula_cfg.get("close_threshold", 0.0)),
                          "chosen_on": "config",
                          "note": "Rad, Low and Faff (2016): fixed reading"})
+        elif method == "correlation":
+            rows.append({"method": method, "parameter": "matching",
+                         "value": "max formation return correlation", "chosen_on": "config",
+                         "note": "the paper's exhaustive matching with correlation in place "
+                                 "of distance; no alternative tried"})
+        elif method == "cointegration_two_way":
+            rows.append({"method": method, "parameter": "candidates",
+                         "value": int(cfg["candidates"]), "chosen_on": "config",
+                         "note": "fixed rule; no alternative tried"})
+            rows.append({"method": method, "parameter": "cointegration_pvalue",
+                         "value": float(cfg["cointegration_pvalue"]), "chosen_on": "config",
+                         "note": "the one-way rule's level, both directions"})
+        elif method == "johansen":
+            rows.append({"method": method, "parameter": "candidates",
+                         "value": int(cfg["candidates"]), "chosen_on": "config",
+                         "note": "fixed rule; no alternative tried"})
+            rows.append({"method": method, "parameter": "significance",
+                         "value": float(cfg["cointegration_pvalue"]), "chosen_on": "config",
+                         "note": "the Engle-Granger rule's level"})
+            rows.append({"method": method, "parameter": "johansen_k_ar_diff",
+                         "value": int(cfg["johansen_k_ar_diff"]), "chosen_on": "config",
+                         "note": "one lagged difference; no alternative tried"})
+            rows.append({"method": method, "parameter": "johansen_det_order",
+                         "value": int(cfg["johansen_det_order"]), "chosen_on": "config",
+                         "note": "a constant term; no alternative tried"})
     frame = pd.DataFrame(rows)
+    if not frame.empty:
+        frame["added_after_test"] = frame["method"].isin(ADDED_AFTER_TEST)
     frame.to_csv(path, index=False)
     return frame
+
+
+def _pair_keys(frame: pd.DataFrame) -> set[tuple[int, int]]:
+    """A selection's unordered pairs as ``(permno_1, permno_2)`` tuples."""
+    return set(zip(frame["permno_1"].astype(int), frame["permno_2"].astype(int)))
+
+
+def cointegration_agreement(cohort_pairs: dict[str, dict[str, pd.DataFrame]],
+                            splits: dict) -> pd.DataFrame:
+    """How often the three cointegration screens keep the same pairs, per split.
+
+    ``cohort_pairs`` maps a cohort label (``YYYY-MM``) to each method's selected pairs.  All
+    three screens test the same distance pool, so their lists can be compared pair by pair.
+    Per split: the mean number of pairs each screen keeps per cohort, the mean number both
+    the one-way Engle-Granger and the Johansen screen keep, their mean Jaccard overlap
+    (cohorts where neither keeps a pair are left out), and the share of one-way
+    Engle-Granger pairs that the two-way and Johansen screens also keep.
+    """
+    rows = []
+    for label, by_method in sorted(cohort_pairs.items()):
+        eg = _pair_keys(by_method["cointegration"])
+        two_way = _pair_keys(by_method["cointegration_two_way"])
+        joh = _pair_keys(by_method["johansen"])
+        union = eg | joh
+        rows.append({
+            "cohort": label, "eg": len(eg), "eg_two_way": len(two_way), "johansen": len(joh),
+            "eg_and_johansen": len(eg & joh), "eg_and_two_way": len(eg & two_way),
+            "jaccard": len(eg & joh) / len(union) if union else np.nan,
+        })
+    per_cohort = pd.DataFrame(rows)
+    out = []
+    for split, (low, high) in splits.items():
+        if per_cohort.empty:
+            break
+        part = per_cohort[per_cohort["cohort"].between(low, high)]
+        if part.empty:
+            continue
+        eg_total = part["eg"].sum()
+        out.append({
+            "split": split, "cohorts": len(part),
+            "eg_per_cohort": part["eg"].mean(),
+            "eg_two_way_per_cohort": part["eg_two_way"].mean(),
+            "johansen_per_cohort": part["johansen"].mean(),
+            "eg_and_johansen_per_cohort": part["eg_and_johansen"].mean(),
+            "mean_jaccard_eg_johansen": part["jaccard"].mean(),
+            "share_eg_kept_by_two_way": (part["eg_and_two_way"].sum() / eg_total
+                                         if eg_total else np.nan),
+            "share_eg_kept_by_johansen": (part["eg_and_johansen"].sum() / eg_total
+                                          if eg_total else np.nan),
+        })
+    return pd.DataFrame(out)
+
+
+def load_cohort_pairs(cache_name: str, start, end, methods,
+                      root: Path | None = None) -> dict[str, dict[str, pd.DataFrame]]:
+    """Each cohort's cached pair list for ``methods``, from the runner cache."""
+    from project.extension import cache_dir
+
+    root = Path(cache_dir("runner") if root is None else root)
+    out: dict[str, dict[str, pd.DataFrame]] = {}
+    for year, month in runner.cohort_months(start, end):
+        label = runner.month_label((year, month))
+        out[label] = {
+            method: pd.read_parquet(
+                runner._selection_dir(root, cache_name, method, year, month) / "pairs.parquet")
+            for method in methods
+        }
+    return out
 
 
 def plot_cumulative(monthly: pd.DataFrame, splits: dict, path: Path,
@@ -658,6 +1026,11 @@ def main(argv: list[str] | None = None) -> int:
     diff = differences(monthly, section["splits"], nw_lags=nw_lags)
     diff.to_csv(tables / "difference_vs_distance.csv", index=False)
     write_configs_tried(tables / "configs_tried.csv", cfg, methods)
+    if set(COINTEGRATION_METHODS) <= set(methods):
+        agreement = cointegration_agreement(
+            load_cohort_pairs(args.cache_name, args.start, args.end, COINTEGRATION_METHODS),
+            section["splits"])
+        agreement.to_csv(tables / "cointegration_agreement.csv", index=False)
     plot_cumulative(monthly, section["splits"], figures / "cumulative_top20.png")
 
     print(f"wrote {len(monthly):,} monthly rows for {len(methods)} methods to {tables}")

@@ -249,9 +249,9 @@ def test_main_deck_is_short_and_has_no_skeletons():
     slides = deck.parse_source(DECK.read_text(encoding="utf-8"))
     main = [slide for slide in slides if not slide.title.lower().startswith("appendix")]
     appendix = [slide for slide in slides if slide.title.lower().startswith("appendix")]
-    assert len(main) == 10
-    assert len(appendix) == 4
-    assert len(slides) == 14
+    assert len(main) == 11
+    assert len(appendix) == 5
+    assert len(slides) == 16
     assert not any(slide.planned for slide in slides), "no skeleton may remain"
     assert not deck.re.search(r"(?m)^<!-- planned:", DECK.read_text(encoding="utf-8"))
     assert deck.check_target_times(slides) <= deck.MAX_MAIN_SECONDS
@@ -277,9 +277,9 @@ def test_target_times_must_be_present_and_fit():
 def test_extension_slides_state_basis_and_cost_scenario():
     slides = deck.parse_source(DECK.read_text(encoding="utf-8"))
     extension = [slide for slide in slides
-                 if slide.title.lower().startswith(("extension", "e1", "e2", "e3",
+                 if slide.title.lower().startswith(("extension", "e1", "e2", "e3", "e4",
                                                     "conclusions"))]
-    assert len(extension) == 5
+    assert len(extension) == 6
     for slide in extension:
         text = _slide_text([slide]).lower()
         assert "employed" in text or "committed" in text, slide.title

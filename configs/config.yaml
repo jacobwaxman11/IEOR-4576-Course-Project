@@ -100,9 +100,17 @@ extension:
   e2_selection:
     candidates: 200              # top pairs by distance per cohort
     portfolio_size: 20
-    methods: [distance, industry, zero_crossings, cointegration, copula]
+    # correlation, cointegration_two_way and johansen were added on 2026-12-06, after the
+    # test split had first been run with the other five (configs_tried.csv flags them).
+    methods: [distance, industry, zero_crossings, cointegration, copula,
+              correlation, cointegration_two_way, johansen]
     industry_map: data/raw/french/Siccodes49.zip
+    # The level of every cointegration screen: Engle-Granger one-way and two-way, and the
+    # Johansen trace test (whose critical values exist at 0.10, 0.05 and 0.01 only).
     cointegration_pvalue: 0.05
+    # Johansen: one lagged difference in the two-variable VECM, with a constant.
+    johansen_k_ar_diff: 1
+    johansen_det_order: 0
     copula:
       families: [gaussian, student_t, clayton, gumbel, frank]
       # Each stock's formation-window returns give an empirical CDF (u = rank/(n+1),
@@ -161,6 +169,34 @@ extension:
       draws: 10000
       expected_block_months: 6
       seed: 4576
+
+  # E4: stability-monitoring exit rule on distance pairs (owner: task e4-stability).
+  # Pairs and two-sigma entry match E2's distance baseline; a causal trailing monitor closes
+  # and suspends pairs whose formation relationship breaks during the trading window.
+  e4_stability:
+    monitor:
+      window: 60                 # trailing window W (trading days, reaching into formation)
+      min_breaches: 2            # K of 4 signals required per day
+      confirm_days: 5            # C consecutive breach days to confirm instability
+      corr_mult: 0.5             # signal 1: trailing corr < corr_mult * formation corr
+      vol_mult: 2.0              # signal 2: trailing std(d_spread) > vol_mult * formation std
+      beta_drift: 0.5            # signal 4: |gap_trail - gap_form| > beta_drift
+    grid:
+      windows: [40, 60]
+      min_breaches: [1, 2]
+      confirm_days: [3, 5]
+    selection_metric: train_top20_committed_mean
+
+  # E5: regime-based choice of E2 selection method per cohort (owner: task e5-regime).
+  # Reads E2's cached per-cohort returns without running any new trading simulation.
+  e5_regime:
+    e2_cache: e2
+    fallback_method: distance
+    min_past_cohorts: 24         # minimum completed past cohorts in same regime before switching
+    trading_months: 6            # gap (months) before a past cohort's 6 trading months finish
+    scoring_portfolio: top20
+    scoring_capital: committed
+    scoring_wait: 1
 
   # Shared cohort runner for E2/E3 and the cost model (owner: task runner).
   # The formation and engine settings are the shipped replication's values, so the
@@ -222,7 +258,8 @@ extension:
         path: results/extension/e2/tables/monthly_returns.parquet
         cohorts_root: data/processed/extension/runner/e2
         cache_schema: shared          # the runner writes monthly_return, not table/ret
-        methods: [distance, industry, zero_crossings, cointegration, copula]
+        methods: [distance, industry, zero_crossings, cointegration, copula,
+                  correlation, cointegration_two_way, johansen]
         costs_start: "1963-07"
         costs_end: "2026-03"
         identity_start: "1963-07"
@@ -247,6 +284,40 @@ extension:
         chosen_from: results/extension/e3/tables/selection.json
         # E3's own net S3 series, from the same trades: cross-checked against the cost model.
         net_s3_cross_check: results/extension/e3/tables/monthly_returns_net_s3.parquet
+        costs_start: "1963-07"
+        costs_end: "2026-03"
+        identity_start: "1963-07"
+        identity_end: "2026-03"
+        out_of_sample: test
+        periods:
+          - {name: train, start: "1963-07", end: "1995-12"}
+          - {name: validate, start: "1996-01", end: "2002-12"}
+          - {name: test, start: "2003-01", end: "2026-03"}
+
+      - name: e4
+        optional: true
+        label: e4
+        path: results/extension/e4/tables/monthly_returns.parquet
+        cohorts_root: data/processed/extension/runner/e4
+        cache_schema: shared
+        chosen_from: results/extension/e4/tables/selection.json
+        costs_start: "1963-07"
+        costs_end: "2026-03"
+        identity_start: "1963-07"
+        identity_end: "2026-03"
+        out_of_sample: test
+        periods:
+          - {name: train, start: "1963-07", end: "1995-12"}
+          - {name: validate, start: "1996-01", end: "2002-12"}
+          - {name: test, start: "2003-01", end: "2026-03"}
+
+      - name: e5
+        optional: true
+        label: e5
+        path: results/extension/e5/tables/monthly_returns.parquet
+        cohorts_root: data/processed/extension/e5/cohorts
+        cache_schema: shared
+        methods: [regime_choice]
         costs_start: "1963-07"
         costs_end: "2026-03"
         identity_start: "1963-07"

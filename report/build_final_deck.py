@@ -101,7 +101,16 @@ E3_SUMMARY = f"{E3_TABLES}/summary_by_split.csv"
 E3_RANK_IC = f"{E3_TABLES}/rank_ic.csv"
 E3_DSR = f"{E3_TABLES}/dsr.csv"
 VALIDATE_SCORES = f"{E3_TABLES}/validate_scores.csv"
-E2_METHODS = ("distance", "industry", "zero_crossings", "cointegration", "copula")
+E4_TABLES = "results/extension/e4/tables"
+E4_SELECTION = f"{E4_TABLES}/selection.json"
+E4_UNSTABLE = f"{E4_TABLES}/unstable_trades.csv"
+E5_TABLES = "results/extension/e5/tables"
+E5_FREQS = f"{E5_TABLES}/choice_frequencies.csv"
+E5_PERF = f"{E5_TABLES}/performance_by_regime.csv"
+E5_COMP = f"{E5_TABLES}/comparison_vs_fixed.csv"
+E5_REGIMES = ("low_vol_up", "low_vol_down", "high_vol_up", "high_vol_down")
+E2_METHODS = ("distance", "industry", "zero_crossings", "cointegration", "copula",
+              "correlation", "cointegration_two_way", "johansen")
 MODEL_NAMES = {
     "elastic_net": "elastic net",
     "logit": "logit",
@@ -115,6 +124,9 @@ METHOD_NAMES = {
     "zero_crossings": "zero crossings",
     "cointegration": "cointegration",
     "copula": "copula",
+    "correlation": "correlation",
+    "cointegration_two_way": "two-way Engle-Granger",
+    "johansen": "Johansen",
 }
 METRIC_NAMES = {"validation_top20_net_sharpe": "validate top-20 net S3 Sharpe"}
 E3_SCENARIOS = ("gross", "net_s3")
@@ -245,15 +257,33 @@ def _chosen_config() -> str:
     return str(_json_value(ROOT / SELECTION, {"path": "chosen|config"}))
 
 
+def _chosen_e4_config() -> str | None:
+    path = ROOT / E4_SELECTION
+    if not path.exists():
+        return None
+    return str(_json_value(path, {"path": "chosen|config"}))
+
+
 def _compare_rows() -> pd.DataFrame:
-    """The test-split S3 rows the deck judges: E1, every E2 method, and the chosen E3 model."""
+    """The test-split S3 rows the deck judges: E1, E2, chosen E3/E4, and E5."""
+    if not (ROOT / MASTER).exists():
+        raise TokenError(f"missing {MASTER}")
     frame = pd.read_csv(ROOT / MASTER)
     test_period = (frame["period"] == "test") | (
         (frame["series"] == "e1") & (frame["period"] == "2003-2026"))
     rows = frame[test_period & (frame["scenario"] == "S3")].copy()
     chosen = _chosen_config()
-    keep = rows["series"].isin(["e1", "e2", "copula"]) | (
-        (rows["series"] == "e3") & (rows["method"] == chosen))
+    chosen_e4 = _chosen_e4_config()
+    keep = (
+        rows["series"].isin(["e1", "e2", "copula"])
+        | ((rows["series"] == "e3") & (rows["method"] == chosen))
+        | (
+            (chosen_e4 is not None)
+            & (rows["series"] == "e4")
+            & (rows["method"] == chosen_e4)
+        )
+        | ((rows["series"] == "e5") & (rows["method"] == "regime_choice"))
+    )
     rows = rows[keep]
     if (rows["series"] == "copula").any():
         rows = rows[~((rows["series"] == "e2") & (rows["method"] == "copula"))]
@@ -271,6 +301,10 @@ def _series_label(series: str, method: str) -> str:
         return "E2 copula"
     if series == "e2":
         return "E2 " + METHOD_NAMES.get(method, method.replace("_", " "))
+    if series == "e4":
+        return f"E4 stability ({method})"
+    if series == "e5":
+        return "E5 regime choice"
     model = MODEL_NAMES.get(method.split("__")[0], method)
     return "E3 " + model
 
@@ -320,6 +354,28 @@ def _e3_margin() -> tuple[float, str, str]:
     return margin, VALIDATE_SCORES, f"derived: chosen {chosen} minus best other"
 
 
+def _e5_regime_stat(regime_name: str, field: str) -> tuple[Any, str, str]:
+    path = ROOT / E5_FREQS
+    if not path.exists():
+        raise TokenError(f"missing {E5_FREQS}")
+    frame = pd.read_csv(path)
+    part = frame[(frame["split"] == "test") & (frame["regime"] == regime_name)]
+    if part.empty:
+        raise TokenError(f"{E5_FREQS}: no test rows for {regime_name}")
+    top = part.sort_values("cohorts", ascending=False).iloc[0]
+    total = int(top["total_regime_cohorts"])
+    selector = f"derived: test {regime_name} {field}"
+    if field == "cohorts":
+        return float(total), E5_FREQS, selector
+    if field == "top_method":
+        raw = str(top["method"]) if total > 0 else "n/a"
+        return METHOD_NAMES.get(raw, raw), E5_FREQS, selector
+    if field == "top_share":
+        val = float(top["share"]) * 100.0 if total > 0 else 0.0
+        return val, E5_FREQS, selector
+    raise TokenError(f"unknown E5 regime field {field!r}")
+
+
 def build_registry() -> dict[str, Source]:
     """One registry: every token the deck may use, and where its number lives."""
     reg: dict[str, Source] = {}
@@ -333,6 +389,7 @@ def build_registry() -> dict[str, Source]:
         "cfg.compare_wait": ("extension|compare|wait", "num0"),
         "cfg.borrow_fee_bp": ("extension|costs|borrow_fee_bp_per_year", "num0"),
         "cfg.e2_cointegration_pvalue": ("extension|e2_selection|cointegration_pvalue", "num2"),
+        "cfg.e5_min_past_cohorts": ("extension|e5_regime|min_past_cohorts", "num0"),
     }
     for key, (path, fmt) in cfg.items():
         reg[key] = Source((CONFIG,), f"yaml path={path}", "scripts/03_replicate.py", fmt=fmt)
@@ -449,7 +506,7 @@ def build_registry() -> dict[str, Source]:
         reg[f"{tag}.s3.alpha"] = _master(series, "gate_alpha_ff5_ind", period, "S3")
         reg[f"{tag}.s3.t"] = _master(series, "gate_t_ff5_ind", period, "S3", fmt="num2")
 
-    # E2: five selection methods on the shared splits, top 20, wait one.
+    # E2: the selection methods on the shared splits, top 20, wait one.
     for method in E2_METHODS:
         # The comparison may carry copula as E2's fifth method or as its own series;
         # accept either label so the deck survives the comparison refresh.
@@ -509,6 +566,95 @@ def build_registry() -> dict[str, Source]:
     reg["ext.e3.test.s3.t"] = _master(
         "e3", "gate_t_ff5_ind", "test", "S3", "{chosen}", fmt="num2",
         indirect=(SELECTION, "chosen|config"))
+
+    # E4: stability-monitoring exit rule on distance pairs.
+    reg["ext.e4.chosen.window"] = Source(
+        (E4_SELECTION,), "json path=chosen|window", EXT_SCRIPT, fmt="num0")
+    reg["ext.e4.chosen.k"] = Source(
+        (E4_SELECTION,), "json path=chosen|min_breaches", EXT_SCRIPT, fmt="num0")
+    reg["ext.e4.chosen.c"] = Source(
+        (E4_SELECTION,), "json path=chosen|confirm_days", EXT_SCRIPT, fmt="num0")
+    reg["ext.e4.train.s1.committed"] = _master(
+        "e4", "mean_committed", "train", "S1", "{chosen}",
+        indirect=(E4_SELECTION, "chosen|config"))
+    reg["ext.e2.distance.train.s1.committed"] = _master(
+        "e2", "mean_committed", "train", "S1", "distance")
+    for cap in ("committed", "employed"):
+        reg[f"ext.e4.validate.s3.{cap}"] = _master(
+            "e4", f"mean_{cap}", "validate", "S3", "{chosen}",
+            indirect=(E4_SELECTION, "chosen|config"))
+        reg[f"ext.e4.test.s1.{cap}"] = _master(
+            "e4", f"mean_{cap}", "test", "S1", "{chosen}",
+            indirect=(E4_SELECTION, "chosen|config"))
+        reg[f"ext.e4.test.s3.{cap}"] = _master(
+            "e4", f"mean_{cap}", "test", "S3", "{chosen}",
+            indirect=(E4_SELECTION, "chosen|config"))
+    reg["ext.e4.test.s3.alpha"] = _master(
+        "e4", "gate_alpha_ff5_ind", "test", "S3", "{chosen}",
+        indirect=(E4_SELECTION, "chosen|config"))
+    reg["ext.e4.test.s3.t"] = _master(
+        "e4", "gate_t_ff5_ind", "test", "S3", "{chosen}", fmt="num2",
+        indirect=(E4_SELECTION, "chosen|config"))
+    reg["ext.e4.test.share_unstable"] = _csv(
+        E4_UNSTABLE,
+        "csv row={chosen};col=share_unstable;where=split:test,wait:1,portfolio:top20",
+        EXT_SCRIPT, 100.0, "pct", "pct1", indirect=(E4_SELECTION, "chosen|config"))
+    reg["ext.e4.test.losses_avoided"] = _csv(
+        E4_UNSTABLE,
+        "csv row={chosen};col=losses_avoided_sum;where=split:test,wait:1,portfolio:top20",
+        EXT_SCRIPT, 1.0, "", "num2", indirect=(E4_SELECTION, "chosen|config"))
+    reg["ext.e4.test.gains_given_up"] = _csv(
+        E4_UNSTABLE,
+        "csv row={chosen};col=gains_given_up_sum;where=split:test,wait:1,portfolio:top20",
+        EXT_SCRIPT, 1.0, "", "num2", indirect=(E4_SELECTION, "chosen|config"))
+    reg["ext.e4.test.exit_diff"] = _csv(
+        E4_UNSTABLE,
+        "csv row={chosen};col=net_exit_payoff_diff_sum;where=split:test,wait:1,portfolio:top20",
+        EXT_SCRIPT, 1.0, "", "num2", indirect=(E4_SELECTION, "chosen|config"))
+    reg["ext.e4.test.suspended_payoff"] = _csv(
+        E4_UNSTABLE,
+        "csv row={chosen};col=suspended_baseline_payoff_sum;where=split:test,wait:1,portfolio:top20",
+        EXT_SCRIPT, 1.0, "", "num2", indirect=(E4_SELECTION, "chosen|config"))
+    reg["ext.e4.test.net_after_suspended"] = _csv(
+        E4_UNSTABLE,
+        "csv row={chosen};col=net_after_suspended_sum;where=split:test,wait:1,portfolio:top20",
+        EXT_SCRIPT, 1.0, "", "num2", indirect=(E4_SELECTION, "chosen|config"))
+
+    # E5: regime-based choice of E2 selection method.
+    for cap in ("committed", "employed"):
+        reg[f"ext.e5.validate.s3.{cap}"] = _master(
+            "e5", f"mean_{cap}", "validate", "S3", "regime_choice")
+        reg[f"ext.e5.test.s1.{cap}"] = _master(
+            "e5", f"mean_{cap}", "test", "S1", "regime_choice")
+        reg[f"ext.e5.test.s3.{cap}"] = _master(
+            "e5", f"mean_{cap}", "test", "S3", "regime_choice")
+    reg["ext.e5.test.s3.alpha"] = _master(
+        "e5", "gate_alpha_ff5_ind", "test", "S3", "regime_choice")
+    reg["ext.e5.test.s3.t"] = _master(
+        "e5", "gate_t_ff5_ind", "test", "S3", "regime_choice", fmt="num2")
+    reg["ext.e5.test.vs_zc.employed.t"] = _csv(
+        E5_COMP,
+        "csv row=regime_choice;col=nw_t_diff_employed;where=comparator:zero_crossings,split:test,portfolio:top20,wait:1",
+        EXT_SCRIPT, 1.0, "", "num2")
+    reg["ext.e5.test.vs_zc.net_s3.employed.t"] = _csv(
+        E5_COMP,
+        "csv row=regime_choice;col=net_s3_nw_t_diff_employed;where=comparator:zero_crossings,split:test,portfolio:top20,wait:1",
+        EXT_SCRIPT, 1.0, "", "num2")
+    for reg_name in E5_REGIMES:
+        reg[f"ext.e5.regime.{reg_name}.cohorts"] = _derived(
+            lambda r=reg_name: _e5_regime_stat(r, "cohorts"), fmt="num0")
+        reg[f"ext.e5.regime.{reg_name}.top_method"] = _derived(
+            lambda r=reg_name: _e5_regime_stat(r, "top_method"), fmt="text")
+        reg[f"ext.e5.regime.{reg_name}.top_share"] = _derived(
+            lambda r=reg_name: _e5_regime_stat(r, "top_share"), fmt="pct1")
+        reg[f"ext.e5.regime.{reg_name}.mean_choice"] = _csv(
+            E5_PERF,
+            f"csv row=test;col=mean_committed;where=regime:{reg_name},method:regime_choice",
+            EXT_SCRIPT, 100.0, "pct", "pct2")
+        reg[f"ext.e5.regime.{reg_name}.mean_distance"] = _csv(
+            E5_PERF,
+            f"csv row=test;col=mean_committed;where=regime:{reg_name},method:distance",
+            EXT_SCRIPT, 100.0, "pct", "pct2")
 
     # Derived comparisons: the decision itself, the bootstrap verdict and the choice margin.
     reg["ext.compare.passing"] = _derived(_compare_passing)
@@ -1092,7 +1238,10 @@ def render_slide(deck: Deck, slide: Slide, draft: bool) -> None:
                        7.0 - 1.62 - used - 0.25, size=11.5 if compact else 13.5, draft=draft)
         return
     if slide.table:
-        render_table(deck, s, slide.table, MARGIN, 1.62, CONTENT_W, draft=draft)
+        dense = len(slide.table) > 10
+        render_table(deck, s, slide.table, MARGIN, 1.62, CONTENT_W,
+                     size=9.5 if dense else 10.5,
+                     row_h=0.33 if dense else 0.38, draft=draft)
         return
     if slide.images:
         render_images(deck, s, slide.images, MARGIN, 1.62, CONTENT_W, 5.2, draft)

@@ -124,6 +124,215 @@ def test_cointegration_keeps_only_the_cointegrated_pairs():
     assert selection.cointegration(prices, _context(candidates), pvalue=0.0).empty
 
 
+def _cointegrated_panel() -> pd.DataFrame:
+    """Stocks 1-2 cointegrated (a walk and 0.8 x the walk plus noise); 3-4 two free walks.
+
+    The noise has its own seed: reusing the walk's draws would make the spread equal the
+    walk's lagged step, an exact dependence that leaves Johansen's moment matrix singular.
+    """
+    walk = _random_walk(0)
+    rng = np.random.default_rng(1)
+    return pd.DataFrame({
+        1: walk,
+        2: 0.8 * walk + rng.normal(0.0, 1.0, len(walk)),
+        3: _random_walk(4),
+        4: _random_walk(5),
+    })
+
+
+def test_cointegration_two_way_keeps_the_cointegrated_pair_only():
+    """Both directions reject for the built pair; the free walks fail in both."""
+    candidates = _pairs([(1, 2, 0.10), (3, 4, 0.05)])
+    out = selection.cointegration_two_way(_cointegrated_panel(), _context(candidates))
+    assert out[["permno_1", "permno_2"]].values.tolist() == [[1, 2]]
+    assert out["rank"].tolist() == [1]
+
+
+def test_cointegration_two_way_needs_both_directions(monkeypatch):
+    """A pair that passes only with permno_1 as the dependent variable is dropped."""
+    def fake_pvalues(prices, pairs):
+        # Pair (1, 2) passes forward only; pair (3, 4) passes both ways.
+        out = []
+        for first, second in zip(pairs["permno_1"], pairs["permno_2"]):
+            if {first, second} == {1, 2}:
+                out.append(0.01 if first == 1 else 0.40)
+            else:
+                out.append(0.02)
+        return np.array(out)
+
+    monkeypatch.setattr(selection, "engle_granger_pvalues", fake_pvalues)
+    candidates = _pairs([(1, 2, 0.10), (3, 4, 0.20)])
+    out = selection.cointegration_two_way(None, _context(candidates), pvalue=0.05)
+    assert out[["permno_1", "permno_2"]].values.tolist() == [[3, 4]]
+    one_way = selection.cointegration(None, _context(candidates), pvalue=0.05)
+    assert one_way[["permno_1", "permno_2"]].values.tolist() == [[1, 2], [3, 4]]
+
+
+def test_johansen_separates_a_cointegrated_pair_from_free_walks():
+    """The trace statistic clears the 5% critical value only for the built pair."""
+    prices = _cointegrated_panel()
+    stats, critical = selection.johansen_trace(prices, _pairs([(1, 2, 0.1), (3, 4, 0.2)]))
+    assert stats[0] > critical[0]
+    assert stats[1] < critical[1]
+    assert critical[0] == pytest.approx(15.4943, abs=1e-3)  # Osterwald-Lenum, 2 vars, 5%
+
+
+def test_johansen_does_not_depend_on_which_leg_is_first():
+    """Unlike Engle-Granger, swapping the legs leaves the trace statistic unchanged."""
+    prices = _cointegrated_panel()
+    forward, _ = selection.johansen_trace(prices, _pairs([(1, 2, 0.1)]))
+    reverse, _ = selection.johansen_trace(prices, _pairs([(2, 1, 0.1)]))
+    assert forward[0] == pytest.approx(reverse[0], rel=1e-9)
+
+
+def test_johansen_selection_filters_the_pool_in_distance_order():
+    """The rule keeps the cointegrated pair, drops the free walks, and never adds pairs."""
+    candidates = _pairs([(1, 2, 0.10), (3, 4, 0.05)])
+    out = selection.johansen(_cointegrated_panel(), _context(candidates))
+    assert out[["permno_1", "permno_2"]].values.tolist() == [[1, 2]]
+    assert list(out.columns) == list(runner.PAIR_COLUMNS)
+    assert selection.johansen(_cointegrated_panel(), _context(candidates), candidates=0).empty
+
+
+def test_johansen_never_keeps_a_constant_leg_and_refuses_untabulated_levels():
+    """A leg that never moves gives no statistic; only 10%, 5% and 1% are tabulated."""
+    prices = _cointegrated_panel().assign(**{"5": 100.0}).rename(columns={"5": 5})
+    stats, _ = selection.johansen_trace(prices, _pairs([(1, 5, 0.1)]))
+    assert np.isnan(stats[0])
+    with pytest.raises(ValueError, match="critical values"):
+        selection.johansen_trace(prices, _pairs([(1, 2, 0.1)]), significance=0.02)
+
+
+# --------------------------------------------------------------------------------------
+# Correlation
+# --------------------------------------------------------------------------------------
+def _prices_from_returns(returns: pd.DataFrame) -> pd.DataFrame:
+    """Normalized prices whose row-0 value is 1 and whose later rows compound ``returns``."""
+    from project.features import normalized_prices
+
+    return normalized_prices(returns)
+
+
+def _factor_returns(seed: int = 0, days: int = 253) -> pd.DataFrame:
+    """Two pairs driven by two factors: 1-2 tightly, 3-4 tightly, little across pairs."""
+    rng = np.random.default_rng(seed)
+    first, second = rng.normal(0, 0.01, days), rng.normal(0, 0.01, days)
+    noise = lambda: rng.normal(0, 0.002, days)
+    return pd.DataFrame({1: first + noise(), 2: first + noise(),
+                         3: second + noise(), 4: second + noise()})
+
+
+def test_correlation_pairs_each_stock_with_its_most_correlated_partner():
+    """The pair set is the unique mutual best matches, highest correlation first."""
+    prices = _prices_from_returns(_factor_returns())
+    out = selection.correlation_pairs(prices)
+    assert sorted(map(tuple, out[["permno_1", "permno_2"]].values.tolist())) == [(1, 2), (3, 4)]
+    assert out["rank"].tolist() == [1, 2]
+    assert out["correlation"].is_monotonic_decreasing
+    assert (out["correlation"] > 0.9).all()
+
+
+def test_correlation_matches_a_brute_force_pearson_matrix():
+    """On a random panel, every stock's partner is the argmax of pandas' correlation."""
+    rng = np.random.default_rng(7)
+    common = rng.normal(0, 0.01, (253, 1))
+    returns = pd.DataFrame(common * rng.uniform(0, 1, 30) + rng.normal(0, 0.01, (253, 30)),
+                           columns=range(101, 131))
+    prices = _prices_from_returns(returns)
+    out = selection.correlation_pairs(prices, block_columns=7)
+    corr = prices.pct_change().iloc[1:].corr().to_numpy()
+    np.fill_diagonal(corr, -np.inf)
+    best = {int(prices.columns[i]): int(prices.columns[corr[i].argmax()])
+            for i in range(len(prices.columns))}
+    expected = {tuple(sorted(pair)) for pair in best.items()}
+    got = set(map(tuple, out[["permno_1", "permno_2"]].values.tolist()))
+    assert got == expected
+    for row in out.itertuples(index=False):
+        i = list(prices.columns).index(row.permno_1)
+        j = list(prices.columns).index(row.permno_2)
+        assert row.correlation == pytest.approx(corr[i, j], abs=1e-12)
+
+
+def test_correlation_ranking_differs_from_distance():
+    """High correlation with unequal volatility drifts apart in price: far by distance,
+    first by correlation."""
+    rng = np.random.default_rng(3)
+    factor = rng.normal(0.002, 0.02, 253)
+    quiet = rng.normal(0, 0.003, 253)
+    returns = pd.DataFrame({
+        1: factor, 2: 3.0 * factor + rng.normal(0, 0.001, 253),  # corr ~1, prices diverge
+        3: quiet + rng.normal(0, 0.003, 253), 4: quiet + rng.normal(0, 0.003, 253),
+    })
+    prices = _prices_from_returns(returns)
+    by_corr = selection.correlation_pairs(prices)
+    by_distance = selection.select_pairs(prices)
+    assert by_corr[["permno_1", "permno_2"]].iloc[0].tolist() == [1, 2]
+    assert by_distance[["permno_1", "permno_2"]].iloc[0].tolist() == [3, 4]
+
+
+def test_correlation_distance_and_sigma_follow_the_paper():
+    """``distance`` is the pair's SSD and ``sigma`` the RMS spread, as select_pairs records."""
+    prices = _prices_from_returns(_factor_returns())
+    row = selection.correlation_pairs(prices).iloc[0]
+    spread = prices[row["permno_1"]] - prices[row["permno_2"]]
+    assert row["distance"] == pytest.approx(float((spread ** 2).sum()))
+    assert row["sigma"] == pytest.approx(float(np.sqrt((spread ** 2).mean())))
+    std = selection.correlation_pairs(prices, sigma="std").iloc[0]
+    assert std["sigma"] == pytest.approx(float(spread.std(ddof=0)))
+
+
+def test_correlation_respects_issuers_and_skips_constant_stocks():
+    """Same-issuer stocks are never matched; a stock that never moves is never paired."""
+    returns = _factor_returns().assign(**{"5": 0.0}).rename(columns={"5": 5})
+    prices = _prices_from_returns(returns)
+    out = selection.correlation_pairs(prices)
+    assert 5 not in set(out["permno_1"]) | set(out["permno_2"])
+    issuers = pd.Series({1: 10.0, 2: 10.0, 3: 20.0, 4: 30.0, 5: 40.0})
+    barred = selection.correlation_pairs(prices, issuers)
+    pairs = set(map(tuple, barred[["permno_1", "permno_2"]].values.tolist()))
+    assert (1, 2) not in pairs
+    assert (3, 4) in pairs
+
+
+def test_correlation_selection_reads_the_context():
+    """The E2 rule passes the cohort's issuers and sigma convention to the pairing."""
+    prices = _prices_from_returns(_factor_returns())
+    context = runner.SelectionContext(
+        year=2021, month=1, end=(2021, 6), label_day=pd.DataFrame(),
+        formation_returns=pd.DataFrame(), prices=prices, candidates=_pairs([]),
+        issuers=pd.Series({1: 1.0, 2: 1.0}), sigma="std")
+    out = selection.correlation(prices, context)
+    assert (1, 2) not in set(map(tuple, out[["permno_1", "permno_2"]].values.tolist()))
+    pd.testing.assert_frame_equal(
+        out, selection.correlation_pairs(prices, context.issuers, "std"))
+
+
+# --------------------------------------------------------------------------------------
+# Agreement of the cointegration screens
+# --------------------------------------------------------------------------------------
+def test_cointegration_agreement_counts_overlaps_per_split():
+    """Counts, overlap and Jaccard are computed per cohort, then averaged within a split."""
+    eg = _pairs([(1, 2, 0.1), (3, 4, 0.2)])
+    cohorts = {
+        "2001-01": {"cointegration": eg, "cointegration_two_way": _pairs([(1, 2, 0.1)]),
+                    "johansen": _pairs([(1, 2, 0.1), (5, 6, 0.3)])},
+        "2001-02": {"cointegration": _pairs([]), "cointegration_two_way": _pairs([]),
+                    "johansen": _pairs([])},
+        "2010-01": {"cointegration": eg, "cointegration_two_way": eg, "johansen": eg},
+    }
+    splits = {"validate": ("2001-01", "2002-12"), "test": ("2003-01", "2026-03")}
+    table = selection.cointegration_agreement(cohorts, splits).set_index("split")
+    validate = table.loc["validate"]
+    assert validate["cohorts"] == 2
+    assert validate["eg_per_cohort"] == pytest.approx(1.0)
+    assert validate["johansen_per_cohort"] == pytest.approx(1.0)
+    assert validate["eg_and_johansen_per_cohort"] == pytest.approx(0.5)
+    assert validate["mean_jaccard_eg_johansen"] == pytest.approx(1 / 3)  # empty cohort left out
+    assert validate["share_eg_kept_by_two_way"] == pytest.approx(0.5)
+    assert validate["share_eg_kept_by_johansen"] == pytest.approx(0.5)
+    assert table.loc["test", "mean_jaccard_eg_johansen"] == pytest.approx(1.0)
+
+
 # --------------------------------------------------------------------------------------
 # Industry
 # --------------------------------------------------------------------------------------
@@ -203,6 +412,31 @@ def test_method_specs_carry_the_config_and_skip_copula():
         selection.method_specs(["nonsense"], cfg)
 
 
+def test_method_specs_build_the_added_methods():
+    """The three added rules carry the shared level and the Johansen VECM settings."""
+    cfg = {"candidates": 50, "cointegration_pvalue": 0.05,
+           "johansen_k_ar_diff": 2, "johansen_det_order": 0}
+    specs = selection.method_specs(["correlation", "cointegration_two_way", "johansen"], cfg)
+    assert specs["correlation"].build() is selection.correlation
+    assert specs["cointegration_two_way"].params == {"candidates": 50, "pvalue": 0.05}
+    assert specs["johansen"].params == {"candidates": 50, "significance": 0.05,
+                                        "k_ar_diff": 2, "det_order": 0}
+    for spec in specs.values():
+        assert callable(runner.SelectionSpec.from_dict(spec.to_dict()).build())
+
+
+def test_every_configured_method_is_implemented():
+    """E2's and the comparison's method lists name only methods this module runs."""
+    from project.extension import ext_config
+
+    cfg = ext_config("e2")
+    assert set(cfg["methods"]) <= set(selection.METHODS)
+    assert cfg["cointegration_pvalue"] in selection.JOHANSEN_LEVELS
+    compare = [entry for entry in ext_config()["compare"]["series"] if entry["name"] == "e2"]
+    assert len(compare) == 1
+    assert list(compare[0]["methods"]) == list(cfg["methods"])
+
+
 # --------------------------------------------------------------------------------------
 # The summary tables
 # --------------------------------------------------------------------------------------
@@ -264,3 +498,26 @@ def test_configs_tried_logs_every_parameter(tmp_path):
     assert set(frame["chosen_on"]) <= {"paper", "config"}
     assert (frame["chosen_on"] != "test").all()
     assert path.exists()
+
+
+def test_configs_tried_flags_the_methods_added_after_the_test_run(tmp_path):
+    """The added methods are logged with their parameters and flagged as added later."""
+    cfg = {"candidates": 200, "cointegration_pvalue": 0.05,
+           "johansen_k_ar_diff": 1, "johansen_det_order": 0}
+    frame = selection.write_configs_tried(
+        tmp_path / "configs_tried.csv", cfg,
+        ["distance", "cointegration", "correlation", "cointegration_two_way", "johansen"])
+    flagged = frame.groupby("method")["added_after_test"].all()
+    assert not flagged["distance"] and not flagged["cointegration"]
+    assert flagged["correlation"] and flagged["cointegration_two_way"] and flagged["johansen"]
+    johansen = frame[frame["method"] == "johansen"].set_index("parameter")["value"]
+    assert johansen["johansen_k_ar_diff"] == 1
+    assert johansen["significance"] == 0.05
+
+
+def test_johansen_factory_refuses_untabulated_significance_level():
+    """coint_johansen tabulates 10%, 5% and 1% only; invalid levels fail at spec build."""
+    for valid in (0.10, 0.05, 0.01):
+        assert callable(selection.johansen_factory(significance=valid))
+    with pytest.raises(ValueError, match="Johansen critical values"):
+        selection.johansen_factory(significance=0.025)
