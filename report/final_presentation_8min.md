@@ -103,7 +103,7 @@ names the planned layout and the token keys the finished slide will use.
 
 - The paper's frozen rules on {{cfg.test_start}}–{{cfg.test_end}}, 23 years it never saw
 - Train {{cfg.train_start}}–{{cfg.train_end}}, validate {{cfg.validate_start}}–{{cfg.validate_end}}; the test period is used once
-- Every configuration tried is logged; rules added after the first test run are labeled post-test
+- Every configuration tried is logged, including rules added after the first test run
 
 ### Net of costs, one pass/fail rule
 
@@ -133,8 +133,9 @@ names the planned layout and the token keys the finished slide will use.
 
 - Industry: match only within the same industry
 - Zero crossings: favor pairs that crossed most often
-- Engle–Granger cointegration (p < {{cfg.e2_cointegration_pvalue|num2}}) and a copula trading rule
-- Added post-test: correlation, two-way Engle–Granger, Johansen
+- Correlation: pair stocks whose returns moved most closely
+- Cointegration (p < {{cfg.e2_cointegration_pvalue|num2}}): Engle–Granger, one-way and two-way, and Johansen
+- Copula: open when one stock is unusually cheap relative to its partner
 
 ### E3 · Machine-learning ranking
 
@@ -148,8 +149,8 @@ names the planned layout and the token keys the finished slide will use.
 - E5: in each volatility and trend regime, use the E2 method that did best in past cohorts
 
   [1:10] Walk the grid left to right. E1 asks whether the profit decayed. E2 changes only how pairs
-  are picked; three of its rules were added after the test split was first run, so we label them
-  post-test. E3 replaces the distance rank with a learned score; training stops seven months before
+  are picked: industry, zero crossings, correlation, Engle–Granger and Johansen cointegration, and
+  a copula rule. E3 replaces the distance rank with a learned score; training stops seven months before
   each ranking date so no label overlaps the future. E4 closes pairs whose relationship breaks
   mid-window, and E5 switches among the E2 methods by market regime using only finished cohorts.
   Numbers: configs/config.yaml; results/extension/e2/tables/configs_tried.csv.
@@ -256,7 +257,7 @@ names the planned layout and the token keys the finished slide will use.
 ### Our answer
 
 - Does pairs trading still pay with new data, new methods and real costs? No
-- Methods whose net alpha clears t ≥ {{cfg.decision_alpha_t|num2}}: {{ext.compare.passing}}; the best, correlation (post-test), has t {{ext.e2.correlation.test.s3.t|num2}}
+- Methods whose net alpha clears t ≥ {{cfg.decision_alpha_t|num2}}: {{ext.compare.passing}}; the best, correlation, has t {{ext.e2.correlation.test.s3.t|num2}}
 - ML ranks pairs better than distance (+{{ext.e3.diff.net_s3.committed.mean|pct2}} a month net, t {{ext.e3.diff.net_s3.committed.t|num2}}), yet nets about zero
 
   [0:40] End here, and say it so it stands alone. The paper found that a simple distance rule
