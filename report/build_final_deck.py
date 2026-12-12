@@ -31,6 +31,8 @@ less, and the build prints the total.
 
     python report/build_final_deck.py
     python report/build_final_deck.py --draft
+    python report/build_final_deck.py --source report/final_presentation_8min.md \
+        --out report/final_presentation_8min.pptx --sources results/deck/sources_8min.csv
 """
 
 from __future__ import annotations
@@ -154,7 +156,7 @@ INK, NAVY, BLUE, GREEN = base.INK, base.NAVY, base.BLUE, base.GREEN
 TINT, TINT2, GREEN_TINT, MUTED, WHITE = base.TINT, base.TINT2, base.GREEN_TINT, base.MUTED, base.WHITE
 RED = "C00000"
 BODY_FONT, TITLE_FONT = base.BODY_FONT, base.TITLE_FONT
-FOOTER = "IEOR · Extending Gatev, Goetzmann & Rouwenhorst"
+FOOTER = "IEOR 4576 · Replicating and extending Gatev, Goetzmann & Rouwenhorst (2006)"
 SLIDE_W, SLIDE_H = 13.333, 7.5
 MARGIN = 0.55
 CONTENT_W = SLIDE_W - 2 * MARGIN
@@ -1270,9 +1272,6 @@ def render_title(deck: Deck, slide: Slide, notes: str) -> None:
     tf = deck.textbox(s, MARGIN, 3.85, CONTENT_W, 2.1)
     for line in members:
         deck.par(tf, [(line, False)], 17, color=INK, after=8)
-    base.add_par(deck.textbox(s, MARGIN, 6.25, CONTENT_W, 0.4),
-                 "Every number in this deck is generated from the repository.", 12,
-                 color=MUTED, italic=True, after=0)
 
 
 # --------------------------------------------------------------------------- layout audit
@@ -1449,9 +1448,11 @@ def main(argv: list[str] | None = None) -> int:
                         help="render planned slides and mark missing tokens in red")
     parser.add_argument("--source", type=Path, default=SOURCE_MD)
     parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--sources", type=Path, default=SOURCES,
+                        help="audit CSV to write (default results/deck/sources.csv)")
     args = parser.parse_args(argv)
     try:
-        build(args.source, args.out, draft=args.draft)
+        build(args.source, args.out, args.sources, draft=args.draft)
     except DeckError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

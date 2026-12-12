@@ -349,3 +349,35 @@ def test_paper_values_come_from_paper_cells_not_the_pdf():
     source = deck.REGISTRY["paper.t1.top20.w1.employed.mean"]
     assert source.files == ("scripts/paper_cells.json",)
     assert "Table 1 Panel B" in source.selector
+
+
+# --------------------------------------------------------------------------- 8-minute talk
+TALK = ROOT / "report" / "final_presentation_8min.md"
+
+
+def test_talk_follows_the_rubric_order_and_ends_on_conclusions():
+    slides = deck.parse_source(TALK.read_text(encoding="utf-8"))
+    main = [s.title.lower() for s in slides if not s.title.lower().startswith("appendix")]
+    assert len(main) == 9, main
+    order = ("title", "original paper", "our replication", "planned extension", "new methods",
+             "results", "results", "gaps and next steps", "conclusions")
+    for title, prefix in zip(main, order, strict=True):
+        assert title.startswith(prefix), (title, prefix)
+    assert not any(slide.planned for slide in slides)
+    assert deck.check_target_times(slides) <= deck.MAX_MAIN_SECONDS
+
+
+def test_talk_uses_only_registered_tokens_and_every_slide_has_notes():
+    slides = deck.parse_source(TALK.read_text(encoding="utf-8"))
+    used = {match[0] for match in deck.TOKEN.findall(_slide_text(slides))}
+    assert used and used <= set(deck.REGISTRY), sorted(used - set(deck.REGISTRY))
+    for slide in slides:
+        assert slide.notes, f"slide {slide.title!r} has no speaker notes"
+
+
+def test_talk_builds_with_a_separate_audit(tmp_path):
+    out = tmp_path / "talk.pptx"
+    audit = tmp_path / "sources_talk.csv"
+    summary = deck.build(TALK, out, audit)
+    assert summary["main"] == 9 and summary["missing"] == 0
+    assert out.exists() and audit.exists()
