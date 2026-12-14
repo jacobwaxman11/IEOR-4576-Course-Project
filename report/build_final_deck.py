@@ -1066,8 +1066,11 @@ class Deck:
         self.n += 1
         self._slide_no = self.n
         s = self.prs.slides.add_slide(self.prs.slide_layouts[6])
+        # A title that would wrap at 26 pt (by the layout audit's glyph estimate) drops to 24 pt
+        # so it stays on one line.
+        size = 26 if len(title) <= int((CONTENT_W - 0.14) / (0.55 * 26 / 72.0)) else 24
         base.add_par(self.textbox(s, MARGIN, 0.30, CONTENT_W, 0.62, anchor=MSO_ANCHOR.MIDDLE),
-                     title, 26, color=BLUE, bold=True, font=TITLE_FONT, after=0)
+                     title, size, color=BLUE, bold=True, font=TITLE_FONT, after=0)
         if takeaway:
             base.add_par(self.textbox(s, MARGIN, 0.96, CONTENT_W, 0.55), takeaway, 13,
                          italic=True, after=0)
@@ -1257,6 +1260,7 @@ def render_title(deck: Deck, slide: Slide, notes: str) -> None:
     identity = re.compile(
         r"(?:\[Name \d+\] \(\[UNI \d+\]\)|"
         r"[A-Z][A-Za-z-]+ [A-Z][A-Za-z-]+ \([A-Za-z0-9-]+\))"
+        r"(?: \[[^\]]+\])?"  # optional speaking role, e.g. "[Replication]"
     )
     members = [line for line in slide.bullets if identity.fullmatch(line)]
     if len(members) != 4:

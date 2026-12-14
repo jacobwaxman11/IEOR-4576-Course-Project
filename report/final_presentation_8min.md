@@ -16,6 +16,11 @@ Every number is a token `{{key}}` or `{{key|fmt}}`, resolved by the registry in
 an unknown token; `--draft` prints a red `MISSING:<key>` instead. The audit trail is
 `results/deck/sources_8min.csv`.
 
+The committed `report/final_presentation_8min.pptx` is exported from the team's Google Slides copy,
+where the talk is edited. This file mirrors its text, numbers and speaker notes; slide 4's timeline
+picture and cost-level table exist only in the exported deck, so a rebuild from this file shows
+them as bullets instead.
+
 A slide carrying an `<!-- planned: ... -->` block is a skeleton: the builder holds it back
 from the main deck until its result files exist and renders it only with `--draft`. The block
 names the planned layout and the token keys the finished slide will use.
@@ -24,10 +29,10 @@ names the planned layout and the token keys the finished slide will use.
 
 - Replicating and Extending Pairs Trading
 - Gatev, Goetzmann & Rouwenhorst (2006), Review of Financial Studies
-- Jared Cohen (jc6640)
-- Jacob Waxman (jw4844)
-- Eiko Reisz (er3365)
-- Hao Wang (hw3150)
+- Jared Cohen (jc6640) [original paper + emotional support]
+- Jacob Waxman (jw4844) [Replication]
+- Eiko Reisz (er3365) [Conclusion + Next Steps]
+- Hao Wang (hw3150) [Extension]
 
   [0:10] Name the paper and the team, then give the plan for the next eight minutes: the original
   paper and our replication, the extension we planned, the new methods, the results, next steps,
@@ -88,38 +93,37 @@ names the planned layout and the token keys the finished slide will use.
   Table 4, Figure 4 and the gap census. Numbers: results/replication/tables/table1.csv, table4.csv
   and table8_subperiod.csv; scripts/paper_cells.json; eval/score.json.
 
-## Planned extension: new methods, new data, real costs
+## Extension: new data, new methods, new (modeled) costs
 
-> Three parts: new ways to pick and manage pairs, a test on {{cfg.test_start}}–{{cfg.test_end}} data the paper never saw, and the costs a trader actually pays.
+> Does the paper's alpha survive out of sample, net of realistic trading costs, and factor risk? If not, can better pair selection, a learned ranking, an early exit on broken pairs, or regime-based switching restore it?
 
-### New methods
+### Out of Sample
+
+- Timeline: train {{cfg.train_start}}–{{cfg.train_end}} and validate {{cfg.validate_start}}–{{cfg.validate_end}} (the paper's period), test {{cfg.test_start}}–{{cfg.test_end}}
+- Every configuration tried is logged, including rules added after the first test run
+
+### New Methods
 
 - Pair selection: correlation, cointegration (Engle–Granger, Johansen), zero crossings, industry, copula
 - Machine-learning ranking of candidate pairs
 - A stability exit for pairs whose relationship breaks
 - Regime-based choice of selection method
 
-### Out of sample
-
-- The paper's frozen rules on {{cfg.test_start}}–{{cfg.test_end}}, 23 years it never saw
-- Train {{cfg.train_start}}–{{cfg.train_end}}, validate {{cfg.validate_start}}–{{cfg.validate_end}}; the test period is used once
-- Every configuration tried is logged, including rules added after the first test run
-
 ### Net of costs, one pass/fail rule
 
-- S1 gross; S2 adds spread and commissions; S3 adds a {{cfg.borrow_fee_bp|num0}} bp borrow fee
+- S0 gross, same-day; S1 gross, wait one day (the paper's headline); S2 adds the bid-ask spread and commissions; S3 adds a borrow fee on the short leg
 - Reported on employed and committed capital
 - Pass only if the top-20 alpha, net of all costs, has t ≥ {{cfg.decision_alpha_t|num2}} after controlling for the Fama–French five factors, momentum, reversal and industry momentum
 
   [0:50] The extension has three parts, and the new methods are the heart of it. From our proposal
   and the professor's feedback we test correlation and cointegration selection, a machine-learning
-  ranking, a stability exit and regime-based method choice. Every method is judged the same way:
-  on test months it never saw, net of all costs, and only if its alpha survives the factor gate
-  (five Fama–French factors, momentum, reversal and industry momentum). In the config this is the
+  ranking, a stability exit and regime-based method choice. The initial test was for prespecified
+  rules. Later variants are exploratory. All results use modeled costs and the same factor-alpha
+  gate (five Fama–French factors, momentum, reversal and industry momentum). In the config this is the
   {{cfg.decision_scenario}} scenario, the {{cfg.compare_portfolio}} portfolio, wait {{cfg.compare_wait}}, and the {{cfg.decision_factor_set}} factor set.
   Numbers: configs/config.yaml for the splits, the cost schedule and the decision rule.
 
-## New methods: five experiments on the same footing
+## Extension: five experiments on the same footing
 
 > Every experiment uses the same stocks, the same trading engine, the same cost model and the same factor gate; only one ingredient changes.
 
@@ -127,11 +131,10 @@ names the planned layout and the token keys the finished slide will use.
 
 - The paper's exact rules, unchanged, on {{cfg.test_start}}–{{cfg.test_end}}
 - Same pairs, trigger and costs; only the period changes
-- Asks: did the profit decay after 2002?
 
 ### E2 · Pair selection
 
-- Industry: match only within the same industry
+- Industry: limit matches to be within the same industry
 - Zero crossings: favor pairs that crossed most often
 - Correlation: pair stocks whose returns moved most closely
 - Cointegration (p < {{cfg.e2_cointegration_pvalue|num2}}): Engle–Granger, one-way and two-way, and Johansen
@@ -141,7 +144,7 @@ names the planned layout and the token keys the finished slide will use.
 
 - Predicts each candidate pair's net six-month return; trades the top 20
 - Elastic net, logit, random forest, LightGBM, small neural net
-- Trained only on finished past cohorts; best model chosen on validate
+- Trained only on finished past cohorts; best model chosen on validation
 
 ### E4 · Stability exit  |  E5 · Regime choice
 
@@ -155,16 +158,16 @@ names the planned layout and the token keys the finished slide will use.
   mid-window, and E5 switches among the E2 methods by market regime using only finished cohorts.
   Numbers: configs/config.yaml; results/extension/e2/tables/configs_tried.csv.
 
-## Results: the paper's profit does not survive costs
+## Extension Results: the original rule decays and loses
 
-> After 2002 the gross top-20 return is {{ext.e1.2003_2026.s1.committed|pct2}} committed and {{ext.e1.2003_2026.s1.employed|pct2}} employed; net of costs both are negative.
+> After 2002 the gross top-20 return is {{ext.e1.2003_2026.s1.committed|pct2}} committed and {{ext.e1.2003_2026.s1.employed|pct2}} employed; after modeled costs both are negative.
 
 | Top 20, wait one, monthly mean | S1 gross | S2 + spread, commission | S3 + borrow |
 |---|---|---|---|
 | Replication {{cfg.replication_start_year}}–{{cfg.replication_end_year}}, committed | {{ext.rep.1963_2002.s1.committed|pct2}} | {{ext.rep.1963_2002.s2.committed|pct2}} | {{ext.rep.1963_2002.s3.committed|pct2}} |
 | Replication {{cfg.replication_start_year}}–{{cfg.replication_end_year}}, employed | {{ext.rep.1963_2002.s1.employed|pct2}} | {{ext.rep.1963_2002.s2.employed|pct2}} | {{ext.rep.1963_2002.s3.employed|pct2}} |
-| E1 {{cfg.test_start}}–{{cfg.test_end}}, committed | {{ext.e1.2003_2026.s1.committed|pct2}} | {{ext.e1.2003_2026.s2.committed|pct2}} | {{ext.e1.2003_2026.s3.committed|pct2}} |
-| E1 {{cfg.test_start}}–{{cfg.test_end}}, employed | {{ext.e1.2003_2026.s1.employed|pct2}} | {{ext.e1.2003_2026.s2.employed|pct2}} | {{ext.e1.2003_2026.s3.employed|pct2}} |
+| E1 2003–2026, committed | {{ext.e1.2003_2026.s1.committed|pct2}} | {{ext.e1.2003_2026.s2.committed|pct2}} | {{ext.e1.2003_2026.s3.committed|pct2}} |
+| E1 2003–2026, employed | {{ext.e1.2003_2026.s1.employed|pct2}} | {{ext.e1.2003_2026.s2.employed|pct2}} | {{ext.e1.2003_2026.s3.employed|pct2}} |
 
 - Break-even spread (the trading cost that wipes out the profit): {{ext.breakeven.1960s|num1}} bp (1960s), {{ext.breakeven.1990s|num1}} (1990s), {{ext.breakeven.2000s|num1}} (2000s), {{ext.breakeven.2010s|num1}} (2010s), {{ext.breakeven.2020s|num1}} (2020s)
 - The paper's own estimate was {{ext.breakeven.paper|num0}} bp; today the profit is smaller than the spread
@@ -181,9 +184,9 @@ names the planned layout and the token keys the finished slide will use.
   results/extension/compare/tables/master.csv and breakeven.csv; the figure is
   results/extension/compare/figures/breakeven_by_decade.png.
 
-## Results: no new method makes money after costs
+## Extension Results: no tested method cleared the net-alpha gate
 
-> Methods whose net alpha clears t ≥ {{cfg.decision_alpha_t|num2}} out of sample: {{ext.compare.passing}}. Some rules beat the paper's distance ranking; none makes money after costs.
+> No method cleared t ≥ {{cfg.decision_alpha_t|num2}} after modeled costs. Exploratory correlation earned +{{ext.e2.correlation.test.s3.committed|pct2}} monthly on committed capital (alpha t = {{ext.e2.correlation.test.s3.t|num2}}).
 
 | Top 20, wait one | Gross (S1), committed | Net (S3): committed / employed | Net alpha (t), employed |
 |---|---|---|---|
@@ -201,14 +204,15 @@ names the planned layout and the token keys the finished slide will use.
 | Regime choice (post-test) | {{ext.e5.test.s1.committed|pct2}} | {{ext.e5.test.s3.committed|pct2}} / {{ext.e5.test.s3.employed|pct2}} | {{ext.e5.test.s3.alpha|pct2}} ({{ext.e5.test.s3.t|num2}}) |
 
 - ML beats distance by {{ext.e3.diff.net_s3.committed.mean|pct2}} a month net, committed (t {{ext.e3.diff.net_s3.committed.t|num2}}), yet its own net return is about zero
-- Zero crossings has the best gross return and correlation the best net return; neither alpha reaches t {{cfg.decision_alpha_t|num2}}
+- Zero crossings led gross returns; post-test correlation led net returns
 - The stability exit gives up more gains than losses it avoids; regime choice almost always picks zero crossings
 
   [1:10] Read the last column against the {{cfg.decision_alpha_t|num2}} bar: {{ext.compare.passing}} of the {{ext.compare.n_series}} test series pass. Then the
   nuance: better selection does help relative to the paper's distance rank, which is why the ML
-  difference is significant, but the improvement only lifts a losing strategy to roughly zero. Rows
-  marked post-test were added after the test split was first run and are diagnostics only; the
-  stability exit was not chosen on train, so it is shown as a diagnostic too. The first row is the replication period for comparison: in sample
+  difference is significant, but the improvement only lifts a losing strategy to roughly zero. Correlation
+  earned +{{ext.e2.correlation.test.s3.committed|pct2}} a month on committed capital after modeled costs, but its alpha t-stat was
+  {{ext.e2.correlation.test.s3.t|num2}}. It was added after the first test, so it is exploratory, not independent confirmation.
+  The stability exit is also diagnostic. The first row is the replication period for comparison: in sample
   the strategy earned a large gross return; after 2002 even the best rule earns a fraction of it. Numbers:
   results/extension/compare/tables/master.csv and answer.md;
   results/extension/e3/tables/difference_vs_distance.csv. The appendix has every method in detail.
@@ -238,9 +242,9 @@ names the planned layout and the token keys the finished slide will use.
   the natural next steps. Numbers: eval/score.json; results/extension/e3/tables/validate_scores.csv
   and rank_ic.csv.
 
-## Conclusions: the paper's profit was real, and it is gone
+## Conclusions: no method cleared the net-alpha gate
 
-> Pairs trading earned what the paper reported through 2002. From {{cfg.test_start}} to {{cfg.test_end}}, after realistic costs, neither the paper's rule nor any of our new variants earns a significant return.
+> We replicated the paper’s headline gross return. From Jan 2003 to Mar 2026, no tested method cleared the net-alpha gate after modeled costs.
 
 ### What the paper did
 
@@ -256,16 +260,16 @@ names the planned layout and the token keys the finished slide will use.
 
 ### Our answer
 
-- Does pairs trading still pay with new data, new methods and real costs? No
-- Methods whose net alpha clears t ≥ {{cfg.decision_alpha_t|num2}}: {{ext.compare.passing}}; the best, correlation, has t {{ext.e2.correlation.test.s3.t|num2}}
+- These tests do not establish a tradeable edge
+- Post-test correlation was positive but exploratory (alpha t = {{ext.e2.correlation.test.s3.t|num2}})
 - ML ranks pairs better than distance (+{{ext.e3.diff.net_s3.committed.mean|pct2}} a month net, t {{ext.e3.diff.net_s3.committed.t|num2}}), yet nets about zero
 
   [0:40] End here, and say it so it stands alone. The paper found that a simple distance rule
   earned about one percent a month and that known factors did not explain it; we rebuilt it from
-  CRSP and the headline and its decline replicate. We then asked whether the profit survives new
-  data, new selection methods and real trading costs. It does not: after 2002 the gross return is
-  close to zero, net of costs the alpha is significantly negative, and {{ext.compare.passing}} of the
-  {{ext.compare.n_series}} test series clears the pre-registered bar. Better selection helps relative to the
+  CRSP and the headline and its decline replicate. In the extension the original rule’s gross
+  return was near zero and its alpha was significantly negative after modeled costs. None of the
+  {{ext.compare.n_series}} test series cleared the prespecified net-alpha threshold. Post-test correlation was positive
+  but exploratory and below the threshold. Better selection helps relative to the
   paper's rule, but it lifts a losing strategy only to about zero. Numbers: as on slides 3, 6 and 7.
 
 ## Appendix: Table 1 in full
@@ -476,6 +480,8 @@ names the planned layout and the token keys the finished slide will use.
 - E4 diagnostic ({{cfg.entry_sigma|num0}}σ entry; {{ext.e4.chosen.k|num0}} of 4 signals × {{ext.e4.chosen.c|num0}}d over {{ext.e4.chosen.window|num0}}d): all active monitors trail distance on train ({{ext.e4.train.s1.committed|pct2}} vs {{ext.e2.distance.train.s1.committed|pct2}} committed S1), so training picks no monitor.
 - E4 test top-20 trades: {{ext.e4.test.share_unstable|pct1}} closed unstable (early-exit diff ${{ext.e4.test.exit_diff|num2}}: +${{ext.e4.test.losses_avoided|num2}} avoided vs -${{ext.e4.test.gains_given_up|num2}} given up) minus ${{ext.e4.test.suspended_payoff|num2}} suspended baseline trades = ${{ext.e4.test.net_after_suspended|num2}} per $1 leg.
 - E5 regime choice (post-test addition; {{cfg.e5_min_past_cohorts|num0}}-cohort floor): scores E2 rules on completed same-regime cohorts; test employed gap vs fixed zero crossings is noise (S1 NW t {{ext.e5.test.vs_zc.employed.t|num2}}, net S3 NW t {{ext.e5.test.vs_zc.net_s3.employed.t|num2}}).
+- Takeaway, E4: can't tell broken pairs from profitable divergences
+- Takeaway, E5: no regime effect; it collapses to zero crossings
 
   [0:00] Backup slide. E4 is reported as a diagnostic because every active monitor falls below unmonitored distance on
   train; counting both early exits and locked suspended trades, E4 loses trade payoff while shrinking

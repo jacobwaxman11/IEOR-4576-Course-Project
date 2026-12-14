@@ -359,8 +359,8 @@ def test_talk_follows_the_rubric_order_and_ends_on_conclusions():
     slides = deck.parse_source(TALK.read_text(encoding="utf-8"))
     main = [s.title.lower() for s in slides if not s.title.lower().startswith("appendix")]
     assert len(main) == 9, main
-    order = ("title", "original paper", "our replication", "planned extension", "new methods",
-             "results", "results", "gaps and next steps", "conclusions")
+    order = ("title", "original paper", "our replication", "extension", "extension",
+             "extension results", "extension results", "gaps and next steps", "conclusions")
     for title, prefix in zip(main, order, strict=True):
         assert title.startswith(prefix), (title, prefix)
     assert not any(slide.planned for slide in slides)
