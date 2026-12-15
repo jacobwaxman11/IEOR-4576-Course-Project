@@ -416,11 +416,12 @@ def test_committed_talk_replication_comparison():
             assert chart.series[0].values[i] == pytest.approx(float(paper.rstrip("%")) / 100)
         else:
             table = next(shape.table for shape in main.shapes if shape.has_table)
-            assert table.cell(i + 2, 1).text == paper
-    for i in range(9, 13):
-        title = slides[i].title.split(" · ")[-1]
+            assert table.cell(i + 3, 1).text == paper
+    for number, (slide, page) in enumerate(zip(slides[-4:], list(talk.slides)[-4:], strict=True), 1):
+        assert slide.title.startswith(f"Appendix A{number} · ")
+        title = slide.title.split(" · ")[-1]
         assert any(shape.has_text_frame and shape.text.endswith(title)
-                   for shape in talk.slides[i].shapes)
+                   for shape in page.shapes)
 
 
 def test_talk_builds_with_a_separate_audit(tmp_path):
