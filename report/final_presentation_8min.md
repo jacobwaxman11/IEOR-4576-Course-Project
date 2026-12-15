@@ -32,7 +32,7 @@ names the planned layout and the token keys the finished slide will use.
 - Slides 1–2 · Jared Cohen (jc6640) · Introduction and original paper
 - Slide 3 · Hao Wang (hw3150) · Replication
 - Slides 4–7 · Eiko Reisz (er3365) · Extension
-- Slides 8–9 · Jacob “Jax” Waxman (jw4844) · Gaps, conclusion and final takeaways
+- Slides 8–9 · Jacob Waxman (jw4844) · Gaps, conclusion and final takeaways
 
   [0:10] Name the paper and the team, then give the plan for the next eight minutes: the original
   paper and our replication, the extension we planned, the new methods, the results, next steps,
