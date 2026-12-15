@@ -31,6 +31,8 @@ less, and the build prints the total.
 
     python report/build_final_deck.py
     python report/build_final_deck.py --draft
+    python report/build_final_deck.py --source report/final_presentation_8min.md \
+        --out report/final_presentation_8min.pptx --sources results/deck/sources_8min.csv
 """
 
 from __future__ import annotations
@@ -62,6 +64,8 @@ SOURCES = ROOT / "results" / "deck" / "sources.csv"
 T1_RESULTS = "results/replication/tables/table1.csv"
 FIG4 = "results/replication/tables/figure4.csv"
 T4 = "results/replication/tables/table4.csv"
+ST_REV = "results/replication/tables/reversal_alternative.csv"
+CLAIMS = "report/replication/CLAIMS.md"
 T2A = "results/replication/tables/table2_panelA.csv"
 T3 = "results/replication/tables/table3.csv"
 T8 = "results/replication/tables/table8_subperiod.csv"
@@ -154,7 +158,7 @@ INK, NAVY, BLUE, GREEN = base.INK, base.NAVY, base.BLUE, base.GREEN
 TINT, TINT2, GREEN_TINT, MUTED, WHITE = base.TINT, base.TINT2, base.GREEN_TINT, base.MUTED, base.WHITE
 RED = "C00000"
 BODY_FONT, TITLE_FONT = base.BODY_FONT, base.TITLE_FONT
-FOOTER = "IEOR · Extending Gatev, Goetzmann & Rouwenhorst"
+FOOTER = "IEOR 4576 · Replicating and extending Gatev, Goetzmann & Rouwenhorst (2006)"
 SLIDE_W, SLIDE_H = 13.333, 7.5
 MARGIN = 0.55
 CONTENT_W = SLIDE_W - 2 * MARGIN
@@ -429,6 +433,17 @@ def build_registry() -> dict[str, Source]:
     reg["paper.t1.top20.w1.employed.t"] = _paper(
         "Table 1 Panel B (one-day wait)", "t_stat", PAPER_COL["top20"], "num2")
 
+    # The replication appendix compares the best month and a second reversal specification.
+    reg["paper.t1.top20.w1.employed.max"] = _paper(
+        "Table 1 Panel B (one-day wait)", "max", PAPER_COL["top20"], "pct2", 1.0, "pct")
+    reg["rep.t1.top20.w1.employed.max"] = _csv(
+        T1_RESULTS, "t1 panel=B;portfolio=top20;metric=max",
+        "scripts/03_replicate.py", 100.0, "pct", "pct2")
+    reg["rep.st_rev.top20.alpha"] = _csv(
+        ST_REV, "csv row=full_intercept;col=top20", "scripts/03_replicate.py", 100.0, "pct", "pct2")
+    reg["rep.st_rev.top20.t_alpha"] = _csv(
+        ST_REV, "csv row=full_t_intercept;col=top20", "scripts/03_replicate.py")
+
     # Table 4 alphas, ours and the paper's.
     for port in PORTS:
         reg[f"rep.t4.{port}.alpha"] = _csv(T4, f"csv row=intercept;col={port}",
@@ -458,6 +473,16 @@ def build_registry() -> dict[str, Source]:
                            ("score.half", "half", "num0"), ("score.miss", "miss", "num0"),
                            ("score.cells", "total_cells", "num0")):
         reg[key] = Source((SCORE,), f"json path={path}", "scripts/replication_score.py", fmt=fmt)
+    # These verdicts are a human review, separate from the run's numerical score.
+    for key, verdict in {
+        "numeric": "replicated with numbers",
+        "substance": "replicated in substance",
+        "partial": "partly replicated",
+        "failed": "not replicated as stated",
+    }.items():
+        reg[f"claims.{key}"] = Source(
+            (CLAIMS,), f"md table=verdict;row={verdict};col=verdict;transform=paren",
+            CLAIMS, fmt="num0")
     for cls in GAP_CLASSES:
         reg[f"gaps.{cls}.cells"] = Source(
             (GAPS,), f"md table=class;row={cls};col=cells", "scripts/experiments/gaps_census.py",
@@ -760,6 +785,9 @@ def _md_value(path: Path, sel: dict[str, str]) -> str:
             if not cells or index >= len(cells):
                 continue
             label = cells[0].replace("*", "").strip()
+            # Verdict labels include their own count, e.g. "partly replicated (3)".
+            if table == "verdict":
+                label = re.sub(r" \(\d+\)$", "", label)
             if label.lower() == row.lower() or label.split()[0].lower() == row.lower():
                 return cells[index]
     raise TokenError(f"{path.name}: no markdown table {table!r} row {row!r} col {col!r}")
@@ -1064,8 +1092,11 @@ class Deck:
         self.n += 1
         self._slide_no = self.n
         s = self.prs.slides.add_slide(self.prs.slide_layouts[6])
+        # A title that would wrap at 26 pt (by the layout audit's glyph estimate) drops to 24 pt
+        # so it stays on one line.
+        size = 26 if len(title) <= int((CONTENT_W - 0.14) / (0.55 * 26 / 72.0)) else 24
         base.add_par(self.textbox(s, MARGIN, 0.30, CONTENT_W, 0.62, anchor=MSO_ANCHOR.MIDDLE),
-                     title, 26, color=BLUE, bold=True, font=TITLE_FONT, after=0)
+                     title, size, color=BLUE, bold=True, font=TITLE_FONT, after=0)
         if takeaway:
             base.add_par(self.textbox(s, MARGIN, 0.96, CONTENT_W, 0.55), takeaway, 13,
                          italic=True, after=0)
@@ -1255,6 +1286,7 @@ def render_title(deck: Deck, slide: Slide, notes: str) -> None:
     identity = re.compile(
         r"(?:\[Name \d+\] \(\[UNI \d+\]\)|"
         r"[A-Z][A-Za-z-]+ [A-Z][A-Za-z-]+ \([A-Za-z0-9-]+\))"
+        r"(?: \[[^\]]+\])?"  # optional speaking role, e.g. "[Replication]"
     )
     members = [line for line in slide.bullets if identity.fullmatch(line)]
     if len(members) != 4:
@@ -1270,9 +1302,6 @@ def render_title(deck: Deck, slide: Slide, notes: str) -> None:
     tf = deck.textbox(s, MARGIN, 3.85, CONTENT_W, 2.1)
     for line in members:
         deck.par(tf, [(line, False)], 17, color=INK, after=8)
-    base.add_par(deck.textbox(s, MARGIN, 6.25, CONTENT_W, 0.4),
-                 "Every number in this deck is generated from the repository.", 12,
-                 color=MUTED, italic=True, after=0)
 
 
 # --------------------------------------------------------------------------- layout audit
@@ -1449,9 +1478,11 @@ def main(argv: list[str] | None = None) -> int:
                         help="render planned slides and mark missing tokens in red")
     parser.add_argument("--source", type=Path, default=SOURCE_MD)
     parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--sources", type=Path, default=SOURCES,
+                        help="audit CSV to write (default results/deck/sources.csv)")
     args = parser.parse_args(argv)
     try:
-        build(args.source, args.out, draft=args.draft)
+        build(args.source, args.out, args.sources, draft=args.draft)
     except DeckError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
