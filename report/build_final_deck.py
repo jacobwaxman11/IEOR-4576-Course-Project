@@ -64,6 +64,8 @@ SOURCES = ROOT / "results" / "deck" / "sources.csv"
 T1_RESULTS = "results/replication/tables/table1.csv"
 FIG4 = "results/replication/tables/figure4.csv"
 T4 = "results/replication/tables/table4.csv"
+ST_REV = "results/replication/tables/reversal_alternative.csv"
+CLAIMS = "report/replication/CLAIMS.md"
 T2A = "results/replication/tables/table2_panelA.csv"
 T3 = "results/replication/tables/table3.csv"
 T8 = "results/replication/tables/table8_subperiod.csv"
@@ -431,6 +433,17 @@ def build_registry() -> dict[str, Source]:
     reg["paper.t1.top20.w1.employed.t"] = _paper(
         "Table 1 Panel B (one-day wait)", "t_stat", PAPER_COL["top20"], "num2")
 
+    # The replication appendix compares the best month and a second reversal specification.
+    reg["paper.t1.top20.w1.employed.max"] = _paper(
+        "Table 1 Panel B (one-day wait)", "max", PAPER_COL["top20"], "pct2", 1.0, "pct")
+    reg["rep.t1.top20.w1.employed.max"] = _csv(
+        T1_RESULTS, "t1 panel=B;portfolio=top20;metric=max",
+        "scripts/03_replicate.py", 100.0, "pct", "pct2")
+    reg["rep.st_rev.top20.alpha"] = _csv(
+        ST_REV, "csv row=full_intercept;col=top20", "scripts/03_replicate.py", 100.0, "pct", "pct2")
+    reg["rep.st_rev.top20.t_alpha"] = _csv(
+        ST_REV, "csv row=full_t_intercept;col=top20", "scripts/03_replicate.py")
+
     # Table 4 alphas, ours and the paper's.
     for port in PORTS:
         reg[f"rep.t4.{port}.alpha"] = _csv(T4, f"csv row=intercept;col={port}",
@@ -460,6 +473,16 @@ def build_registry() -> dict[str, Source]:
                            ("score.half", "half", "num0"), ("score.miss", "miss", "num0"),
                            ("score.cells", "total_cells", "num0")):
         reg[key] = Source((SCORE,), f"json path={path}", "scripts/replication_score.py", fmt=fmt)
+    # These verdicts are a human review, separate from the run's numerical score.
+    for key, verdict in {
+        "numeric": "replicated with numbers",
+        "substance": "replicated in substance",
+        "partial": "partly replicated",
+        "failed": "not replicated as stated",
+    }.items():
+        reg[f"claims.{key}"] = Source(
+            (CLAIMS,), f"md table=verdict;row={verdict};col=verdict;transform=paren",
+            CLAIMS, fmt="num0")
     for cls in GAP_CLASSES:
         reg[f"gaps.{cls}.cells"] = Source(
             (GAPS,), f"md table=class;row={cls};col=cells", "scripts/experiments/gaps_census.py",
@@ -762,6 +785,9 @@ def _md_value(path: Path, sel: dict[str, str]) -> str:
             if not cells or index >= len(cells):
                 continue
             label = cells[0].replace("*", "").strip()
+            # Verdict labels include their own count, e.g. "partly replicated (3)".
+            if table == "verdict":
+                label = re.sub(r" \(\d+\)$", "", label)
             if label.lower() == row.lower() or label.split()[0].lower() == row.lower():
                 return cells[index]
     raise TokenError(f"{path.name}: no markdown table {table!r} row {row!r} col {col!r}")

@@ -18,6 +18,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 DECK = ROOT / "report" / "final_deck.md"
+TALK = ROOT / "report" / "final_presentation_8min.md"
 
 _spec = importlib.util.spec_from_file_location(
     "build_final_deck", ROOT / "report" / "build_final_deck.py")
@@ -122,9 +123,13 @@ def _slide_text(slides) -> str:
 
 
 def test_every_token_in_the_deck_source_is_registered():
-    slides = deck.parse_source(DECK.read_text(encoding="utf-8"))
-    used = {match[0] for match in deck.TOKEN.findall(_slide_text(slides))}
-    assert used, "the deck source has no tokens"
+    # The long deck and the talk share a registry but use different appendices.
+    used = set()
+    for source in (DECK, TALK):
+        slides = deck.parse_source(source.read_text(encoding="utf-8"))
+        keys = {match[0] for match in deck.TOKEN.findall(_slide_text(slides))}
+        assert keys, f"{source.name} has no tokens"
+        used.update(keys)
     assert used == set(deck.REGISTRY), (
         f"unregistered tokens: {sorted(used - set(deck.REGISTRY))}; "
         f"unused registry entries: {sorted(set(deck.REGISTRY) - used)}")
@@ -352,7 +357,6 @@ def test_paper_values_come_from_paper_cells_not_the_pdf():
 
 
 # --------------------------------------------------------------------------- 8-minute talk
-TALK = ROOT / "report" / "final_presentation_8min.md"
 
 
 def test_talk_follows_the_rubric_order_and_ends_on_conclusions():
@@ -375,7 +379,54 @@ def test_talk_uses_only_registered_tokens_and_every_slide_has_notes():
         assert slide.notes, f"slide {slide.title!r} has no speaker notes"
 
 
+def test_replication_appendix_sources(tmp_path, monkeypatch):
+    def display(key):
+        return deck.resolve_token(key, None, draft=False)["text"]
+
+    assert display("paper.t1.top20.w1.employed.max") == "13.49%"
+    assert [display(f"claims.{k}") for k in ("numeric", "substance", "partial", "failed")] == [
+        "5", "15", "3", "1"]
+    monkeypatch.setattr(deck, "ROOT", tmp_path)
+    (tmp_path / deck.T1_RESULTS).parent.mkdir(parents=True)
+    (tmp_path / deck.T1_RESULTS).write_text(
+        "panel,A,B\nportfolio,top20,top20\nmax,0.12,0.08\n", encoding="utf-8")
+    (tmp_path / deck.ST_REV).write_text(
+        "statistic,top20\nfull_intercept,0.0091\nfull_t_intercept,8.22\n", encoding="utf-8")
+    assert display("rep.t1.top20.w1.employed.max") == "8.00%"
+    assert display("rep.st_rev.top20.alpha") == "0.91%"
+    assert display("rep.st_rev.top20.t_alpha") == "8.22"
+
+
+def test_committed_talk_replication_comparison():
+    from pptx import Presentation
+
+    talk = Presentation(TALK.with_suffix(".pptx"))
+    slides = deck.parse_source(TALK.read_text(encoding="utf-8"))
+    assert len(talk.slides) == len(slides)
+    main = talk.slides[2]
+    assert main.notes_slide.notes_text_frame.text.startswith(slides[2].notes[0].split()[0])
+    assert slides[2].title in [shape.text for shape in main.shapes if shape.has_text_frame]
+    # The edited PowerPoint has a chart. The Markdown build uses the same values in a table.
+    chart = next((shape.chart for shape in main.shapes if shape.has_chart), None)
+    if chart is not None:
+        assert [series.name for series in chart.series] == ["Paper", "Replication"]
+    for i, row in enumerate(("pre", "post")):
+        paper = deck.resolve_token(f"paper.t8.{row}.mean", None, draft=False)["text"]
+        if chart is not None:
+            assert chart.series[0].values[i] == pytest.approx(float(paper.rstrip("%")) / 100)
+        else:
+            table = next(shape.table for shape in main.shapes if shape.has_table)
+            assert table.cell(i + 2, 1).text == paper
+    for i in range(9, 13):
+        title = slides[i].title.split(" · ")[-1]
+        assert any(shape.has_text_frame and shape.text.endswith(title)
+                   for shape in talk.slides[i].shapes)
+
+
 def test_talk_builds_with_a_separate_audit(tmp_path):
+    # The full integration build requires the untracked experiment outputs.
+    if not (ROOT / deck.MASTER).is_file():
+        pytest.skip("run the extension comparison before rebuilding the entire talk")
     out = tmp_path / "talk.pptx"
     audit = tmp_path / "sources_talk.csv"
     summary = deck.build(TALK, out, audit)

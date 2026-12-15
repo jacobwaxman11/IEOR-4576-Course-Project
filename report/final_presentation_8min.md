@@ -12,14 +12,15 @@ indented line is a speaker note. `![caption](path)` places a figure that already
 
 Every number is a token `{{key}}` or `{{key|fmt}}`, resolved by the registry in
 `report/build_final_deck.py` from a file under `results/`, `scripts/paper_cells.json`,
-`eval/score.json` or `configs/config.yaml`. The builder fails on
+`eval/score.json`, `report/replication/CLAIMS.md` or `configs/config.yaml`. The builder fails on
 an unknown token; `--draft` prints a red `MISSING:<key>` instead. The audit trail is
 `results/deck/sources_8min.csv`.
 
-The committed `report/final_presentation_8min.pptx` is exported from the team's Google Slides copy,
-where the talk is edited. This file mirrors its text, numbers and speaker notes; slide 4's timeline
-picture and cost-level table exist only in the exported deck, so a rebuild from this file shows
-them as bullets instead.
+The committed `report/final_presentation_8min.pptx` starts from the team’s Google Slides export.
+Slide 3 and the replication appendix were revised directly in PowerPoint. The Markdown build
+presents slide 3’s chart data as a table, slide 4’s timeline and cost levels as bullets, and
+the appendix comparisons in the builder’s standard layout. Keep these revisions when exporting
+a newer team copy.
 
 A slide carrying an `<!-- planned: ... -->` block is a skeleton: the builder holds it back
 from the main deck until its result files exist and renders it only with `--draft`. The block
@@ -69,29 +70,31 @@ names the planned layout and the token keys the finished slide will use.
   selected pairs that never open, so it is the conservative basis. Numbers: configs/config.yaml for
   the horizons and the entry band; scripts/paper_cells.json for Table 1 Panel B.
 
-## Our replication: the conclusions hold, the tables partly do
+## Our replication matches the return and its decline
 
-> Rebuilt from CRSP over {{cfg.replication_start_year}}–{{cfg.replication_end_year}} with the paper's rules, the headline return matches and its alpha stays significant; a cell-by-cell check of every printed number scores {{score.value}} of {{score.cells}}.
+> Top 20 pairs, one-day wait. Monthly excess returns on employed capital, before costs.
 
-| Top 20, wait one | Ours | Paper |
+| Daily CRSP data | Paper | Replication |
 |---|---|---|
-| Mean monthly return, employed | {{rep.t1.top20.w1.employed.mean|pct2}} | {{paper.t1.top20.w1.employed.mean|pct2}} |
-| Mean monthly return, committed | {{rep.t1.top20.w1.committed.mean|pct2}} | {{paper.t1.top20.w1.committed.mean|pct2}} |
-| Five-factor alpha (Newey–West t) | {{rep.t4.top20.alpha|pct2}} ({{rep.t4.top20.t_alpha|num2}}) | {{paper.t4.top20.alpha|pct2}} ({{paper.t4.top20.t_alpha|num2}}) |
-| Mean before / after the 1989 break | {{rep.t8.pre.mean|pct2}} / {{rep.t8.post.mean|pct2}} | {{paper.t8.pre.mean|pct2}} / {{paper.t8.post.mean|pct2}} |
+| Full sample, July {{cfg.replication_start_year}} to December {{cfg.replication_end_year}} | {{paper.t1.top20.w1.employed.mean}} | {{rep.t1.top20.w1.employed.mean}} |
+| {{cfg.replication_start_year}}–1988 | {{paper.t8.pre.mean}} | {{rep.t8.pre.mean}} |
+| 1989–{{cfg.replication_end_year}} | {{paper.t8.post.mean}} | {{rep.t8.post.mean}} |
 
-- Level, significance, factor alpha and the post-1988 decline all replicate
-- Check: {{score.full}} cells within tolerance, {{score.half}} partial, {{score.miss}} miss
-- Misses trace to the paper's unpublished reversal factor, a few extreme months and today's CRSP data vintage
+- The monthly averages are one basis point apart. Both fall by about two-thirds after 1988.
+- Five-factor alpha was significant in both studies (paper t = {{paper.t4.top20.t_alpha}}, ours t = {{rep.t4.top20.t_alpha}}).
+- Gatev, Goetzmann & Rouwenhorst (2006), Tables 1B, 4 and 8.
 
-![Figure 3: cumulative top-20 return, ours against the paper's](results/replication/figures/figure3.png)
+  [1:10] We took the rule Jared just described and rebuilt the top twenty pairs every month from daily CRSP data. Like the authors, we waited one day to trade.
 
-  [1:00] Lead with the top row: our top-20 employed return against the paper's, then the committed
-  row, then the alpha. The decline after 1988 also reproduces. Be honest about the score: it counts
-  every printed cell, and most of the loss sits in named classes, chiefly the reversal factor, which
-  the paper prints neither as a series nor as a construction. The appendix has the full Table 1,
-  Table 4, Figure 4 and the gap census. Numbers: results/replication/tables/table1.csv, table4.csv
-  and table8_subperiod.csv; scripts/paper_cells.json; eval/score.json.
+  On the left, the paper reports {{paper.t1.top20.w1.employed.mean}} a month. We got {{rep.t1.top20.w1.employed.mean}}, just one basis point lower. Both returns are before costs, on the capital actually in use.
+
+  Even after adjusting for five common risk factors, we still found a statistically significant alpha, just as the authors did.
+
+  But the same average can hide very different histories. So we used the paper’s split at the end of 1988. Our monthly return fell from {{rep.t8.pre.mean}} to {{rep.t8.post.mean}}. Both studies show a decline of about two-thirds.
+
+  That left much less room for trading costs. Eiko will show what happened after 2002 once we included those costs.
+
+  Sources in results/replication/tables include table1.csv, table4.csv and table8_subperiod.csv. The paper values come from scripts/paper_cells.json.
 
 ## Extension: new data, new methods, new (modeled) costs
 
@@ -272,143 +275,81 @@ names the planned layout and the token keys the finished slide will use.
   but exploratory and below the threshold. Better selection helps relative to the
   paper's rule, but it lifts a losing strategy only to about zero. Numbers: as on slides 3, 6 and 7.
 
-## Appendix: Table 1 in full
+## Appendix A1 · How closely did we reproduce the trading rule?
 
-> The level and significance of the pairs portfolios replicate; each cell reads our number against the paper's.
+> We started a new portfolio every month. Pair selection used only data available before trading began.
 
-| Mean monthly excess return, ours / paper | Top 5 | Top 20 | 101–120 | All |
-|---|---|---|---|---|
-| Wait 0, employed | {{rep.t1.top5.w0.employed.mean|pct2}} / {{paper.t1.top5.w0.employed.mean|pct2}} | {{rep.t1.top20.w0.employed.mean|pct2}} / {{paper.t1.top20.w0.employed.mean|pct2}} | {{rep.t1.101-120.w0.employed.mean|pct2}} / {{paper.t1.101-120.w0.employed.mean|pct2}} | {{rep.t1.all.w0.employed.mean|pct2}} / {{paper.t1.all.w0.employed.mean|pct2}} |
-| Wait 0, committed | {{rep.t1.top5.w0.committed.mean|pct2}} / {{paper.t1.top5.w0.committed.mean|pct2}} | {{rep.t1.top20.w0.committed.mean|pct2}} / {{paper.t1.top20.w0.committed.mean|pct2}} | {{rep.t1.101-120.w0.committed.mean|pct2}} / {{paper.t1.101-120.w0.committed.mean|pct2}} | {{rep.t1.all.w0.committed.mean|pct2}} / {{paper.t1.all.w0.committed.mean|pct2}} |
-| Wait 1, employed | {{rep.t1.top5.w1.employed.mean|pct2}} / {{paper.t1.top5.w1.employed.mean|pct2}} | {{rep.t1.top20.w1.employed.mean|pct2}} / {{paper.t1.top20.w1.employed.mean|pct2}} | {{rep.t1.101-120.w1.employed.mean|pct2}} / {{paper.t1.101-120.w1.employed.mean|pct2}} | {{rep.t1.all.w1.employed.mean|pct2}} / {{paper.t1.all.w1.employed.mean|pct2}} |
-| Wait 1, committed | {{rep.t1.top5.w1.committed.mean|pct2}} / {{paper.t1.top5.w1.committed.mean|pct2}} | {{rep.t1.top20.w1.committed.mean|pct2}} / {{paper.t1.top20.w1.committed.mean|pct2}} | {{rep.t1.101-120.w1.committed.mean|pct2}} / {{paper.t1.101-120.w1.committed.mean|pct2}} | {{rep.t1.all.w1.committed.mean|pct2}} / {{paper.t1.all.w1.committed.mean|pct2}} |
-
-- The ordering replicates: top 20 is the strongest portfolio, and the 101–120 band is close behind
-- Waiting one day removes most of the bid–ask bounce, and committed capital is uniformly lower
-- The gap widens in the "all" column, where loosely matched pairs are the most sensitive to the data vintage
-
-  [0:00] Backup slide. Walk one row at a time and point at the ordering rather than reading every cell: the top-20
-  portfolio is the strongest, waiting a day removes the bounce, and committed capital is the
-  conservative book. The residual gap is largest for all pairs, which is where the paper's stock
-  population and ours differ most. Numbers: results/replication/tables/table1.csv, rows mean and
-  committed_mean in Panels A and B; scripts/paper_cells.json, Table 1 Panels A and B.
-
-## Appendix: Table 4 alphas and Figure 4
-
-> Alpha survives the five-factor regression in every portfolio, and the common component is weaker than the paper's, especially after the break the paper documents.
-
-| Five-factor alpha, ours / paper | Top 5 | Top 20 | 101–120 | All |
-|---|---|---|---|---|
-| Alpha, % per month | {{rep.t4.top5.alpha|pct2}} / {{paper.t4.top5.alpha|pct2}} | {{rep.t4.top20.alpha|pct2}} / {{paper.t4.top20.alpha|pct2}} | {{rep.t4.101-120.alpha|pct2}} / {{paper.t4.101-120.alpha|pct2}} | {{rep.t4.all.alpha|pct2}} / {{paper.t4.all.alpha|pct2}} |
-| Newey–West t | {{rep.t4.top5.t_alpha|num2}} / {{paper.t4.top5.t_alpha|num2}} | {{rep.t4.top20.t_alpha|num2}} / {{paper.t4.top20.t_alpha|num2}} | {{rep.t4.101-120.t_alpha|num2}} / {{paper.t4.101-120.t_alpha|num2}} | {{rep.t4.all.t_alpha|num2}} / {{paper.t4.all.t_alpha|num2}} |
-
-- Figure 4: top 20 against the band after the top 100, raw and residual correlations
-- Raw correlation, before {{paper.fig4.pre_year|num0}}: {{rep.fig4.raw.pre|num2}} against the paper's {{paper.fig4.raw.pre|num2}}
-- Raw correlation, after {{paper.fig4.post_year|num0}}: {{rep.fig4.raw.post|num2}} against the paper's {{paper.fig4.raw.post|num2}}
-- Residual correlation, before {{paper.fig4.pre_year|num0}}: {{rep.fig4.resid.pre|num2}} against the paper's {{paper.fig4.resid.pre|num2}}
-- Residual correlation, after {{paper.fig4.post_year|num0}}: {{rep.fig4.resid.post|num2}} against the paper's {{paper.fig4.resid.post|num2}}
-
-![Figure 4: rolling correlation of the top 20 with the 101–120 band, ours against the paper's](results/replication/figures/figure4.png)
-
-  [0:00] Backup slide. The factor gate is the paper's own test: a five-factor alpha that stays significant means the
-  profit is not just market, size, value, momentum or reversal. Our alpha does stay significant,
-  though the level differs because the reversal factor is our reading of an unpublished series.
-  Figure 4 carries the paper's common-factor argument: two disjoint portfolios move together, and
-  the comovement fades after the break, which is what a dormant common factor looks like. Numbers:
-  results/replication/tables/table4.csv, rows intercept and t_intercept;
-  results/replication/tables/figure4.csv, the raw and residual correlation rows; and
-  scripts/paper_cells.json for Table 4 and Figure 4.
-
-## Appendix: where the replication misses
-
-> This run scores {{score.value}} of {{score.cells}} cells; in the committed check's census, the misses cluster in the reversal factor, the shape of a few extreme months, and the paper's own arithmetic.
-
-| Class of cells | Cells | Points earned |
+| Top 20 pairs, one-day wait | Paper | Ours |
 |---|---|---|
-| F: level, dispersion, composition | {{gaps.F.cells}} | {{gaps.F.points|num1}} |
-| D: skewness, kurtosis and extremes | {{gaps.D.cells}} | {{gaps.D.points|num1}} |
-| C: the reversal factor | {{gaps.C.cells}} | {{gaps.C.points|num1}} |
-| A: paper-side arithmetic | {{gaps.A.cells}} | {{gaps.A.points|num1}} |
-| G: the Ibbotson block | {{gaps.G.cells}} | {{gaps.G.points|num1}} |
-| B: editions disagree | {{gaps.B.cells}} | {{gaps.B.points|num1}} |
-| E: the late period | {{gaps.E.cells}} | {{gaps.E.points|num1}} |
-| H: persistence | {{gaps.H.cells}} | {{gaps.H.points|num1}} |
-| I: the random-pair bootstrap | {{gaps.I.cells}} | {{gaps.I.points|num1}} |
+| Pairs traded per period | {{paper.t2a.top20.pairs}} | {{rep.t2a.top20.pairs}} |
+| Round trips per pair | {{paper.t2a.top20.round_trips}} | {{rep.t2a.top20.round_trips}} |
+| Months open per pair | {{paper.t2a.top20.time_open}} | {{rep.t2a.top20.time_open}} |
+| Entry threshold | {{paper.t2a.top20.trigger}} | {{rep.t2a.top20.trigger}} |
 
-- This run: {{score.full}} cells within tolerance, {{score.half}} partial and {{score.miss}} miss; the table is the committed WRDS-API check, where the level, dispersion and composition class earns most of its cells
-- In the committed check, Table 1 earns {{readme.t1.points}} points and Table 4's regressions {{readme.t4.points}}
-- The reversal factor is a named cause, not a residual: the paper prints neither its series nor its construction, so we use the reading its own Table 8 arithmetic implies
-- The tail-shape cells are a population problem: a handful of early Nasdaq quotes and a few months drive the skewness and kurtosis gaps
+- Form pairs over {{cfg.formation_months}} months. Rank pairs by the sum of squared gaps between normalized total-return paths.
+- Trade for {{cfg.trading_months}} months. Buy the laggard and short the leader. Delay entry and crossing exits by one day.
+- Average returns across active portfolios each month. Use six Newey–West lags for inference.
+- We use twice the root mean square of the formation spread about zero. The paper describes two standard deviations.
 
-  [0:00] Backup slide. This is the honest slide, so give it time. The score is not a grade on the engine: the level,
-  dispersion and composition block earns most of its cells, and most of the loss sits in named
-  blocks. The headline score is this run's; the class table and the per-table points are the
-  committed WRDS-API check, which the README's vintage block compares with this run cell by cell.
-  The reversal factor is unidentified in the paper, which prints neither the series nor its
-  construction; we use the losers-only reading its own Table 8 arithmetic implies. The tail-shape
-  block is a stock-population problem, not a parameter to tune. Numbers: eval/score.json for the
-  score and the mark counts; the class table in report/replication/GAPS.md; and
-  report/replication/README.md's exhibit table for the per-table points.
+  [0:00] The number of pairs traded and time open are close to the paper’s. That does not establish identical pair lists. Our average entry threshold is lower than theirs. Centering the formation spread would lower our threshold further.
 
-## Appendix: Table 2 trading statistics
+  See Table 2A, results/replication/tables/table2_panelA.csv and report/replication/METHOD.md, rules 1, 2, 5, 8, 12 and 17.
 
-> The trading statistics replicate: the same number of pairs, the same round trips, the same time open.
+## Appendix A2 · How do timing and capital change the result?
 
-| Trading statistic, wait 1, ours / paper | Top 5 | Top 20 | 101–120 | All |
-|---|---|---|---|---|
-| Round trips per pair | {{rep.t2a.top5.round_trips|num2}} / {{paper.t2a.top5.round_trips|num2}} | {{rep.t2a.top20.round_trips|num2}} / {{paper.t2a.top20.round_trips|num2}} | {{rep.t2a.101-120.round_trips|num2}} / {{paper.t2a.101-120.round_trips|num2}} | {{rep.t2a.all.round_trips|num2}} / {{paper.t2a.all.round_trips|num2}} |
-| Months open per pair | {{rep.t2a.top5.time_open|num2}} / {{paper.t2a.top5.time_open|num2}} | {{rep.t2a.top20.time_open|num2}} / {{paper.t2a.top20.time_open|num2}} | {{rep.t2a.101-120.time_open|num2}} / {{paper.t2a.101-120.time_open|num2}} | {{rep.t2a.all.time_open|num2}} / {{paper.t2a.all.time_open|num2}} |
-| Pairs traded per period | {{rep.t2a.top5.pairs|count1}} / {{paper.t2a.top5.pairs|count1}} | {{rep.t2a.top20.pairs|count1}} / {{paper.t2a.top20.pairs|count1}} | {{rep.t2a.101-120.pairs|count1}} / {{paper.t2a.101-120.pairs|count1}} | {{rep.t2a.all.pairs|count1}} / {{paper.t2a.all.pairs|count1}} |
-| Average trigger deviation | {{rep.t2a.top5.trigger|pct2}} / {{paper.t2a.top5.trigger|pct2}} | {{rep.t2a.top20.trigger|pct2}} / {{paper.t2a.top20.trigger|pct2}} | {{rep.t2a.101-120.trigger|pct2}} / {{paper.t2a.101-120.trigger|pct2}} | {{rep.t2a.all.trigger|pct2}} / {{paper.t2a.all.trigger|pct2}} |
+> Top 20 pairs, July {{cfg.replication_start_year}} to December {{cfg.replication_end_year}}. All figures are mean monthly excess returns before trading costs.
 
-- The trigger row is the one soft spot: our sigma is the formation spread's root mean square about zero, which is wider than the paper's standard deviation
-- Every other row is within tolerance, which is why the engine is credible before any extension
-
-  [0:00] Backup slide: use it only if someone asks whether the trading mechanics replicate. The answer is
-  yes on counts and round trips, with the trigger row slightly high because of the sigma reading
-  we disclose. Numbers: results/replication/tables/table2_panelA.csv and scripts/paper_cells.json,
-  Table 2 Panel A.
-
-## Appendix: Table 3 sectors and Table 8 subperiods
-
-> The sector portfolios replicate in substance, and the subperiod split reproduces the fall in profits.
-
-| Appendix exhibit | Ours | Paper |
+| Execution and capital | Paper | Ours |
 |---|---|---|
-| Table 3, Utilities, top 20 employed | {{rep.t3.Utilities.mean|pct2}} | {{paper.t3.Utilities.mean|pct2}} |
-| Table 3, Transportation, top 20 employed | {{rep.t3.Transportation.mean|pct2}} | {{paper.t3.Transportation.mean|pct2}} |
-| Table 3, Financials, top 20 employed | {{rep.t3.Financials.mean|pct2}} | {{paper.t3.Financials.mean|pct2}} |
-| Table 3, Industrials, top 20 employed | {{rep.t3.Industrials.mean|pct2}} | {{paper.t3.Industrials.mean|pct2}} |
-| Table 8, top 20, pre-break mean | {{rep.t8.pre.mean|pct2}} | {{paper.t8.pre.mean|pct2}} |
-| Table 8, top 20, post-break mean | {{rep.t8.post.mean|pct2}} | {{paper.t8.post.mean|pct2}} |
-| Table 8, top 20, pre-break standard deviation | {{rep.t8.pre.std|pct2}} | {{paper.t8.pre.std|pct2}} |
-| Table 8, top 20, post-break standard deviation | {{rep.t8.post.std|pct2}} | {{paper.t8.post.std|pct2}} |
+| Same day, employed | {{paper.t1.top20.w0.employed.mean}} | {{rep.t1.top20.w0.employed.mean}} |
+| One day later, employed | {{paper.t1.top20.w1.employed.mean}} | {{rep.t1.top20.w1.employed.mean}} |
+| Same day, committed | {{paper.t1.top20.w0.committed.mean}} | {{rep.t1.top20.w0.committed.mean}} |
+| One day later, committed | {{paper.t1.top20.w1.committed.mean}} | {{rep.t1.top20.w1.committed.mean}} |
 
-- Utilities are the strongest sector in both, and Industrials the weakest, as the paper reports
-- The subperiod split shows the same pattern: the mean falls and the volatility falls with it
+- Employed capital counts only positions open that day. The paper uses this measure for its headline return.
+- Committed capital reserves funds for every selected pair, including those without an open position.
+- A one-day wait reduces sensitivity to bid–ask bounce. The extension separately models spreads, commissions and borrow fees.
 
-  [0:00] Backup slide for the sector and subperiod questions. The ordering of the sectors and the fall in
-  the subperiod means are the replicating facts; the loadings are where the reversal factor bites.
-  Numbers: results/replication/tables/table3.csv for the sector rows and
-  results/replication/tables/table8_subperiod.csv for the subperiod rows; scripts/paper_cells.json
-  for Table 3 and Table 8.
+  [0:00] Waiting one day cuts our gross return on employed capital by about half a percentage point per month. We cannot attribute all of that difference to transaction costs.
 
-## Appendix: Figures 1–3
+  See Table 1, Panels A and B, results/replication/tables/table1.csv and report/replication/METHOD.md, rule 17.
 
-> The paper's own pictures: one pair's trading period, the monthly path, and the cumulative path.
+## Appendix A3 · Does alpha survive a different reversal factor?
 
-![Figure 1: Kennecott and Uniroyal normalized prices with the pair's trades](results/replication/figures/figure1.png)
+> The authors’ exact reversal series was unavailable. Changing our proxy moved monthly alpha by one basis point.
 
-![Figure 2: monthly top-20 excess returns, ours against the paper's](results/replication/figures/figure2.png)
+| Reversal specification | Monthly alpha | Newey–West t |
+|---|---|---|
+| Published regression | {{paper.t4.top20.alpha}} | {{paper.t4.top20.t_alpha}} |
+| Replication with prior-month losers less Treasury bills | {{rep.t4.top20.alpha}} | {{rep.t4.top20.t_alpha}} |
+| Sensitivity check with French’s short-term reversal factor | {{rep.st_rev.top20.alpha}} | {{rep.st_rev.top20.t_alpha}} |
 
-![Figure 3: cumulative top-20 return, ours against the paper's](results/replication/figures/figure3.png)
+- Top 20 pairs on employed capital, one-day wait, before costs.
+- The four other controls are the market excess return, size, value and momentum.
+- Overlapping portfolios can make monthly returns serially correlated, so we use six Newey–West lags.
+- These t-statistics test alpha against zero. Testing the decline after 1988 requires a separate test of the difference.
 
-  [0:00] Backup slide for the figures. Figure 1 is the paper's worked example: the pair opens and closes
-  several times inside a trading window, which is why the round-trip count is above one. Figures
-  2 and 3 show the path rather than a single moment: the replication tracks the paper's shape and
-  the cumulative gap widens late in the sample. Figures: results/replication/figures/, written
-  there by scripts/03_replicate.py and scripts/replication_figures.py (`make all` generates them;
-  they are not in git).
+  [0:00] The paper describes a long–short reversal factor. We could not match its reported volatility, so we compared a proxy suggested by Table 8 with French’s short-term reversal series. The alpha conclusion holds with both. The historical controls differ from the extension’s factor model.
+
+  See Tables 4 and 8 and results/replication/tables/table4.csv and reversal_alternative.csv.
+
+## Appendix A4 · Why does the score differ from the headline result?
+
+> We checked individual estimates and separately reviewed the paper’s economic claims.
+
+| Relative error | Count | Credit per result |
+|---|---|---|
+| At most 10% | {{score.full}} | Full |
+| Above 10% to 25% | {{score.half}} | Half |
+| Above 25% | {{score.miss}} | None |
+
+- This run earned {{score.value|num0}} points across {{score.cells}} distinct numerical results.
+- The claims review found {{claims.numeric}} close numerical matches, {{claims.substance}} substantive matches, {{claims.partial}} partial matches and {{claims.failed}} failure as stated.
+- Some extreme returns and factor loadings differed. For example, with a one-day wait, the best month for the top 20 pairs earned {{rep.t1.top20.w1.employed.max}} in our data and {{paper.t1.top20.w1.employed.max}} in the paper.
+
+  [0:00] The numerical audit compares individual statistics. The separate claims review also considers direction, magnitude and significance. One exception is the top-20 long leg alone, where our alpha was statistically significant and the paper’s was not.
+
+  See eval/score.json for this run, report/replication/CLAIMS.md for the reference review and Table 1B for the maximum. The README explains why marks can differ across data vintages.
 
 ## Appendix: E2 pair selection in detail
 
