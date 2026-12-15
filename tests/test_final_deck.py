@@ -362,9 +362,10 @@ def test_paper_values_come_from_paper_cells_not_the_pdf():
 def test_talk_follows_the_rubric_order_and_ends_on_conclusions():
     slides = deck.parse_source(TALK.read_text(encoding="utf-8"))
     main = [s.title.lower() for s in slides if not s.title.lower().startswith("appendix")]
-    assert len(main) == 9, main
-    order = ("title", "original paper", "our replication", "extension", "extension",
-             "extension results", "extension results", "gaps and next steps", "conclusions")
+    order = ("title", "original paper", "our replication supports", "our replication shows",
+             "extension", "extension", "extension results", "extension results",
+             "gaps and next steps", "conclusions")
+    assert len(main) == len(order), main
     for title, prefix in zip(main, order, strict=True):
         assert title.startswith(prefix), (title, prefix)
     assert not any(slide.planned for slide in slides)
@@ -397,15 +398,25 @@ def test_replication_appendix_sources(tmp_path, monkeypatch):
     assert display("rep.st_rev.top20.t_alpha") == "8.22"
 
 
+def test_talk_opening_builds_without_experiment_outputs(tmp_path):
+    source = tmp_path / "opening.md"
+    source.write_text(TALK.read_text(encoding="utf-8").split("## Our replication shows")[0],
+                      encoding="utf-8")
+    summary = deck.build(source, tmp_path / "opening.pptx", tmp_path / "sources.csv")
+    assert summary["main"] == 3 and summary["missing"] == 0
+
+
 def test_committed_talk_replication_comparison():
     from pptx import Presentation
 
     talk = Presentation(TALK.with_suffix(".pptx"))
     slides = deck.parse_source(TALK.read_text(encoding="utf-8"))
     assert len(talk.slides) == len(slides)
-    main = talk.slides[2]
-    assert main.notes_slide.notes_text_frame.text.startswith(slides[2].notes[0].split()[0])
-    assert slides[2].title in [shape.text for shape in main.shapes if shape.has_text_frame]
+    for i in (2, 3):
+        page = talk.slides[i]
+        assert page.notes_slide.notes_text_frame.text.startswith(slides[i].notes[0].split()[0])
+        assert slides[i].title in [shape.text for shape in page.shapes if shape.has_text_frame]
+    main = talk.slides[3]
     # The edited PowerPoint has a chart. The Markdown build uses the same values in a table.
     chart = next((shape.chart for shape in main.shapes if shape.has_chart), None)
     if chart is not None:
@@ -431,5 +442,5 @@ def test_talk_builds_with_a_separate_audit(tmp_path):
     out = tmp_path / "talk.pptx"
     audit = tmp_path / "sources_talk.csv"
     summary = deck.build(TALK, out, audit)
-    assert summary["main"] == 9 and summary["missing"] == 0
+    assert summary["main"] == 10 and summary["missing"] == 0
     assert out.exists() and audit.exists()

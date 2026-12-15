@@ -17,7 +17,7 @@ an unknown token; `--draft` prints a red `MISSING:<key>` instead. The audit trai
 `results/deck/sources_8min.csv`.
 
 The committed `report/final_presentation_8min.pptx` is exported from the team's Google Slides copy,
-where the talk is edited. This file mirrors its text, numbers and speaker notes; slide 4's timeline
+where the talk is edited. This file mirrors its text, numbers and speaker notes; slide 5's timeline
 picture and cost-level table exist only in the exported deck, so a rebuild from this file shows
 them as bullets instead.
 
@@ -30,9 +30,9 @@ names the planned layout and the token keys the finished slide will use.
 - Replicating and Extending Pairs Trading
 - Gatev, Goetzmann & Rouwenhorst (2006), Review of Financial Studies
 - Slides 1–2 · Jared Cohen (jc6640) · Introduction and original paper
-- Slide 3 · Hao Wang (hw3150) · Replication
-- Slides 4–7 · Eiko Reisz (er3365) · Extension
-- Slides 8–9 · Jacob Waxman (jw4844) · Gaps, conclusion and final takeaways
+- Slides 3–4 · Hao Wang (hw3150) · Replication
+- Slides 5–8 · Eiko Reisz (er3365) · Extension
+- Slides 9–10 · Jacob Waxman (jw4844) · Gaps, conclusion and final takeaways
 
   [0:10] Name the paper and the team, then give the plan for the next eight minutes: the original
   paper and our replication, the extension we planned, the new methods, the results, next steps,
@@ -69,6 +69,26 @@ names the planned layout and the token keys the finished slide will use.
   selected pairs that never open, so it is the conservative basis. Numbers: configs/config.yaml for
   the horizons and the entry band; scripts/paper_cells.json for Table 1 Panel B.
 
+## Our replication supports 20 of 24 findings
+
+> Gatev, Goetzmann & Rouwenhorst (2006). Daily CRSP data, July {{cfg.replication_start_year}} to December {{cfg.replication_end_year}}.
+
+| Our review of the paper | Findings |
+|---|---|
+| Close numerical matches | {{claims.numeric}} |
+| Same economic conclusion | {{claims.substance}} |
+| Partial agreement | {{claims.partial}} |
+| Finding we could not reproduce | {{claims.failed}} |
+
+- We compared 16 monthly averages across four portfolios (top 5, top 20, pairs 101–120 and all pairs), two execution rules (signal close or next close) and two capital measures (employed or committed).
+- With a one-day wait, all four portfolios ranked in the same order by average return on employed capital. The top 20 pairs led both studies.
+
+  [0:25] We used daily CRSP data to rebuild all four portfolios. Two trading rules and two ways to measure capital gave us sixteen average returns to compare. Across the paper, five of twenty-four findings matched closely in numbers, and fifteen more led to the same economic conclusion.
+
+  For Q&A, the 16 comparisons cover Table 1 means. The 24 findings span the whole study. Our review counted three partial results and one disagreement separately. Appendix A4 explains how this review differs from the numerical score.
+
+  Sources include Table 1, panels A and B, report/replication/CLAIMS.md and report/replication/REPLICATION_CHECK.md.
+
 ## Our replication shows why execution timing matters
 
 > Top 20 pairs. Monthly excess returns on employed capital, before trading costs.
@@ -84,15 +104,9 @@ names the planned layout and the token keys the finished slide will use.
 - With next-day execution, returns fell by about two-thirds after 1988. Five-factor alpha was significant over the full sample (paper t = {{paper.t4.top20.t_alpha}}, ours t = {{rep.t4.top20.t_alpha}}).
 - Gatev, Goetzmann & Rouwenhorst (2006), Tables 1A–B, 4 and 8.
 
-  [1:00] We rebuilt the top twenty pairs each month from daily CRSP data and tested both execution rules in the paper.
+  [0:50] With next-day trading, the top twenty pairs led both studies. For these pairs, trading at the signal day’s close earned us {{rep.t1.top20.w0.employed.mean}} a month. Waiting one trading day cut that to {{rep.t1.top20.w1.employed.mean}}, almost exactly the paper’s {{paper.t1.top20.w1.employed.mean}}. Both returns are before costs. The price gap can narrow while we wait.
 
-  Trading at the signal day’s close earned us {{rep.t1.top20.w0.employed.mean}} a month. Waiting one day to enter and exit cut that to {{rep.t1.top20.w1.employed.mean}}, just one basis point below the paper.
-
-  Why the drop? The price that triggers a trade can be hard to get. The gap can also narrow while we wait. Both figures are before costs.
-
-  With that delay, our monthly return fell from {{rep.t8.pre.mean}} to {{rep.t8.post.mean}} after 1988. That’s the same two-thirds decline the authors found.
-
-  Eiko will show what happened after 2002 with trading costs included.
+  With that same delay, our monthly excess return fell after 1988 from {{rep.t8.pre.mean}} to {{rep.t8.post.mean}}. That’s a decline of about two-thirds in both studies. Full-sample alpha was positive and significant in both. Eiko will show what happened after 2002.
 
   Sources include results/replication/tables/table1.csv, table4.csv, table8_subperiod.csv and scripts/paper_cells.json. The PowerPoint chart shows the final two rows of the table.
 
@@ -273,7 +287,7 @@ names the planned layout and the token keys the finished slide will use.
   return was near zero and its alpha was significantly negative after modeled costs. None of the
   {{ext.compare.n_series}} test series cleared the prespecified net-alpha threshold. Post-test correlation was positive
   but exploratory and below the threshold. Better selection helps relative to the
-  paper's rule, but it lifts a losing strategy only to about zero. Numbers: as on slides 3, 6 and 7.
+  paper's rule, but it lifts a losing strategy only to about zero. Numbers: as on slides 4, 7 and 8.
 
 ## Appendix: Table 1 in full
 

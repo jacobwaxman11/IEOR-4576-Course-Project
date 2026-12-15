@@ -1285,8 +1285,8 @@ def render_title(deck: Deck, slide: Slide, notes: str) -> None:
     # the four public contributors' names and GitHub handles.
     identity = re.compile(
         r"(?:\[Name \d+\] \(\[UNI \d+\]\)|"
-        r"[A-Z][A-Za-z-]+ [A-Z][A-Za-z-]+ \([A-Za-z0-9-]+\))"
-        r"(?: \[[^\]]+\])?"  # optional speaking role, e.g. "[Replication]"
+        r"(?:Slides? [0-9]+(?:–[0-9]+)? · )?[A-Z][A-Za-z-]+ [A-Z][A-Za-z-]+ \([A-Za-z0-9-]+\))"
+        r"(?: \[[^\]]+\]| · .+)?"  # optional role in either deck
     )
     members = [line for line in slide.bullets if identity.fullmatch(line)]
     if len(members) != 4:
