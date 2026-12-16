@@ -85,7 +85,7 @@ names the planned layout and the token keys the finished slide will use.
 
   [0:25] We used daily CRSP data to rebuild all four portfolios. Two trading rules and two ways to measure capital gave us sixteen average returns to compare. Across the paper, five of twenty-four findings matched closely in numbers, and fifteen more led to the same economic conclusion.
 
-  For Q&A, the 16 comparisons cover Table 1 means. The 24 findings span the whole study. Our review counted three partial results and one disagreement separately. Appendix A4 explains how this review differs from the numerical score.
+  For Q&A, the 16 comparisons cover Table 1 means. The 24 findings span the whole study. Our review counted three partial results and one disagreement separately. Appendix A4 explains how this review differs from the numerical score; Appendix A5 lists the findings behind the count.
 
   Sources include Table 1, panels A and B, report/replication/CLAIMS.md and report/replication/REPLICATION_CHECK.md.
 
@@ -627,3 +627,25 @@ names the planned layout and the token keys the finished slide will use.
   [0:00] The numerical audit compares individual statistics. The separate claims review also considers direction, magnitude and significance. One exception is the top-20 long leg alone, where our alpha was statistically significant and the paper’s was not.
 
   See eval/score.json for this run, report/replication/CLAIMS.md for the reference review and Table 1B for the maximum. The README explains why marks can differ across data vintages.
+
+## Appendix A5 · Which findings make up the 20 of 24?
+
+> Claim 4 is an interpretation, not a test result; the remaining 24 numbered findings are counted once.
+
+| Paper section | Close numerical match | Same economic conclusion | Partial agreement | Not reproduced |
+|---|---|---|---|---|
+| Introduction, claims 1–6 | 1 | 2 · 3 · 5 · 6 | — | — |
+| Empirical results, claims 7–20 | 7 · 8 · 17 · 19 | 11 · 12 · 13 · 14 · 15 · 18 | 9 · 10 · 20 | 16 |
+| Conclusion, claims 21–25 | — | 21 · 22 · 23 · 24 · 25 | — | — |
+
+- Numerical matches: 1 up to 11% annualized; 7 the one-day wait; 8 the implied trading cost; 17 the post-1988 return decline; 19 large-cap robustness.
+- Partial agreements: 9 all-pairs net-profit significance; 10 the single-decile size gap; 20 the size of the recall cost.
+- Not reproduced as stated: 16 the top-20 long-leg alpha is insignificant in the paper but significant in our replication.
+
+  [0:00] Use this slide when someone asks what the 20 of 24 means. It is not 20 of 24 numerical cells. It is a claim-level review: five claims match closely on numbers and fifteen reach the same economic conclusion. Claim 4 is the paper's temporary-mispricing interpretation, so it is not counted.
+
+  Close numerical matches: 1, annualized excess returns up to 11%; 7, the fall from 1.44% to 0.90% after waiting; 8, the 324 bp six-month drop and 162 bp round-trip cost; 17, the top-20 decline from 118 bp to 38 bp after 1988; 19, profits robust in the top three size deciles.
+
+  Substantive matches: 2, profits exceed conservative cost estimates; 3, pairs profits differ from reversal; 5, a common factor beyond standard risks; 6, positive risk-adjusted returns; 11, profitability in every broad sector; 12, mixed-sector pairs below one half; 13, about twice the S&P 500 return with half to one-third of the risk; 14, five factors explain only a small portion; 15, not negative autocorrelation; 18, positive risk-adjusted returns in both subperiods; 21, profits robust to transaction costs; 22, low market correlation; 23, low SMB/HML sensitivity; 24, risk-adjusted returns persist after 1988; 25, the common factor weakens.
+
+  Partial matches: 9, positive net profits everywhere but weak all-pairs significance; 10, the size mix matches but the paper's single-decile gap does not; 20, profits survive short recalls but the 4–13 bp monthly decline does not hold on every capital basis. Failure: 16, the short-side asymmetry exists, but the top-20 long alpha is significant in our replication. Source: report/replication/CLAIMS.md.

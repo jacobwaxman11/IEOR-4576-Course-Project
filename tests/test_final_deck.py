@@ -428,7 +428,10 @@ def test_committed_talk_replication_comparison():
         else:
             table = next(shape.table for shape in main.shapes if shape.has_table)
             assert table.cell(i + 3, 1).text == paper
-    for number, (slide, page) in enumerate(zip(slides[-4:], list(talk.slides)[-4:], strict=True), 1):
+    qa_slides = [slide for slide in slides if slide.title.startswith("Appendix A")]
+    qa_pages = list(talk.slides)[-len(qa_slides):]
+    assert len(qa_slides) == 5
+    for number, (slide, page) in enumerate(zip(qa_slides, qa_pages, strict=True), 1):
         assert slide.title.startswith(f"Appendix A{number} · ")
         title = slide.title.split(" · ")[-1]
         assert any(shape.has_text_frame and shape.text.endswith(title)
